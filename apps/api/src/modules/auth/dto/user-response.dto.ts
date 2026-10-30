@@ -11,3 +11,4 @@ export class AuthResponseDto {
   message: string;
   user: UserResponseDto;
 }
+

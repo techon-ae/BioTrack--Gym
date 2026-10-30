@@ -18,12 +18,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
   ) {
+    const cookieName = configService.get<string>("COOKIE_NAME", "access_token");
+
     super({
       // Extract from HTTP-only cookie first, fallback to Bearer header
       jwtFromRequest: (req: Request) => {
         let token = null;
         if (req && req.cookies) {
-          token = req.cookies["access_token"];
+          token = req.cookies[cookieName];
         }
         if (!token && req.headers.authorization) {
           const parts = req.headers.authorization.split(" ");

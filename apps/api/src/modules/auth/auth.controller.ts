@@ -8,18 +8,28 @@ import {
   HttpCode,
   HttpStatus,
 } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import type { Response } from "express";
 import { AuthService } from "./auth.service";
 import { LoginDto, RegisterDto, UserResponseDto, AuthResponseDto } from "./dto";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 
-const COOKIE_NAME = "access_token";
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-
 @Controller("auth")
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  private readonly cookieName: string;
+  private readonly cookieMaxAgeMs: number;
+  private readonly isProduction: boolean;
+
+  constructor(
+    private readonly authService: AuthService,
+    private readonly configService: ConfigService,
+  ) {
+    this.cookieName = this.configService.get<string>("COOKIE_NAME", "access_token");
+    const maxAgeDays = Number(this.configService.get<number>("COOKIE_MAX_AGE_DAYS", 7));
+    this.cookieMaxAgeMs = maxAgeDays * 24 * 60 * 60 * 1000;
+    this.isProduction = this.configService.get<string>("NODE_ENV") === "production";
+  }
 
   @Post("register")
   @HttpCode(HttpStatus.CREATED)
@@ -54,9 +64,9 @@ export class AuthController {
   async logout(
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ message: string }> {
-    res.clearCookie(COOKIE_NAME, {
+    res.clearCookie(this.cookieName, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: this.isProduction,
       sameSite: "lax",
       path: "/",
     });
@@ -72,11 +82,11 @@ export class AuthController {
   }
 
   private setAuthCookie(res: Response, token: string): void {
-    res.cookie(COOKIE_NAME, token, {
+    res.cookie(this.cookieName, token, {
       httpOnly: true, // Prevents client-side JS from reading the cookie (XSS protection)
-      secure: process.env.NODE_ENV === "production", // HTTPS only in production
+      secure: this.isProduction, // HTTPS only in production
       sameSite: "lax", // CSRF protection
-      maxAge: SEVEN_DAYS_MS,
+      maxAge: this.cookieMaxAgeMs,
       path: "/",
     });
   }
