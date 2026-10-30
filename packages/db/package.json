@@ -16,10 +16,10 @@
     "typecheck": "tsc --noEmit --project tsconfig.json",
     "dev": "tsc --watch --project tsconfig.json",
     "db:generate": "prisma generate",
-    "db:push": "prisma db push",
-    "db:migrate": "prisma migrate dev",
-    "db:seed": "tsx prisma/seed.ts",
-    "db:studio": "prisma studio"
+    "db:push": "node --env-file=../../apps/api/.env ./node_modules/prisma/build/index.js db push",
+    "db:migrate": "node --env-file=../../apps/api/.env ./node_modules/prisma/build/index.js migrate dev",
+    "db:seed": "node --env-file=../../apps/api/.env ./node_modules/tsx/dist/cli.mjs prisma/seed.ts",
+    "db:studio": "node --env-file=../../apps/api/.env ./node_modules/prisma/build/index.js studio"
   },
   "dependencies": {
     "@prisma/client": "^6"

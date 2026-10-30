@@ -3,7 +3,7 @@
   "private": true,
   "packageManager": "pnpm@12.16.1",
   "scripts": {
-    "env:init": "node -e \"const fs = require('fs'); ['apps/api', 'apps/web', 'packages/db'].forEach(d => { if (!fs.existsSync(d + '/.env')) fs.copyFileSync(d + '/.env.example', d + '/.env'); }); console.log('Environment files initialized.');\"",
+    "env:init": "node -e \"const fs = require('fs'); ['apps/api', 'apps/web'].forEach(d => { if (!fs.existsSync(d + '/.env')) fs.copyFileSync(d + '/.env.example', d + '/.env'); }); console.log('Environment files initialized (apps/api/.env & apps/web/.env).');\"",
     "build": "turbo run build",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
