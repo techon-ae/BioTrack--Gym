@@ -1,0 +1,17 @@
+{
+  "name": "biometric-mphasis",
+  "private": true,
+  "packageManager": "pnpm@12.16.1",
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "db:generate": "turbo run db:generate --filter=@biometric/db",
+    "db:push": "turbo run db:push --filter=@biometric/db"
+  },
+  "devDependencies": {
+    "turbo": "^2"
+  }
+}
+
