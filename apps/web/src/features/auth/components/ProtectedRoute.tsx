@@ -18,3 +18,4 @@ export const ProtectedRoute: React.FC = () => {
 
   return isAuthenticated ? <Outlet /> : <Navigate to="/login" replace />;
 };
+

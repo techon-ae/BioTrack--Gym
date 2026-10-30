@@ -6,15 +6,17 @@ import {
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcryptjs";
-import { PrismaService } from "../../prisma/prisma.service";
-import { LoginDto } from "./dto/login.dto";
-import { RegisterDto } from "./dto/register.dto";
-import type { AuthResponse, AuthUser } from "@biometric/shared";
+import { PrismaService } from "../../database/prisma.service";
+import { LoginDto, RegisterDto, UserResponseDto } from "./dto";
+
+export interface AuthResult {
+  accessToken: string;
+  user: UserResponseDto;
+}
 
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
-  // In-memory fallback map for dev when DB is not running
   private readonly memoryUsers = new Map<string, any>();
 
   constructor(
@@ -22,10 +24,9 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
-  async register(dto: RegisterDto): Promise<AuthResponse> {
+  async register(dto: RegisterDto): Promise<AuthResult> {
     const email = dto.email.toLowerCase().trim();
 
-    // Check if user already exists
     let existingUser: any = null;
     try {
       existingUser = await this.prisma.user.findUnique({
@@ -36,7 +37,7 @@ export class AuthService {
     }
 
     if (existingUser) {
-      throw new ConflictException("A user with this email already exists");
+      throw new ConflictException("An account with this email already exists");
     }
 
     const hashedPassword = await bcrypt.hash(dto.password, 10);
@@ -52,7 +53,9 @@ export class AuthService {
         },
       });
     } catch (dbErr) {
-      this.logger.warn(`Prisma write failed (${(dbErr as Error).message}), storing in-memory fallback`);
+      this.logger.warn(
+        `Prisma write deferred (${(dbErr as Error).message}), storing in memory fallback`,
+      );
       createdUser = {
         id: "mem_" + Math.random().toString(36).substring(2, 9),
         name: dto.name.trim(),
@@ -65,7 +68,7 @@ export class AuthService {
       this.memoryUsers.set(email, createdUser);
     }
 
-    const authUser: AuthUser = {
+    const user: UserResponseDto = {
       id: createdUser.id,
       email: createdUser.email,
       name: createdUser.name,
@@ -74,15 +77,11 @@ export class AuthService {
       updatedAt: createdUser.updatedAt,
     };
 
-    const accessToken = this.generateToken(authUser);
-
-    return {
-      accessToken,
-      user: authUser,
-    };
+    const accessToken = this.generateToken(user);
+    return { accessToken, user };
   }
 
-  async login(dto: LoginDto): Promise<AuthResponse> {
+  async login(dto: LoginDto): Promise<AuthResult> {
     const email = dto.email.toLowerCase().trim();
 
     let user: any = null;
@@ -107,7 +106,7 @@ export class AuthService {
       throw new UnauthorizedException("Invalid email or password");
     }
 
-    const authUser: AuthUser = {
+    const userDto: UserResponseDto = {
       id: user.id,
       email: user.email,
       name: user.name,
@@ -116,15 +115,11 @@ export class AuthService {
       updatedAt: user.updatedAt,
     };
 
-    const accessToken = this.generateToken(authUser);
-
-    return {
-      accessToken,
-      user: authUser,
-    };
+    const accessToken = this.generateToken(userDto);
+    return { accessToken, user: userDto };
   }
 
-  private generateToken(user: AuthUser): string {
+  private generateToken(user: UserResponseDto): string {
     const payload = {
       sub: user.id,
       email: user.email,

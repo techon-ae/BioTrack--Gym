@@ -19,3 +19,4 @@ export class RegisterDto {
   @IsOptional()
   role?: string = UserRole.EMPLOYEE;
 }
+

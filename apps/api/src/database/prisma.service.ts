@@ -14,7 +14,7 @@ export class PrismaService
       this.logger.log("Connected to PostgreSQL database via Prisma");
     } catch (error) {
       this.logger.warn(
-        `Database connection deferred (database may be offline): ${(error as Error).message}`,
+        `Database connection deferred: ${(error as Error).message}`,
       );
     }
   }

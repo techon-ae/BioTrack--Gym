@@ -8,7 +8,8 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "db:generate": "turbo run db:generate --filter=@biometric/db",
-    "db:push": "turbo run db:push --filter=@biometric/db"
+    "db:push": "turbo run db:push --filter=@biometric/db",
+    "db:studio": "pnpm --filter @biometric/db db:studio"
   },
   "devDependencies": {
     "turbo": "^2"

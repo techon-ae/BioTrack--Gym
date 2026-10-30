@@ -1,24 +1,34 @@
 import { apiClient } from "@/lib/api-client";
 import type {
-  AuthResponse,
   AuthUser,
   LoginInput,
   RegisterInput,
   HealthResponse,
 } from "@biometric/shared";
 
+export interface AuthApiResponse {
+  message: string;
+  user: AuthUser;
+}
+
 export const authApi = {
-  async login(credentials: LoginInput): Promise<AuthResponse> {
-    return apiClient<AuthResponse>("/auth/login", {
+  async login(credentials: LoginInput): Promise<AuthApiResponse> {
+    return apiClient<AuthApiResponse>("/auth/login", {
       method: "POST",
       body: JSON.stringify(credentials),
     });
   },
 
-  async register(data: RegisterInput): Promise<AuthResponse> {
-    return apiClient<AuthResponse>("/auth/register", {
+  async register(data: RegisterInput): Promise<AuthApiResponse> {
+    return apiClient<AuthApiResponse>("/auth/register", {
       method: "POST",
       body: JSON.stringify(data),
+    });
+  },
+
+  async logout(): Promise<{ message: string }> {
+    return apiClient<{ message: string }>("/auth/logout", {
+      method: "POST",
     });
   },
 

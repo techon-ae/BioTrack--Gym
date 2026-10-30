@@ -113,3 +113,4 @@ The initial setup includes end-to-end authentication:
 - **Protected Routing**: `ProtectedRoute` component redirecting unauthenticated users to `/login`
 - **Validation**: Client-side Zod validation with friendly inline error handling
 - **UI**: Clean sign-in & register views with responsive Tailwind CSS styling
+

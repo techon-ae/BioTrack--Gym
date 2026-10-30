@@ -4,53 +4,39 @@ import type { AuthUser, LoginInput, RegisterInput } from "@biometric/shared";
 
 interface AuthContextType {
   user: AuthUser | null;
-  token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
   login: (credentials: LoginInput) => Promise<void>;
   register: (data: RegisterInput) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   clearError: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const TOKEN_KEY = "auth_token";
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [token, setToken] = useState<string | null>(() =>
-    localStorage.getItem(TOKEN_KEY),
-  );
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Check current session from HTTP-Only cookie on mount
   useEffect(() => {
-    async function loadUser() {
-      const storedToken = localStorage.getItem(TOKEN_KEY);
-      if (!storedToken) {
-        setIsLoading(false);
-        return;
-      }
-
+    async function checkSession() {
       try {
         const { user } = await authApi.getProfile();
         setUser(user);
-        setToken(storedToken);
-      } catch (err) {
-        console.warn("Failed to restore session:", err);
-        localStorage.removeItem(TOKEN_KEY);
-        setToken(null);
+      } catch {
+        // No active session or cookie expired
         setUser(null);
       } finally {
         setIsLoading(false);
       }
     }
 
-    loadUser();
+    checkSession();
   }, []);
 
   const login = async (credentials: LoginInput) => {
@@ -58,8 +44,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setError(null);
     try {
       const response = await authApi.login(credentials);
-      localStorage.setItem(TOKEN_KEY, response.accessToken);
-      setToken(response.accessToken);
       setUser(response.user);
     } catch (err: any) {
       const msg = err.message || "Failed to log in";
@@ -75,8 +59,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setError(null);
     try {
       const response = await authApi.register(data);
-      localStorage.setItem(TOKEN_KEY, response.accessToken);
-      setToken(response.accessToken);
       setUser(response.user);
     } catch (err: any) {
       const msg = err.message || "Failed to register";
@@ -87,11 +69,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
-  const logout = () => {
-    localStorage.removeItem(TOKEN_KEY);
-    setToken(null);
-    setUser(null);
-    setError(null);
+  const logout = async () => {
+    setIsLoading(true);
+    try {
+      await authApi.logout();
+    } catch (err) {
+      console.warn("Logout error:", err);
+    } finally {
+      setUser(null);
+      setError(null);
+      setIsLoading(false);
+    }
   };
 
   const clearError = () => setError(null);
@@ -100,8 +88,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     <AuthContext.Provider
       value={{
         user,
-        token,
-        isAuthenticated: !!token && !!user,
+        isAuthenticated: !!user,
         isLoading,
         error,
         login,

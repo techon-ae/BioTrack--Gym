@@ -1,8 +1,10 @@
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { PassportStrategy } from "@nestjs/passport";
-import { ExtractJwt, Strategy } from "passport-jwt";
+import { Strategy } from "passport-jwt";
 import { ConfigService } from "@nestjs/config";
-import { PrismaService } from "../../../prisma/prisma.service";
+import type { Request } from "express";
+import { PrismaService } from "../../../database/prisma.service";
+import type { UserResponseDto } from "../dto";
 
 export interface JwtPayload {
   sub: string;
@@ -17,13 +19,29 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     private readonly prisma: PrismaService,
   ) {
     super({
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      // Extract from HTTP-only cookie first, fallback to Bearer header
+      jwtFromRequest: (req: Request) => {
+        let token = null;
+        if (req && req.cookies) {
+          token = req.cookies["access_token"];
+        }
+        if (!token && req.headers.authorization) {
+          const parts = req.headers.authorization.split(" ");
+          if (parts.length === 2 && parts[0] === "Bearer") {
+            token = parts[1];
+          }
+        }
+        return token;
+      },
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>("JWT_SECRET", "super-secret-key-change-in-prod"),
+      secretOrKey: configService.get<string>(
+        "JWT_SECRET",
+        "biometric-mphasis-super-secret-jwt-key",
+      ),
     });
   }
 
-  async validate(payload: JwtPayload) {
+  async validate(payload: JwtPayload): Promise<UserResponseDto> {
     try {
       const user = await this.prisma.user.findUnique({
         where: { id: payload.sub },
@@ -38,12 +56,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       });
 
       if (!user) {
-        throw new UnauthorizedException("User not found");
+        throw new UnauthorizedException("User session is invalid or user no longer exists");
       }
 
       return user;
-    } catch (error) {
-      // In case database is temporarily unavailable during local tests, fall back to payload info
+    } catch {
+      // In-memory fallback if database connection is pending in dev
       return {
         id: payload.sub,
         email: payload.email,

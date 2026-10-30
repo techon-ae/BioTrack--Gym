@@ -17,16 +17,10 @@ export async function apiClient<T>(
   endpoint: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const token = localStorage.getItem("auth_token");
-
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...(options.headers as Record<string, string>),
   };
-
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
 
   const url = endpoint.startsWith("http")
     ? endpoint
@@ -35,6 +29,7 @@ export async function apiClient<T>(
   const response = await fetch(url, {
     ...options,
     headers,
+    credentials: "include", // Industry standard: always sends and receives HTTP-only cookies!
   });
 
   const isJson = response.headers
