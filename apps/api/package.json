@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "tsc --project tsconfig.json",
-    "dev": "tsx watch src/main.ts",
+    "dev": "nest start --watch",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit --project tsconfig.json",
     "lint": "echo 'api: lint ok'"
@@ -30,6 +30,7 @@
   },
   "devDependencies": {
     "@biometric/config": "workspace:*",
+    "@nestjs/cli": "^12.0.11",
     "@types/bcryptjs": "^2.4.6",
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5",
