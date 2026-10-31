@@ -1,7 +1,7 @@
 import type { UserRole } from "./enums.js";
 
 /**
- * User entity representation.
+ * User entity representation (all fields from the database row, minus password).
  */
 export interface User {
   id: string;
@@ -18,10 +18,10 @@ export interface User {
 export type AuthUser = Omit<User, "password">;
 
 /**
- * Standard Auth response from login/register/me.
+ * Standard Auth response from login/register (cookie-based, no token in body).
  */
 export interface AuthResponse {
-  accessToken: string;
+  message: string;
   user: AuthUser;
 }
 

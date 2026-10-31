@@ -39,43 +39,31 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       ignoreExpiration: false,
       secretOrKey: configService.get<string>(
         "JWT_SECRET",
-        "biometric-mphasis-super-secret-jwt-key",
+        "biometric-mphasis-super-secret-jwt-key-dev",
       ),
     });
   }
 
   async validate(payload: JwtPayload): Promise<UserResponseDto> {
-    try {
-      const [user] = await this.databaseService.db
-        .select({
-          id: users.id,
-          email: users.email,
-          name: users.name,
-          role: users.role,
-          createdAt: users.createdAt,
-          updatedAt: users.updatedAt,
-        })
-        .from(users)
-        .where(eq(users.id, payload.sub))
-        .limit(1);
+    const [user] = await this.databaseService.db
+      .select({
+        id: users.id,
+        email: users.email,
+        name: users.name,
+        role: users.role,
+        createdAt: users.createdAt,
+        updatedAt: users.updatedAt,
+      })
+      .from(users)
+      .where(eq(users.id, payload.sub))
+      .limit(1);
 
-      if (!user) {
-        throw new UnauthorizedException(
-          "User session is invalid or user no longer exists",
-        );
-      }
-
-      return user;
-    } catch {
-      // In-memory fallback if database connection is pending in dev
-      return {
-        id: payload.sub,
-        email: payload.email,
-        name: null,
-        role: payload.role,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
+    if (!user) {
+      throw new UnauthorizedException(
+        "User session is invalid or user no longer exists",
+      );
     }
+
+    return user;
   }
 }

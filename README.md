@@ -2,7 +2,7 @@
 
 > Biometric Attendance & Workforce Management Portal
 
-A modular, high-performance monorepo built with **Turborepo**, **pnpm workspaces**, **React.js (Vite)** on the frontend, and **NestJS** on the backend.
+A modular, high-performance monorepo built with **Turborepo**, **pnpm workspaces**, **React.js (Vite)** on the frontend, and **NestJS** on the backend, with **Drizzle ORM** & **PostgreSQL** for the database layer.
 
 ---
 
@@ -14,7 +14,7 @@ biometric-mphasis/
 │   ├── api/                 # NestJS Backend Application
 │   │   ├── src/
 │   │   │   ├── common/      # Guards, Decorators (JWT Auth Guard, CurrentUser)
-│   │   │   ├── database/    # Prisma database module & service
+│   │   │   ├── database/    # Drizzle database module & service
 │   │   │   ├── modules/
 │   │   │   │   └── auth/    # AuthModule (Login/Register/Logout/Me, DTOs, Cookie session)
 │   │   │   ├── app.controller.ts  # Health check endpoint (/api/health)
@@ -35,7 +35,7 @@ biometric-mphasis/
 │
 ├── packages/
 │   ├── config/              # Shared TypeScript configurations (base, nest, react, node)
-│   ├── db/                  # Prisma schema, migrations, seed, and PostgreSQL client
+│   ├── db/                  # Drizzle ORM schema, SQL migrations, and PostgreSQL client
 │   ├── shared/              # Shared types, validation schemas (Zod), and enums
 │   └── ui/                  # Reusable UI component library (Button, Input, Card)
 │
@@ -52,7 +52,7 @@ biometric-mphasis/
 
 - **Node.js**: `v20+` (tested on Node v22)
 - **pnpm**: `v10+` or `v12+`
-- **Git**
+- **PostgreSQL**: Local, Docker (`docker compose up -d`), Neon DB, or Supabase
 
 ### 1. Installation
 
@@ -74,14 +74,21 @@ Initialize both with one command:
 pnpm env:init
 ```
 
-*(Prisma and database tools automatically read `DATABASE_URL` directly from `apps/api/.env`)*
+*(Drizzle Kit and database CLI tools automatically read `DATABASE_URL` directly from `apps/api/.env`)*
 
-### 3. Generate Database Client
+### 3. Push Database Schema
 
-Generate the Prisma client:
+Apply the Drizzle schema directly to your PostgreSQL database:
+
+```bash
+pnpm db:push
+```
+
+Or generate and run standard SQL migration files:
 
 ```bash
 pnpm db:generate
+pnpm db:migrate
 ```
 
 ---
@@ -90,11 +97,13 @@ pnpm db:generate
 
 | Command | Description |
 | :--- | :--- |
-| `pnpm dev` | Start both backend (port 4000) and frontend (port 3000) in watch mode |
+| `pnpm dev` | Start both backend (port 4000) and frontend (port 3000) concurrently |
 | `pnpm build` | Build all shared packages and applications via Turborepo |
 | `pnpm typecheck` | Run TypeScript type checks across the entire monorepo |
-| `pnpm db:studio` | Open visual database browser at `http://localhost:5555` |
-| `pnpm db:generate` | Regenerate Prisma client after schema changes |
+| `pnpm db:studio` | Open Drizzle Studio visual browser at `https://local.drizzle.studio` |
+| `pnpm db:push` | Push schema changes directly to PostgreSQL |
+| `pnpm db:generate` | Generate typed `.sql` migration files in `packages/db/drizzle/` |
+| `pnpm db:migrate` | Execute pending SQL migrations against PostgreSQL |
 | `pnpm env:init` | Initialize local `.env` files from templates |
 
 ---

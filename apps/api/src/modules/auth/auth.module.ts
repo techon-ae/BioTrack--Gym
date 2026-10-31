@@ -15,7 +15,7 @@ import { JwtStrategy } from "./strategies/jwt.strategy";
       useFactory: (configService: ConfigService) => ({
         secret: configService.get<string>(
           "JWT_SECRET",
-          "biometric-mphasis-super-secret-jwt-key",
+          "biometric-mphasis-super-secret-jwt-key-dev",
         ),
         signOptions: {
           expiresIn: configService.get<string>("JWT_EXPIRES_IN", "7d") as any,

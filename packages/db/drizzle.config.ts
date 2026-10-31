@@ -10,3 +10,4 @@ export default defineConfig({
       "postgresql://postgres:password123@localhost:5432/biometric?schema=public",
   },
 });
+
