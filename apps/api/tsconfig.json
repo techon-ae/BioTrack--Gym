@@ -2,7 +2,9 @@
   "extends": "@biometric/config/tsconfig.nest.json",
   "compilerOptions": {
     "outDir": "./dist",
-    "rootDir": "./src"
+    "rootDir": "./src",
+    "strictNullChecks": true,
+    "strictPropertyInitialization": false
   },
   "include": ["src/**/*"]
 }

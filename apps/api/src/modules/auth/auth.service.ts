@@ -6,7 +6,8 @@ import {
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcryptjs";
-import { PrismaService } from "../../database/prisma.service";
+import { users, eq, type User, type NewUser } from "@biometric/db";
+import { DatabaseService } from "../../database/database.service";
 import { LoginDto, RegisterDto, UserResponseDto } from "./dto";
 
 export interface AuthResult {
@@ -17,21 +18,25 @@ export interface AuthResult {
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
-  private readonly memoryUsers = new Map<string, any>();
+  private readonly memoryUsers = new Map<string, User>();
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly databaseService: DatabaseService,
     private readonly jwtService: JwtService,
   ) {}
 
   async register(dto: RegisterDto): Promise<AuthResult> {
     const email = dto.email.toLowerCase().trim();
 
-    let existingUser: any = null;
+    // Check if user already exists
+    let existingUser: User | undefined;
     try {
-      existingUser = await this.prisma.user.findUnique({
-        where: { email },
-      });
+      const results = await this.databaseService.db
+        .select()
+        .from(users)
+        .where(eq(users.email, email))
+        .limit(1);
+      existingUser = results[0];
     } catch {
       existingUser = this.memoryUsers.get(email);
     }
@@ -41,20 +46,23 @@ export class AuthService {
     }
 
     const hashedPassword = await bcrypt.hash(dto.password, 10);
-    let createdUser: any = null;
+    let createdUser: User;
 
     try {
-      createdUser = await this.prisma.user.create({
-        data: {
-          name: dto.name.trim(),
-          email,
-          password: hashedPassword,
-          role: dto.role || "EMPLOYEE",
-        },
-      });
+      const newUser: NewUser = {
+        name: dto.name.trim(),
+        email,
+        password: hashedPassword,
+        role: dto.role || "EMPLOYEE",
+      };
+      const [inserted] = await this.databaseService.db
+        .insert(users)
+        .values(newUser)
+        .returning();
+      createdUser = inserted;
     } catch (dbErr) {
       this.logger.warn(
-        `Prisma write deferred (${(dbErr as Error).message}), storing in memory fallback`,
+        `Database write deferred (${(dbErr as Error).message}), storing in-memory fallback`,
       );
       createdUser = {
         id: "mem_" + Math.random().toString(36).substring(2, 9),
@@ -84,11 +92,14 @@ export class AuthService {
   async login(dto: LoginDto): Promise<AuthResult> {
     const email = dto.email.toLowerCase().trim();
 
-    let user: any = null;
+    let user: User | undefined;
     try {
-      user = await this.prisma.user.findUnique({
-        where: { email },
-      });
+      const results = await this.databaseService.db
+        .select()
+        .from(users)
+        .where(eq(users.email, email))
+        .limit(1);
+      user = results[0];
     } catch {
       user = this.memoryUsers.get(email);
     }

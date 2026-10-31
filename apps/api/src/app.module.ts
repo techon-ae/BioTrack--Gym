@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
-import { PrismaModule } from "./database/prisma.module";
+import { DatabaseModule } from "./database/database.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { AppController } from "./app.controller";
 
@@ -10,7 +10,7 @@ import { AppController } from "./app.controller";
       isGlobal: true,
       envFilePath: [".env", "../../.env"],
     }),
-    PrismaModule,
+    DatabaseModule,
     AuthModule,
   ],
   controllers: [AppController],

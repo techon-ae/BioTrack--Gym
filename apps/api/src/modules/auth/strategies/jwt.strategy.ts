@@ -3,7 +3,8 @@ import { PassportStrategy } from "@nestjs/passport";
 import { Strategy } from "passport-jwt";
 import { ConfigService } from "@nestjs/config";
 import type { Request } from "express";
-import { PrismaService } from "../../../database/prisma.service";
+import { users, eq } from "@biometric/db";
+import { DatabaseService } from "../../../database/database.service";
 import type { UserResponseDto } from "../dto";
 
 export interface JwtPayload {
@@ -16,14 +17,14 @@ export interface JwtPayload {
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     @Inject(ConfigService) private readonly configService: ConfigService,
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(DatabaseService) private readonly databaseService: DatabaseService,
   ) {
     const cookieName = configService.get<string>("COOKIE_NAME", "access_token");
 
     super({
       // Extract from HTTP-only cookie first, fallback to Bearer header
       jwtFromRequest: (req: Request) => {
-        let token = null;
+        let token: string | null = null;
         if (req && req.cookies) {
           token = req.cookies[cookieName];
         }
@@ -45,20 +46,23 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   async validate(payload: JwtPayload): Promise<UserResponseDto> {
     try {
-      const user = await this.prisma.user.findUnique({
-        where: { id: payload.sub },
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          role: true,
-          createdAt: true,
-          updatedAt: true,
-        },
-      });
+      const [user] = await this.databaseService.db
+        .select({
+          id: users.id,
+          email: users.email,
+          name: users.name,
+          role: users.role,
+          createdAt: users.createdAt,
+          updatedAt: users.updatedAt,
+        })
+        .from(users)
+        .where(eq(users.id, payload.sub))
+        .limit(1);
 
       if (!user) {
-        throw new UnauthorizedException("User session is invalid or user no longer exists");
+        throw new UnauthorizedException(
+          "User session is invalid or user no longer exists",
+        );
       }
 
       return user;
