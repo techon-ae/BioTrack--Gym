@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { authApi } from "../services/auth.service";
-import type { AuthUser, LoginInput, RegisterInput } from "@biometric/shared";
+import type { AuthUser, LoginInput } from "@biometric/shared";
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -8,7 +8,6 @@ interface AuthContextType {
   isLoading: boolean;
   error: string | null;
   login: (credentials: LoginInput) => Promise<void>;
-  register: (data: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
   clearError: () => void;
 }
@@ -54,30 +53,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
-  const register = async (data: RegisterInput) => {
+  const logout = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await authApi.register(data);
-      setUser(response.user);
-    } catch (err: any) {
-      const msg = err.message || "Failed to register";
-      setError(msg);
-      throw err;
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const logout = async () => {
-    setIsLoading(true);
-    try {
       await authApi.logout();
-    } catch (err) {
-      console.warn("Logout error:", err);
-    } finally {
       setUser(null);
-      setError(null);
+    } catch (err: any) {
+      setError(err.message || "Failed to log out");
+    } finally {
       setIsLoading(false);
     }
   };
@@ -92,7 +76,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         isLoading,
         error,
         login,
-        register,
         logout,
         clearError,
       }}
@@ -102,10 +85,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   );
 };
 
-export function useAuth() {
+export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
   if (!context) {
     throw new Error("useAuth must be used within an AuthProvider");
   }
   return context;
-}
+};

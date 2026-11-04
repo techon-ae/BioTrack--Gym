@@ -1,7 +1,13 @@
 import { Module } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
 import { ConfigModule } from "@nestjs/config";
+import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
 import { DatabaseModule } from "./database/database.module";
 import { AuthModule } from "./modules/auth/auth.module";
+import { SuperAdminModule } from "./modules/super-admin/super-admin.module";
+import { OrganizationModule } from "./modules/organization/organization.module";
+import { EmployeesModule } from "./modules/employees/employees.module";
+import { UsersModule } from "./modules/users/users.module";
 import { AppController } from "./app.controller";
 
 @Module({
@@ -10,9 +16,25 @@ import { AppController } from "./app.controller";
       isGlobal: true,
       envFilePath: ".env",
     }),
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60000,
+        limit: 100, // 100 requests per minute global baseline
+      },
+    ]),
     DatabaseModule,
     AuthModule,
+    SuperAdminModule,
+    OrganizationModule,
+    EmployeesModule,
+    UsersModule,
   ],
   controllers: [AppController],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}

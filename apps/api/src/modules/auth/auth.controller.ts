@@ -4,21 +4,30 @@ import {
   Get,
   Body,
   Res,
+  Req,
   UseGuards,
   HttpCode,
   HttpStatus,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import type { Response } from "express";
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiCookieAuth,
+} from "@nestjs/swagger";
+import { Throttle } from "@nestjs/throttler";
+import type { Response, Request } from "express";
 import { AuthService } from "./auth.service";
-import { LoginDto, RegisterDto, UserResponseDto, AuthResponseDto } from "./dto";
+import { LoginDto, UserResponseDto, AuthResponseDto } from "./dto";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 
+@ApiTags("Authentication")
 @Controller("auth")
 export class AuthController {
   private readonly cookieName: string;
-  private readonly cookieMaxAgeMs: number;
   private readonly isProduction: boolean;
 
   constructor(
@@ -26,68 +35,84 @@ export class AuthController {
     private readonly configService: ConfigService,
   ) {
     this.cookieName = this.configService.get<string>("COOKIE_NAME", "access_token");
-    const maxAgeDays = Number(this.configService.get<number>("COOKIE_MAX_AGE_DAYS", 7));
-    this.cookieMaxAgeMs = maxAgeDays * 24 * 60 * 60 * 1000;
     this.isProduction = this.configService.get<string>("NODE_ENV") === "production";
   }
 
-  @Post("register")
-  @HttpCode(HttpStatus.CREATED)
-  async register(
-    @Body() dto: RegisterDto,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthResponseDto> {
-    const result = await this.authService.register(dto);
-    this.setAuthCookie(res, result.accessToken);
-    return {
-      message: "Registration successful",
-      user: result.user,
-    };
-  }
-
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post("login")
   @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Authenticate company user via BioCloud 3-field credentials",
+    description: "Rate-limited to 10 attempts per minute. Authenticates using Corporate ID + Username/Email + Password.",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Authentication successful",
+    type: AuthResponseDto,
+  })
+  @ApiResponse({ status: 400, description: "Validation error" })
+  @ApiResponse({ status: 401, description: "Invalid credentials or account locked" })
+  @ApiResponse({ status: 429, description: "Rate limit exceeded (Too many attempts)" })
   async login(
     @Body() dto: LoginDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthResponseDto> {
-    const result = await this.authService.login(dto);
-    this.setAuthCookie(res, result.accessToken);
+    const ip = req.ip || req.socket.remoteAddress;
+    const userAgent = req.headers["user-agent"];
+
+    const { accessToken, user, rememberMe } = await this.authService.login(dto, {
+      ip,
+      userAgent,
+    });
+
+    const maxAgeMs = (rememberMe ? 30 : 7) * 24 * 60 * 60 * 1000;
+
+    res.cookie(this.cookieName, accessToken, {
+      httpOnly: true,
+      secure: this.isProduction,
+      sameSite: "lax",
+      maxAge: maxAgeMs,
+      path: "/",
+    });
+
     return {
       message: "Login successful",
-      user: result.user,
+      user,
     };
   }
 
   @Post("logout")
   @HttpCode(HttpStatus.OK)
-  async logout(
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<{ message: string }> {
+  @ApiOperation({
+    summary: "Sign out and clear session cookie",
+  })
+  @ApiResponse({ status: 200, description: "Successfully logged out" })
+  async logout(@Res({ passthrough: true }) res: Response) {
     res.clearCookie(this.cookieName, {
       httpOnly: true,
       secure: this.isProduction,
       sameSite: "lax",
       path: "/",
     });
+
     return { message: "Logged out successfully" };
   }
 
   @Get("me")
   @UseGuards(JwtAuthGuard)
-  async getProfile(
-    @CurrentUser() user: UserResponseDto,
-  ): Promise<{ user: UserResponseDto }> {
+  @ApiBearerAuth()
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary: "Get currently authenticated user profile",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Current user profile",
+    type: UserResponseDto,
+  })
+  @ApiResponse({ status: 401, description: "Unauthorized" })
+  async me(@CurrentUser() user: UserResponseDto): Promise<{ user: UserResponseDto }> {
     return { user };
-  }
-
-  private setAuthCookie(res: Response, token: string): void {
-    res.cookie(this.cookieName, token, {
-      httpOnly: true, // Prevents client-side JS from reading the cookie (XSS protection)
-      secure: this.isProduction, // HTTPS only in production
-      sameSite: "lax", // CSRF protection
-      maxAge: this.cookieMaxAgeMs,
-      path: "/",
-    });
   }
 }

@@ -1,9 +1,15 @@
 {
-  "extends": "@biometric/config/tsconfig.node.json",
+  "extends": "@biometric/config/tsconfig.base.json",
   "compilerOptions": {
+    "module": "CommonJS",
+    "moduleResolution": "node",
+    "target": "ES2021",
     "outDir": "dist",
-    "rootDir": "src"
+    "rootDir": "src",
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "skipLibCheck": true
   },
   "include": ["src"]
 }
-

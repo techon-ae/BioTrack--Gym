@@ -8,13 +8,13 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "import": "./src/index.ts",
       "default": "./dist/index.js"
     }
   },
   "scripts": {
     "build": "tsc --project tsconfig.json",
-    "typecheck": "tsc --noEmit --project tsconfig.json",
-    "dev": "tsc --watch --project tsconfig.json"
+    "typecheck": "tsc --noEmit --project tsconfig.json"
   },
   "dependencies": {
     "zod": "^3"

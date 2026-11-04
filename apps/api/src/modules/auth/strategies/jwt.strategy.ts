@@ -1,37 +1,38 @@
-import { Injectable, UnauthorizedException, Inject } from "@nestjs/common";
+import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { PassportStrategy } from "@nestjs/passport";
-import { Strategy } from "passport-jwt";
+import { ExtractJwt, Strategy } from "passport-jwt";
 import { ConfigService } from "@nestjs/config";
-import type { Request } from "express";
+import { Request } from "express";
 import { users, eq } from "@biometric/db";
 import { DatabaseService } from "../../../database/database.service";
-import type { UserResponseDto } from "../dto";
+import { UserResponseDto } from "../dto";
 
 export interface JwtPayload {
   sub: string;
-  email: string;
+  email?: string | null;
+  username: string;
   role: string;
+  organizationId?: string;
+  iat?: number;
+  exp?: number;
 }
 
 @Injectable()
-export class JwtStrategy extends PassportStrategy(Strategy) {
+export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
   constructor(
-    @Inject(ConfigService) private readonly configService: ConfigService,
-    @Inject(DatabaseService) private readonly databaseService: DatabaseService,
+    private readonly databaseService: DatabaseService,
+    configService: ConfigService,
   ) {
-    const cookieName = configService.get<string>("COOKIE_NAME", "access_token");
-
     super({
-      // Extract from HTTP-only cookie first, fallback to Bearer header
       jwtFromRequest: (req: Request) => {
         let token: string | null = null;
         if (req && req.cookies) {
-          token = req.cookies[cookieName];
+          token = req.cookies["access_token"] || null;
         }
-        if (!token && req.headers.authorization) {
-          const parts = req.headers.authorization.split(" ");
-          if (parts.length === 2 && parts[0] === "Bearer") {
-            token = parts[1];
+        if (!token) {
+          const authHeader = req?.headers?.authorization;
+          if (authHeader && authHeader.startsWith("Bearer ")) {
+            token = authHeader.substring(7);
           }
         }
         return token;
@@ -48,11 +49,12 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     const [user] = await this.databaseService.db
       .select({
         id: users.id,
+        username: users.username,
         email: users.email,
-        name: users.name,
+        organizationId: users.organization_id,
         role: users.role,
-        createdAt: users.createdAt,
-        updatedAt: users.updatedAt,
+        createdAt: users.created_at,
+        updatedAt: users.updated_at,
       })
       .from(users)
       .where(eq(users.id, payload.sub))

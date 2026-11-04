@@ -2,7 +2,6 @@ import { apiClient } from "@/lib/api-client";
 import type {
   AuthUser,
   LoginInput,
-  RegisterInput,
   HealthResponse,
 } from "@biometric/shared";
 
@@ -16,13 +15,6 @@ export const authApi = {
     return apiClient<AuthApiResponse>("/auth/login", {
       method: "POST",
       body: JSON.stringify(credentials),
-    });
-  },
-
-  async register(data: RegisterInput): Promise<AuthApiResponse> {
-    return apiClient<AuthApiResponse>("/auth/register", {
-      method: "POST",
-      body: JSON.stringify(data),
     });
   },
 

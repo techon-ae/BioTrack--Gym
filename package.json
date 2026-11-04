@@ -5,16 +5,26 @@
   "scripts": {
     "env:init": "node -e \"const fs = require('fs'); ['apps/api', 'apps/web'].forEach(d => { if (!fs.existsSync(d + '/.env')) fs.copyFileSync(d + '/.env.example', d + '/.env'); }); console.log('Environment files initialized (apps/api/.env & apps/web/.env).');\"",
     "build": "turbo run build",
-    "dev": "turbo run dev",
+    "dev": "turbo run build && turbo run dev --parallel",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
     "db:generate": "turbo run db:generate --filter=@biometric/db",
     "db:push": "turbo run db:push --filter=@biometric/db",
     "db:migrate": "turbo run db:migrate --filter=@biometric/db",
-    "db:studio": "pnpm --filter @biometric/db db:studio"
+    "db:seed": "pnpm --filter @biometric/db build && pnpm --filter @biometric/db db:seed",
+    "db:studio": "pnpm --filter @biometric/db db:studio",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": [
+      "eslint --fix"
+    ]
   },
   "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.0",
     "turbo": "^2"
   }
 }
-

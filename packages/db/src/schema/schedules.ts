@@ -1,0 +1,152 @@
+import {
+  pgTable,
+  uuid,
+  varchar,
+  boolean,
+  timestamp,
+  time,
+  date,
+  smallint,
+  uniqueIndex,
+  primaryKey,
+} from "drizzle-orm/pg-core";
+import { periodTypeEnum, assignTargetEnum } from "./enums";
+import { organizations, departments } from "./organizations";
+import { employees, employee_groups } from "./employees";
+import { users } from "./auth";
+
+// 19. BreakTime (`break_times`)
+export const break_times = pgTable(
+  "break_times",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 100 }).notNull(),
+    start_time: time("start_time", { precision: 0 }).notNull(),
+    end_time: time("end_time", { precision: 0 }).notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("break_times_org_name_idx").on(table.organization_id, table.name),
+  ]
+);
+
+// 20. TimeTable (`time_tables`)
+export const time_tables = pgTable(
+  "time_tables",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 100 }).notNull(),
+    start_time: time("start_time", { precision: 0 }).notNull(),
+    end_time: time("end_time", { precision: 0 }).notNull(),
+    crosses_midnight: boolean("crosses_midnight").default(false).notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("time_tables_org_name_idx").on(table.organization_id, table.name),
+  ]
+);
+
+// 21. TimeTableBreak (`time_table_breaks`)
+export const time_table_breaks = pgTable(
+  "time_table_breaks",
+  {
+    time_table_id: uuid("time_table_id")
+      .notNull()
+      .references(() => time_tables.id, { onDelete: "cascade" }),
+    break_time_id: uuid("break_time_id")
+      .notNull()
+      .references(() => break_times.id, { onDelete: "cascade" }),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.time_table_id, table.break_time_id] }),
+  ]
+);
+
+// 22. Shift (`shifts`)
+export const shifts = pgTable(
+  "shifts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 150 }).notNull(),
+    time_table_id: uuid("time_table_id")
+      .notNull()
+      .references(() => time_tables.id, { onDelete: "restrict" }),
+    period_type: periodTypeEnum("period_type").notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("shifts_org_name_idx").on(table.organization_id, table.name),
+  ]
+);
+
+// 23. ShiftPeriodItem (`shift_period_items`)
+export const shift_period_items = pgTable("shift_period_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organization_id: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  shift_id: uuid("shift_id")
+    .notNull()
+    .references(() => shifts.id, { onDelete: "cascade" }),
+  period_type: periodTypeEnum("period_type").notNull(),
+  week_no: smallint("week_no"),
+  weekday: smallint("weekday"),
+});
+
+// 24. ScheduleAssignment (`schedule_assignments`)
+export const schedule_assignments = pgTable("schedule_assignments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organization_id: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  shift_id: uuid("shift_id")
+    .notNull()
+    .references(() => shifts.id, { onDelete: "cascade" }),
+  target_type: assignTargetEnum("target_type").notNull(),
+  department_id: uuid("department_id").references(() => departments.id, {
+    onDelete: "cascade",
+  }),
+  employee_group_id: uuid("employee_group_id").references(
+    () => employee_groups.id,
+    { onDelete: "cascade" }
+  ),
+  employee_id: uuid("employee_id").references(() => employees.id, {
+    onDelete: "cascade",
+  }),
+  start_date: date("start_date").notNull(),
+  end_date: date("end_date"),
+  created_by_user_id: uuid("created_by_user_id").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export type BreakTime = typeof break_times.$inferSelect;
+export type NewBreakTime = typeof break_times.$inferInsert;
+export type TimeTable = typeof time_tables.$inferSelect;
+export type NewTimeTable = typeof time_tables.$inferInsert;
+export type TimeTableBreak = typeof time_table_breaks.$inferSelect;
+export type NewTimeTableBreak = typeof time_table_breaks.$inferInsert;
+export type Shift = typeof shifts.$inferSelect;
+export type NewShift = typeof shifts.$inferInsert;
+export type ShiftPeriodItem = typeof shift_period_items.$inferSelect;
+export type NewShiftPeriodItem = typeof shift_period_items.$inferInsert;
+export type ScheduleAssignment = typeof schedule_assignments.$inferSelect;
+export type NewScheduleAssignment = typeof schedule_assignments.$inferInsert;
+

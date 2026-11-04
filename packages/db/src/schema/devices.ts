@@ -1,0 +1,121 @@
+import {
+  pgTable,
+  uuid,
+  varchar,
+  integer,
+  boolean,
+  timestamp,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { connectionModeEnum, deviceRoleEnum, messageKindEnum, deliveryStatusEnum } from "./enums";
+import { organizations, branches, departments, designations } from "./organizations";
+import { users } from "./auth";
+import { employees } from "./employees";
+
+// 15. Device (`devices`)
+export const devices = pgTable(
+  "devices",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    branch_id: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 150 }).notNull(),
+    serial_number: varchar("serial_number", { length: 100 }).notNull(),
+    secret_hash: varchar("secret_hash", { length: 255 }),
+    secret_rotated_at: timestamp("secret_rotated_at", { withTimezone: true }),
+    ip_address: varchar("ip_address", { length: 45 }),
+    port: integer("port").default(4370).notNull(),
+    connection_mode: connectionModeEnum("connection_mode").default("PUSH").notNull(),
+    roles: deviceRoleEnum("roles").array().default(sql`'{}'::device_role[]`),
+    firmware_version: varchar("firmware_version", { length: 50 }),
+    last_seen_at: timestamp("last_seen_at", { withTimezone: true }),
+    last_sync_at: timestamp("last_sync_at", { withTimezone: true }),
+    last_sync_error: text("last_sync_error"),
+    is_active: boolean("is_active").default(true).notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("devices_org_name_idx").on(table.organization_id, table.name),
+    uniqueIndex("devices_serial_number_idx").on(table.serial_number),
+  ]
+);
+
+// 16. Message (`messages`)
+export const messages = pgTable("messages", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organization_id: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  kind: messageKindEnum("kind").notNull(),
+  content: text("content").notNull(),
+  starts_at: timestamp("starts_at", { withTimezone: true }).defaultNow().notNull(),
+  duration_minutes: integer("duration_minutes").notNull(),
+  created_by_user_id: uuid("created_by_user_id").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// 17. MessageTarget (`message_targets`)
+export const message_targets = pgTable("message_targets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organization_id: uuid("organization_id")
+    .notNull()
+    .references(() => organizations.id, { onDelete: "cascade" }),
+  message_id: uuid("message_id")
+    .notNull()
+    .references(() => messages.id, { onDelete: "cascade" }),
+  branch_id: uuid("branch_id").references(() => branches.id, { onDelete: "cascade" }),
+  department_id: uuid("department_id").references(() => departments.id, {
+    onDelete: "cascade",
+  }),
+  designation_id: uuid("designation_id").references(() => designations.id, {
+    onDelete: "cascade",
+  }),
+  employee_id: uuid("employee_id").references(() => employees.id, {
+    onDelete: "cascade",
+  }),
+});
+
+// 18. MessageDelivery (`message_deliveries`)
+export const message_deliveries = pgTable(
+  "message_deliveries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    message_id: uuid("message_id")
+      .notNull()
+      .references(() => messages.id, { onDelete: "cascade" }),
+    device_id: uuid("device_id")
+      .notNull()
+      .references(() => devices.id, { onDelete: "cascade" }),
+    status: deliveryStatusEnum("status").default("PENDING").notNull(),
+    sent_at: timestamp("sent_at", { withTimezone: true }),
+    error: text("error"),
+  },
+  (table) => [
+    uniqueIndex("message_deliveries_msg_device_idx").on(
+      table.message_id,
+      table.device_id
+    ),
+  ]
+);
+
+export type Device = typeof devices.$inferSelect;
+export type NewDevice = typeof devices.$inferInsert;
+export type Message = typeof messages.$inferSelect;
+export type NewMessage = typeof messages.$inferInsert;
+export type MessageTarget = typeof message_targets.$inferSelect;
+export type NewMessageTarget = typeof message_targets.$inferInsert;
+export type MessageDelivery = typeof message_deliveries.$inferSelect;
+export type NewMessageDelivery = typeof message_deliveries.$inferInsert;
+

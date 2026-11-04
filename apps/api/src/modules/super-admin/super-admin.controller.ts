@@ -1,0 +1,126 @@
+import {
+  Controller,
+  Post,
+  Get,
+  Body,
+  Param,
+  Res,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+  Req,
+} from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiCookieAuth } from "@nestjs/swagger";
+import type { Response, Request } from "express";
+import { SuperAdminService } from "./super-admin.service";
+import { SuperAdminLoginDto, CreateCompanyDto } from "./dto";
+import { SuperAdminAuthGuard } from "./guards/super-admin-auth.guard";
+
+@ApiTags("Super Admin Console")
+@Controller("super-admin")
+export class SuperAdminController {
+  private readonly cookieName: string = "super_admin_token";
+  private readonly isProduction: boolean;
+
+  constructor(
+    private readonly superAdminService: SuperAdminService,
+    private readonly configService: ConfigService,
+  ) {
+    this.isProduction = this.configService.get<string>("NODE_ENV") === "production";
+  }
+
+  @Post("login")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Super Admin Master Login (Independent of company)" })
+  async login(
+    @Body() dto: SuperAdminLoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { token, admin } = await this.superAdminService.login(dto);
+
+    res.cookie(this.cookieName, token, {
+      httpOnly: true,
+      secure: this.isProduction,
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+      path: "/",
+    });
+
+    return {
+      message: "Super Admin authentication successful",
+      admin,
+      token,
+    };
+  }
+
+  @Post("logout")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Super Admin Logout" })
+  async logout(@Res({ passthrough: true }) res: Response) {
+    res.clearCookie(this.cookieName, {
+      httpOnly: true,
+      secure: this.isProduction,
+      sameSite: "lax",
+      path: "/",
+    });
+
+    return { message: "Super Admin logged out" };
+  }
+
+  @Get("me")
+  @UseGuards(SuperAdminAuthGuard)
+  @ApiBearerAuth()
+  @ApiCookieAuth()
+  @ApiOperation({ summary: "Get current Super Admin profile" })
+  async me(@Req() req: any) {
+    return { admin: req.user };
+  }
+
+  @Get("companies")
+  @UseGuards(SuperAdminAuthGuard)
+  @ApiBearerAuth()
+  @ApiCookieAuth()
+  @ApiOperation({ summary: "List all provisioned companies with usage metrics" })
+  async getCompanies() {
+    const companies = await this.superAdminService.getCompanies();
+    return { companies };
+  }
+
+  @Post("companies")
+  @UseGuards(SuperAdminAuthGuard)
+  @ApiBearerAuth()
+  @ApiCookieAuth()
+  @ApiOperation({ summary: "Provision a new customer company with limits and starter admin" })
+  async createCompany(@Body() dto: CreateCompanyDto, @Req() req: any) {
+    return await this.superAdminService.createCompany(dto, req.user.id);
+  }
+
+  @Post("companies/:id/suspend")
+  @UseGuards(SuperAdminAuthGuard)
+  @ApiBearerAuth()
+  @ApiCookieAuth()
+  @ApiOperation({ summary: "Suspend a company and revoke all active employee sessions" })
+  async suspendCompany(@Param("id") id: string, @Req() req: any) {
+    return await this.superAdminService.suspendCompany(id, req.user.id);
+  }
+
+  @Post("companies/:id/reactivate")
+  @UseGuards(SuperAdminAuthGuard)
+  @ApiBearerAuth()
+  @ApiCookieAuth()
+  @ApiOperation({ summary: "Reactivate a suspended company" })
+  async reactivateCompany(@Param("id") id: string, @Req() req: any) {
+    return await this.superAdminService.reactivateCompany(id, req.user.id);
+  }
+
+  @Post("devices/release-serial")
+  @UseGuards(SuperAdminAuthGuard)
+  @ApiBearerAuth()
+  @ApiCookieAuth()
+  @ApiOperation({ summary: "Free up a biometric device serial assigned to wrong company" })
+  async releaseDeviceSerial(@Body("serialNumber") serialNumber: string, @Req() req: any) {
+    return await this.superAdminService.releaseDeviceSerial(serialNumber, req.user.id);
+  }
+}
+

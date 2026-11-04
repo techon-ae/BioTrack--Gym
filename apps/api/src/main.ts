@@ -1,12 +1,14 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { ValidationPipe, Logger } from "@nestjs/common";
+import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import cookieParser from "cookie-parser";
 import { AppModule } from "./app.module";
 
 async function bootstrap() {
-  const logger = new Logger("Bootstrap");
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, {
+    logger: ["error", "warn"], // Suppress framework startup chatter for a clean developer terminal
+  });
 
   // Parse HTTP-Only cookies
   const cookieMiddleware =
@@ -27,6 +29,53 @@ async function bootstrap() {
   // Global API route prefix
   app.setGlobalPrefix("api");
 
+  // Enable fast shutdown on Ctrl+C (SIGINT / SIGTERM)
+  app.enableShutdownHooks();
+  process.on("SIGINT", () => {
+    app.close().then(() => process.exit(0));
+  });
+  process.on("SIGTERM", () => {
+    app.close().then(() => process.exit(0));
+  });
+
+  // OpenAPI / Swagger Documentation
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle("Biometric Mphasis API")
+    .setDescription(
+      "Enterprise Multi-Tenant Workforce Management & Biometric Attendance System API documentation with PostgreSQL Row-Level Security."
+    )
+    .setVersion("1.0")
+    .addTag("Authentication", "BioCloud 3-field login (Corporate ID, Username, Password) and session verification")
+    .addTag("Super Admin Console", "Master company provisioning, tenant lifecycle, and system administration")
+    .addTag("Health", "System and database health telemetry")
+    .addCookieAuth("access_token", {
+      type: "apiKey",
+      in: "cookie",
+      name: "access_token",
+      description: "Company tenant HTTP-Only session cookie",
+    })
+    .addCookieAuth("super_admin_token", {
+      type: "apiKey",
+      in: "cookie",
+      name: "super_admin_token",
+      description: "Super Admin master console HTTP-Only session cookie",
+    })
+    .addBearerAuth({
+      type: "http",
+      scheme: "bearer",
+      bearerFormat: "JWT",
+      description: "Bearer JWT token for API tools and client requests",
+    })
+    .build();
+
+  const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup("api/docs", app, swaggerDocument, {
+    swaggerOptions: {
+      persistAuthorization: true,
+    },
+    customSiteTitle: "Biometric Mphasis API Documentation",
+  });
+
   // CORS configuration (Allows browsers to send & receive cookies across origins)
   const allowedOrigins = [
     process.env.WEB_URL || "http://localhost:3000",
@@ -41,7 +90,18 @@ async function bootstrap() {
 
   const port = process.env.API_PORT ? Number(process.env.API_PORT) : 4000;
   await app.listen(port);
-  logger.log(`🚀 NestJS API running on: http://localhost:${port}/api`);
+
+  console.log(`
+  ════════════════════════════════════════════════════════════════
+  🚀 BIOMETRIC PORTAL — SYSTEM OPERATIONAL
+  ════════════════════════════════════════════════════════════════
+  ➜ Frontend App:    http://localhost:3000
+  ➜ Backend API:     http://localhost:${port}/api
+  ➜ Swagger Docs:    http://localhost:${port}/api/docs
+  ➜ Health Check:    http://localhost:${port}/api/health
+  ➜ Database Studio: https://local.drizzle.studio (run 'pnpm db:studio')
+  ════════════════════════════════════════════════════════════════
+  `);
 }
 
 bootstrap();

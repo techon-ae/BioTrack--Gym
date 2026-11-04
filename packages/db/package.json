@@ -2,7 +2,6 @@
   "name": "@biometric/db",
   "version": "0.0.0",
   "private": true,
-  "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -14,18 +13,20 @@
   "scripts": {
     "build": "tsc --project tsconfig.json",
     "typecheck": "tsc --noEmit --project tsconfig.json",
-    "dev": "tsc --watch --project tsconfig.json",
     "db:generate": "node --env-file=../../apps/api/.env ./node_modules/drizzle-kit/bin.cjs generate",
     "db:push": "node --env-file=../../apps/api/.env ./node_modules/drizzle-kit/bin.cjs push",
     "db:migrate": "node --env-file=../../apps/api/.env ./node_modules/drizzle-kit/bin.cjs migrate",
+    "db:seed": "node --env-file=../../apps/api/.env ./dist/seed.js",
     "db:studio": "node --env-file=../../apps/api/.env ./node_modules/drizzle-kit/bin.cjs studio"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.38.4",
     "pg": "^8.13.1"
   },
   "devDependencies": {
     "@biometric/config": "workspace:*",
+    "@types/bcryptjs": "^3.0.0",
     "@types/node": "^26.6.6",
     "@types/pg": "^8.11.11",
     "drizzle-kit": "^0.30.1",

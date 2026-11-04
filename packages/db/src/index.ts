@@ -1,3 +1,4 @@
 export * from "./schema/index";
 export * from "./client";
-export { eq, and, or, not, sql, desc, asc } from "drizzle-orm";
+export * from "./tenant";
+export { eq, and, or, not, sql, desc, asc, inArray } from "drizzle-orm";

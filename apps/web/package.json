@@ -13,9 +13,14 @@
   "dependencies": {
     "@biometric/shared": "workspace:*",
     "@biometric/ui": "workspace:*",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.66.0",
     "react": "^19",
     "react-dom": "^19",
-    "react-router-dom": "^7"
+    "react-router-dom": "^7",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.0",
+    "zustand": "^5.0.16"
   },
   "devDependencies": {
     "@biometric/config": "workspace:*",

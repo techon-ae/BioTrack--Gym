@@ -1,19 +1,28 @@
 import {
   Injectable,
-  ConflictException,
   UnauthorizedException,
-  InternalServerErrorException,
   Logger,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcryptjs";
-import { users, eq, type User, type NewUser } from "@biometric/db";
+import * as crypto from "crypto";
+import {
+  users,
+  organizations,
+  sessions,
+  audit_logs,
+  eq,
+  and,
+  or,
+  type User,
+} from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
-import { LoginDto, RegisterDto, UserResponseDto } from "./dto";
+import { LoginDto, UserResponseDto } from "./dto";
 
 export interface AuthResult {
   accessToken: string;
   user: UserResponseDto;
+  rememberMe: boolean;
 }
 
 @Injectable()
@@ -25,87 +34,169 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
-  async register(dto: RegisterDto): Promise<AuthResult> {
-    const email = dto.email.toLowerCase().trim();
+  async login(
+    dto: LoginDto,
+    meta?: { ip?: string; userAgent?: string },
+  ): Promise<AuthResult> {
+    const identifier = dto.identifier.toLowerCase().trim();
 
-    // Check if user already exists
-    const existing = await this.databaseService.db
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.email, email))
-      .limit(1);
+    // 1. Resolve Company / Corporate ID
+    let orgId: string;
+    let orgSlug: string;
 
-    if (existing.length > 0) {
-      throw new ConflictException("An account with this email already exists");
+    if (dto.corporateId && dto.corporateId.trim() !== "") {
+      const corporateId = dto.corporateId.toLowerCase().trim();
+      const [org] = await this.databaseService.db
+        .select()
+        .from(organizations)
+        .where(eq(organizations.slug, corporateId))
+        .limit(1);
+
+      if (!org) {
+        throw new UnauthorizedException(`Corporate ID '${corporateId}' not found`);
+      }
+
+      if (org.status === "SUSPENDED") {
+        throw new UnauthorizedException(
+          "Your organization account is suspended. Please contact your billing administrator.",
+        );
+      }
+
+      if (org.status === "CANCELLED") {
+        throw new UnauthorizedException("This organization account has been closed.");
+      }
+
+      orgId = org.id;
+      orgSlug = org.slug;
+    } else {
+      // Fallback: Default organization for single-tenant local access
+      const [defaultOrg] = await this.databaseService.db
+        .select()
+        .from(organizations)
+        .limit(1);
+
+      if (!defaultOrg) {
+        throw new UnauthorizedException("No active organization found in the system");
+      }
+
+      orgId = defaultOrg.id;
+      orgSlug = defaultOrg.slug;
     }
 
-    // Hash password and insert new user
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
-
-    const newUser: NewUser = {
-      name: dto.name.trim(),
-      email,
-      password: hashedPassword,
-      role: dto.role || "EMPLOYEE",
-    };
-
-    const [createdUser] = await this.databaseService.db
-      .insert(users)
-      .values(newUser)
-      .returning();
-
-    if (!createdUser) {
-      throw new InternalServerErrorException("Failed to create user account");
-    }
-
-    const user = this.toUserResponse(createdUser);
-    const accessToken = this.generateToken(user);
-    return { accessToken, user };
-  }
-
-  async login(dto: LoginDto): Promise<AuthResult> {
-    const email = dto.email.toLowerCase().trim();
-
-    // Find user by email
+    // 2. Find User within this specific organization
     const [foundUser] = await this.databaseService.db
       .select()
       .from(users)
-      .where(eq(users.email, email))
+      .where(
+        and(
+          eq(users.organization_id, orgId),
+          or(eq(users.username, identifier), eq(users.email, identifier)),
+        ),
+      )
       .limit(1);
 
     if (!foundUser) {
-      throw new UnauthorizedException("Invalid email or password");
+      throw new UnauthorizedException("Invalid username, email, or password");
     }
 
-    // Compare passwords
-    const isMatch = await bcrypt.compare(dto.password, foundUser.password);
+    if (!foundUser.is_active) {
+      throw new UnauthorizedException("Account is disabled. Please contact your HR department.");
+    }
+
+    if (foundUser.locked_until && new Date(foundUser.locked_until) > new Date()) {
+      throw new UnauthorizedException("Account is temporarily locked due to too many failed attempts. Try again in 15 minutes.");
+    }
+
+    // 3. Compare passwords against password_hash
+    const isMatch = await bcrypt.compare(dto.password, foundUser.password_hash);
     if (!isMatch) {
-      throw new UnauthorizedException("Invalid email or password");
+      const newFailedCount = (foundUser.failed_login_count || 0) + 1;
+      await this.databaseService.db
+        .update(users)
+        .set({
+          failed_login_count: newFailedCount,
+          locked_until:
+            newFailedCount >= 5
+              ? new Date(Date.now() + 15 * 60 * 1000)
+              : null,
+        })
+        .where(eq(users.id, foundUser.id));
+
+      throw new UnauthorizedException("Invalid username, email, or password");
     }
 
+    // 4. Success: Reset lockout and update login timestamp
+    await this.databaseService.db
+      .update(users)
+      .set({
+        failed_login_count: 0,
+        locked_until: null,
+        last_login_at: new Date(),
+      })
+      .where(eq(users.id, foundUser.id));
+
+    // 5. Generate Token and Record Session
     const user = this.toUserResponse(foundUser);
-    const accessToken = this.generateToken(user);
-    return { accessToken, user };
+    const rememberMe = Boolean(dto.rememberMe);
+    const sessionDurationDays = rememberMe ? 30 : 7;
+    const expiresAt = new Date(Date.now() + sessionDurationDays * 24 * 60 * 60 * 1000);
+
+    const accessToken = this.generateToken(user, orgSlug, rememberMe);
+    const tokenHash = crypto.createHash("sha256").update(accessToken).digest("hex");
+
+    // Persist Session
+    await this.databaseService.db.insert(sessions).values({
+      organization_id: orgId,
+      user_id: foundUser.id,
+      token_hash: tokenHash,
+      remember_me: rememberMe,
+      expires_at: expiresAt,
+      ip_address: meta?.ip,
+      user_agent: meta?.userAgent ? meta.userAgent.slice(0, 255) : undefined,
+    });
+
+    // Record Audit Log
+    await this.databaseService.db.insert(audit_logs).values({
+      organization_id: orgId,
+      user_id: foundUser.id,
+      action: "LOGIN",
+      entity: "users",
+      entity_id: foundUser.id,
+      ip_address: meta?.ip,
+      details: {
+        username: foundUser.username,
+        role: foundUser.role,
+        rememberMe,
+      },
+    });
+
+    return { accessToken, user, rememberMe };
   }
 
   /** Strip sensitive fields from a database User row */
   private toUserResponse(row: User): UserResponseDto {
     return {
       id: row.id,
+      username: row.username,
       email: row.email,
-      name: row.name,
+      organizationId: row.organization_id,
       role: row.role,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
     };
   }
 
-  private generateToken(user: UserResponseDto): string {
+  private generateToken(user: UserResponseDto, corporateId: string, rememberMe: boolean): string {
     const payload = {
       sub: user.id,
+      username: user.username,
       email: user.email,
       role: user.role,
+      organizationId: user.organizationId,
+      corporateId,
     };
-    return this.jwtService.sign(payload);
+    return this.jwtService.sign(payload, {
+      expiresIn: rememberMe ? "30d" : "7d",
+    });
   }
 }

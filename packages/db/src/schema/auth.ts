@@ -1,0 +1,134 @@
+import {
+  pgTable,
+  uuid,
+  varchar,
+  integer,
+  boolean,
+  timestamp,
+  bigserial,
+  jsonb,
+  uniqueIndex,
+  type AnyPgColumn,
+} from "drizzle-orm/pg-core";
+import { roleEnum } from "./enums";
+import { organizations, branches } from "./organizations";
+import { employees } from "./employees";
+
+// 10. SuperAdmin (`super_admins`)
+export const superAdmins = pgTable("super_admins", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 150 }).notNull(),
+  email: varchar("email", { length: 200 }).notNull().unique(),
+  password_hash: varchar("password_hash", { length: 255 }).notNull(),
+  is_active: boolean("is_active").default(true).notNull(),
+  failed_login_count: integer("failed_login_count").default(0).notNull(),
+  locked_until: timestamp("locked_until", { withTimezone: true }),
+  last_login_at: timestamp("last_login_at", { withTimezone: true }),
+  created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Backwards-compatibility alias
+export const platformAdmins = superAdmins;
+
+// 11. User (`users`)
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references((): AnyPgColumn => organizations.id, { onDelete: "cascade" }),
+    username: varchar("username", { length: 100 }).notNull(),
+    password_hash: varchar("password_hash", { length: 255 }).notNull(),
+    email: varchar("email", { length: 200 }),
+    role: roleEnum("role").notNull(),
+    employee_id: uuid("employee_id").references((): AnyPgColumn => employees.id, {
+      onDelete: "set null",
+    }),
+    branch_id: uuid("branch_id").references((): AnyPgColumn => branches.id, {
+      onDelete: "set null",
+    }),
+    is_active: boolean("is_active").default(true).notNull(),
+    failed_login_count: integer("failed_login_count").default(0).notNull(),
+    locked_until: timestamp("locked_until", { withTimezone: true }),
+    password_changed_at: timestamp("password_changed_at", { withTimezone: true }),
+    last_login_at: timestamp("last_login_at", { withTimezone: true }),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("users_org_username_idx").on(table.organization_id, table.username),
+    uniqueIndex("users_org_email_idx").on(table.organization_id, table.email),
+  ]
+);
+
+// 12. Session (`sessions`)
+export const sessions = pgTable("sessions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organization_id: uuid("organization_id").references(
+    (): AnyPgColumn => organizations.id,
+    { onDelete: "cascade" }
+  ),
+  user_id: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+  super_admin_id: uuid("super_admin_id").references(
+    () => superAdmins.id,
+    { onDelete: "cascade" }
+  ),
+  token_hash: varchar("token_hash", { length: 255 }).notNull().unique(),
+  remember_me: boolean("remember_me").default(false).notNull(),
+  expires_at: timestamp("expires_at", { withTimezone: true }).notNull(),
+  ip_address: varchar("ip_address", { length: 45 }),
+  user_agent: varchar("user_agent", { length: 255 }),
+  revoked_at: timestamp("revoked_at", { withTimezone: true }),
+  created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// 13. PasswordResetToken (`password_reset_tokens`)
+export const password_reset_tokens = pgTable("password_reset_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  organization_id: uuid("organization_id")
+    .notNull()
+    .references((): AnyPgColumn => organizations.id, { onDelete: "cascade" }),
+  user_id: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  token_hash: varchar("token_hash", { length: 255 }).notNull().unique(),
+  expires_at: timestamp("expires_at", { withTimezone: true }).notNull(),
+  used_at: timestamp("used_at", { withTimezone: true }),
+  created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// 14. AuditLog (`audit_logs`)
+export const audit_logs = pgTable("audit_logs", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  organization_id: uuid("organization_id").references(
+    (): AnyPgColumn => organizations.id,
+    { onDelete: "set null" }
+  ),
+  user_id: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  super_admin_id: uuid("super_admin_id").references(
+    () => superAdmins.id,
+    { onDelete: "set null" }
+  ),
+  action: varchar("action", { length: 100 }).notNull(),
+  entity: varchar("entity", { length: 100 }).notNull(),
+  entity_id: varchar("entity_id", { length: 64 }),
+  details: jsonb("details"),
+  ip_address: varchar("ip_address", { length: 45 }),
+  created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export type SuperAdmin = typeof superAdmins.$inferSelect;
+export type NewSuperAdmin = typeof superAdmins.$inferInsert;
+export type PlatformAdmin = SuperAdmin;
+export type NewPlatformAdmin = NewSuperAdmin;
+export type User = typeof users.$inferSelect;
+export type NewUser = typeof users.$inferInsert;
+export type Session = typeof sessions.$inferSelect;
+export type NewSession = typeof sessions.$inferInsert;
+export type PasswordResetToken = typeof password_reset_tokens.$inferSelect;
+export type NewPasswordResetToken = typeof password_reset_tokens.$inferInsert;
+export type AuditLog = typeof audit_logs.$inferSelect;
+export type NewAuditLog = typeof audit_logs.$inferInsert;
+

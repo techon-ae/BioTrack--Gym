@@ -1,14 +1,35 @@
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+
 export class UserResponseDto {
+  @ApiProperty({ example: "c2c069eb-4a25-4b06-a4db-1a3b5a88c221" })
   id: string;
-  email: string;
+
+  @ApiProperty({ example: "admin" })
+  username: string;
+
+  @ApiPropertyOptional({ example: "user@mphasis.com" })
+  email?: string | null;
+
+  @ApiPropertyOptional({ example: "Jane Doe" })
   name?: string | null;
+
+  @ApiPropertyOptional({ example: "c2c069eb-4a25-4b06-a4db-1a3b5a88c221" })
+  organizationId?: string;
+
+  @ApiProperty({ example: "COMPANY_ADMIN" })
   role: string;
+
+  @ApiProperty({ example: "2026-10-31T10:00:00.000Z" })
   createdAt: Date | string;
+
+  @ApiProperty({ example: "2026-10-31T10:00:00.000Z" })
   updatedAt: Date | string;
 }
 
 export class AuthResponseDto {
+  @ApiProperty({ example: "Login successful" })
   message: string;
+
+  @ApiProperty({ type: () => UserResponseDto })
   user: UserResponseDto;
 }
-

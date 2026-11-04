@@ -1,2 +1,8 @@
 @import "tailwindcss";
+@source "../../../packages/ui/src";
 
+@layer base {
+  body, button, input, select, textarea {
+    font-family: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+}

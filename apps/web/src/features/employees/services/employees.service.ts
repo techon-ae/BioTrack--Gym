@@ -1,0 +1,101 @@
+import { apiClient } from "@/lib/api-client";
+import type { EmployeeRecord, EmployeeGroupRecord } from "@biometric/shared";
+
+export interface CreateEmployeePayload {
+  employeeCode: string;
+  devicePin: string;
+  firstName: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  branchId: string;
+  departmentId: string;
+  designationId?: string;
+  joinDate?: string;
+  status?: "ACTIVE" | "INACTIVE" | "TERMINATED";
+}
+
+export interface UpdateEmployeePayload {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  branchId?: string;
+  departmentId?: string;
+  designationId?: string | null;
+  joinDate?: string;
+  endDate?: string | null;
+  status?: "ACTIVE" | "INACTIVE" | "TERMINATED";
+}
+
+export interface CreateGroupPayload {
+  name: string;
+  description?: string;
+  memberIds?: string[];
+}
+
+export interface UpdateGroupPayload {
+  name?: string;
+  description?: string;
+  memberIds?: string[];
+}
+
+export const employeesApi = {
+  getEmployees(params?: {
+    branchId?: string;
+    departmentId?: string;
+    status?: string;
+    search?: string;
+  }) {
+    const query = new URLSearchParams();
+    if (params?.branchId) query.append("branchId", params.branchId);
+    if (params?.departmentId) query.append("departmentId", params.departmentId);
+    if (params?.status) query.append("status", params.status);
+    if (params?.search) query.append("search", params.search);
+    const qs = query.toString();
+    return apiClient<EmployeeRecord[]>(`/employees${qs ? `?${qs}` : ""}`);
+  },
+
+  getEmployeeById(id: string) {
+    return apiClient<EmployeeRecord>(`/employees/${id}`);
+  },
+
+  createEmployee(payload: CreateEmployeePayload) {
+    return apiClient<EmployeeRecord>("/employees", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateEmployee(id: string, payload: UpdateEmployeePayload) {
+    return apiClient<EmployeeRecord>(`/employees/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getGroups() {
+    return apiClient<EmployeeGroupRecord[]>("/employees/groups");
+  },
+
+  createGroup(payload: CreateGroupPayload) {
+    return apiClient<EmployeeGroupRecord>("/employees/groups", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateGroup(id: string, payload: UpdateGroupPayload) {
+    return apiClient<EmployeeGroupRecord>(`/employees/groups/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteGroup(id: string) {
+    return apiClient<{ message: string; id: string }>(`/employees/groups/${id}`, {
+      method: "DELETE",
+    });
+  },
+};
+
