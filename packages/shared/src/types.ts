@@ -82,3 +82,86 @@ export interface EmployeeGroupRecord {
   updatedAt: string | Date;
 }
 
+export interface RolePermissionsConfig {
+  role: Role;
+  canManageStructure: boolean; // Branches & Departments (Area A)
+  canManageWorkforce: boolean; // Employees, Transfers & Terminations (Area A/C)
+  canManageDevices: boolean;   // Biometric Terminals Port 4370 (Area C)
+  canManageShifts: boolean;    // Shifts, Rosters & Timetables (Area D)
+  canApproveRequests: boolean; // Leaves, Overtime & Missing Punches (Area G)
+  canExportReports: boolean;   // Export attendance logs to CSV/Excel (Area F)
+}
+
+export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Omit<RolePermissionsConfig, "role">> = {
+  COMPANY_ADMIN: {
+    canManageStructure: true,
+    canManageWorkforce: true,
+    canManageDevices: true,
+    canManageShifts: true,
+    canApproveRequests: true,
+    canExportReports: true,
+  },
+  HR_ADMIN: {
+    canManageStructure: false,
+    canManageWorkforce: true,
+    canManageDevices: false,
+    canManageShifts: true,
+    canApproveRequests: true,
+    canExportReports: true,
+  },
+  BRANCH_ADMIN: {
+    canManageStructure: false,
+    canManageWorkforce: true,
+    canManageDevices: true,
+    canManageShifts: false,
+    canApproveRequests: true,
+    canExportReports: true,
+  },
+  MANAGER: {
+    canManageStructure: false,
+    canManageWorkforce: false,
+    canManageDevices: false,
+    canManageShifts: false,
+    canApproveRequests: true,
+    canExportReports: false,
+  },
+  EMPLOYEE: {
+    canManageStructure: false,
+    canManageWorkforce: false,
+    canManageDevices: false,
+    canManageShifts: false,
+    canApproveRequests: false,
+    canExportReports: false,
+  },
+};
+
+export interface AuditLogItem {
+  id: number;
+  action: string;
+  entity: string;
+  entityId?: string | null;
+  details?: Record<string, any> | null;
+  ipAddress?: string | null;
+  createdAt: string | Date;
+  userId?: string | null;
+  username?: string | null;
+  userRole?: Role | string | null;
+}
+
+export interface PolicyRuleSetConfig {
+  id?: string;
+  name: string;
+  scope: string;
+  gracePeriodMinutes: number;
+  halfDayLateMinutes: number;
+  fullDayLateMinutes: number;
+  earlyLeaveMinutes: number;
+  missingCheckoutResult: "INCOMPLETE" | "ABSENT";
+  overtimeMode: "DISABLED" | "APPROVAL" | "AUTO";
+  weekendOtEnabled: boolean;
+  holidayOtEnabled: boolean;
+  isActive: boolean;
+}
+
+
+

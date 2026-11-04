@@ -1,5 +1,7 @@
+const envUrl = import.meta.env.VITE_API_URL;
 const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:4000/api";
+  (typeof envUrl === "string" ? envUrl.replace(/^["']|["']$/g, "").trim() : "") ||
+  "http://localhost:4000/api";
 
 export class ApiError extends Error {
   status: number;
@@ -26,25 +28,50 @@ export async function apiClient<T>(
     ? endpoint
     : `${API_BASE_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-    credentials: "include", // Industry standard: always sends and receives HTTP-only cookies!
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...options,
+      headers,
+      credentials: "include", // Industry standard: always sends and receives HTTP-only cookies!
+    });
+  } catch (netErr: any) {
+    throw new ApiError(
+      `Network connection error: Unable to reach backend API at ${url}. ${netErr?.message || ""}`,
+      0,
+      null
+    );
+  }
 
-  const isJson = response.headers
-    .get("content-type")
-    ?.includes("application/json");
-  const data = isJson ? await response.json() : null;
+  const rawText = await response.text();
+  let data: any = null;
+  if (rawText && rawText.trim().length > 0) {
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      data = null;
+    }
+  }
 
   if (!response.ok) {
+    const isHtml = rawText.trim().startsWith("<");
     const errorMessage =
       data?.message ||
       (Array.isArray(data?.message) ? data.message.join(", ") : null) ||
       data?.error ||
-      response.statusText ||
-      "Request failed";
-    throw new ApiError(errorMessage, response.status, data);
+      (isHtml
+        ? `API error (${response.status}): Server returned an HTML error page instead of JSON.`
+        : response.statusText || `Request failed with status ${response.status}`);
+    throw new ApiError(errorMessage, response.status, data || rawText);
+  }
+
+  // If response was 200 OK but returned an HTML document (e.g. Vite SPA index.html fallback on unknown route)
+  if (data === null && rawText.trim().startsWith("<")) {
+    throw new ApiError(
+      `API endpoint returned HTML instead of expected JSON payload (${response.status}). Verify API server route: ${url}`,
+      response.status,
+      rawText
+    );
   }
 
   return data as T;

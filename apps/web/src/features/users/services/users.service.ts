@@ -1,4 +1,5 @@
-import { Role } from "@biometric/shared";
+import { apiClient } from "@/lib/api-client";
+import { Role, RolePermissionsConfig, AuditLogItem, PolicyRuleSetConfig } from "@biometric/shared";
 
 export interface UserAccountItem {
   id: string;
@@ -26,49 +27,63 @@ export interface CreateUserInput {
 
 export const usersApi = {
   async getUsers(): Promise<UserAccountItem[]> {
-    const res = await fetch("/api/users", {
-      headers: {
-        "Content-Type": "application/json",
-      },
-      credentials: "include",
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || "Failed to load portal users");
-    }
-    return res.json();
+    return apiClient<UserAccountItem[]>("/users");
   },
 
   async createUser(data: CreateUserInput): Promise<{ message: string; user: any }> {
-    const res = await fetch("/api/users", {
+    return apiClient<{ message: string; user: any }>("/users", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      credentials: "include",
       body: JSON.stringify(data),
     });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || "Failed to create user account");
-    }
-    return res.json();
   },
 
   async toggleStatus(id: string, isActive: boolean): Promise<{ message: string }> {
-    const res = await fetch(`/api/users/${id}/status`, {
+    return apiClient<{ message: string }>(`/users/${id}/status`, {
       method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      credentials: "include",
       body: JSON.stringify({ isActive }),
     });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || "Failed to update user status");
-    }
-    return res.json();
+  },
+
+  async getRolePermissions(): Promise<RolePermissionsConfig[]> {
+    return apiClient<RolePermissionsConfig[]>("/users/roles/permissions");
+  },
+
+  async updateRolePermissions(
+    role: Role,
+    permissions: Partial<RolePermissionsConfig>
+  ): Promise<RolePermissionsConfig> {
+    const cleanBody = {
+      canManageStructure: permissions.canManageStructure,
+      canManageWorkforce: permissions.canManageWorkforce,
+      canManageDevices: permissions.canManageDevices,
+      canManageShifts: permissions.canManageShifts,
+      canApproveRequests: permissions.canApproveRequests,
+      canExportReports: permissions.canExportReports,
+    };
+    return apiClient<RolePermissionsConfig>(`/users/roles/${role}/permissions`, {
+      method: "PATCH",
+      body: JSON.stringify(cleanBody),
+    });
+  },
+
+  async resetRolePermissions(role: Role): Promise<RolePermissionsConfig> {
+    return apiClient<RolePermissionsConfig>(`/users/roles/${role}/permissions/reset`, {
+      method: "POST",
+    });
+  },
+
+  async getAuditLogs(): Promise<AuditLogItem[]> {
+    return apiClient<AuditLogItem[]>("/users/audit-logs");
+  },
+
+  async getPolicyRules(): Promise<PolicyRuleSetConfig> {
+    return apiClient<PolicyRuleSetConfig>("/users/policy-rules");
+  },
+
+  async updatePolicyRules(rules: Partial<PolicyRuleSetConfig>): Promise<PolicyRuleSetConfig> {
+    return apiClient<PolicyRuleSetConfig>("/users/policy-rules", {
+      method: "PATCH",
+      body: JSON.stringify(rules),
+    });
   },
 };
-

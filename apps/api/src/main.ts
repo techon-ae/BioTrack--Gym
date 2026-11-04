@@ -99,7 +99,7 @@ async function bootstrap() {
   ➜ Backend API:     http://localhost:${port}/api
   ➜ Swagger Docs:    http://localhost:${port}/api/docs
   ➜ Health Check:    http://localhost:${port}/api/health
-  ➜ Database Studio: https://local.drizzle.studio (run 'pnpm db:studio')
+ 
   ════════════════════════════════════════════════════════════════
   `);
 }

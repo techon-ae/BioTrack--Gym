@@ -9,6 +9,7 @@ import {
   HttpCode,
   HttpStatus,
   UnauthorizedException,
+  ForbiddenException,
 } from "@nestjs/common";
 import {
   ApiTags,
@@ -22,6 +23,8 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { UsersService } from "./users.service";
 import { CreateUserDto, UpdateUserStatusDto } from "./dto/create-user.dto";
+import { UpdateRolePermissionsDto } from "./dto/role-permissions.dto";
+import { Role } from "@biometric/shared";
 
 @ApiTags("User & Role Management (Area B)")
 @ApiBearerAuth()
@@ -89,6 +92,109 @@ export class UsersController {
   ) {
     const orgId = this.getOrgId(user);
     return this.usersService.toggleUserStatus(orgId, userId, dto.isActive);
+  }
+
+  // ==========================================
+  // GET ROLE PERMISSIONS MATRIX
+  // ==========================================
+  @Get("roles/permissions")
+  @ApiOperation({
+    summary: "Get role feature permissions matrix (Area B)",
+    description: "Returns effective feature flags for COMPANY_ADMIN, BRANCH_ADMIN, HR_ADMIN, MANAGER, and EMPLOYEE.",
+  })
+  @ApiResponse({ status: 200, description: "Role permissions matrix" })
+  async getRolePermissions(@CurrentUser() user: UserResponseDto) {
+    const orgId = this.getOrgId(user);
+    return this.usersService.getRolePermissions(orgId);
+  }
+
+  // ==========================================
+  // UPDATE ROLE PERMISSION
+  // ==========================================
+  @Patch("roles/:role/permissions")
+  @ApiOperation({
+    summary: "Update feature permissions for a specific role (Area B)",
+    description: "Allows Company Admin to toggle feature flags for a role.",
+  })
+  @ApiResponse({ status: 200, description: "Updated role permissions" })
+  @ApiResponse({ status: 403, description: "Forbidden - only COMPANY_ADMIN can modify permissions" })
+  async updateRolePermissions(
+    @CurrentUser() user: UserResponseDto,
+    @Param("role") role: Role,
+    @Body() dto: UpdateRolePermissionsDto
+  ) {
+    if (user.role !== Role.COMPANY_ADMIN) {
+      throw new ForbiddenException("Only Company Administrators can configure role feature permissions.");
+    }
+    const orgId = this.getOrgId(user);
+    return this.usersService.updateRolePermissions(orgId, role, dto);
+  }
+
+  // ==========================================
+  // RESET ROLE PERMISSIONS TO DEFAULTS
+  // ==========================================
+  @Post("roles/:role/permissions/reset")
+  @ApiOperation({
+    summary: "Reset role permissions to system defaults (Area B)",
+  })
+  @ApiResponse({ status: 200, description: "Reset role permissions" })
+  @ApiResponse({ status: 403, description: "Forbidden - only COMPANY_ADMIN can reset permissions" })
+  async resetRolePermissions(
+    @CurrentUser() user: UserResponseDto,
+    @Param("role") role: Role
+  ) {
+    if (user.role !== Role.COMPANY_ADMIN) {
+      throw new ForbiddenException("Only Company Administrators can reset role feature permissions.");
+    }
+    const orgId = this.getOrgId(user);
+    return this.usersService.resetRolePermissions(orgId, role);
+  }
+
+  // ==========================================
+  // GET AUDIT LOGS (AREA B & G)
+  // ==========================================
+  @Get("audit-logs")
+  @ApiOperation({
+    summary: "Get security and administrative audit logs (Area B & G)",
+    description: "Returns company-scoped event history including user logins, provisioning, and permission adjustments.",
+  })
+  @ApiResponse({ status: 200, description: "Company audit log records" })
+  async getAuditLogs(@CurrentUser() user: UserResponseDto) {
+    const orgId = this.getOrgId(user);
+    return this.usersService.getAuditLogs(orgId);
+  }
+
+  // ==========================================
+  // GET POLICY RULES (AREA G)
+  // ==========================================
+  @Get("policy-rules")
+  @ApiOperation({
+    summary: "Get global company attendance policy rules (Area G)",
+  })
+  @ApiResponse({ status: 200, description: "Active attendance policy rule set" })
+  async getPolicyRules(@CurrentUser() user: UserResponseDto) {
+    const orgId = this.getOrgId(user);
+    return this.usersService.getPolicyRules(orgId);
+  }
+
+  // ==========================================
+  // UPDATE POLICY RULES (AREA G)
+  // ==========================================
+  @Patch("policy-rules")
+  @ApiOperation({
+    summary: "Update global company attendance policy rules (Area G)",
+  })
+  @ApiResponse({ status: 200, description: "Updated attendance policy rule set" })
+  @ApiResponse({ status: 403, description: "Forbidden - only COMPANY_ADMIN can modify policies" })
+  async updatePolicyRules(
+    @CurrentUser() user: UserResponseDto,
+    @Body() dto: any
+  ) {
+    if (user.role !== Role.COMPANY_ADMIN) {
+      throw new ForbiddenException("Only Company Administrators can modify global company policy rules.");
+    }
+    const orgId = this.getOrgId(user);
+    return this.usersService.updatePolicyRules(orgId, dto, user.id);
   }
 }
 

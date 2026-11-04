@@ -33,6 +33,11 @@ import { TransferEmployeeModal } from "../../employees/components/TransferEmploy
 import { TerminateEmployeeModal } from "../../employees/components/TerminateEmployeeModal";
 import { CreateGroupModal } from "../../employees/components/CreateGroupModal";
 import { UsersView } from "../../users/components/UsersView";
+import { RolePermissionsView } from "../../users/components/RolePermissionsView";
+import { SettingsHubView, type SettingsSubTab } from "../../users/components/SettingsHubView";
+import { AuditLogsView } from "../../users/components/AuditLogsView";
+import { PolicyRulesView } from "../../users/components/PolicyRulesView";
+import { UpcomingModulePlaceholder } from "../../dashboard/components/UpcomingModulePlaceholder";
 import { CreateUserModal } from "../../users/components/CreateUserModal";
 import {
   usersApi,
@@ -45,6 +50,30 @@ export const DashboardPage: React.FC = () => {
   const [currentTime, setCurrentTime] = useState<string>("");
   const [currentDate, setCurrentDate] = useState<string>("");
   const [activeTab, setActiveTab] = useState<string>("dashboard");
+  const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>("overview");
+
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab);
+    if (tab === "settings") {
+      setSettingsSubTab("overview");
+    } else if (
+      tab === "users" ||
+      tab === "permissions" ||
+      tab === "audit" ||
+      tab === "rules" ||
+      tab === "profile"
+    ) {
+      setSettingsSubTab(tab as SettingsSubTab);
+    }
+  };
+
+  const isSettingsTab =
+    activeTab === "settings" ||
+    activeTab === "users" ||
+    activeTab === "permissions" ||
+    activeTab === "audit" ||
+    activeTab === "rules" ||
+    activeTab === "profile";
 
   // Global UI Store
   const {
@@ -1139,7 +1168,7 @@ export const DashboardPage: React.FC = () => {
           selectedBranch={selectedBranch}
           branchesCount={branchesList.length}
           activeTab={activeTab}
-          onTabChange={setActiveTab}
+          onTabChange={handleTabChange}
           departmentsCount={departmentsList.length}
           designationsCount={designationsList.length}
           employeesCount={employeesList.length}
@@ -1149,159 +1178,147 @@ export const DashboardPage: React.FC = () => {
 
         {/* 3. MAIN CONTENT VIEW */}
         <main className="flex-1 overflow-y-auto p-6 lg:p-8 space-y-6">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-                  {activeTab === "punches"
-                    ? "Real-time Biometric Punch Log"
-                    : activeTab === "branches"
-                    ? "Branch Management (Area A)"
+          {!isSettingsTab && (
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+                    {activeTab === "punches"
+                      ? "Real-time Biometric Punch Log"
+                      : activeTab === "branches"
+                      ? "Branch Management (Area A)"
+                      : activeTab === "departments"
+                      ? "Department Hierarchy (Area A)"
+                      : activeTab === "designations"
+                      ? "Designations & Job Titles (Area A)"
+                      : activeTab === "employees"
+                      ? "Workforce Directory & Biometric Profiles (Area C)"
+                      : activeTab === "groups"
+                      ? "Employee Groups & Rosters (Area C)"
+                      : activeTab === "devices"
+                      ? "Terminal Hardware Console (Port 4370)"
+                      : "Attendance & Workforce Dashboard"}
+                  </h1>
+                  {selectedBranch !== "ALL" && (
+                    <div className="flex items-center gap-1.5 bg-blue-50 text-blue-700 border border-blue-200/90 text-xs px-2.5 py-0.5 rounded-full font-semibold">
+                      <Building className="w-3 h-3 text-blue-600" />
+                      <span>Branch: {selectedBranch}</span>
+                      <button
+                        onClick={() => setSelectedBranch("ALL")}
+                        className="ml-1 text-blue-500 hover:text-blue-800 text-[11px] font-bold underline cursor-pointer"
+                        title="Clear branch filter and view all company branches"
+                      >
+                        (Show All)
+                      </button>
+                    </div>
+                  )}
+                  {searchQuery.trim() && (
+                    <div className="flex items-center gap-1.5 bg-slate-100 text-slate-700 border border-slate-200 text-xs px-2.5 py-0.5 rounded-full font-medium">
+                      <Search className="w-3 h-3 text-slate-500" />
+                      <span>Search: "{searchQuery}"</span>
+                      <button
+                        onClick={() => setSearchQuery("")}
+                        className="ml-1 text-slate-400 hover:text-slate-800 text-xs font-bold cursor-pointer"
+                        title="Clear search query"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <p className="text-sm text-slate-500 mt-0.5">
+                  {activeTab === "branches"
+                    ? "Create branches with Branch Admin logins in atomic transactions. Enforces plan max_branches limit."
                     : activeTab === "departments"
-                    ? "Department Hierarchy (Area A)"
+                    ? "Departments unique per branch. HOD must be an employee of the same department."
                     : activeTab === "designations"
-                    ? "Designations & Job Titles (Area A)"
+                    ? "Designations mapped to branches and departments in link tables. Zero-link assignments prohibited."
                     : activeTab === "employees"
-                    ? "Workforce Directory & Biometric Profiles (Area C)"
+                    ? "Employee is the centre of the system: punches, shifts, requests and results link here. Enforces max_employees under lock."
                     : activeTab === "groups"
-                    ? "Employee Groups & Rosters (Area C)"
-                    : activeTab === "users"
-                    ? "User Accounts & Role Permissions (Area B)"
-                    : activeTab === "devices"
-                    ? "Terminal Hardware Console (Port 4370)"
-                    : "Attendance & Workforce Dashboard"}
-                </h1>
-                {selectedBranch !== "ALL" && (
-                  <div className="flex items-center gap-1.5 bg-blue-50 text-blue-700 border border-blue-200/90 text-xs px-2.5 py-0.5 rounded-full font-semibold">
-                    <Building className="w-3 h-3 text-blue-600" />
-                    <span>Branch: {selectedBranch}</span>
-                    <button
-                      onClick={() => setSelectedBranch("ALL")}
-                      className="ml-1 text-blue-500 hover:text-blue-800 text-[11px] font-bold underline cursor-pointer"
-                      title="Clear branch filter and view all company branches"
-                    >
-                      (Show All)
-                    </button>
-                  </div>
-                )}
-                {searchQuery.trim() && (
-                  <div className="flex items-center gap-1.5 bg-slate-100 text-slate-700 border border-slate-200 text-xs px-2.5 py-0.5 rounded-full font-medium">
-                    <Search className="w-3 h-3 text-slate-500" />
-                    <span>Search: "{searchQuery}"</span>
-                    <button
-                      onClick={() => setSearchQuery("")}
-                      className="ml-1 text-slate-400 hover:text-slate-800 text-xs font-bold cursor-pointer"
-                      title="Clear search query"
-                    >
-                      ×
-                    </button>
-                  </div>
-                )}
+                    ? "Free lists of employees used in rules, schedules and reports. Filtered and linked across departments."
+                    : activeTab === "punches"
+                    ? "Continuous streaming feed of biometric clock-ins across all company terminal readers."
+                    : `Active Context: ${stats.branchLabel} • Live attendance rate ${stats.presentRate}.`}
+                </p>
               </div>
-              <p className="text-sm text-slate-500 mt-0.5">
-                {activeTab === "branches"
-                  ? "Create branches with Branch Admin logins in atomic transactions. Enforces plan max_branches limit."
-                  : activeTab === "departments"
-                  ? "Departments unique per branch. HOD must be an employee of the same department."
-                  : activeTab === "designations"
-                  ? "Designations mapped to branches and departments in link tables. Zero-link assignments prohibited."
-                  : activeTab === "employees"
-                  ? "Employee is the centre of the system: punches, shifts, requests and results link here. Enforces max_employees under lock."
-                  : activeTab === "groups"
-                  ? "Free lists of employees used in rules, schedules and reports. Filtered and linked across departments."
-                  : activeTab === "users"
-                  ? "Provision and monitor portal login credentials across Company Admins, HR Admins, Branch Admins, Managers, and Employees with strict multi-branch scoping."
-                  : activeTab === "punches"
-                  ? "Continuous streaming feed of biometric clock-ins across all company terminal readers."
-                  : `Active Context: ${stats.branchLabel} • Live attendance rate ${stats.presentRate}.`}
-              </p>
-            </div>
 
-            <div className="flex items-center gap-2.5">
-              {activeTab === "branches" ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setIsCreateBranchModalOpen(true)}
-                  className="text-xs shadow-xs flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Create Branch
-                </Button>
-              ) : activeTab === "departments" ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setIsCreateDeptModalOpen(true)}
-                  className="text-xs shadow-xs flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Create Department
-                </Button>
-              ) : activeTab === "designations" ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setIsCreateDesigModalOpen(true)}
-                  className="text-xs shadow-xs flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Create Designation
-                </Button>
-              ) : activeTab === "employees" ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setIsEmployeeModalOpen(true)}
-                  className="text-xs shadow-xs flex items-center gap-1.5"
-                >
-                  <UserPlus className="w-3.5 h-3.5" />
-                  Register Employee
-                </Button>
-              ) : activeTab === "groups" ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setIsCreateGroupModalOpen(true)}
-                  className="text-xs shadow-xs flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Create Group
-                </Button>
-              ) : activeTab === "users" ? (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setIsCreateUserModalOpen(true)}
-                  className="text-xs shadow-xs flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Create User
-                </Button>
-              ) : (
-                <>
+              <div className="flex items-center gap-2.5">
+                {activeTab === "branches" ? (
                   <Button
-                    variant="outline"
+                    variant="primary"
                     size="sm"
-                    onClick={handleSimulatePunch}
-                    className="text-xs bg-white text-slate-700 shadow-xs flex items-center gap-1.5"
+                    onClick={() => setIsCreateBranchModalOpen(true)}
+                    className="text-xs shadow-xs flex items-center gap-1.5"
                   >
-                    <Zap className="w-3.5 h-3.5 text-blue-600 fill-blue-600" />
-                    Simulate Punch
+                    <Plus className="w-3.5 h-3.5" />
+                    Create Branch
                   </Button>
+                ) : activeTab === "departments" ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => setIsCreateDeptModalOpen(true)}
+                    className="text-xs shadow-xs flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Create Department
+                  </Button>
+                ) : activeTab === "designations" ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => setIsCreateDesigModalOpen(true)}
+                    className="text-xs shadow-xs flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Create Designation
+                  </Button>
+                ) : activeTab === "employees" ? (
                   <Button
                     variant="primary"
                     size="sm"
                     onClick={() => setIsEmployeeModalOpen(true)}
                     className="text-xs shadow-xs flex items-center gap-1.5"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <UserPlus className="w-3.5 h-3.5" />
                     Register Employee
                   </Button>
-                </>
-              )}
+                ) : activeTab === "groups" ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => setIsCreateGroupModalOpen(true)}
+                    className="text-xs shadow-xs flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Create Group
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleSimulatePunch}
+                      className="text-xs bg-white text-slate-700 shadow-xs flex items-center gap-1.5"
+                    >
+                      <Zap className="w-3.5 h-3.5 text-blue-600 fill-blue-600" />
+                      Simulate Punch
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setIsEmployeeModalOpen(true)}
+                      className="text-xs shadow-xs flex items-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Register Employee
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* VIEW ROUTING */}
           {activeTab === "dashboard" && (
@@ -1405,11 +1422,44 @@ export const DashboardPage: React.FC = () => {
             />
           )}
 
-          {activeTab === "users" && (
-            <UsersView
+          {/* 1. SETTINGS & SECURITY HUB (AREA B & G) */}
+          {(activeTab === "settings" ||
+            activeTab === "users" ||
+            activeTab === "permissions" ||
+            activeTab === "audit" ||
+            activeTab === "rules" ||
+            activeTab === "profile") && (
+            <SettingsHubView
+              activeSubTab={
+                activeTab === "settings"
+                  ? settingsSubTab
+                  : (activeTab as SettingsSubTab)
+              }
+              onSubTabChange={(t) => {
+                setSettingsSubTab(t);
+                setActiveTab(t);
+              }}
               users={filteredUsers}
               onOpenCreateUser={() => setIsCreateUserModalOpen(true)}
-              onToggleStatus={handleToggleUserStatus}
+              onToggleUserStatus={handleToggleUserStatus}
+            />
+          )}
+
+          {/* 2. UPCOMING MODULES FALLBACK (AREA C, D, E, F) */}
+          {[
+            "pins",
+            "messages",
+            "devices",
+            "shifts",
+            "daily",
+            "breaks",
+            "leaves",
+            "overtime",
+          ].includes(activeTab) && (
+            <UpcomingModulePlaceholder
+              tabId={activeTab}
+              onNavigateHome={() => setActiveTab("dashboard")}
+              onNavigateSettings={() => setActiveTab("settings")}
             />
           )}
         </main>

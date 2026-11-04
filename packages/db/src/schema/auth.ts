@@ -132,3 +132,30 @@ export type NewPasswordResetToken = typeof password_reset_tokens.$inferInsert;
 export type AuditLog = typeof audit_logs.$inferSelect;
 export type NewAuditLog = typeof audit_logs.$inferInsert;
 
+// 15. RolePermission (`role_permissions`)
+export const rolePermissions = pgTable(
+  "role_permissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references((): AnyPgColumn => organizations.id, { onDelete: "cascade" }),
+    role: roleEnum("role").notNull(),
+    can_manage_structure: boolean("can_manage_structure").default(false).notNull(),
+    can_manage_workforce: boolean("can_manage_workforce").default(false).notNull(),
+    can_manage_devices: boolean("can_manage_devices").default(false).notNull(),
+    can_manage_shifts: boolean("can_manage_shifts").default(false).notNull(),
+    can_approve_requests: boolean("can_approve_requests").default(false).notNull(),
+    can_export_reports: boolean("can_export_reports").default(false).notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("role_permissions_org_role_idx").on(table.organization_id, table.role),
+  ]
+);
+
+export type RolePermission = typeof rolePermissions.$inferSelect;
+export type NewRolePermission = typeof rolePermissions.$inferInsert;
+
+

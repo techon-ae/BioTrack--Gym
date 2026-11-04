@@ -5,6 +5,7 @@ export { cn };
 export * from "./components/dialog";
 export * from "./components/dropdown-menu";
 export * from "./components/tabs";
+export * from "./components/switch";
 export * from "./components/data-table";
 export * from "./components/toaster";
 export { type ColumnDef } from "@tanstack/react-table";
@@ -295,3 +296,5 @@ export const Select: React.FC<SelectProps> = ({
     </div>
   );
 };
+
+

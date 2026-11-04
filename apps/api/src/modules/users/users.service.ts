@@ -9,11 +9,20 @@ import {
   users,
   branches,
   employees,
+  rolePermissions,
+  audit_logs,
+  rule_sets,
   eq,
   and,
   desc,
 } from "@biometric/db";
-import { Role } from "@biometric/shared";
+import {
+  Role,
+  RolePermissionsConfig,
+  DEFAULT_ROLE_PERMISSIONS,
+  AuditLogItem,
+  PolicyRuleSetConfig,
+} from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { CreateUserDto } from "./dto/create-user.dto";
 
@@ -177,6 +186,19 @@ export class UsersService {
         createdAt: users.created_at,
       });
 
+    await this.logAuditEvent({
+      organizationId,
+      action: "USER_CREATED",
+      entity: "users",
+      entityId: created.id,
+      details: {
+        username: created.username,
+        role: created.role,
+        branchId: dto.branchId || null,
+        employeeId: dto.employeeId || null,
+      },
+    });
+
     return {
       message: `User account "${created.username}" created successfully with role ${created.role}.`,
       user: created,
@@ -205,11 +227,387 @@ export class UsersService {
       })
       .where(eq(users.id, userId));
 
+    await this.logAuditEvent({
+      organizationId,
+      action: isActive ? "USER_ACTIVATED" : "USER_SUSPENDED",
+      entity: "users",
+      entityId: userId,
+      details: {
+        username: existing.username,
+        role: existing.role,
+        status: isActive ? "ACTIVE" : "SUSPENDED",
+      },
+    });
+
     return {
       message: `User "${existing.username}" is now ${isActive ? "ACTIVE" : "SUSPENDED"}.`,
       userId,
       isActive,
     };
+  }
+
+  // =========================================================================
+  // 4. GET ROLE PERMISSIONS MATRIX (Area B & Industry Standard RBAC)
+  // =========================================================================
+  async getRolePermissions(organizationId: string): Promise<RolePermissionsConfig[]> {
+    const customRows = await this.databaseService.db
+      .select()
+      .from(rolePermissions)
+      .where(eq(rolePermissions.organization_id, organizationId));
+
+    const customByRole = new Map(customRows.map((r) => [r.role, r]));
+
+    const allRoles: Role[] = [
+      Role.COMPANY_ADMIN,
+      Role.BRANCH_ADMIN,
+      Role.HR_ADMIN,
+      Role.MANAGER,
+      Role.EMPLOYEE,
+    ];
+
+    return allRoles.map((role) => {
+      // Company Admin always has 100% permissions
+      if (role === Role.COMPANY_ADMIN) {
+        return {
+          role,
+          ...DEFAULT_ROLE_PERMISSIONS[Role.COMPANY_ADMIN],
+        };
+      }
+
+      const custom = customByRole.get(role);
+      if (custom) {
+        return {
+          role,
+          canManageStructure: custom.can_manage_structure,
+          canManageWorkforce: custom.can_manage_workforce,
+          canManageDevices: custom.can_manage_devices,
+          canManageShifts: custom.can_manage_shifts,
+          canApproveRequests: custom.can_approve_requests,
+          canExportReports: custom.can_export_reports,
+        };
+      }
+
+      const defaults = DEFAULT_ROLE_PERMISSIONS[role] || {
+        canManageStructure: false,
+        canManageWorkforce: false,
+        canManageDevices: false,
+        canManageShifts: false,
+        canApproveRequests: false,
+        canExportReports: false,
+      };
+
+      return {
+        role,
+        ...defaults,
+      };
+    });
+  }
+
+  // =========================================================================
+  // 5. UPDATE ROLE PERMISSIONS (Area B & Industry Standard RBAC)
+  // =========================================================================
+  async updateRolePermissions(
+    organizationId: string,
+    role: Role,
+    dto: Partial<RolePermissionsConfig>
+  ): Promise<RolePermissionsConfig> {
+    if (role === Role.COMPANY_ADMIN) {
+      throw new BadRequestException("Company Admin master permissions cannot be altered or restricted.");
+    }
+
+    const [existing] = await this.databaseService.db
+      .select()
+      .from(rolePermissions)
+      .where(and(eq(rolePermissions.organization_id, organizationId), eq(rolePermissions.role, role)))
+      .limit(1);
+
+    const defaults = DEFAULT_ROLE_PERMISSIONS[role] || {
+      canManageStructure: false,
+      canManageWorkforce: false,
+      canManageDevices: false,
+      canManageShifts: false,
+      canApproveRequests: false,
+      canExportReports: false,
+    };
+
+    if (existing) {
+      const [updated] = await this.databaseService.db
+        .update(rolePermissions)
+        .set({
+          can_manage_structure:
+            dto.canManageStructure !== undefined ? dto.canManageStructure : existing.can_manage_structure,
+          can_manage_workforce:
+            dto.canManageWorkforce !== undefined ? dto.canManageWorkforce : existing.can_manage_workforce,
+          can_manage_devices:
+            dto.canManageDevices !== undefined ? dto.canManageDevices : existing.can_manage_devices,
+          can_manage_shifts:
+            dto.canManageShifts !== undefined ? dto.canManageShifts : existing.can_manage_shifts,
+          can_approve_requests:
+            dto.canApproveRequests !== undefined ? dto.canApproveRequests : existing.can_approve_requests,
+          can_export_reports:
+            dto.canExportReports !== undefined ? dto.canExportReports : existing.can_export_reports,
+          updated_at: new Date(),
+        })
+        .where(eq(rolePermissions.id, existing.id))
+        .returning();
+
+      const result = {
+        role: updated.role as Role,
+        canManageStructure: updated.can_manage_structure,
+        canManageWorkforce: updated.can_manage_workforce,
+        canManageDevices: updated.can_manage_devices,
+        canManageShifts: updated.can_manage_shifts,
+        canApproveRequests: updated.can_approve_requests,
+        canExportReports: updated.can_export_reports,
+      };
+
+      await this.logAuditEvent({
+        organizationId,
+        action: "ROLE_PERMISSIONS_UPDATED",
+        entity: "role_permissions",
+        entityId: role,
+        details: { role, updatedFlags: dto },
+      });
+
+      return result;
+    } else {
+      const [created] = await this.databaseService.db
+        .insert(rolePermissions)
+        .values({
+          organization_id: organizationId,
+          role,
+          can_manage_structure:
+            dto.canManageStructure !== undefined ? dto.canManageStructure : defaults.canManageStructure,
+          can_manage_workforce:
+            dto.canManageWorkforce !== undefined ? dto.canManageWorkforce : defaults.canManageWorkforce,
+          can_manage_devices:
+            dto.canManageDevices !== undefined ? dto.canManageDevices : defaults.canManageDevices,
+          can_manage_shifts:
+            dto.canManageShifts !== undefined ? dto.canManageShifts : defaults.canManageShifts,
+          can_approve_requests:
+            dto.canApproveRequests !== undefined ? dto.canApproveRequests : defaults.canApproveRequests,
+          can_export_reports:
+            dto.canExportReports !== undefined ? dto.canExportReports : defaults.canExportReports,
+        })
+        .returning();
+
+      const result = {
+        role: created.role as Role,
+        canManageStructure: created.can_manage_structure,
+        canManageWorkforce: created.can_manage_workforce,
+        canManageDevices: created.can_manage_devices,
+        canManageShifts: created.can_manage_shifts,
+        canApproveRequests: created.can_approve_requests,
+        canExportReports: created.can_export_reports,
+      };
+
+      await this.logAuditEvent({
+        organizationId,
+        action: "ROLE_PERMISSIONS_UPDATED",
+        entity: "role_permissions",
+        entityId: role,
+        details: { role, updatedFlags: dto },
+      });
+
+      return result;
+    }
+  }
+
+  // =========================================================================
+  // 6. RESET ROLE PERMISSIONS TO DEFAULT
+  // =========================================================================
+  async resetRolePermissions(organizationId: string, role: Role): Promise<RolePermissionsConfig> {
+    if (role === Role.COMPANY_ADMIN) {
+      return {
+        role,
+        ...DEFAULT_ROLE_PERMISSIONS[Role.COMPANY_ADMIN],
+      };
+    }
+
+    await this.databaseService.db
+      .delete(rolePermissions)
+      .where(and(eq(rolePermissions.organization_id, organizationId), eq(rolePermissions.role, role)));
+
+    await this.logAuditEvent({
+      organizationId,
+      action: "ROLE_PERMISSIONS_RESET",
+      entity: "role_permissions",
+      entityId: role,
+      details: {
+        role,
+        restoredTo: "BIOSTAR_STANDARD_DEFAULTS",
+      },
+    });
+
+    const defaults = DEFAULT_ROLE_PERMISSIONS[role] || {
+      canManageStructure: false,
+      canManageWorkforce: false,
+      canManageDevices: false,
+      canManageShifts: false,
+      canApproveRequests: false,
+      canExportReports: false,
+    };
+
+    return {
+      role,
+      ...defaults,
+    };
+  }
+
+  // =========================================================================
+  // 7. AUDIT LOGGING HELPER & QUERY
+  // =========================================================================
+  async logAuditEvent(data: {
+    organizationId: string;
+    userId?: string | null;
+    action: string;
+    entity: string;
+    entityId?: string | null;
+    details?: Record<string, any> | null;
+    ipAddress?: string | null;
+  }) {
+    try {
+      await this.databaseService.db.insert(audit_logs).values({
+        organization_id: data.organizationId,
+        user_id: data.userId || null,
+        action: data.action,
+        entity: data.entity,
+        entity_id: data.entityId || null,
+        details: data.details || null,
+        ip_address: data.ipAddress || null,
+      });
+    } catch (err) {
+      console.warn("Could not record audit log:", err);
+    }
+  }
+
+  async getAuditLogs(organizationId: string): Promise<AuditLogItem[]> {
+    const rows = await this.databaseService.db
+      .select({
+        id: audit_logs.id,
+        action: audit_logs.action,
+        entity: audit_logs.entity,
+        entityId: audit_logs.entity_id,
+        details: audit_logs.details,
+        ipAddress: audit_logs.ip_address,
+        createdAt: audit_logs.created_at,
+        userId: audit_logs.user_id,
+        username: users.username,
+        userRole: users.role,
+      })
+      .from(audit_logs)
+      .leftJoin(users, eq(audit_logs.user_id, users.id))
+      .where(eq(audit_logs.organization_id, organizationId))
+      .orderBy(desc(audit_logs.created_at))
+      .limit(200);
+
+    return rows.map((r) => ({
+      id: Number(r.id),
+      action: r.action,
+      entity: r.entity,
+      entityId: r.entityId,
+      details: r.details as any,
+      ipAddress: r.ipAddress,
+      createdAt: r.createdAt,
+      userId: r.userId,
+      username: r.username || (r.userId ? "Company Admin" : "System Daemon"),
+      userRole: (r.userRole as Role) || (r.userId ? Role.COMPANY_ADMIN : null),
+    }));
+  }
+
+  // =========================================================================
+  // 8. POLICY RULES (AREA G)
+  // =========================================================================
+  async getPolicyRules(organizationId: string): Promise<PolicyRuleSetConfig> {
+    const [existing] = await this.databaseService.db
+      .select()
+      .from(rule_sets)
+      .where(and(eq(rule_sets.organization_id, organizationId), eq(rule_sets.scope, "GLOBAL")))
+      .limit(1);
+
+    if (existing) {
+      return {
+        id: existing.id,
+        name: existing.name,
+        scope: existing.scope,
+        gracePeriodMinutes: 15,
+        halfDayLateMinutes: existing.late_half_day_from_min || 120,
+        fullDayLateMinutes: existing.late_full_day_from_min || 240,
+        earlyLeaveMinutes: existing.early_half_day_from_min || 60,
+        missingCheckoutResult: (existing.missing_checkout_result as any) || "INCOMPLETE",
+        overtimeMode: (existing.overtime_mode as any) || "APPROVAL",
+        weekendOtEnabled: existing.weekend_ot_enabled,
+        holidayOtEnabled: existing.holiday_ot_enabled,
+        isActive: existing.is_active,
+      };
+    }
+
+    return {
+      name: "Global Company Attendance Policy",
+      scope: "GLOBAL",
+      gracePeriodMinutes: 15,
+      halfDayLateMinutes: 120,
+      fullDayLateMinutes: 240,
+      earlyLeaveMinutes: 60,
+      missingCheckoutResult: "INCOMPLETE",
+      overtimeMode: "APPROVAL",
+      weekendOtEnabled: true,
+      holidayOtEnabled: true,
+      isActive: true,
+    };
+  }
+
+  async updatePolicyRules(
+    organizationId: string,
+    dto: Partial<PolicyRuleSetConfig>,
+    userId?: string
+  ): Promise<PolicyRuleSetConfig> {
+    const [existing] = await this.databaseService.db
+      .select()
+      .from(rule_sets)
+      .where(and(eq(rule_sets.organization_id, organizationId), eq(rule_sets.scope, "GLOBAL")))
+      .limit(1);
+
+    if (existing) {
+      await this.databaseService.db
+        .update(rule_sets)
+        .set({
+          name: dto.name || existing.name,
+          late_half_day_from_min: dto.halfDayLateMinutes ?? existing.late_half_day_from_min,
+          late_full_day_from_min: dto.fullDayLateMinutes ?? existing.late_full_day_from_min,
+          early_half_day_from_min: dto.earlyLeaveMinutes ?? existing.early_half_day_from_min,
+          missing_checkout_result: dto.missingCheckoutResult ?? existing.missing_checkout_result,
+          overtime_mode: dto.overtimeMode ?? existing.overtime_mode,
+          weekend_ot_enabled: dto.weekendOtEnabled ?? existing.weekend_ot_enabled,
+          holiday_ot_enabled: dto.holidayOtEnabled ?? existing.holiday_ot_enabled,
+          updated_at: new Date(),
+        })
+        .where(eq(rule_sets.id, existing.id));
+    } else {
+      await this.databaseService.db.insert(rule_sets).values({
+        organization_id: organizationId,
+        scope: "GLOBAL",
+        name: dto.name || "Global Company Attendance Policy",
+        late_half_day_from_min: dto.halfDayLateMinutes ?? 120,
+        late_full_day_from_min: dto.fullDayLateMinutes ?? 240,
+        early_half_day_from_min: dto.earlyLeaveMinutes ?? 60,
+        missing_checkout_result: dto.missingCheckoutResult ?? "INCOMPLETE",
+        overtime_mode: dto.overtimeMode ?? "APPROVAL",
+        weekend_ot_enabled: dto.weekendOtEnabled ?? true,
+        holiday_ot_enabled: dto.holidayOtEnabled ?? true,
+        is_active: true,
+      });
+    }
+
+    await this.logAuditEvent({
+      organizationId,
+      userId,
+      action: "POLICY_RULES_UPDATED",
+      entity: "rule_sets",
+      details: dto,
+    });
+
+    return this.getPolicyRules(organizationId);
   }
 }
 
