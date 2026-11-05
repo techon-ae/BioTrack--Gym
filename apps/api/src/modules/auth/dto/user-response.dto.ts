@@ -19,6 +19,12 @@ export class UserResponseDto {
   @ApiProperty({ example: "COMPANY_ADMIN" })
   role: string;
 
+  @ApiPropertyOptional({ example: "c2c069eb-4a25-4b06-a4db-1a3b5a88c221" })
+  branchId?: string | null;
+
+  @ApiPropertyOptional({ example: "c2c069eb-4a25-4b06-a4db-1a3b5a88c221" })
+  employeeId?: string | null;
+
   @ApiProperty({ example: "2026-10-31T10:00:00.000Z" })
   createdAt: Date | string;
 

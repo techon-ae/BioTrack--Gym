@@ -181,6 +181,8 @@ export class AuthService {
       email: row.email,
       organizationId: row.organization_id,
       role: row.role,
+      branchId: row.branch_id || null,
+      employeeId: row.employee_id || null,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };

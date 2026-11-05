@@ -53,6 +53,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
         email: users.email,
         organizationId: users.organization_id,
         role: users.role,
+        branchId: users.branch_id,
+        employeeId: users.employee_id,
         createdAt: users.created_at,
         updatedAt: users.updated_at,
       })
