@@ -11,8 +11,11 @@ export interface User {
   name?: string | null;
   role: Role;
   employeeId?: string | null;
+  employeeCode?: string | null;
   branchId?: string | null;
+  branchName?: string | null;
   isActive?: boolean;
+  permissions?: RolePermissionsConfig;
   createdAt: string | Date;
   updatedAt: string | Date;
 }

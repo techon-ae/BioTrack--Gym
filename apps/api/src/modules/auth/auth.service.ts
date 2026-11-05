@@ -11,11 +11,17 @@ import {
   organizations,
   sessions,
   audit_logs,
+  rolePermissions,
   eq,
   and,
   or,
   type User,
 } from "@biometric/db";
+import {
+  Role,
+  DEFAULT_ROLE_PERMISSIONS,
+  type RolePermissionsConfig,
+} from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { LoginDto, UserResponseDto } from "./dto";
 
@@ -136,7 +142,8 @@ export class AuthService {
       .where(eq(users.id, foundUser.id));
 
     // 5. Generate Token and Record Session
-    const user = this.toUserResponse(foundUser);
+    const permissions = await this.getEffectivePermissions(orgId, foundUser.role as Role);
+    const user = this.toUserResponse(foundUser, permissions);
     const rememberMe = Boolean(dto.rememberMe);
     const sessionDurationDays = rememberMe ? 30 : 7;
     const expiresAt = new Date(Date.now() + sessionDurationDays * 24 * 60 * 60 * 1000);
@@ -173,8 +180,53 @@ export class AuthService {
     return { accessToken, user, rememberMe };
   }
 
+  /** Calculate effective role permissions with database override check */
+  public async getEffectivePermissions(
+    organizationId: string,
+    role: Role | string
+  ): Promise<RolePermissionsConfig> {
+    const roleKey = role as Role;
+    if (roleKey === Role.COMPANY_ADMIN) {
+      return {
+        role: Role.COMPANY_ADMIN,
+        ...DEFAULT_ROLE_PERMISSIONS[Role.COMPANY_ADMIN],
+      };
+    }
+
+    const [custom] = await this.databaseService.db
+      .select()
+      .from(rolePermissions)
+      .where(
+        and(
+          eq(rolePermissions.organization_id, organizationId),
+          eq(rolePermissions.role, roleKey)
+        )
+      )
+      .limit(1);
+
+    if (custom) {
+      return {
+        role: roleKey,
+        canManageStructure: custom.can_manage_structure,
+        canManageWorkforce: custom.can_manage_workforce,
+        canManageDevices: custom.can_manage_devices,
+        canManageShifts: custom.can_manage_shifts,
+        canApproveRequests: custom.can_approve_requests,
+        canExportReports: custom.can_export_reports,
+      };
+    }
+
+    const defaults =
+      DEFAULT_ROLE_PERMISSIONS[roleKey] ||
+      DEFAULT_ROLE_PERMISSIONS[Role.EMPLOYEE];
+    return {
+      role: roleKey,
+      ...defaults,
+    };
+  }
+
   /** Strip sensitive fields from a database User row */
-  private toUserResponse(row: User): UserResponseDto {
+  private toUserResponse(row: User, permissions?: RolePermissionsConfig): UserResponseDto {
     return {
       id: row.id,
       username: row.username,
@@ -183,6 +235,7 @@ export class AuthService {
       role: row.role,
       branchId: row.branch_id || null,
       employeeId: row.employee_id || null,
+      permissions,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     };

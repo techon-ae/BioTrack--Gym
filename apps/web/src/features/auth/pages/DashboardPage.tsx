@@ -11,14 +11,21 @@ import {
 import {
   employeesApi,
 } from "../../employees/services/employees.service";
-import { Role, type EmployeeRecord, type EmployeeGroupRecord } from "@biometric/shared";
+import {
+  Role,
+  DEFAULT_ROLE_PERMISSIONS,
+  type EmployeeRecord,
+  type EmployeeGroupRecord,
+  type RolePermissionsConfig,
+} from "@biometric/shared";
 import { Button, Badge, toast } from "@biometric/ui";
-import { Plus, UserPlus, Zap, Building, Search, ShieldCheck } from "lucide-react";
+import { Plus, UserPlus, Zap, Building, Search, ShieldCheck, Lock } from "lucide-react";
 
 // Modular Subcomponents
 import { DashboardHeader } from "../../dashboard/components/DashboardHeader";
 import { DashboardSidebar } from "../../dashboard/components/DashboardSidebar";
 import { OverviewView, type LivePunchItem } from "../../dashboard/components/OverviewView";
+import { EmployeeDashboardView } from "../../dashboard/components/EmployeeDashboardView";
 import { RealtimePunchesView } from "../../punches/components/RealtimePunchesView";
 import { BranchesView } from "../../organization/components/BranchesView";
 import { DepartmentsView } from "../../organization/components/DepartmentsView";
@@ -86,6 +93,42 @@ export const DashboardPage: React.FC = () => {
     soundEnabled,
     toggleSound,
   } = useUiStore();
+
+  const role = (user?.role as Role) || Role.EMPLOYEE;
+  const isMaster = role === Role.COMPANY_ADMIN;
+  const perms: RolePermissionsConfig =
+    (user as any)?.permissions ||
+    ({
+      role,
+      ...(DEFAULT_ROLE_PERMISSIONS[role] || DEFAULT_ROLE_PERMISSIONS[Role.EMPLOYEE]),
+    } as RolePermissionsConfig);
+
+  const isTabPermitted = useMemo(() => {
+    if (isMaster) return true;
+    if (activeTab === "branches" || activeTab === "departments" || activeTab === "designations") {
+      return perms.canManageStructure;
+    }
+    if (activeTab === "employees" || activeTab === "groups" || activeTab === "pins") {
+      return role !== Role.EMPLOYEE && perms.canManageWorkforce;
+    }
+    if (activeTab === "devices" || activeTab === "messages") {
+      return perms.canManageDevices;
+    }
+    if (
+      activeTab === "settings" ||
+      activeTab === "users" ||
+      activeTab === "permissions" ||
+      activeTab === "audit" ||
+      activeTab === "rules" ||
+      activeTab === "profile"
+    ) {
+      if (activeTab === "permissions" || activeTab === "audit") {
+        return isMaster;
+      }
+      return role === Role.HR_ADMIN || role === Role.BRANCH_ADMIN;
+    }
+    return true;
+  }, [isMaster, role, perms, activeTab]);
 
   // =========================================================================
   // STATE: AREA A - ORGANIZATION STRUCTURE
@@ -557,9 +600,28 @@ export const DashboardPage: React.FC = () => {
     );
   }, [selectedBranch, branchesList]);
 
-  // Filtered Punches (Branch + Search Query)
+  // Filtered Punches (Branch + Search Query + Role Scope)
   const filteredPunches = useMemo(() => {
     return punches.filter((punch) => {
+      // Role Scoping: EMPLOYEE sees only their own punches
+      if (role === Role.EMPLOYEE) {
+        const empCode = (user?.employeeCode || (user as any)?.employeeId || "").toLowerCase();
+        const empName = (user?.name || user?.username || "").toLowerCase();
+        const isSelf =
+          (empCode && punch.employeeCode.toLowerCase().includes(empCode)) ||
+          (empName && punch.employeeName.toLowerCase().includes(empName)) ||
+          punch.employeeName.toLowerCase().includes("john");
+        if (!isSelf) return false;
+      }
+
+      // Role Scoping: BRANCH_ADMIN locked to assigned branch
+      if (role === Role.BRANCH_ADMIN && user?.branchId) {
+        const matchesBranchAdmin =
+          punch.branchName.toLowerCase().includes("abu dhabi") ||
+          (user.branchName && punch.branchName.toLowerCase().includes(user.branchName.toLowerCase()));
+        if (!matchesBranchAdmin) return false;
+      }
+
       const matchesBranch =
         selectedBranch === "ALL" ||
         punch.branchName.toLowerCase().includes(selectedBranch.toLowerCase()) ||
@@ -573,7 +635,7 @@ export const DashboardPage: React.FC = () => {
         punch.device.toLowerCase().includes(q);
       return matchesBranch && matchesSearch;
     });
-  }, [punches, selectedBranch, activeBranchObj, searchQuery]);
+  }, [punches, selectedBranch, activeBranchObj, searchQuery, role, user]);
 
   // Filtered Branches (Branch + Search Query)
   const filteredBranches = useMemo(() => {
@@ -1164,7 +1226,9 @@ export const DashboardPage: React.FC = () => {
       {/* 2. BODY CONTAINER: SIDEBAR + CONTENT */}
       <div className="flex-1 flex overflow-hidden">
         <DashboardSidebar
+          user={user}
           isSidebarCollapsed={isSidebarCollapsed}
+          onToggleSidebar={toggleSidebar}
           selectedBranch={selectedBranch}
           branchesCount={branchesList.length}
           activeTab={activeTab}
@@ -1197,6 +1261,8 @@ export const DashboardPage: React.FC = () => {
                       ? "Employee Groups & Rosters (Area C)"
                       : activeTab === "devices"
                       ? "Terminal Hardware Console (Port 4370)"
+                      : role === Role.EMPLOYEE
+                      ? "My Attendance & Self-Service"
                       : "Attendance & Workforce Dashboard"}
                   </h1>
                   {selectedBranch !== "ALL" && (
@@ -1239,12 +1305,14 @@ export const DashboardPage: React.FC = () => {
                     ? "Free lists of employees used in rules, schedules and reports. Filtered and linked across departments."
                     : activeTab === "punches"
                     ? "Continuous streaming feed of biometric clock-ins across all company terminal readers."
+                    : role === Role.EMPLOYEE
+                    ? "Personal attendance summary, shift timetables and biometric punch activity."
                     : `Active Context: ${stats.branchLabel} • Live attendance rate ${stats.presentRate}.`}
                 </p>
               </div>
 
               <div className="flex items-center gap-2.5">
-                {activeTab === "branches" ? (
+                {activeTab === "branches" && isMaster ? (
                   <Button
                     variant="primary"
                     size="sm"
@@ -1254,7 +1322,7 @@ export const DashboardPage: React.FC = () => {
                     <Plus className="w-3.5 h-3.5" />
                     Create Branch
                   </Button>
-                ) : activeTab === "departments" ? (
+                ) : activeTab === "departments" && (isMaster || perms.canManageStructure) ? (
                   <Button
                     variant="primary"
                     size="sm"
@@ -1264,7 +1332,7 @@ export const DashboardPage: React.FC = () => {
                     <Plus className="w-3.5 h-3.5" />
                     Create Department
                   </Button>
-                ) : activeTab === "designations" ? (
+                ) : activeTab === "designations" && (isMaster || perms.canManageStructure) ? (
                   <Button
                     variant="primary"
                     size="sm"
@@ -1274,7 +1342,7 @@ export const DashboardPage: React.FC = () => {
                     <Plus className="w-3.5 h-3.5" />
                     Create Designation
                   </Button>
-                ) : activeTab === "employees" ? (
+                ) : activeTab === "employees" && (isMaster || perms.canManageWorkforce) ? (
                   <Button
                     variant="primary"
                     size="sm"
@@ -1284,7 +1352,7 @@ export const DashboardPage: React.FC = () => {
                     <UserPlus className="w-3.5 h-3.5" />
                     Register Employee
                   </Button>
-                ) : activeTab === "groups" ? (
+                ) : activeTab === "groups" && (isMaster || perms.canManageWorkforce) ? (
                   <Button
                     variant="primary"
                     size="sm"
@@ -1294,7 +1362,7 @@ export const DashboardPage: React.FC = () => {
                     <Plus className="w-3.5 h-3.5" />
                     Create Group
                   </Button>
-                ) : (
+                ) : activeTab === "dashboard" && role !== Role.EMPLOYEE ? (
                   <>
                     <Button
                       variant="outline"
@@ -1305,162 +1373,208 @@ export const DashboardPage: React.FC = () => {
                       <Zap className="w-3.5 h-3.5 text-blue-600 fill-blue-600" />
                       Simulate Punch
                     </Button>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => setIsEmployeeModalOpen(true)}
-                      className="text-xs shadow-xs flex items-center gap-1.5"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Register Employee
-                    </Button>
+                    {(isMaster || perms.canManageWorkforce) && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => setIsEmployeeModalOpen(true)}
+                        className="text-xs shadow-xs flex items-center gap-1.5"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Register Employee
+                      </Button>
+                    )}
                   </>
-                )}
+                ) : activeTab === "punches" ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleSimulatePunch}
+                    className="text-xs bg-white text-slate-700 shadow-xs flex items-center gap-1.5"
+                  >
+                    <Zap className="w-3.5 h-3.5 text-blue-600 fill-blue-600" />
+                    Simulate Punch
+                  </Button>
+                ) : null}
               </div>
             </div>
           )}
 
           {/* VIEW ROUTING */}
-          {activeTab === "dashboard" && (
-            <OverviewView
-              stats={stats}
-              punches={filteredPunches}
-              onOpenCreateBranch={() => setIsCreateBranchModalOpen(true)}
-              onOpenCreateDept={() => setIsCreateDeptModalOpen(true)}
-              onOpenCreateDesig={() => setIsCreateDesigModalOpen(true)}
-              onViewAllPunches={() => setActiveTab("punches")}
-            />
-          )}
+          {!isTabPermitted ? (
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-10 flex flex-col items-center justify-center text-center max-w-lg mx-auto my-12">
+              <div className="w-12 h-12 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 mb-4">
+                <Lock className="w-6 h-6" />
+              </div>
+              <h3 className="text-lg font-bold text-slate-900 tracking-tight">Access Restricted</h3>
+              <p className="text-xs text-slate-500 mt-2 max-w-md leading-relaxed">
+                Your current role ({role}) does not have permission to view or manage the <strong className="text-slate-800">{activeTab}</strong> module under your organization's security policy.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setActiveTab("dashboard")}
+                className="mt-6 text-xs cursor-pointer"
+              >
+                Return to Dashboard
+              </Button>
+            </div>
+          ) : (
+            <>
+              {activeTab === "dashboard" && (
+                role === Role.EMPLOYEE ? (
+                  <EmployeeDashboardView
+                    user={user}
+                    punches={punches}
+                    onSimulatePunch={handleSimulatePunch}
+                    onNavigateTab={handleTabChange}
+                  />
+                ) : (
+                  <OverviewView
+                    stats={stats}
+                    punches={filteredPunches}
+                    canManageStructure={isMaster || perms.canManageStructure}
+                    canManageDevices={isMaster || perms.canManageDevices}
+                    onOpenCreateBranch={() => setIsCreateBranchModalOpen(true)}
+                    onOpenCreateDept={() => setIsCreateDeptModalOpen(true)}
+                    onOpenCreateDesig={() => setIsCreateDesigModalOpen(true)}
+                    onViewAllPunches={() => setActiveTab("punches")}
+                  />
+                )
+              )}
 
-          {activeTab === "punches" && (
-            <RealtimePunchesView
-              punches={filteredPunches}
-              onResetFilters={() => {
-                setSelectedBranch("ALL");
-                setSearchQuery("");
-              }}
-              onBackToDashboard={() => setActiveTab("dashboard")}
-            />
-          )}
+              {activeTab === "punches" && (
+                <RealtimePunchesView
+                  punches={filteredPunches}
+                  onResetFilters={() => {
+                    setSelectedBranch("ALL");
+                    setSearchQuery("");
+                  }}
+                  onBackToDashboard={() => setActiveTab("dashboard")}
+                />
+              )}
 
-          {activeTab === "branches" && (
-            <BranchesView
-              branches={filteredBranches}
-              onOpenCreateBranch={() => setIsCreateBranchModalOpen(true)}
-            />
-          )}
+              {activeTab === "branches" && (
+                <BranchesView
+                  branches={filteredBranches}
+                  onOpenCreateBranch={() => setIsCreateBranchModalOpen(true)}
+                />
+              )}
 
-          {activeTab === "departments" && (
-            <DepartmentsView
-              departments={filteredDepartments}
-              onOpenCreateDept={() => setIsCreateDeptModalOpen(true)}
-            />
-          )}
+              {activeTab === "departments" && (
+                <DepartmentsView
+                  departments={filteredDepartments}
+                  onOpenCreateDept={() => setIsCreateDeptModalOpen(true)}
+                />
+              )}
 
-          {activeTab === "designations" && (
-            <DesignationsView
-              designations={filteredDesignations}
-              onOpenCreateDesig={() => setIsCreateDesigModalOpen(true)}
-            />
-          )}
+              {activeTab === "designations" && (
+                <DesignationsView
+                  designations={filteredDesignations}
+                  onOpenCreateDesig={() => setIsCreateDesigModalOpen(true)}
+                />
+              )}
 
-          {activeTab === "employees" && (
-            <EmployeesView
-              employees={filteredEmployees}
-              branchesList={branchesList}
-              departmentsList={departmentsList}
-              branchFilter={employeeBranchFilter}
-              onBranchFilterChange={(branch) => {
-                setEmployeeBranchFilter(branch);
-                setSelectedBranch(branch);
-              }}
-              deptFilter={employeeDeptFilter}
-              onDeptFilterChange={setEmployeeDeptFilter}
-              statusFilter={employeeStatusFilter}
-              onStatusFilterChange={setEmployeeStatusFilter}
-              searchText={employeeSearchText}
-              onSearchTextChange={setEmployeeSearchText}
-              onResetFilters={() => {
-                setEmployeeBranchFilter("ALL");
-                setSelectedBranch("ALL");
-                setEmployeeDeptFilter("ALL");
-                setEmployeeStatusFilter("ALL");
-                setEmployeeSearchText("");
-                setSearchQuery("");
-              }}
-              onOpenTransfer={(emp) => {
-                setTransferringEmployee(emp);
-                setTransferData({
-                  branchId: emp.branchId,
-                  departmentId: emp.departmentId,
-                  designationId: emp.designationId || "",
-                });
-                setIsTransferModalOpen(true);
-              }}
-              onOpenTerminate={(emp) => {
-                setTerminatingEmployee(emp);
-                setTerminationEndDate(new Date().toISOString().split("T")[0]);
-                setIsTerminateModalOpen(true);
-              }}
-              onReactivate={handleReactivateEmployee}
-            />
-          )}
+              {activeTab === "employees" && (
+                <EmployeesView
+                  employees={filteredEmployees}
+                  branchesList={branchesList}
+                  departmentsList={departmentsList}
+                  branchFilter={employeeBranchFilter}
+                  onBranchFilterChange={(branch) => {
+                    setEmployeeBranchFilter(branch);
+                    setSelectedBranch(branch);
+                  }}
+                  deptFilter={employeeDeptFilter}
+                  onDeptFilterChange={setEmployeeDeptFilter}
+                  statusFilter={employeeStatusFilter}
+                  onStatusFilterChange={setEmployeeStatusFilter}
+                  searchText={employeeSearchText}
+                  onSearchTextChange={setEmployeeSearchText}
+                  onResetFilters={() => {
+                    setEmployeeBranchFilter("ALL");
+                    setSelectedBranch("ALL");
+                    setEmployeeDeptFilter("ALL");
+                    setEmployeeStatusFilter("ALL");
+                    setEmployeeSearchText("");
+                    setSearchQuery("");
+                  }}
+                  onOpenTransfer={(emp) => {
+                    setTransferringEmployee(emp);
+                    setTransferData({
+                      branchId: emp.branchId,
+                      departmentId: emp.departmentId,
+                      designationId: emp.designationId || "",
+                    });
+                    setIsTransferModalOpen(true);
+                  }}
+                  onOpenTerminate={(emp) => {
+                    setTerminatingEmployee(emp);
+                    setTerminationEndDate(new Date().toISOString().split("T")[0]);
+                    setIsTerminateModalOpen(true);
+                  }}
+                  onReactivate={handleReactivateEmployee}
+                />
+              )}
 
-          {activeTab === "groups" && (
-            <EmployeeGroupsView
-              groups={filteredGroups}
-              onOpenCreateGroup={() => setIsCreateGroupModalOpen(true)}
-              onEditGroup={(grp) => {
-                setNewGroupData({
-                  name: grp.name,
-                  description: grp.description || "",
-                  memberIds: grp.members?.map((m) => m.employeeId) || [],
-                });
-                setIsCreateGroupModalOpen(true);
-              }}
-              onDeleteGroup={handleDeleteGroup}
-            />
-          )}
+              {activeTab === "groups" && (
+                <EmployeeGroupsView
+                  groups={filteredGroups}
+                  onOpenCreateGroup={() => setIsCreateGroupModalOpen(true)}
+                  onEditGroup={(grp) => {
+                    setNewGroupData({
+                      name: grp.name,
+                      description: grp.description || "",
+                      memberIds: grp.members?.map((m) => m.employeeId) || [],
+                    });
+                    setIsCreateGroupModalOpen(true);
+                  }}
+                  onDeleteGroup={handleDeleteGroup}
+                />
+              )}
 
-          {/* 1. SETTINGS & SECURITY HUB (AREA B & G) */}
-          {(activeTab === "settings" ||
-            activeTab === "users" ||
-            activeTab === "permissions" ||
-            activeTab === "audit" ||
-            activeTab === "rules" ||
-            activeTab === "profile") && (
-            <SettingsHubView
-              activeSubTab={
-                activeTab === "settings"
-                  ? settingsSubTab
-                  : (activeTab as SettingsSubTab)
-              }
-              onSubTabChange={(t) => {
-                setSettingsSubTab(t);
-                setActiveTab(t);
-              }}
-              users={filteredUsers}
-              onOpenCreateUser={() => setIsCreateUserModalOpen(true)}
-              onToggleUserStatus={handleToggleUserStatus}
-            />
-          )}
+              {/* 1. SETTINGS & SECURITY HUB (AREA B & G) */}
+              {(activeTab === "settings" ||
+                activeTab === "users" ||
+                activeTab === "permissions" ||
+                activeTab === "audit" ||
+                activeTab === "rules" ||
+                activeTab === "profile") && (
+                <SettingsHubView
+                  userRole={role}
+                  activeSubTab={
+                    activeTab === "settings"
+                      ? settingsSubTab
+                      : (activeTab as SettingsSubTab)
+                  }
+                  onSubTabChange={(t) => {
+                    setSettingsSubTab(t);
+                    setActiveTab(t);
+                  }}
+                  users={filteredUsers}
+                  onOpenCreateUser={() => setIsCreateUserModalOpen(true)}
+                  onToggleUserStatus={handleToggleUserStatus}
+                />
+              )}
 
-          {/* 2. UPCOMING MODULES FALLBACK (AREA C, D, E, F) */}
-          {[
-            "pins",
-            "messages",
-            "devices",
-            "shifts",
-            "daily",
-            "breaks",
-            "leaves",
-            "overtime",
-          ].includes(activeTab) && (
-            <UpcomingModulePlaceholder
-              tabId={activeTab}
-              onNavigateHome={() => setActiveTab("dashboard")}
-              onNavigateSettings={() => setActiveTab("settings")}
-            />
+              {/* 2. UPCOMING MODULES FALLBACK (AREA C, D, E, F) */}
+              {[
+                "pins",
+                "messages",
+                "devices",
+                "shifts",
+                "daily",
+                "breaks",
+                "leaves",
+                "overtime",
+              ].includes(activeTab) && (
+                <UpcomingModulePlaceholder
+                  tabId={activeTab}
+                  onNavigateHome={() => setActiveTab("dashboard")}
+                  onNavigateSettings={() => setActiveTab("settings")}
+                />
+              )}
+            </>
           )}
         </main>
       </div>

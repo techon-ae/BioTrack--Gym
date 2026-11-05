@@ -5,6 +5,7 @@ import { ConfigService } from "@nestjs/config";
 import { Request } from "express";
 import { users, eq } from "@biometric/db";
 import { DatabaseService } from "../../../database/database.service";
+import { AuthService } from "../auth.service";
 import { UserResponseDto } from "../dto";
 
 export interface JwtPayload {
@@ -21,6 +22,7 @@ export interface JwtPayload {
 export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
   constructor(
     private readonly databaseService: DatabaseService,
+    private readonly authService: AuthService,
     configService: ConfigService,
   ) {
     super({
@@ -68,6 +70,13 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
       );
     }
 
-    return user;
+    const permissions = user.organizationId
+      ? await this.authService.getEffectivePermissions(user.organizationId, user.role)
+      : undefined;
+
+    return {
+      ...user,
+      permissions,
+    };
   }
 }

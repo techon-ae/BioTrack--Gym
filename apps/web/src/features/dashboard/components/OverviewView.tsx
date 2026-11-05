@@ -42,6 +42,8 @@ interface OverviewViewProps {
   onOpenCreateDept: () => void;
   onOpenCreateDesig: () => void;
   onViewAllPunches: () => void;
+  canManageStructure?: boolean;
+  canManageDevices?: boolean;
 }
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -51,6 +53,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onOpenCreateDept,
   onOpenCreateDesig,
   onViewAllPunches,
+  canManageStructure = true,
+  canManageDevices = true,
 }) => {
   return (
     <div className="space-y-6">
@@ -129,8 +133,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* Main Grid: Stream Feed + Side Monitors */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left 2 Cols: Live Stream */}
-        <div className="lg:col-span-2 space-y-4">
+        {/* Stream Feed */}
+        <div className={`${(canManageDevices || canManageStructure) ? "lg:col-span-2" : "lg:col-span-3"} space-y-4`}>
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-2">
               <span className="relative flex h-2.5 w-2.5">
@@ -208,72 +212,77 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </div>
 
         {/* Right 1 Col: Terminal Monitor + Area A Actions */}
-        <div className="space-y-6">
-          <Card className="p-5 bg-white shadow-xs border border-slate-200 space-y-4">
-            <div className="flex justify-between items-center pb-2 border-b border-slate-100">
-              <h3 className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-                <Cpu className="w-4 h-4 text-blue-600" />
-                Biometric Terminals (Port 4370)
-              </h3>
-              <Badge variant="success">All Connected</Badge>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <div className="p-3 bg-slate-50/80 rounded-lg border border-slate-100 flex justify-between items-center">
-                <div>
-                  <p className="font-semibold text-slate-800">Abu Dhabi Hub - Terminal 01</p>
-                  <p className="text-[11px] text-slate-400 font-mono">SN: BIO-9924 • 10.20.1.50</p>
+        {(canManageDevices || canManageStructure) && (
+          <div className="space-y-6">
+            {canManageDevices && (
+              <Card className="p-5 bg-white shadow-xs border border-slate-200 space-y-4">
+                <div className="flex justify-between items-center pb-2 border-b border-slate-100">
+                  <h3 className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
+                    <Cpu className="w-4 h-4 text-blue-600" />
+                    Biometric Terminals (Port 4370)
+                  </h3>
+                  <Badge variant="success">All Connected</Badge>
                 </div>
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">
-                  ONLINE
-                </span>
-              </div>
-              <div className="p-3 bg-slate-50/80 rounded-lg border border-slate-100 flex justify-between items-center">
-                <div>
-                  <p className="font-semibold text-slate-800">Abu Dhabi Hub - Face Terminal</p>
-                  <p className="text-[11px] text-slate-400 font-mono">SN: BIO-9925 • 10.20.1.51</p>
-                </div>
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">
-                  ONLINE
-                </span>
-              </div>
-            </div>
-          </Card>
 
-          {/* Area A Navigation Shortcuts (Harmonious Light Blue Aesthetic) */}
-          <Card className="p-5 bg-gradient-to-br from-blue-50/80 via-white to-sky-50/40 border border-blue-200/90 shadow-xs space-y-3">
-            <h3 className="font-bold text-sm text-blue-950 pb-2 border-b border-blue-100 flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <Building2 className="w-4 h-4 text-blue-600" />
-                Area A: Organization Actions
-              </span>
-              <Badge variant="info">Setup</Badge>
-            </h3>
-            <div className="grid grid-cols-1 gap-2 text-xs">
-              <button
-                onClick={onOpenCreateBranch}
-                className="p-2.5 bg-white hover:bg-blue-50/80 border border-blue-200/80 text-slate-800 rounded-lg text-left transition-all font-medium flex items-center gap-2.5 shadow-2xs hover:shadow-xs hover:border-blue-300"
-              >
-                <Building className="w-4 h-4 text-blue-600" />
-                <span>Create Branch & Branch Admin</span>
-              </button>
-              <button
-                onClick={onOpenCreateDept}
-                className="p-2.5 bg-white hover:bg-blue-50/80 border border-blue-200/80 text-slate-800 rounded-lg text-left transition-all font-medium flex items-center gap-2.5 shadow-2xs hover:shadow-xs hover:border-blue-300"
-              >
-                <Users2 className="w-4 h-4 text-indigo-600" />
-                <span>Create Department</span>
-              </button>
-              <button
-                onClick={onOpenCreateDesig}
-                className="p-2.5 bg-white hover:bg-blue-50/80 border border-blue-200/80 text-slate-800 rounded-lg text-left transition-all font-medium flex items-center gap-2.5 shadow-2xs hover:shadow-xs hover:border-blue-300"
-              >
-                <Tag className="w-4 h-4 text-amber-600" />
-                <span>Create Designation (Job Title)</span>
-              </button>
-            </div>
-          </Card>
-        </div>
+                <div className="space-y-2 text-xs">
+                  <div className="p-3 bg-slate-50/80 rounded-lg border border-slate-100 flex justify-between items-center">
+                    <div>
+                      <p className="font-semibold text-slate-800">Abu Dhabi Hub - Terminal 01</p>
+                      <p className="text-[11px] text-slate-400 font-mono">SN: BIO-9924 • 10.20.1.50</p>
+                    </div>
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">
+                      ONLINE
+                    </span>
+                  </div>
+                  <div className="p-3 bg-slate-50/80 rounded-lg border border-slate-100 flex justify-between items-center">
+                    <div>
+                      <p className="font-semibold text-slate-800">Abu Dhabi Hub - Face Terminal</p>
+                      <p className="text-[11px] text-slate-400 font-mono">SN: BIO-9925 • 10.20.1.51</p>
+                    </div>
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded">
+                      ONLINE
+                    </span>
+                  </div>
+                </div>
+              </Card>
+            )}
+
+            {canManageStructure && (
+              <Card className="p-5 bg-gradient-to-br from-blue-50/80 via-white to-sky-50/40 border border-blue-200/90 shadow-xs space-y-3">
+                <h3 className="font-bold text-sm text-blue-950 pb-2 border-b border-blue-100 flex items-center justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <Building2 className="w-4 h-4 text-blue-600" />
+                    Area A: Organization Actions
+                  </span>
+                  <Badge variant="info">Setup</Badge>
+                </h3>
+                <div className="grid grid-cols-1 gap-2 text-xs">
+                  <button
+                    onClick={onOpenCreateBranch}
+                    className="p-2.5 bg-white hover:bg-blue-50/80 border border-blue-200/80 text-slate-800 rounded-lg text-left transition-all font-medium flex items-center gap-2.5 shadow-2xs hover:shadow-xs hover:border-blue-300"
+                  >
+                    <Building className="w-4 h-4 text-blue-600" />
+                    <span>Create Branch & Branch Admin</span>
+                  </button>
+                  <button
+                    onClick={onOpenCreateDept}
+                    className="p-2.5 bg-white hover:bg-blue-50/80 border border-blue-200/80 text-slate-800 rounded-lg text-left transition-all font-medium flex items-center gap-2.5 shadow-2xs hover:shadow-xs hover:border-blue-300"
+                  >
+                    <Users2 className="w-4 h-4 text-indigo-600" />
+                    <span>Create Department</span>
+                  </button>
+                  <button
+                    onClick={onOpenCreateDesig}
+                    className="p-2.5 bg-white hover:bg-blue-50/80 border border-blue-200/80 text-slate-800 rounded-lg text-left transition-all font-medium flex items-center gap-2.5 shadow-2xs hover:shadow-xs hover:border-blue-300"
+                  >
+                    <Tag className="w-4 h-4 text-amber-600" />
+                    <span>Create Designation (Job Title)</span>
+                  </button>
+                </div>
+              </Card>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -29,6 +29,7 @@ import { RolePermissionsView } from "./RolePermissionsView";
 import { AuditLogsView } from "./AuditLogsView";
 import { PolicyRulesView } from "./PolicyRulesView";
 import type { UserAccountItem } from "../services/users.service";
+import { Role } from "@biometric/shared";
 
 export type SettingsSubTab =
   | "overview"
@@ -39,6 +40,7 @@ export type SettingsSubTab =
   | "profile";
 
 interface SettingsHubViewProps {
+  userRole?: Role | string;
   activeSubTab: SettingsSubTab;
   onSubTabChange: (tab: SettingsSubTab) => void;
   users: UserAccountItem[];
@@ -47,43 +49,65 @@ interface SettingsHubViewProps {
 }
 
 export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
+  userRole,
   activeSubTab,
   onSubTabChange,
   users,
   onOpenCreateUser,
   onToggleUserStatus,
 }) => {
-  const sections = [
-    {
-      id: "overview" as SettingsSubTab,
-      label: "Directory & Overview",
-      shortLabel: "Overview",
-      icon: LayoutGrid,
-      badge: "Hub",
-      color: "text-blue-600 bg-blue-50 border-blue-100",
-      desc: "Administrative settings index and system architecture",
-    },
-    {
-      id: "users" as SettingsSubTab,
-      label: "Portal User Accounts",
-      shortLabel: "Users",
-      icon: Users,
-      badge: `${users.length} Logins`,
-      color: "text-emerald-600 bg-emerald-50 border-emerald-100",
-      desc: "Provision logins, assign roles & multi-branch scoping",
-      tag: "Area B",
-    },
-    {
-      id: "permissions" as SettingsSubTab,
-      label: "Role Permissions (RBAC)",
-      shortLabel: "Permissions",
-      icon: Shield,
-      badge: "5 Roles",
-      color: "text-purple-600 bg-purple-50 border-purple-100",
-      desc: "Granular module toggles & comparative matrix",
-      tag: "Industry Standard",
-    },
-    {
+  const isMaster = userRole === Role.COMPANY_ADMIN;
+  const isHrAdmin = userRole === Role.HR_ADMIN;
+
+  const sections = React.useMemo(() => {
+    const list: Array<{
+      id: SettingsSubTab;
+      label: string;
+      shortLabel: string;
+      icon: any;
+      badge: string;
+      color: string;
+      desc: string;
+      tag?: string;
+    }> = [
+      {
+        id: "overview" as SettingsSubTab,
+        label: "Directory & Overview",
+        shortLabel: "Overview",
+        icon: LayoutGrid,
+        badge: "Hub",
+        color: "text-blue-600 bg-blue-50 border-blue-100",
+        desc: "Administrative settings index and system architecture",
+      },
+    ];
+
+    if (isMaster || isHrAdmin) {
+      list.push({
+        id: "users" as SettingsSubTab,
+        label: "Portal User Accounts",
+        shortLabel: "Users",
+        icon: Users,
+        badge: `${users.length} Logins`,
+        color: "text-emerald-600 bg-emerald-50 border-emerald-100",
+        desc: "Provision logins, assign roles & multi-branch scoping",
+        tag: "Area B",
+      });
+    }
+
+    if (isMaster) {
+      list.push({
+        id: "permissions" as SettingsSubTab,
+        label: "Role Permissions (RBAC)",
+        shortLabel: "Permissions",
+        icon: Shield,
+        badge: "5 Roles",
+        color: "text-purple-600 bg-purple-50 border-purple-100",
+        desc: "Granular module toggles & comparative matrix",
+        tag: "Industry Standard",
+      });
+    }
+
+    list.push({
       id: "rules" as SettingsSubTab,
       label: "Attendance Policy Rules",
       shortLabel: "Policies",
@@ -92,18 +116,22 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
       color: "text-amber-600 bg-amber-50 border-amber-100",
       desc: "Grace periods, late rules, deductions & overtime modes",
       tag: "Area G",
-    },
-    {
-      id: "audit" as SettingsSubTab,
-      label: "Security & Audit Logs",
-      shortLabel: "Audit Logs",
-      icon: ShieldCheck,
-      badge: "Immutable",
-      color: "text-indigo-600 bg-indigo-50 border-indigo-100",
-      desc: "System event history, login attempts & JSON inspector",
-      tag: "Compliance",
-    },
-    {
+    });
+
+    if (isMaster) {
+      list.push({
+        id: "audit" as SettingsSubTab,
+        label: "Security & Audit Logs",
+        shortLabel: "Audit Logs",
+        icon: ShieldCheck,
+        badge: "Immutable",
+        color: "text-indigo-600 bg-indigo-50 border-indigo-100",
+        desc: "System event history, login attempts & JSON inspector",
+        tag: "Compliance",
+      });
+    }
+
+    list.push({
       id: "profile" as SettingsSubTab,
       label: "Workspace Profile",
       shortLabel: "Profile",
@@ -112,9 +140,12 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
       color: "text-slate-600 bg-slate-100 border-slate-200",
       desc: "Tenant identity, headquarters & multi-branch license",
       tag: "System",
-    },
-  ];
+    });
 
+    return list;
+  }, [isMaster, isHrAdmin, users.length]);
+
+  // If currently active section is not available for this role, fallback to overview
   const activeSection = sections.find((s) => s.id === activeSubTab) || sections[0];
   const ActiveIcon = activeSection.icon;
 
@@ -220,88 +251,92 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
           {/* Section Directory Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {/* Card 1: User Accounts */}
-            <Card className="p-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between group">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center">
-                    <Users className="w-5 h-5 text-emerald-600" />
+            {(isMaster || isHrAdmin) && (
+              <Card className="p-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between group">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center">
+                      <Users className="w-5 h-5 text-emerald-600" />
+                    </div>
+                    <Badge variant="success" className="text-xs font-semibold">
+                      {users.length} Active Logins
+                    </Badge>
                   </div>
-                  <Badge variant="success" className="text-xs font-semibold">
-                    {users.length} Active Logins
-                  </Badge>
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 text-base group-hover:text-blue-600 transition-colors">
-                    User Accounts & Scoping
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                    Provision portal logins with password hashing. Enforce multi-branch partitioning so Branch Admins are locked to their own facility.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  <span className="text-[10px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
-                    Area B Module
-                  </span>
-                  <span className="text-[10px] font-medium bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-100">
-                    Branch Scoping
-                  </span>
-                </div>
-              </div>
-
-              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-xs text-slate-400 font-medium">Manage credentials</span>
-                <button
-                  type="button"
-                  onClick={() => onSubTabChange("users")}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
-                >
-                  Configure Users
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </Card>
-
-            {/* Card 2: Role Permissions RBAC */}
-            <Card className="p-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between group">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 border border-purple-100 flex items-center justify-center">
-                    <Shield className="w-5 h-5 text-purple-600" />
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-base group-hover:text-blue-600 transition-colors">
+                      User Accounts & Scoping
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                      Provision portal logins with password hashing. Enforce multi-branch partitioning so Branch Admins are locked to their own facility.
+                    </p>
                   </div>
-                  <Badge variant="info" className="text-xs font-semibold">
-                    5 Roles • 6 Modules
-                  </Badge>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <span className="text-[10px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
+                      Area B Module
+                    </span>
+                    <span className="text-[10px] font-medium bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-100">
+                      Branch Scoping
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 text-base group-hover:text-blue-600 transition-colors">
-                    Role Permissions (RBAC)
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                    Granular feature toggles for Company Admin, Branch Admin, HR, Manager, and Employee. Includes Comparative Matrix and BioCloud presets.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  <span className="text-[10px] font-medium bg-purple-50 text-purple-700 px-2 py-0.5 rounded border border-purple-100">
-                    Radix Switches
-                  </span>
-                  <span className="text-[10px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
-                    Comparative Matrix
-                  </span>
-                </div>
-              </div>
 
-              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-xs text-slate-400 font-medium">Matrix & toggles</span>
-                <button
-                  type="button"
-                  onClick={() => onSubTabChange("permissions")}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
-                >
-                  Configure Matrix
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </Card>
+                <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-xs text-slate-400 font-medium">Manage credentials</span>
+                  <button
+                    type="button"
+                    onClick={() => onSubTabChange("users")}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
+                  >
+                    Configure Users
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </Card>
+            )}
+
+            {/* Card 2: Role Permissions RBAC (Company Admin Exclusive) */}
+            {isMaster && (
+              <Card className="p-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between group">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 border border-purple-100 flex items-center justify-center">
+                      <Shield className="w-5 h-5 text-purple-600" />
+                    </div>
+                    <Badge variant="info" className="text-xs font-semibold">
+                      5 Roles • 6 Modules
+                    </Badge>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-base group-hover:text-blue-600 transition-colors">
+                      Role Permissions (RBAC)
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                      Granular feature toggles for Company Admin, Branch Admin, HR, Manager, and Employee. Includes Comparative Matrix and BioCloud presets.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <span className="text-[10px] font-medium bg-purple-50 text-purple-700 px-2 py-0.5 rounded border border-purple-100">
+                      Radix Switches
+                    </span>
+                    <span className="text-[10px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
+                      Comparative Matrix
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-xs text-slate-400 font-medium">Matrix & toggles</span>
+                  <button
+                    type="button"
+                    onClick={() => onSubTabChange("permissions")}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
+                  >
+                    Configure Matrix
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </Card>
+            )}
 
             {/* Card 3: Attendance Policies */}
             <Card className="p-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between group">
@@ -345,47 +380,49 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
               </div>
             </Card>
 
-            {/* Card 4: Security Audit Logs */}
-            <Card className="p-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between group">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center">
-                    <ShieldCheck className="w-5 h-5 text-indigo-600" />
+            {/* Card 4: Security Audit Logs (Company Admin Exclusive) */}
+            {isMaster && (
+              <Card className="p-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between group">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center">
+                      <ShieldCheck className="w-5 h-5 text-indigo-600" />
+                    </div>
+                    <Badge variant="neutral" className="text-xs font-semibold">
+                      Immutable Trail
+                    </Badge>
                   </div>
-                  <Badge variant="neutral" className="text-xs font-semibold">
-                    Immutable Trail
-                  </Badge>
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-base group-hover:text-blue-600 transition-colors">
+                      Security & System Audit Logs
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                      Comprehensive compliance log of logins, administrative user modifications, role alterations, socket events, and IP addresses with JSON inspection.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <span className="text-[10px] font-medium bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-100">
+                      JSON Inspector
+                    </span>
+                    <span className="text-[10px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
+                      CSV Export
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 text-base group-hover:text-blue-600 transition-colors">
-                    Security & System Audit Logs
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                    Comprehensive compliance log of logins, administrative user modifications, role alterations, socket events, and IP addresses with JSON inspection.
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  <span className="text-[10px] font-medium bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-100">
-                    JSON Inspector
-                  </span>
-                  <span className="text-[10px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
-                    CSV Export
-                  </span>
-                </div>
-              </div>
 
-              <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-xs text-slate-400 font-medium">Event auditing</span>
-                <button
-                  type="button"
-                  onClick={() => onSubTabChange("audit")}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
-                >
-                  Inspect Audit Trail
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </Card>
+                <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-xs text-slate-400 font-medium">Event auditing</span>
+                  <button
+                    type="button"
+                    onClick={() => onSubTabChange("audit")}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
+                  >
+                    Inspect Audit Trail
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </Card>
+            )}
 
             {/* Card 5: Workspace & Tenant Profile */}
             <Card className="p-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between group">
@@ -550,10 +587,30 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
       )}
 
       {/* 6. SUB-VIEW: ROLE PERMISSIONS RBAC */}
-      {activeSubTab === "permissions" && <RolePermissionsView />}
+      {activeSubTab === "permissions" && (
+        isMaster ? (
+          <RolePermissionsView />
+        ) : (
+          <Card className="p-8 text-center text-slate-500 bg-white border border-slate-200">
+            <Lock className="w-8 h-8 mx-auto text-amber-500 mb-2" />
+            <p className="font-semibold text-slate-800">Access Restricted</p>
+            <p className="text-xs mt-1">Role Permissions configuration is restricted to the Master Company Administrator.</p>
+          </Card>
+        )
+      )}
 
       {/* 7. SUB-VIEW: SECURITY AUDIT LOGS */}
-      {activeSubTab === "audit" && <AuditLogsView />}
+      {activeSubTab === "audit" && (
+        isMaster ? (
+          <AuditLogsView />
+        ) : (
+          <Card className="p-8 text-center text-slate-500 bg-white border border-slate-200">
+            <Lock className="w-8 h-8 mx-auto text-amber-500 mb-2" />
+            <p className="font-semibold text-slate-800">Access Restricted</p>
+            <p className="text-xs mt-1">Compliance Audit Logs can only be inspected by Company Administrators.</p>
+          </Card>
+        )
+      )}
 
       {/* 8. SUB-VIEW: POLICY RULES */}
       {activeSubTab === "rules" && <PolicyRulesView />}
