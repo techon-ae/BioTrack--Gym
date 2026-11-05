@@ -8,6 +8,7 @@ import { SuperAdminModule } from "./modules/super-admin/super-admin.module";
 import { OrganizationModule } from "./modules/organization/organization.module";
 import { EmployeesModule } from "./modules/employees/employees.module";
 import { UsersModule } from "./modules/users/users.module";
+import { DevicesModule } from "./modules/devices/devices.module";
 import { AppController } from "./app.controller";
 
 @Module({
@@ -28,6 +29,7 @@ import { AppController } from "./app.controller";
     OrganizationModule,
     EmployeesModule,
     UsersModule,
+    DevicesModule,
   ],
   controllers: [AppController],
   providers: [
