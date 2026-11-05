@@ -10,7 +10,7 @@ export class DatabaseService implements OnModuleInit {
   constructor(private readonly configService: ConfigService) {
     const databaseUrl = this.configService.get<string>(
       "DATABASE_URL",
-      "postgresql://postgres:password123@localhost:5432/biometric?schema=public",
+      "postgresql://postgres:password123@127.0.0.1:5432/biometric?schema=public",
     );
     this.db = createDbConnection(databaseUrl);
   }
