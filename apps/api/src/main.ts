@@ -46,7 +46,10 @@ async function bootstrap() {
     )
     .setVersion("1.0")
     .addTag("Authentication", "BioCloud 3-field login (Corporate ID, Username, Password) and session verification")
-    .addTag("Super Admin Console", "Master company provisioning, tenant lifecycle, and system administration")
+    .addTag("Organization Structure (Area A)", "Multi-branch management, branch-tied department hierarchy, and employee designations")
+    .addTag("User & Role Management (Area B)", "Portal user account provisioning, RBAC role feature permission toggles & matrix, and audit logs")
+    .addTag("Workforce Management (Area C)", "Employee directory, biometric device PINs, branch transfers, terminations, and employee groups")
+    .addTag("Super Admin Console", "Master company provisioning, tenant lifecycle, and global system administration")
     .addTag("Health", "System and database health telemetry")
     .addCookieAuth("access_token", {
       type: "apiKey",

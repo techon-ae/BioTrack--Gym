@@ -10,7 +10,7 @@ import {
   UseGuards,
   UnauthorizedException,
 } from "@nestjs/common";
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from "@nestjs/swagger";
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiCookieAuth, ApiQuery } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
@@ -24,6 +24,7 @@ import {
 
 @ApiTags("Workforce Management (Area C)")
 @ApiBearerAuth()
+@ApiCookieAuth()
 @UseGuards(JwtAuthGuard)
 @Controller("employees")
 export class EmployeesController {
