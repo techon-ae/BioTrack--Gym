@@ -60,6 +60,7 @@ interface DashboardSidebarProps {
   employeesCount: number;
   groupsCount: number;
   usersCount?: number;
+  devicesCount?: number;
 }
 
 export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
@@ -75,6 +76,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   employeesCount,
   groupsCount,
   usersCount,
+  devicesCount = 0,
 }) => {
   const [navSearch, setNavSearch] = useState<string>("");
 
@@ -196,9 +198,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         items: [
           {
             id: "devices",
-            label: "Terminals (Port 4370)",
+            label: "Devices",
             icon: Cpu,
-            count: "4 Online",
+            count: `${devicesCount}`,
           },
           { id: "messages", label: "Terminal Broadcasts", icon: MessageSquare },
         ],
@@ -318,6 +320,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     employeesCount,
     groupsCount,
     usersCount,
+    devicesCount,
   ]);
 
   // Quick filter inside sidebar navigation

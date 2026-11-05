@@ -45,6 +45,14 @@ import { SettingsHubView, type SettingsSubTab } from "../../users/components/Set
 import { AuditLogsView } from "../../users/components/AuditLogsView";
 import { PolicyRulesView } from "../../users/components/PolicyRulesView";
 import { UpcomingModulePlaceholder } from "../../dashboard/components/UpcomingModulePlaceholder";
+import { DevicesView } from "../../devices/components/DevicesView";
+import { DeviceFormModal } from "../../devices/components/DeviceFormModal";
+import { DeleteDeviceModal } from "../../devices/components/DeleteDeviceModal";
+import {
+  devicesApi,
+  type DeviceItem,
+  type DevicePayload,
+} from "../../devices/services/devices.service";
 import { CreateUserModal } from "../../users/components/CreateUserModal";
 import {
   usersApi,
@@ -374,6 +382,25 @@ export const DashboardPage: React.FC = () => {
     },
   ]);
 
+  // =========================================================================
+  // STATE: AREA D - DEVICES (real API data only, no mock fallback)
+  // =========================================================================
+  const [devicesList, setDevicesList] = useState<DeviceItem[]>([]);
+  const [isLoadingDevices, setIsLoadingDevices] = useState(false);
+  const [isDeviceModalOpen, setIsDeviceModalOpen] = useState(false);
+  const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null);
+  const emptyDevice: DevicePayload = {
+    name: "",
+    serialNumber: "",
+    ipAddress: "",
+    branchId: "",
+    deviceType: "BOTH",
+  };
+  const [deviceData, setDeviceData] = useState<DevicePayload>(emptyDevice);
+  const [isSavingDevice, setIsSavingDevice] = useState(false);
+  const [deletingDevice, setDeletingDevice] = useState<DeviceItem | null>(null);
+  const [isDeletingDevice, setIsDeletingDevice] = useState(false);
+
   // Employee Filters State
   const [employeeBranchFilter, setEmployeeBranchFilter] = useState("ALL");
   const [employeeDeptFilter, setEmployeeDeptFilter] = useState("ALL");
@@ -557,9 +584,28 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
+  const canManageDevices = isMaster || perms.canManageDevices;
+  // Branch Admins can only register/manage devices in their own branch (enforced by the API too)
+  const deviceBranchLock = role === Role.BRANCH_ADMIN ? user?.branchId || "" : "";
+  const deviceFormBranches = deviceBranchLock
+    ? branchesList.filter((b) => b.id === deviceBranchLock)
+    : branchesList;
+
+  const loadDevices = async () => {
+    setIsLoadingDevices(true);
+    try {
+      setDevicesList(await devicesApi.getDevices());
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to load devices.");
+    } finally {
+      setIsLoadingDevices(false);
+    }
+  };
+
   useEffect(() => {
     authApi.checkHealth().catch(() => {});
     loadOrganizationData();
+    if (canManageDevices) loadDevices();
     loadEmployeesAndGroups();
     loadUsers();
 
@@ -690,6 +736,26 @@ export const DashboardPage: React.FC = () => {
     }
     return list;
   }, [designationsList, searchQuery]);
+
+  // Filtered Devices (Branch + Search Query)
+  const filteredDevices = useMemo(() => {
+    let list = devicesList;
+    if (selectedBranch !== "ALL" && activeBranchObj) {
+      list = list.filter((d) => d.branchId === activeBranchObj.id);
+    }
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      list = list.filter(
+        (d) =>
+          d.name.toLowerCase().includes(q) ||
+          d.serialNumber.toLowerCase().includes(q) ||
+          (d.ipAddress || "").toLowerCase().includes(q) ||
+          d.branchName.toLowerCase().includes(q) ||
+          d.deviceType.toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [devicesList, selectedBranch, activeBranchObj, searchQuery]);
 
   // Filtered Groups (Search Query)
   const filteredGroups = useMemo(() => {
@@ -1173,6 +1239,74 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
+  const openAddDevice = () => {
+    setEditingDeviceId(null);
+    setDeviceData({
+      ...emptyDevice,
+      branchId: deviceBranchLock || activeBranchObj?.id || "",
+    });
+    setIsDeviceModalOpen(true);
+  };
+
+  const openEditDevice = (d: DeviceItem) => {
+    setEditingDeviceId(d.id);
+    setDeviceData({
+      name: d.name,
+      serialNumber: d.serialNumber,
+      ipAddress: d.ipAddress || "",
+      branchId: d.branchId,
+      deviceType: d.deviceType,
+    });
+    setIsDeviceModalOpen(true);
+  };
+
+  const handleSaveDevice = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (
+      !deviceData.name.trim() ||
+      !deviceData.serialNumber.trim() ||
+      !deviceData.ipAddress.trim() ||
+      !deviceData.branchId
+    ) {
+      toast.error("Device name, serial number, IP and branch are required.");
+      return;
+    }
+    setIsSavingDevice(true);
+    try {
+      const payload = {
+        ...deviceData,
+        name: deviceData.name.trim(),
+        serialNumber: deviceData.serialNumber.trim(),
+        ipAddress: deviceData.ipAddress.trim(),
+      };
+      const res = editingDeviceId
+        ? await devicesApi.updateDevice(editingDeviceId, payload)
+        : await devicesApi.createDevice(payload);
+      toast.success(res.message);
+      setIsDeviceModalOpen(false);
+      loadDevices();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save device.");
+    } finally {
+      setIsSavingDevice(false);
+    }
+  };
+
+  const handleConfirmDeleteDevice = async () => {
+    if (!deletingDevice) return;
+    setIsDeletingDevice(true);
+    try {
+      const res = await devicesApi.deleteDevice(deletingDevice.id);
+      toast.info(res.message);
+      setDeletingDevice(null);
+      loadDevices();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete device.");
+    } finally {
+      setIsDeletingDevice(false);
+    }
+  };
+
   const handleSimulatePunch = () => {
     const modes: ("FACE" | "FINGERPRINT" | "CARD")[] = ["FACE", "FINGERPRINT", "CARD"];
     const employeesPool = [
@@ -1238,6 +1372,7 @@ export const DashboardPage: React.FC = () => {
           employeesCount={employeesList.length}
           groupsCount={groupsList.length}
           usersCount={usersList.length}
+          devicesCount={devicesList.length}
         />
 
         {/* 3. MAIN CONTENT VIEW */}
@@ -1260,7 +1395,7 @@ export const DashboardPage: React.FC = () => {
                       : activeTab === "groups"
                       ? "Employee Groups & Rosters (Area C)"
                       : activeTab === "devices"
-                      ? "Terminal Hardware Console (Port 4370)"
+                      ? "Biometric Devices (Area D)"
                       : role === Role.EMPLOYEE
                       ? "My Attendance & Self-Service"
                       : "Attendance & Workforce Dashboard"}
@@ -1303,6 +1438,8 @@ export const DashboardPage: React.FC = () => {
                     ? "Employee is the centre of the system: punches, shifts, requests and results link here. Enforces max_employees under lock."
                     : activeTab === "groups"
                     ? "Free lists of employees used in rules, schedules and reports. Filtered and linked across departments."
+                    : activeTab === "devices"
+                    ? "Biometric terminals registered under this organization. Each device serves Registration, Attendance, or both."
                     : activeTab === "punches"
                     ? "Continuous streaming feed of biometric clock-ins across all company terminal readers."
                     : role === Role.EMPLOYEE
@@ -1361,6 +1498,16 @@ export const DashboardPage: React.FC = () => {
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Create Group
+                  </Button>
+                ) : activeTab === "devices" && canManageDevices ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={openAddDevice}
+                    className="text-xs shadow-xs flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add Device
                   </Button>
                 ) : activeTab === "dashboard" && role !== Role.EMPLOYEE ? (
                   <>
@@ -1533,6 +1680,17 @@ export const DashboardPage: React.FC = () => {
                 />
               )}
 
+              {activeTab === "devices" && (
+                <DevicesView
+                  devices={filteredDevices}
+                  canManage={canManageDevices}
+                  isLoading={isLoadingDevices}
+                  onOpenCreate={openAddDevice}
+                  onEdit={openEditDevice}
+                  onDelete={setDeletingDevice}
+                />
+              )}
+
               {/* 1. SETTINGS & SECURITY HUB (AREA B & G) */}
               {(activeTab === "settings" ||
                 activeTab === "users" ||
@@ -1561,7 +1719,6 @@ export const DashboardPage: React.FC = () => {
               {[
                 "pins",
                 "messages",
-                "devices",
                 "shifts",
                 "daily",
                 "breaks",
@@ -1653,6 +1810,25 @@ export const DashboardPage: React.FC = () => {
         employeesList={employeesList}
         onSubmit={handleCreateGroupSubmit}
         isLoading={isCreatingGroup}
+      />
+
+      <DeviceFormModal
+        open={isDeviceModalOpen}
+        onOpenChange={setIsDeviceModalOpen}
+        mode={editingDeviceId ? "edit" : "create"}
+        deviceData={deviceData}
+        onDataChange={setDeviceData}
+        branchesList={deviceFormBranches}
+        onSubmit={handleSaveDevice}
+        isLoading={isSavingDevice}
+      />
+
+      <DeleteDeviceModal
+        open={!!deletingDevice}
+        onOpenChange={(o) => !o && setDeletingDevice(null)}
+        device={deletingDevice}
+        onConfirm={handleConfirmDeleteDevice}
+        isLoading={isDeletingDevice}
       />
 
       <CreateUserModal
