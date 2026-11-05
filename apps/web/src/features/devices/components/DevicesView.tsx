@@ -9,6 +9,7 @@ import {
   UserPlus,
   Clock,
   Layers,
+  Wifi,
 } from "lucide-react";
 import { DataTable, type ColumnDef, Badge, Button, Card } from "@biometric/ui";
 import type { DeviceItem, DeviceType } from "../services/devices.service";
@@ -24,6 +25,21 @@ const TYPE_BADGE: Record<DeviceType, "info" | "success" | "purple"> = {
   ATTENDANCE: "success",
   BOTH: "purple",
 };
+
+// A device counts as online if it has been seen within this window.
+const ONLINE_WINDOW_MS = 5 * 60 * 1000;
+
+function getConnectionStatus(lastSeenAt?: string | null): {
+  label: string;
+  variant: "success" | "danger" | "neutral";
+  dot: string;
+} {
+  if (!lastSeenAt) return { label: "Never connected", variant: "neutral", dot: "bg-slate-400" };
+  const age = Date.now() - new Date(lastSeenAt).getTime();
+  return age <= ONLINE_WINDOW_MS
+    ? { label: "Online", variant: "success", dot: "bg-emerald-500 animate-pulse" }
+    : { label: "Offline", variant: "danger", dot: "bg-rose-500" };
+}
 
 interface DevicesViewProps {
   devices: DeviceItem[];
@@ -91,14 +107,19 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
         ),
       },
       {
-        accessorKey: "isActive",
-        header: "Status",
-        cell: ({ row }) =>
-          row.original.isActive ? (
-            <Badge variant="success">ACTIVE</Badge>
-          ) : (
-            <Badge variant="danger">INACTIVE</Badge>
-          ),
+        id: "connection",
+        header: "Connection",
+        cell: ({ row }) => {
+          const status = getConnectionStatus(row.original.lastSeenAt);
+          return (
+            <div title={row.original.lastSeenAt ? `Last seen ${new Date(row.original.lastSeenAt).toLocaleString()}` : "No heartbeat received yet"}>
+              <Badge variant={status.variant}>
+                <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${status.dot}`} />
+                {status.label}
+              </Badge>
+            </div>
+          );
+        },
       },
       ...(canManage
         ? ([
@@ -141,7 +162,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="p-4 bg-white border border-blue-100 shadow-xs flex items-center justify-between">
           <div>
             <span className="text-xs text-slate-400 font-semibold uppercase">Total Devices</span>
@@ -149,6 +170,19 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
           </div>
           <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
             <Cpu className="w-5 h-5" />
+          </div>
+        </Card>
+
+        <Card className="p-4 bg-white border border-blue-100 shadow-xs flex items-center justify-between">
+          <div>
+            <span className="text-xs text-slate-400 font-semibold uppercase">Online Now</span>
+            <span className="text-2xl font-bold text-emerald-600 block mt-0.5">
+              {devices.filter((d) => getConnectionStatus(d.lastSeenAt).label === "Online").length}
+              <span className="text-sm text-slate-400 font-semibold"> / {devices.length}</span>
+            </span>
+          </div>
+          <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <Wifi className="w-5 h-5" />
           </div>
         </Card>
 

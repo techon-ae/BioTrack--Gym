@@ -585,6 +585,11 @@ export const DashboardPage: React.FC = () => {
   };
 
   const canManageDevices = isMaster || perms.canManageDevices;
+  // Branch Admins can only register/manage devices in their own branch (enforced by the API too)
+  const deviceBranchLock = role === Role.BRANCH_ADMIN ? user?.branchId || "" : "";
+  const deviceFormBranches = deviceBranchLock
+    ? branchesList.filter((b) => b.id === deviceBranchLock)
+    : branchesList;
 
   const loadDevices = async () => {
     setIsLoadingDevices(true);
@@ -1238,7 +1243,7 @@ export const DashboardPage: React.FC = () => {
     setEditingDeviceId(null);
     setDeviceData({
       ...emptyDevice,
-      branchId: activeBranchObj?.id || "",
+      branchId: deviceBranchLock || activeBranchObj?.id || "",
     });
     setIsDeviceModalOpen(true);
   };
@@ -1813,7 +1818,7 @@ export const DashboardPage: React.FC = () => {
         mode={editingDeviceId ? "edit" : "create"}
         deviceData={deviceData}
         onDataChange={setDeviceData}
-        branchesList={branchesList}
+        branchesList={deviceFormBranches}
         onSubmit={handleSaveDevice}
         isLoading={isSavingDevice}
       />

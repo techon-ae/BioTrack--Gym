@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  ForbiddenException,
 } from "@nestjs/common";
 import { devices, branches, eq, and, sql, asc } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
@@ -77,7 +78,13 @@ export class DevicesService {
     }
   }
 
-  private findRows(organizationId: string, id?: string) {
+  private assertBranchInScope(branchScope: string | null | undefined, branchId: string) {
+    if (branchScope && branchId !== branchScope) {
+      throw new ForbiddenException("Branch Admins can only manage devices in their own branch.");
+    }
+  }
+
+  private findRows(organizationId: string, id?: string, branchScope?: string | null) {
     return this.db
       .select({
         id: devices.id,
@@ -94,9 +101,11 @@ export class DevicesService {
       .from(devices)
       .innerJoin(branches, eq(devices.branch_id, branches.id))
       .where(
-        id
-          ? and(eq(devices.organization_id, organizationId), eq(devices.id, id))
-          : eq(devices.organization_id, organizationId)
+        and(
+          eq(devices.organization_id, organizationId),
+          id ? eq(devices.id, id) : undefined,
+          branchScope ? eq(devices.branch_id, branchScope) : undefined
+        )
       )
       .orderBy(asc(devices.name));
   }
@@ -106,12 +115,13 @@ export class DevicesService {
     return { ...rest, deviceType: rolesToType(roles as DeviceRole[] | null) };
   }
 
-  async list(organizationId: string) {
-    const rows = await this.findRows(organizationId);
+  async list(organizationId: string, branchScope: string | null = null) {
+    const rows = await this.findRows(organizationId, undefined, branchScope);
     return rows.map((r) => this.toItem(r));
   }
 
-  async create(organizationId: string, dto: CreateDeviceDto) {
+  async create(organizationId: string, dto: CreateDeviceDto, branchScope: string | null = null) {
+    this.assertBranchInScope(branchScope, dto.branchId);
     const name = dto.name.trim();
     const serialNumber = dto.serialNumber.trim();
     await this.assertActiveBranch(organizationId, dto.branchId);
@@ -130,17 +140,29 @@ export class DevicesService {
       })
       .returning({ id: devices.id });
 
-    const [row] = await this.findRows(organizationId, created.id);
+    const [row] = await this.findRows(organizationId, created.id, branchScope);
     return { message: `Device "${name}" registered.`, device: this.toItem(row) };
   }
 
-  async update(organizationId: string, id: string, dto: UpdateDeviceDto) {
+  async update(
+    organizationId: string,
+    id: string,
+    dto: UpdateDeviceDto,
+    branchScope: string | null = null
+  ) {
     const [existing] = await this.db
       .select({ id: devices.id })
       .from(devices)
-      .where(and(eq(devices.id, id), eq(devices.organization_id, organizationId)))
+      .where(
+        and(
+          eq(devices.id, id),
+          eq(devices.organization_id, organizationId),
+          branchScope ? eq(devices.branch_id, branchScope) : undefined
+        )
+      )
       .limit(1);
     if (!existing) throw new NotFoundException("Device not found in this organization.");
+    if (dto.branchId) this.assertBranchInScope(branchScope, dto.branchId);
 
     const name = dto.name?.trim();
     const serialNumber = dto.serialNumber?.trim();
@@ -159,14 +181,20 @@ export class DevicesService {
       })
       .where(and(eq(devices.id, id), eq(devices.organization_id, organizationId)));
 
-    const [row] = await this.findRows(organizationId, id);
+    const [row] = await this.findRows(organizationId, id, branchScope);
     return { message: `Device "${row.name}" updated.`, device: this.toItem(row) };
   }
 
-  async remove(organizationId: string, id: string) {
+  async remove(organizationId: string, id: string, branchScope: string | null = null) {
     const [deleted] = await this.db
       .delete(devices)
-      .where(and(eq(devices.id, id), eq(devices.organization_id, organizationId)))
+      .where(
+        and(
+          eq(devices.id, id),
+          eq(devices.organization_id, organizationId),
+          branchScope ? eq(devices.branch_id, branchScope) : undefined
+        )
+      )
       .returning({ id: devices.id, name: devices.name });
     if (!deleted) throw new NotFoundException("Device not found in this organization.");
     return { message: `Device "${deleted.name}" deleted.`, id: deleted.id };

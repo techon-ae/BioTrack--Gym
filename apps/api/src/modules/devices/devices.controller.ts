@@ -10,6 +10,7 @@ import {
   HttpCode,
   HttpStatus,
   UnauthorizedException,
+  ForbiddenException,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiCookieAuth } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
@@ -26,17 +27,36 @@ import { CreateDeviceDto, UpdateDeviceDto } from "./dto";
 export class DevicesController {
   constructor(private readonly devicesService: DevicesService) {}
 
-  private getOrgId(user: UserResponseDto): string {
+  /**
+   * Resolves tenant + branch scope and enforces the canManageDevices permission.
+   * BRANCH_ADMIN users are pinned to their own branch (branchScope); everyone
+   * else with device permission sees the whole organization (branchScope = null).
+   */
+  private getScope(user: UserResponseDto): { orgId: string; branchScope: string | null } {
     if (!user.organizationId) {
       throw new UnauthorizedException("User does not belong to an active company context.");
     }
-    return user.organizationId;
+    const allowed = user.role === "COMPANY_ADMIN" || user.permissions?.canManageDevices === true;
+    if (!allowed) {
+      throw new ForbiddenException("Your role is not permitted to manage devices.");
+    }
+    if (user.role === "BRANCH_ADMIN") {
+      if (!user.branchId) {
+        throw new ForbiddenException("Branch Admin account is not assigned to a branch.");
+      }
+      return { orgId: user.organizationId, branchScope: user.branchId };
+    }
+    return { orgId: user.organizationId, branchScope: null };
   }
 
   @Get()
-  @ApiOperation({ summary: "List biometric devices registered under this organization" })
+  @ApiOperation({
+    summary: "List biometric devices registered under this organization",
+    description: "Branch Admins only see devices in their own branch.",
+  })
   async list(@CurrentUser() user: UserResponseDto) {
-    return this.devicesService.list(this.getOrgId(user));
+    const { orgId, branchScope } = this.getScope(user);
+    return this.devicesService.list(orgId, branchScope);
   }
 
   @Post()
@@ -47,7 +67,8 @@ export class DevicesController {
       "Serial number must be globally unique; device name unique per organization. Type is REGISTRATION, ATTENDANCE or BOTH.",
   })
   async create(@CurrentUser() user: UserResponseDto, @Body() dto: CreateDeviceDto) {
-    return this.devicesService.create(this.getOrgId(user), dto);
+    const { orgId, branchScope } = this.getScope(user);
+    return this.devicesService.create(orgId, dto, branchScope);
   }
 
   @Patch(":id")
@@ -57,7 +78,8 @@ export class DevicesController {
     @Param("id") id: string,
     @Body() dto: UpdateDeviceDto
   ) {
-    return this.devicesService.update(this.getOrgId(user), id, dto);
+    const { orgId, branchScope } = this.getScope(user);
+    return this.devicesService.update(orgId, id, dto, branchScope);
   }
 
   @Delete(":id")
@@ -66,6 +88,7 @@ export class DevicesController {
     description: "Hard delete. Historical punch logs are retained with their device reference cleared.",
   })
   async remove(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
-    return this.devicesService.remove(this.getOrgId(user), id);
+    const { orgId, branchScope } = this.getScope(user);
+    return this.devicesService.remove(orgId, id, branchScope);
   }
 }
