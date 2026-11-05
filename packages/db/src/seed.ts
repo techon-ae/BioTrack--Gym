@@ -1,5 +1,22 @@
 import * as bcrypt from "bcryptjs";
+import fs from "fs";
+import path from "path";
 import { createDbConnection } from "./client";
+
+// Auto-load .env if present and not already provided
+if (!process.env.DATABASE_URL) {
+  const envCandidates = [
+    path.resolve(process.cwd(), "apps/api/.env"),
+    path.resolve(process.cwd(), "../../apps/api/.env"),
+    path.resolve(__dirname, "../../apps/api/.env"),
+  ];
+  for (const p of envCandidates) {
+    if (fs.existsSync(p) && typeof (process as any).loadEnvFile === "function") {
+      (process as any).loadEnvFile(p);
+      break;
+    }
+  }
+}
 import {
   organizations,
   branches,

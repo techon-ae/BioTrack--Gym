@@ -1,7 +1,8 @@
 const envUrl = import.meta.env.VITE_API_URL;
 const API_BASE_URL =
-  (typeof envUrl === "string" ? envUrl.replace(/^["']|["']$/g, "").trim() : "") ||
-  "http://localhost:4000/api";
+  (typeof envUrl === "string" && envUrl.trim() !== ""
+    ? envUrl.replace(/^["']|["']$/g, "").trim()
+    : "/api");
 
 export class ApiError extends Error {
   status: number;

@@ -1,17 +1,82 @@
 services:
+  # =========================================================================
+  # 1. DATABASE: PostgreSQL 16 (Relational Multi-tenant Storage)
+  # =========================================================================
   postgres:
     image: postgres:16-alpine
     container_name: biometric-postgres
     restart: always
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password123
-      POSTGRES_DB: biometric
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password123}
+      POSTGRES_DB: ${POSTGRES_DB:-biometric}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-biometric}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # =========================================================================
+  # 2. AUTO-INIT: Pushes Drizzle schema & seeds demo roles/users on start
+  # =========================================================================
+  db-init:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: biometric-db-init
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:password123@postgres:5432/biometric?schema=public}
+    command: >
+      sh -c "pnpm --filter @biometric/db db:push && pnpm --filter @biometric/db db:seed"
+    restart: "no"
+
+  # =========================================================================
+  # 3. BACKEND: NestJS Enterprise API Server
+  # =========================================================================
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: biometric-api
+    restart: always
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      API_PORT: 4000
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:password123@postgres:5432/biometric?schema=public}
+      JWT_SECRET: ${JWT_SECRET:-biometric-mphasis-super-secret-jwt-key-dev}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
+      COOKIE_NAME: ${COOKIE_NAME:-access_token}
+      COOKIE_MAX_AGE_DAYS: 7
+      WEB_URL: ${WEB_URL:-http://localhost:3000}
+    ports:
+      - "4000:4000"
+      - "4370:4370/tcp"
+      - "4370:4370/udp"
+
+  # =========================================================================
+  # 4. FRONTEND: React SPA + Nginx Reverse Proxy
+  # =========================================================================
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: biometric-web
+    restart: always
+    depends_on:
+      api:
+        condition: service_started
+    ports:
+      - "3000:80"
 
 volumes:
   postgres_data:
-

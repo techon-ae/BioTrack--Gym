@@ -74,28 +74,38 @@ flowchart TD
 
 ---
 
+## ⚡ One-Click Docker Setup (Recommended)
+
+Run the entire system (Database + Auto-Migrations + Auto-Seeding + Backend API + Frontend Portal) in one command:
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/techon-ae/Biometric.git
+cd Biometric
+
+# 2. Build and run all services in Docker
+docker compose up --build
+```
+
+- **Frontend Portal**: [http://localhost:3000](http://localhost:3000)
+- **Backend API**: [http://localhost:4000/api](http://localhost:4000/api)
+- **Interactive Swagger Docs**: [http://localhost:4000/api/docs](http://localhost:4000/api/docs)
+- **API Health Check**: [http://localhost:4000/api/health](http://localhost:4000/api/health)
+
+---
+
 ## 🔑 Quick Access & Seed Credentials
 
-### 1. Super Admin Console
+All test accounts use the corporate ID `mphasis-demo` and shared password `admin123`:
 
-| Field | Value |
-| :--- | :--- |
-| **Login URL** | `http://localhost:5173/super-admin/login` (or `/super-admin`) |
-| **Email (ID)** | `superadmin@mphasis.com` |
-| **Password** | `Admin@123` |
-| **Role** | `SUPER_ADMIN` (Master Root Session) |
-| **Capabilities** | Provision companies, suspend/reactivate tenants, release device serials, configure tiers. |
-
-### 2. Main Biometric Portal (Company Admin)
-
-| Field | Value |
-| :--- | :--- |
-| **Login URL** | `http://localhost:5173/login` (or `/`) |
-| **Corporate ID (Tenant Slug)** | `mphasis-demo` |
-| **Username** | `admin` *(or `admin@mphasis.com`)* |
-| **Password** | `Admin@123` |
-| **Role** | `COMPANY_ADMIN` |
-| **Active Branches** | **Bangalore HQ** (IST) & **Abu Dhabi Hub** (GST) |
+| Role | Corporate ID | Username / Email | Password | What It Demonstrates |
+| :--- | :--- | :--- | :--- | :--- |
+| **Super Admin** | *(N/A)* | `superadmin@mphasis.com` | `admin123` | Root master control room (`/super-admin`). Multi-tenant provisioning & device licenses. |
+| **Company Admin** | `mphasis-demo` | `admin` | `admin123` | Master Superuser. Full access to all 7 Areas, Settings Hub, and Role Permissions RBAC. |
+| **Branch Admin** | `mphasis-demo` | `branchadmin` | `admin123` | Scoped to **Abu Dhabi Hub**. Locked branch switcher; hardware and workforce management. |
+| **HR Admin** | `mphasis-demo` | `hradmin` | `admin123` | Workforce directory, shift rosters, policy rules. Hardware terminals hidden. |
+| **Dept Manager** | `mphasis-demo` | `manager` | `admin123` | Technology & Operations HOD. Department team staff, attendance, approvals. |
+| **Staff Employee** | `mphasis-demo` | `employee` | `admin123` | Employee Self-Service Portal (**John Doe**). Personal clock-in, punches, shift schedule. |
 
 ---
 
@@ -244,19 +254,19 @@ The NestJS backend runs on port 4000:
 
 ## 🗄 Database Workflows (PostgreSQL & Drizzle ORM)
 
-### 1. Start Database Container
+### 1. Start Database Container (DB Only)
 ```bash
-docker compose up -d
+pnpm docker:db-only
 ```
 
-### 2. Apply Migrations
+### 2. Apply Schema Changes
 ```bash
-pnpm --filter @biometric/db db:migrate
+pnpm db:push
 ```
 
-### 3. Run Seed Script (Creates Super Admin & Bangalore/Abu Dhabi Branches)
+### 3. Run Seed Script (Creates Super Admin & Demo Branch/Role Accounts)
 ```bash
-pnpm --filter @biometric/db db:seed
+pnpm db:seed
 ```
 
 ### 4. Launch Drizzle Studio (Visual DB Browser)
@@ -266,11 +276,57 @@ pnpm --filter @biometric/db db:studio
 
 ---
 
+## 🐳 Docker Architecture & Production Deployment
+
+The project includes an **enterprise-grade multi-container Docker configuration** that runs the entire platform identically in local development, client testing, and production VPS environments:
+
+```mermaid
+flowchart TD
+    Browser[User Browser / Client]
+    Terminals[Biometric Hardware Readers\nPort 4370 TCP/UDP]
+
+    subgraph DockerCompose["Docker Compose Stack (docker-compose.yml)"]
+        Web[4. web (React SPA + Nginx)\nPort 3000 -> 80]
+        API[3. api (NestJS REST Engine)\nPort 4000 & 4370]
+        Init[2. db-init (Schema Push & Role Seeding)\nRuns once on boot]
+        DB[(1. postgres\nPostgreSQL 16 Alpine\nPort 5432)]
+
+        Web -- "Reverse Proxy: /api/*" --> API
+        Init -- "Pushes schema & seeds" --> DB
+        API -- "DATABASE_URL" --> DB
+        API -- "Waits for completion" --> Init
+    end
+
+    Browser -- "HTTP :3000" --> Web
+    Terminals -- "TCP/UDP :4370" --> API
+```
+
+### The 4 Docker Services Explained
+
+| Service | Container Name | Role & Purpose |
+| :--- | :--- | :--- |
+| **`postgres`** | `biometric-postgres` | Official PostgreSQL 16 Alpine database with health checks and persistent storage volume (`postgres_data`). |
+| **`db-init`** | `biometric-db-init` | Runs automatically after Postgres is healthy. Pushes the Drizzle schema and seeds initial corporate tenant & test accounts. Once complete, it shuts down cleanly. |
+| **`api`** | `biometric-api` | Multi-stage NestJS backend container. Exposes port `4000` (REST API & Swagger) and port `4370` (ZKTeco Biometric Terminal listener). |
+| **`web`** | `biometric-web` | Production Nginx container serving compiled React SPA assets on port `3000`. Acts as a **Reverse Proxy** forwarding all `/api/` calls to the `api` container. |
+
+### Why This Architecture is Production-Proof
+
+1. **Zero CORS Issues**: The Nginx reverse proxy routes both frontend pages and backend `/api/` endpoints from the same origin.
+2. **Zero 404s on Refresh**: `apps/web/nginx.conf` uses `try_files $uri $uri/ /index.html;` so deep links (`/dashboard`, `/employees`, `/branches`) refresh seamlessly.
+3. **Hardware Socket Exposed**: Port `4370/tcp` and `4370/udp` are mapped so physical biometric clocks in physical branches can stream clock-ins directly to the container.
+4. **Instant Cloud Database Switch**: To switch from local containerized Postgres to an enterprise cloud database (e.g., **AWS RDS**, **Supabase**, or **Neon**):
+   - Simply set `DATABASE_URL="postgresql://user:pass@your-cloud-db.com:5432/biometric"` in your `.env`.
+   - The API connects to the cloud database automatically with **zero code modifications**.
+
+---
+
 ## 🚀 Development, Typecheck & Build Commands
 
 | Command | Purpose |
 | :--- | :--- |
-| **`pnpm dev`** | Starts all applications concurrently (`apps/api` on `:4000` and `apps/web` on `:5173`) |
+| **`pnpm dev`** | Starts all applications concurrently (`apps/api` on `:4000` and `apps/web` on `:3000`) |
+| **`pnpm start:fresh`** | Full local bootstrap: inits `.env`, boots DB, pushes schema, seeds demo roles, starts dev servers |
 | **`pnpm typecheck`** | Strict TypeScript check across all 6 workspace packages (`tsc --noEmit`) |
 | **`pnpm build`** | Builds production packages and bundles Vite client (`dist/`) |
 | **`pnpm --filter @biometric/web dev`** | Starts only the frontend Vite development server |
