@@ -203,6 +203,7 @@ export class AuthService {
         canManageShifts: custom.can_manage_shifts,
         canApproveRequests: custom.can_approve_requests,
         canExportReports: custom.can_export_reports,
+        canViewPunches: custom.can_view_punches,
       };
     }
 

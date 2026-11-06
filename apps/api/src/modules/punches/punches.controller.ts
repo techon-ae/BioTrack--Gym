@@ -16,8 +16,30 @@ import { PunchesService } from "./punches.service";
 export class PunchesController {
   constructor(private readonly punchesService: PunchesService) {}
 
+  @Get("mine")
+  @ApiOperation({ summary: "List the signed-in employee's own punches (paged, newest first)" })
+  mine(
+    @CurrentUser() user: UserResponseDto,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
+    @Query("page") page?: string,
+    @Query("pageSize") pageSize?: string,
+  ) {
+    if (!user.organizationId) throw new UnauthorizedException("No active organization context.");
+    if (!user.employeeId) {
+      throw new ForbiddenException("Your account is not linked to an employee record.");
+    }
+    return this.punchesService.list(
+      user.organizationId,
+      { employeeId: user.employeeId, from, to },
+      null,
+      Number(page),
+      Number(pageSize),
+    );
+  }
+
   @Get()
-  @RequirePermission("canManageWorkforce", "canManageDevices")
+  @RequirePermission("canViewPunches", "canManageWorkforce", "canManageDevices")
   @ApiOperation({ summary: "List collected punches (paged, newest first)" })
   list(
     @CurrentUser() user: UserResponseDto,

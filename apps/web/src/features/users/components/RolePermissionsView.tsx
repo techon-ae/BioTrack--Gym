@@ -6,6 +6,7 @@ import {
   Clock,
   CheckCircle2,
   Download,
+  Zap,
   Save,
   Info,
   Lock,
@@ -142,6 +143,22 @@ const FEATURE_DEFINITIONS: FeatureDefinition[] = [
       EMPLOYEE: "Restricted: Can only view personal monthly attendance summary",
     },
   },
+  {
+    key: "canViewPunches",
+    label: "Collected Punches (Raw Device Logs)",
+    category: "PUNCH COLLECTION",
+    icon: Zap,
+    description: "Authority to read the raw punches that biometric devices send to the system, including unmatched PINs.",
+    enabledEffect: "The Punches screen shows collected punches (branch-scoped for Branch Admins). Workforce and device managers can always see them.",
+    disabledEffect: "Cannot open the company punch log unless the role already manages workforce or devices.",
+    scopeNotes: {
+      COMPANY_ADMIN: "All punches across every branch",
+      HR_ADMIN: "All punches across every branch",
+      BRANCH_ADMIN: "Only punches from devices in their own branch",
+      MANAGER: "Off by default. If granted, sees company-wide punches, so grant with care",
+      EMPLOYEE: "Not available. Employees see only their own punches",
+    },
+  },
 ];
 
 interface RoleTabMeta {
@@ -271,6 +288,7 @@ export const RolePermissionsView: React.FC = () => {
         canManageShifts: false,
         canApproveRequests: selectedRole !== Role.EMPLOYEE,
         canExportReports: false,
+        canViewPunches: false,
       };
     } else {
       updated = {
@@ -280,6 +298,7 @@ export const RolePermissionsView: React.FC = () => {
         canManageShifts: true,
         canApproveRequests: true,
         canExportReports: true,
+        canViewPunches: true,
       };
     }
 

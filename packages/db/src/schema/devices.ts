@@ -39,6 +39,8 @@ export const devices = pgTable(
     last_seen_at: timestamp("last_seen_at", { withTimezone: true }),
     last_sync_at: timestamp("last_sync_at", { withTimezone: true }),
     last_sync_error: text("last_sync_error"),
+    // Worker lease: while in the future, another worker copy owns this device (pull mode).
+    pull_lease_until: timestamp("pull_lease_until", { withTimezone: true }),
     is_active: boolean("is_active").default(true).notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

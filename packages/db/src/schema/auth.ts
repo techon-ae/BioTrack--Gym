@@ -155,6 +155,7 @@ export const rolePermissions = pgTable(
     can_manage_shifts: boolean("can_manage_shifts").default(false).notNull(),
     can_approve_requests: boolean("can_approve_requests").default(false).notNull(),
     can_export_reports: boolean("can_export_reports").default(false).notNull(),
+    can_view_punches: boolean("can_view_punches").default(false).notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

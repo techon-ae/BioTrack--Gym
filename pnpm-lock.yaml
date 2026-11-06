@@ -241,6 +241,9 @@ importers:
       helmet:
         specifier: ^8.3.0
         version: 8.3.0
+      node-zklib:
+        specifier: 1.3.0
+        version: 1.3.0
       passport:
         specifier: ^0.7.0
         version: 0.7.0
@@ -3302,6 +3305,9 @@ packages:
   node-releases@2.0.61:
     resolution: {integrity: sha512-5NUN6QCxNFrS9oEA9RPS+d0AP+ooGBzzovY2JhIpDRHacPvOhHjXjUsUMX9qp4nLHZ+5jVgXB2jj/P4arGOE/g==}
     engines: {node: '>=18'}
+
+  node-zklib@1.3.0:
+    resolution: {integrity: sha512-eqsg2oMKx/Jsju3PQzCennW94NUNw3YsUbXidzOzNWWOwnW/dXePIXIjhmMBpZ3QSLiltEn7Z0Gi0htZQBWBAw==}
 
   object-assign@4.1.1:
     resolution: {integrity: sha512-rJgTQnkUnH1sFw8yT6VSU3zD3sWmu6sZhIseY8VX+GRu3P6F7Fu+JNDoXfklElbLJSnc3FUQHVe4cU5hj+BcUg==}
@@ -6402,6 +6408,8 @@ snapshots:
       skin-tone: 2.0.0
 
   node-releases@2.0.61: {}
+
+  node-zklib@1.3.0: {}
 
   object-assign@4.1.1: {}
 

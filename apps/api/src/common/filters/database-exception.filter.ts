@@ -3,6 +3,8 @@ import { BaseExceptionFilter } from "@nestjs/core";
 
 /** PostgreSQL SQLSTATE for unique_violation. */
 const PG_UNIQUE_VIOLATION = "23505";
+/** PostgreSQL SQLSTATE for foreign_key_violation (e.g. deleting something still referenced). */
+const PG_FOREIGN_KEY_VIOLATION = "23503";
 
 /**
  * Safety net for duplicate-key races. Services check for duplicates before
@@ -17,6 +19,12 @@ export class DatabaseExceptionFilter extends BaseExceptionFilter {
     if (code === PG_UNIQUE_VIOLATION) {
       return super.catch(
         new ConflictException("A record with these details already exists."),
+        host,
+      );
+    }
+    if (code === PG_FOREIGN_KEY_VIOLATION) {
+      return super.catch(
+        new ConflictException("This record is still used by other data and cannot be removed."),
         host,
       );
     }

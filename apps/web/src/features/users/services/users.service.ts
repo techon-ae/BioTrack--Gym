@@ -59,6 +59,7 @@ export const usersApi = {
       canManageShifts: permissions.canManageShifts,
       canApproveRequests: permissions.canApproveRequests,
       canExportReports: permissions.canExportReports,
+      canViewPunches: permissions.canViewPunches,
     };
     return apiClient<RolePermissionsConfig>(`/users/roles/${role}/permissions`, {
       method: "PATCH",

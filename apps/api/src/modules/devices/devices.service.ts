@@ -11,6 +11,9 @@ import { devices, branches, punches, eq, and, sql, asc } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
 import { CreateDeviceDto, UpdateDeviceDto, type DeviceType } from "./dto";
 
+/** PULL devices are read by the worker with the ZKTeco driver; PUSH devices use the generic JSON endpoint. */
+const protocolFor = (mode: "PUSH" | "PULL") => (mode === "PULL" ? "ZKTECO_PULL" : "GENERIC_JSON");
+
 type DeviceRole = "REGISTRATION" | "ATTENDANCE";
 
 const typeToRoles = (t: DeviceType): DeviceRole[] =>
@@ -97,6 +100,11 @@ export class DevicesService {
         branchName: branches.name,
         roles: devices.roles,
         lastSeenAt: devices.last_seen_at,
+        connectionMode: devices.connection_mode,
+        port: devices.port,
+        protocol: devices.protocol,
+        lastSyncAt: devices.last_sync_at,
+        lastSyncError: devices.last_sync_error,
         isActive: devices.is_active,
         createdAt: devices.created_at,
       })
@@ -139,6 +147,9 @@ export class DevicesService {
         name,
         serial_number: serialNumber,
         ip_address: dto.ipAddress.trim(),
+        connection_mode: dto.connectionMode ?? "PUSH",
+        protocol: protocolFor(dto.connectionMode ?? "PUSH"),
+        ...(dto.port !== undefined && { port: dto.port }),
         roles: typeToRoles(dto.deviceType),
         secret_hash: await bcrypt.hash(secret, 10),
         secret_rotated_at: new Date(),
@@ -205,6 +216,11 @@ export class DevicesService {
         ...(dto.ipAddress !== undefined && { ip_address: dto.ipAddress.trim() }),
         ...(dto.branchId !== undefined && { branch_id: dto.branchId }),
         ...(dto.deviceType !== undefined && { roles: typeToRoles(dto.deviceType) }),
+        ...(dto.connectionMode !== undefined && {
+          connection_mode: dto.connectionMode,
+          protocol: protocolFor(dto.connectionMode),
+        }),
+        ...(dto.port !== undefined && { port: dto.port }),
         updated_at: new Date(),
       })
       .where(and(eq(devices.id, id), eq(devices.organization_id, organizationId)));

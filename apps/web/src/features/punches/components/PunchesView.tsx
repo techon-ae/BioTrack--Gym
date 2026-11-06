@@ -7,8 +7,8 @@ interface PunchesViewProps {
   punches: PunchItem[];
   total: number;
   isLoading?: boolean;
-  /** False for roles that cannot read the company's punches (Employee, Manager). */
-  canView: boolean;
+  /** True when only the signed-in user's own punches are shown. */
+  mine: boolean;
   pagination: ServerPagination;
   onBackToDashboard: () => void;
 }
@@ -27,7 +27,7 @@ export const PunchesView: React.FC<PunchesViewProps> = ({
   punches,
   total,
   isLoading,
-  canView,
+  mine,
   pagination,
   onBackToDashboard,
 }) => {
@@ -112,24 +112,12 @@ export const PunchesView: React.FC<PunchesViewProps> = ({
     [],
   );
 
-  if (!canView) {
-    return (
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-10 text-center max-w-lg mx-auto my-12">
-        <p className="text-sm font-semibold text-slate-800">Punch history is not available for your role yet.</p>
-        <p className="text-xs text-slate-500 mt-1">Ask an administrator or HR if you need to check a punch.</p>
-        <Button variant="outline" size="sm" onClick={onBackToDashboard} className="text-xs mt-4">
-          &larr; Back to Dashboard Hub
-        </Button>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
         <span className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
           <Zap className="w-4 h-4 text-blue-600" />
-          {isLoading ? "Loading punches..." : `${total} punches collected from devices (refreshes every 30 s)`}
+          {isLoading ? "Loading punches..." : mine ? `${total} of your punches (refreshes every 30 s)` : `${total} punches collected from devices (refreshes every 30 s)`}
         </span>
         <Button variant="outline" size="sm" onClick={onBackToDashboard} className="text-xs">
           &larr; Back to Dashboard Hub

@@ -27,7 +27,9 @@ export class DevicePunchDto {
 
   @ApiProperty({ example: "2026-11-06 09:01:14", description: "Device wall-clock time (branch time zone)" })
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/, { message: "time must look like YYYY-MM-DD HH:mm:ss" })
+  @Matches(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+)?$/, {
+    message: "time must be the device local time like YYYY-MM-DD HH:mm:ss (no time zone suffix)",
+  })
   time: string;
 
   @ApiPropertyOptional({ enum: PUNCH_STATES })

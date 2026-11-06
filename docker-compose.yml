@@ -65,6 +65,29 @@ services:
       - "4370:4370/udp"
 
   # =========================================================================
+  # 3b. WORKER: pulls punches from PULL devices of every company (same image as the API)
+  #     Needs network access to the devices (VPN / public IP). Scale with: docker compose up --scale worker=2
+  # =========================================================================
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: always
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    command: ["node", "apps/api/dist/worker.js"]
+    healthcheck:
+      disable: true
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:password123@postgres:5432/biometric?schema=public}
+      APP_DATABASE_URL: ${APP_DATABASE_URL:-postgresql://app:app_password_123@postgres:5432/biometric?schema=public}
+      PULL_INTERVAL_SECONDS: ${PULL_INTERVAL_SECONDS:-60}
+      PULL_CONCURRENCY: ${PULL_CONCURRENCY:-5}
+      PULL_TIMEOUT_MS: ${PULL_TIMEOUT_MS:-15000}
+
+  # =========================================================================
   # 4. FRONTEND: React SPA + Nginx Reverse Proxy
   # =========================================================================
   web:

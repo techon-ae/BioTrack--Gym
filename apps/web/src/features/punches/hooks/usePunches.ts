@@ -9,18 +9,21 @@ interface UsePunchesOptions {
   enabled: boolean;
   /** Resolved id of the header branch filter ("ALL" -> null). */
   branchId: string | null;
+  /** True when the user may only see their own punches. */
+  mine: boolean;
 }
 
 /** Collected punches, newest first, paged on the server (the table can grow very large). */
-export function usePunches({ enabled, branchId }: UsePunchesOptions) {
+export function usePunches({ enabled, branchId, mine }: UsePunchesOptions) {
   const [page, setPage] = useState(1);
 
   // A different branch is a different list: go back to its first page.
   useEffect(() => setPage(1), [branchId]);
 
   const query = useQuery({
-    queryKey: ["punches", { page, branchId }],
-    queryFn: () => punchesApi.getPunches({ page, pageSize: PUNCHES_PAGE_SIZE, branchId: branchId ?? undefined }),
+    queryKey: ["punches", { page, branchId, mine }],
+    queryFn: () =>
+      punchesApi.getPunches({ page, pageSize: PUNCHES_PAGE_SIZE, branchId: mine ? undefined : (branchId ?? undefined), mine }),
     enabled,
     placeholderData: keepPreviousData,
     // Punches arrive continuously: refresh every 30 s while the screen is open.

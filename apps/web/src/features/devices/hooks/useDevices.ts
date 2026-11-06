@@ -20,6 +20,8 @@ const EMPTY_DEVICE: DevicePayload = {
   ipAddress: "",
   branchId: "",
   deviceType: "BOTH",
+  connectionMode: "PUSH",
+  port: 4370,
 };
 
 interface UseDevicesOptions {
@@ -147,6 +149,8 @@ export function useDevices({
       ipAddress: d.ipAddress || "",
       branchId: d.branchId,
       deviceType: d.deviceType,
+      connectionMode: d.connectionMode,
+      port: d.port,
     });
     setIsFormOpen(true);
   };

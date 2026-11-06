@@ -129,9 +129,11 @@ export const DashboardPage: React.FC = () => {
     searchQuery,
   });
 
-  const canViewPunches = isMaster || perms.canManageWorkforce || perms.canManageDevices;
+  const canViewAllPunches =
+    isMaster || perms.canViewPunches || perms.canManageWorkforce || perms.canManageDevices;
   const punchLog = usePunches({
-    enabled: activeTab === "punches" && canViewPunches,
+    enabled: activeTab === "punches",
+    mine: !canViewAllPunches,
     branchId: selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null,
   });
 
@@ -541,7 +543,7 @@ export const DashboardPage: React.FC = () => {
                   punches={punchLog.punches}
                   total={punchLog.total}
                   isLoading={punchLog.isLoading}
-                  canView={canViewPunches}
+                  mine={!canViewAllPunches}
                   pagination={punchLog.pagination}
                   onBackToDashboard={() => setActiveTab("dashboard")}
                 />

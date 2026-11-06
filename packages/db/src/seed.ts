@@ -388,6 +388,7 @@ async function runSeed() {
           can_manage_shifts: r === "HR_ADMIN",
           can_approve_requests: r === "BRANCH_ADMIN" || r === "HR_ADMIN" || r === "MANAGER",
           can_export_reports: r === "BRANCH_ADMIN" || r === "HR_ADMIN",
+          can_view_punches: r === "BRANCH_ADMIN" || r === "HR_ADMIN",
         });
       }
     }

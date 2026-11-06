@@ -29,12 +29,14 @@ export interface PunchQuery {
   page: number;
   pageSize: number;
   branchId?: string;
+  /** Own punches only (any signed-in employee) instead of the company log. */
+  mine?: boolean;
 }
 
 export const punchesApi = {
-  getPunches({ page, pageSize, branchId }: PunchQuery) {
+  getPunches({ page, pageSize, branchId, mine }: PunchQuery) {
     const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
     if (branchId) params.set("branchId", branchId);
-    return apiClient<PunchPage>(`/punches?${params.toString()}`);
+    return apiClient<PunchPage>(`${mine ? "/punches/mine" : "/punches"}?${params.toString()}`);
   },
 };

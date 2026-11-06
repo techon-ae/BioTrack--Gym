@@ -120,6 +120,14 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
                 <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${status.dot}`} />
                 {status.label}
               </Badge>
+              <span className="block text-[10px] text-slate-500 mt-0.5">
+                {row.original.connectionMode === "PULL" ? "Server pulls" : "Device pushes"}
+              </span>
+              {row.original.lastSyncError && (
+                <span className="block text-[10px] text-rose-600 mt-0.5 max-w-[180px] truncate" title={row.original.lastSyncError}>
+                  {row.original.lastSyncError}
+                </span>
+              )}
             </div>
           );
         },
