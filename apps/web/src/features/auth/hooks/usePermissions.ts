@@ -35,6 +35,10 @@ export function usePermissions(user: AuthUser | null, activeTab: string) {
     if (activeTab === "devices" || activeTab === "messages") {
       return perms.canManageDevices;
     }
+    if (activeTab === "shifts" && role !== Role.EMPLOYEE) {
+      // Employees keep the read-only "My Shift Schedule" placeholder.
+      return perms.canManageShifts;
+    }
     if (
       activeTab === "settings" ||
       activeTab === "users" ||

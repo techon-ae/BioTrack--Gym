@@ -1,0 +1,299 @@
+/**
+ * Shift rules engine (pure functions, no database, no framework).
+ *
+ * Answers three questions the rest of the system depends on:
+ *   1. Which week of the month is a date in?                 -> weekOfMonth
+ *   2. Which shift applies to an employee on a given date?   -> resolveAssignment
+ *   3. Which shift occurrence does a punch belong to?        -> findShiftOccurrence
+ *
+ * Dates are plain "YYYY-MM-DD" strings (a calendar day with no time zone).
+ * Times are "HH:MM" local clock times. Time zones are only used when a real
+ * instant (a punch) must be compared with a shift window.
+ */
+
+export type ShiftPeriodType = "WEEKLY" | "DAILY";
+export type AssignmentTargetType = "DEPARTMENT" | "GROUP" | "EMPLOYEE";
+
+export interface ShiftRule {
+  periodType: ShiftPeriodType;
+  /** Weekly shifts: week numbers 1 to 5. */
+  weeks: number[];
+  /** Daily shifts: weekdays 0 (Sunday) to 6 (Saturday). */
+  weekdays: number[];
+}
+
+export interface TimeTableRule {
+  startTime: string; // HH:MM
+  endTime: string; // HH:MM
+  crossesMidnight: boolean;
+}
+
+export interface AssignmentRule {
+  id: string;
+  shiftId: string;
+  targetType: AssignmentTargetType;
+  targetId: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string | null;
+}
+
+export interface EmployeeContext {
+  employeeId: string;
+  departmentId: string | null;
+  groupIds: string[];
+}
+
+export interface PunchTolerance {
+  /** Minutes before the shift start that a check-in is still accepted. */
+  earlyMinutes: number;
+  /** Minutes after the shift end that a check-out is still accepted. */
+  lateMinutes: number;
+}
+
+export const DEFAULT_TOLERANCE: PunchTolerance = { earlyMinutes: 120, lateMinutes: 240 };
+
+/** 0 = Sunday. Matches the weekday numbering used by shifts. */
+export const DEFAULT_WEEK_START = 0;
+
+// ── Calendar helpers ────────────────────────────────────────────────
+
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function parseDate(date: string): { y: number; m: number; d: number } {
+  const match = DATE_RE.exec(date);
+  if (!match) throw new Error(`Invalid date "${date}", expected YYYY-MM-DD`);
+  return { y: +match[1], m: +match[2], d: +match[3] };
+}
+
+function formatDate(ms: number): string {
+  const dt = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${dt.getUTCFullYear()}-${p(dt.getUTCMonth() + 1)}-${p(dt.getUTCDate())}`;
+}
+
+function dateToUtcMs(date: string): number {
+  const { y, m, d } = parseDate(date);
+  return Date.UTC(y, m - 1, d);
+}
+
+/** Weekday of a calendar date: 0 = Sunday ... 6 = Saturday. */
+export function weekdayOf(date: string): number {
+  return new Date(dateToUtcMs(date)).getUTCDay();
+}
+
+export function addDays(date: string, days: number): string {
+  return formatDate(dateToUtcMs(date) + days * 86_400_000);
+}
+
+/**
+ * Week of the month (1 to 5), using calendar weeks.
+ * Week 1 is the week that contains the 1st (it may be partial). A 6th calendar
+ * row is folded into week 5, because shifts only support weeks 1 to 5.
+ */
+export function weekOfMonth(date: string, weekStart: number = DEFAULT_WEEK_START): number {
+  const { y, m, d } = parseDate(date);
+  const firstWeekday = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const offset = (firstWeekday - weekStart + 7) % 7;
+  return Math.min(5, Math.floor((d - 1 + offset) / 7) + 1);
+}
+
+// ── Shift applicability ─────────────────────────────────────────────
+
+/**
+ * Does the shift apply on this date?
+ * Weekly shifts cover EVERY day of their chosen weeks.
+ * Daily shifts cover their chosen weekdays in every week.
+ */
+export function shiftAppliesOn(
+  shift: ShiftRule,
+  date: string,
+  weekStart: number = DEFAULT_WEEK_START
+): boolean {
+  return shift.periodType === "WEEKLY"
+    ? shift.weeks.includes(weekOfMonth(date, weekStart))
+    : shift.weekdays.includes(weekdayOf(date));
+}
+
+/**
+ * Could two shifts ever apply on the same day? Used to reject conflicting
+ * assignments. Two weekly shifts collide when they share a week, two daily
+ * shifts when they share a weekday. A weekly and a daily shift always collide
+ * (a weekly shift covers every weekday inside its weeks).
+ */
+export function shiftsCollide(a: ShiftRule, b: ShiftRule): boolean {
+  if (a.periodType === "WEEKLY" && b.periodType === "WEEKLY") {
+    return a.weeks.some((w) => b.weeks.includes(w));
+  }
+  if (a.periodType === "DAILY" && b.periodType === "DAILY") {
+    return a.weekdays.some((d) => b.weekdays.includes(d));
+  }
+  return true;
+}
+
+// ── Assignment resolution ───────────────────────────────────────────
+
+const TARGET_PRIORITY: Record<AssignmentTargetType, number> = {
+  EMPLOYEE: 3,
+  GROUP: 2,
+  DEPARTMENT: 1,
+};
+
+export function assignmentActiveOn(a: AssignmentRule, date: string): boolean {
+  return a.startDate <= date && (a.endDate === null || date <= a.endDate);
+}
+
+/** Do two assignments' date ranges overlap? (null end = open ended) */
+export function dateRangesOverlap(
+  aStart: string,
+  aEnd: string | null,
+  bStart: string,
+  bEnd: string | null
+): boolean {
+  return (aEnd === null || bStart <= aEnd) && (bEnd === null || aStart <= bEnd);
+}
+
+function targets(a: AssignmentRule, ctx: EmployeeContext): boolean {
+  if (a.targetType === "EMPLOYEE") return a.targetId === ctx.employeeId;
+  if (a.targetType === "GROUP") return ctx.groupIds.includes(a.targetId);
+  return ctx.departmentId !== null && a.targetId === ctx.departmentId;
+}
+
+/**
+ * Which assignment decides an employee's shift on a date?
+ *  - only assignments that target the employee (directly, via a group or department),
+ *  - that are active on the date,
+ *  - whose shift actually applies on that date (`appliesOn`),
+ * then the most specific wins: employee over group over department; ties go to the
+ * most recently started assignment.
+ */
+export function resolveAssignment<T extends AssignmentRule>(
+  assignments: T[],
+  ctx: EmployeeContext,
+  date: string,
+  appliesOn: (assignment: T, date: string) => boolean = () => true
+): T | null {
+  let best: T | null = null;
+  for (const a of assignments) {
+    if (!targets(a, ctx) || !assignmentActiveOn(a, date) || !appliesOn(a, date)) continue;
+    if (!best) {
+      best = a;
+      continue;
+    }
+    const pa = TARGET_PRIORITY[a.targetType];
+    const pb = TARGET_PRIORITY[best.targetType];
+    if (pa > pb || (pa === pb && (a.startDate > best.startDate || (a.startDate === best.startDate && a.id > best.id)))) {
+      best = a;
+    }
+  }
+  return best;
+}
+
+// ── Time zones ──────────────────────────────────────────────────────
+
+/** Local calendar date ("YYYY-MM-DD") of an instant in a time zone. */
+export function localDateOf(instant: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(instant);
+  const get = (t: string) => parts.find((p) => p.type === t)!.value;
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+/** Offset (zone local time minus UTC) in ms at a given instant. */
+function zoneOffsetMs(utcMs: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(new Date(utcMs));
+  const get = (t: string) => +parts.find((p) => p.type === t)!.value;
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+  return asUtc - Math.floor(utcMs / 1000) * 1000;
+}
+
+/** Convert a local date + "HH:MM" in a time zone to a real instant. */
+export function zonedTimeToUtc(date: string, time: string, timeZone: string): Date {
+  const { y, m, d } = parseDate(date);
+  const [hh, mm] = time.split(":").map(Number);
+  const wallAsUtc = Date.UTC(y, m - 1, d, hh, mm);
+  let utc = wallAsUtc - zoneOffsetMs(wallAsUtc, timeZone);
+  // Re-check once: near a daylight-saving change the first guess can use the wrong offset.
+  const corrected = wallAsUtc - zoneOffsetMs(utc, timeZone);
+  if (corrected !== utc) utc = corrected;
+  return new Date(utc);
+}
+
+// ── Shift windows and punch matching ────────────────────────────────
+
+export interface ShiftWindow {
+  /** The date the shift STARTS. A night shift is attributed to this date. */
+  shiftDate: string;
+  start: Date;
+  end: Date;
+  /** Earliest accepted check-in. */
+  earliest: Date;
+  /** Latest accepted check-out. */
+  latest: Date;
+}
+
+/** Real start/end instants of a shift that starts on `shiftDate`. */
+export function shiftWindow(
+  shiftDate: string,
+  timeTable: TimeTableRule,
+  timeZone: string,
+  tolerance: PunchTolerance = DEFAULT_TOLERANCE
+): ShiftWindow {
+  const start = zonedTimeToUtc(shiftDate, timeTable.startTime, timeZone);
+  const endDate = timeTable.crossesMidnight ? addDays(shiftDate, 1) : shiftDate;
+  const end = zonedTimeToUtc(endDate, timeTable.endTime, timeZone);
+  return {
+    shiftDate,
+    start,
+    end,
+    earliest: new Date(start.getTime() - tolerance.earlyMinutes * 60_000),
+    latest: new Date(end.getTime() + tolerance.lateMinutes * 60_000),
+  };
+}
+
+/**
+ * Which shift occurrence does a punch belong to?
+ * A night shift is attributed to the day it starts, so a punch at 06:05 may belong
+ * to yesterday's shift. We therefore test two candidate shift dates: the punch's
+ * local date and the day before. If both windows contain the punch, the one whose
+ * start is closest to the punch wins.
+ *
+ * `lookup` returns what applies on a shift date (the time table and any extra data),
+ * or null when the employee has no shift that day.
+ */
+export function findShiftOccurrence<T extends { timeTable: TimeTableRule }>(
+  punchedAt: Date,
+  timeZone: string,
+  lookup: (shiftDate: string) => T | null,
+  tolerance: PunchTolerance = DEFAULT_TOLERANCE
+): (T & { window: ShiftWindow }) | null {
+  const today = localDateOf(punchedAt, timeZone);
+  const t = punchedAt.getTime();
+  let best: (T & { window: ShiftWindow }) | null = null;
+  let bestDistance = Infinity;
+
+  for (const date of [today, addDays(today, -1)]) {
+    const found = lookup(date);
+    if (!found) continue;
+    const window = shiftWindow(date, found.timeTable, timeZone, tolerance);
+    if (t < window.earliest.getTime() || t > window.latest.getTime()) continue;
+    const distance = Math.abs(t - window.start.getTime());
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = { ...found, window };
+    }
+  }
+  return best;
+}

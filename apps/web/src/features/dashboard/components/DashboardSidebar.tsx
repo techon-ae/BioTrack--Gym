@@ -221,9 +221,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       sections.push({
         category: "TIME & ATTENDANCE (AREA E)",
         items: [
-          { id: "shifts", label: "Shifts & Timetables", icon: Clock },
+          { id: "shifts", label: "Shifts", icon: Clock },
           { id: "daily", label: "Daily Attendance", icon: CalendarCheck },
-          { id: "breaks", label: "Break Times", icon: Coffee },
         ],
       });
     } else if (perms.canExportReports) {
