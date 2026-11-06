@@ -17,6 +17,7 @@
     "db:push": "drizzle-kit push",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "node ./dist/seed.js",
+    "db:rls": "node ./dist/setup-roles.js",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

@@ -34,7 +34,7 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:password123@postgres:5432/biometric?schema=public}
     command: >
-      sh -c "pnpm --filter @biometric/db db:push && pnpm --filter @biometric/db db:seed"
+      sh -c "pnpm --filter @biometric/db db:push && pnpm --filter @biometric/db db:seed && pnpm --filter @biometric/db db:rls"
     restart: "no"
 
   # =========================================================================
@@ -53,6 +53,7 @@ services:
       NODE_ENV: production
       API_PORT: 4000
       DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:password123@postgres:5432/biometric?schema=public}
+      APP_DATABASE_URL: ${APP_DATABASE_URL:-postgresql://app:app_password_123@postgres:5432/biometric?schema=public}
       JWT_SECRET: ${JWT_SECRET:-biometric-mphasis-super-secret-jwt-key-dev}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
       COOKIE_NAME: ${COOKIE_NAME:-access_token}

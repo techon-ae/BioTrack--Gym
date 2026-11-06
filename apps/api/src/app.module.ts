@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { ConfigModule } from "@nestjs/config";
 import { ThrottlerModule, ThrottlerGuard } from "@nestjs/throttler";
 import { DatabaseModule } from "./database/database.module";
@@ -11,6 +11,7 @@ import { UsersModule } from "./modules/users/users.module";
 import { DevicesModule } from "./modules/devices/devices.module";
 import { AppController } from "./app.controller";
 import { DatabaseExceptionFilter } from "./common/filters/database-exception.filter";
+import { TenantContextInterceptor } from "./common/interceptors/tenant-context.interceptor";
 
 @Module({
   imports: [
@@ -41,6 +42,10 @@ import { DatabaseExceptionFilter } from "./common/filters/database-exception.fil
     {
       provide: APP_FILTER,
       useClass: DatabaseExceptionFilter,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: TenantContextInterceptor,
     },
   ],
 })

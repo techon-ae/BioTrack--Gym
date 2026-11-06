@@ -1,32 +1,52 @@
 import { Client } from "pg";
 
-async function checkRoles() {
+/**
+ * Idempotent database hardening, run as the database owner after `db:push`:
+ *  1. creates the runtime roles (`app` obeys RLS, `super_admin` bypasses it),
+ *  2. grants them table privileges,
+ *  3. enables + forces row-level security on EVERY table with an `organization_id`
+ *     column, so isolation does not depend on a hand-maintained migration.
+ *
+ * Policy semantics: when the connection has not set `app.organization_id` (login,
+ * super-admin) all rows are visible; once the API sets it for an authenticated
+ * request, only that organization's rows are.
+ */
+const sqlLiteral = (value: string) => `'${value.replace(/'/g, "''")}'`;
+
+async function setupRoles() {
   const client = new Client({
     connectionString:
       process.env.DATABASE_URL ||
-      "postgresql://postgres:postgres@localhost:5432/biometric",
+      "postgresql://postgres:password123@127.0.0.1:5432/biometric",
   });
   await client.connect();
 
+  const appPassword = process.env.APP_DB_PASSWORD || "app_password_123";
+  const superAdminPassword = process.env.SUPER_ADMIN_DB_PASSWORD || "super_admin_pass_123";
+  const purgePassword = process.env.PURGE_DB_PASSWORD || "purge_password_123";
+
   try {
-    // 1. Ensure roles exist
+    // 1. Roles (password is also (re)applied so APP_DB_PASSWORD changes take effect)
     await client.query(`
       DO $$
       BEGIN
         IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'app') THEN
-          CREATE ROLE app WITH LOGIN PASSWORD 'app_password_123' NOBYPASSRLS;
+          CREATE ROLE app WITH LOGIN NOBYPASSRLS;
         END IF;
         IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'super_admin') THEN
-          CREATE ROLE super_admin WITH LOGIN PASSWORD 'super_admin_pass_123' BYPASSRLS;
+          CREATE ROLE super_admin WITH LOGIN BYPASSRLS;
         END IF;
         IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'purge') THEN
-          CREATE ROLE purge WITH LOGIN PASSWORD 'purge_password_123';
+          CREATE ROLE purge WITH LOGIN;
         END IF;
       END
       $$;
     `);
+    await client.query(`ALTER ROLE app WITH PASSWORD ${sqlLiteral(appPassword)}`);
+    await client.query(`ALTER ROLE super_admin WITH PASSWORD ${sqlLiteral(superAdminPassword)}`);
+    await client.query(`ALTER ROLE purge WITH PASSWORD ${sqlLiteral(purgePassword)}`);
 
-    // 2. Grant permissions
+    // 2. Privileges
     await client.query(`
       GRANT USAGE ON SCHEMA public TO app, super_admin, purge;
       GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO app, super_admin, purge;
@@ -38,11 +58,39 @@ async function checkRoles() {
       ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ROUTINES TO app, super_admin, purge;
     `);
 
-    console.log("✅ Roles & privileges configured successfully!");
+    // 3. Row-level security on every tenant table
+    const { rows } = await client.query<{ table_name: string }>(`
+      SELECT c.table_name
+      FROM information_schema.columns c
+      JOIN information_schema.tables t
+        ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+      WHERE c.table_schema = 'public'
+        AND c.column_name = 'organization_id'
+        AND t.table_type = 'BASE TABLE'
+      ORDER BY c.table_name
+    `);
+
+    for (const { table_name: table } of rows) {
+      const policy = `tenant_isolation_${table}`;
+      await client.query(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`);
+      await client.query(`ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY`);
+      await client.query(`DROP POLICY IF EXISTS "${policy}" ON "${table}"`);
+      await client.query(`
+        CREATE POLICY "${policy}" ON "${table}" FOR ALL
+        USING (
+          NULLIF(current_setting('app.organization_id', true), '') IS NULL
+          OR organization_id = NULLIF(current_setting('app.organization_id', true), '')::uuid
+        )
+      `);
+    }
+
+    console.log(`Roles configured; row-level security applied to ${rows.length} tables.`);
   } finally {
     await client.end();
   }
 }
 
-checkRoles().catch(console.error);
-
+setupRoles().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
