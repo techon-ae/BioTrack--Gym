@@ -1,4 +1,6 @@
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsBoolean,
@@ -128,9 +130,16 @@ export class CreateAssignmentDto {
   @IsIn(ASSIGN_TARGETS, { message: "Target must be DEPARTMENT, GROUP or EMPLOYEE" })
   targetType: AssignTarget;
 
-  @ApiProperty({ description: "Department, group or employee id, matching targetType" })
-  @IsUUID("all", { message: "Select a valid target" })
-  targetId: string;
+  @ApiProperty({
+    type: [String],
+    description: "Department, group or employee ids matching targetType. One assignment is saved for each.",
+  })
+  @IsArray()
+  @ArrayMinSize(1, { message: "Select at least one target" })
+  @ArrayMaxSize(100, { message: "Select at most 100 targets at a time" })
+  @ArrayUnique()
+  @IsUUID("all", { each: true, message: "Select valid targets" })
+  targetIds: string[];
 
   @ApiProperty({ example: "2026-12-01" })
   @Matches(DATE_RE, { message: DATE_MSG })

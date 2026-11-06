@@ -143,13 +143,13 @@ export class ShiftsController {
     description: "Returns { items, total, page, pageSize }, newest start date first.",
   })
   listAssignments(@CurrentUser() user: UserResponseDto, @Query() query: ListAssignmentsQueryDto) {
-    return this.assignmentsService.list(this.orgId(user), query);
+    return this.assignmentsService.list(this.orgId(user), query, this.branchScope(user));
   }
 
   @Get("assignments/targets")
   @ApiOperation({ summary: "Departments and groups that can be assigned a shift" })
   assignmentTargets(@CurrentUser() user: UserResponseDto) {
-    return this.assignmentsService.targets(this.orgId(user));
+    return this.assignmentsService.targets(this.orgId(user), this.branchScope(user));
   }
 
   @Get("assignments/employee-options")
@@ -175,23 +175,34 @@ export class ShiftsController {
     @Query("employeeId") employeeId: string,
     @Query("date") date: string
   ) {
-    return this.assignmentsService.resolve(this.orgId(user), employeeId, date);
+    return this.assignmentsService.resolve(
+      this.orgId(user),
+      employeeId,
+      date,
+      this.branchScope(user)
+    );
   }
 
   @Post("assignments")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: "Assign a shift to a department, group or employee",
-    description: "Rejected when the same target already has a shift that would fall on the same days in an overlapping period.",
+    summary: "Assign a shift to one or more departments, groups or employees",
+    description:
+      "One row is saved per target, all or nothing. Rejected when a target already has a shift that would fall on the same days in an overlapping period.",
   })
   createAssignment(@CurrentUser() user: UserResponseDto, @Body() dto: CreateAssignmentDto) {
-    return this.assignmentsService.create(this.orgId(user), user.id ?? null, dto);
+    return this.assignmentsService.create(
+      this.orgId(user),
+      user.id ?? null,
+      dto,
+      this.branchScope(user)
+    );
   }
 
   @Delete("assignments/:id")
   @ApiOperation({ summary: "Remove a shift assignment" })
   removeAssignment(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
-    return this.assignmentsService.remove(this.orgId(user), id);
+    return this.assignmentsService.remove(this.orgId(user), id, this.branchScope(user));
   }
 
   // Shifts

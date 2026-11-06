@@ -26,7 +26,7 @@ import {
   useAssignmentTargets,
   useDebounced,
 } from "../hooks/useAssignments";
-import { EmployeePicker } from "./EmployeePicker";
+import { EmployeeMultiPicker, EmployeePicker } from "./EmployeePicker";
 import {
   AlignedTable,
   Pager,
@@ -54,17 +54,59 @@ const today = () => new Date().toISOString().slice(0, 10);
 interface FormState {
   shiftId: string;
   targetType: AssignTarget;
-  targetId: string;
+  /** Selected department or group ids. Employees are kept separately (they are searched). */
+  targetIds: string[];
   startDate: string;
   endDate: string;
 }
 const emptyForm = (): FormState => ({
   shiftId: "",
   targetType: "DEPARTMENT",
-  targetId: "",
+  targetIds: [],
   startDate: today(),
   endDate: "",
 });
+
+/** Checkbox list with select-all, for the (small) department and group lists. */
+const CheckList: React.FC<{
+  options: { id: string; name: string }[];
+  selected: string[];
+  onChange: (ids: string[]) => void;
+  noun: string;
+}> = ({ options, selected, onChange, noun }) => {
+  if (options.length === 0) {
+    return <p className="text-xs text-slate-400">No {noun} available.</p>;
+  }
+  const allSelected = selected.length === options.length;
+  return (
+    <div className="rounded-lg border border-slate-200 bg-slate-50">
+      <label className="flex items-center gap-2 px-3 py-2 border-b border-slate-200 text-xs font-bold text-slate-700">
+        <input
+          type="checkbox"
+          checked={allSelected}
+          onChange={() => onChange(allSelected ? [] : options.map((o) => o.id))}
+        />
+        Select all ({selected.length} of {options.length} selected)
+      </label>
+      <div className="max-h-44 overflow-y-auto divide-y divide-slate-100">
+        {options.map((o) => (
+          <label key={o.id} className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-800">
+            <input
+              type="checkbox"
+              checked={selected.includes(o.id)}
+              onChange={() =>
+                onChange(
+                  selected.includes(o.id) ? selected.filter((id) => id !== o.id) : [...selected, o.id]
+                )
+              }
+            />
+            {o.name}
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+};
 
 interface Props {
   shifts: ShiftItem[];
@@ -81,7 +123,7 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
   const assignments = pageData?.items ?? [];
   const onChanged = () => queryClient.invalidateQueries({ queryKey: ["shifts"] });
 
-  const [formEmployee, setFormEmployee] = useState<EmployeeOption | null>(null);
+  const [formEmployees, setFormEmployees] = useState<EmployeeOption[]>([]);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm());
   const [saving, setSaving] = useState(false);
@@ -96,7 +138,7 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
 
   registerAdd(() => {
     setForm(emptyForm());
-    setFormEmployee(null);
+    setFormEmployees([]);
     setOpen(true);
   });
 
@@ -107,8 +149,10 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.targetId) {
-      toast.error("Select who the shift is assigned to.");
+    const targetIds =
+      form.targetType === "EMPLOYEE" ? formEmployees.map((x) => x.id) : form.targetIds;
+    if (targetIds.length === 0) {
+      toast.error("Select at least one target for the shift.");
       return;
     }
     if (form.endDate && form.endDate < form.startDate) {
@@ -120,7 +164,7 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
       const res = await shiftsApi.createAssignment({
         shiftId: form.shiftId,
         targetType: form.targetType,
-        targetId: form.targetId,
+        targetIds,
         startDate: form.startDate,
         endDate: form.endDate || null,
       });
@@ -319,8 +363,8 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
                     key={t}
                     selected={form.targetType === t}
                     onClick={() => {
-                      setForm({ ...form, targetType: t, targetId: "" });
-                      setFormEmployee(null);
+                      setForm({ ...form, targetType: t, targetIds: [] });
+                      setFormEmployees([]);
                     }}
                   >
                     {TARGET_LABEL[t]}
@@ -328,27 +372,14 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
                 ))}
               </div>
               {form.targetType === "EMPLOYEE" ? (
-                <EmployeePicker
-                  value={formEmployee}
-                  onChange={(e) => {
-                    setFormEmployee(e);
-                    setForm({ ...form, targetId: e?.id ?? "" });
-                  }}
-                />
+                <EmployeeMultiPicker value={formEmployees} onChange={setFormEmployees} />
               ) : (
-                <select
-                  className={selectClass}
-                  value={form.targetId}
-                  onChange={(e) => setForm({ ...form, targetId: e.target.value })}
-                  required
-                >
-                  <option value="">Select {TARGET_LABEL[form.targetType].toLowerCase()}...</option>
-                  {targetOptions.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
-                </select>
+                <CheckList
+                  options={targetOptions}
+                  selected={form.targetIds}
+                  onChange={(targetIds) => setForm({ ...form, targetIds })}
+                  noun={TARGET_LABEL[form.targetType].toLowerCase() + "s"}
+                />
               )}
             </div>
             <div className="grid grid-cols-2 gap-3">

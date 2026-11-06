@@ -4,37 +4,19 @@ import { useEmployeeSearch } from "../hooks/useAssignments";
 import type { EmployeeOption } from "../services/shifts.service";
 import { selectClass } from "./shared";
 
-interface Props {
-  value: EmployeeOption | null;
-  onChange: (employee: EmployeeOption | null) => void;
-  placeholder?: string;
+interface SearchBoxProps {
+  onPick: (employee: EmployeeOption) => void;
+  /** Employees to hide from the results (already chosen). */
+  excludeIds?: string[];
+  placeholder: string;
 }
 
-/** Type-ahead employee picker. Searches on the server, so it works for any company size. */
-export const EmployeePicker: React.FC<Props> = ({
-  value,
-  onChange,
-  placeholder = "Search by name or code...",
-}) => {
+/** Search input with a server-side result list (max 20). Works for any company size. */
+const EmployeeSearchBox: React.FC<SearchBoxProps> = ({ onPick, excludeIds = [], placeholder }) => {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
-  const { data: options = [], isFetching } = useEmployeeSearch(open ? text : "");
-
-  if (value) {
-    return (
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800">
-        <span className="truncate">{value.name}</span>
-        <button
-          type="button"
-          onClick={() => onChange(null)}
-          aria-label="Clear employee"
-          className="shrink-0 text-blue-600 hover:text-blue-900"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      </div>
-    );
-  }
+  const { data, isFetching } = useEmployeeSearch(open ? text : "");
+  const options = (data ?? []).filter((o) => !excludeIds.includes(o.id));
 
   return (
     <div>
@@ -56,9 +38,8 @@ export const EmployeePicker: React.FC<Props> = ({
                 // mouse down fires before the input blurs, so the pick is not lost
                 onMouseDown={(e) => {
                   e.preventDefault();
-                  onChange(o);
+                  onPick(o);
                   setText("");
-                  setOpen(false);
                 }}
                 className="w-full text-left px-3 py-2 font-medium text-slate-800 hover:bg-blue-50"
               >
@@ -74,3 +55,64 @@ export const EmployeePicker: React.FC<Props> = ({
     </div>
   );
 };
+
+const Chip: React.FC<{ label: string; onRemove: () => void }> = ({ label, onRemove }) => (
+  <span className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-800">
+    <span className="truncate max-w-56">{label}</span>
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={`Remove ${label}`}
+      className="shrink-0 text-blue-600 hover:text-blue-900"
+    >
+      <X className="w-3.5 h-3.5" />
+    </button>
+  </span>
+);
+
+interface SingleProps {
+  value: EmployeeOption | null;
+  onChange: (employee: EmployeeOption | null) => void;
+  placeholder?: string;
+}
+
+/** Pick one employee. */
+export const EmployeePicker: React.FC<SingleProps> = ({
+  value,
+  onChange,
+  placeholder = "Search by name or code...",
+}) =>
+  value ? (
+    <div className="flex">
+      <Chip label={value.name} onRemove={() => onChange(null)} />
+    </div>
+  ) : (
+    <EmployeeSearchBox onPick={onChange} placeholder={placeholder} />
+  );
+
+interface MultiProps {
+  value: EmployeeOption[];
+  onChange: (employees: EmployeeOption[]) => void;
+}
+
+/** Pick several employees; each shows as a removable chip. */
+export const EmployeeMultiPicker: React.FC<MultiProps> = ({ value, onChange }) => (
+  <div className="space-y-2">
+    {value.length > 0 && (
+      <div className="flex flex-wrap gap-1.5">
+        {value.map((e) => (
+          <Chip
+            key={e.id}
+            label={e.name}
+            onRemove={() => onChange(value.filter((v) => v.id !== e.id))}
+          />
+        ))}
+      </div>
+    )}
+    <EmployeeSearchBox
+      onPick={(e) => onChange([...value, e])}
+      excludeIds={value.map((v) => v.id)}
+      placeholder="Search by name or code to add..."
+    />
+  </div>
+);

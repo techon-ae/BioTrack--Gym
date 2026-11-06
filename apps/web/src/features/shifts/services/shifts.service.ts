@@ -64,7 +64,7 @@ export interface AssignmentItem {
 export interface AssignmentPayload {
   shiftId: string;
   targetType: AssignTarget;
-  targetId: string;
+  targetIds: string[];
   startDate: string;
   endDate?: string | null;
 }
