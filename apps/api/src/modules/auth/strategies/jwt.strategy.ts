@@ -1,10 +1,12 @@
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { PassportStrategy } from "@nestjs/passport";
-import { ExtractJwt, Strategy } from "passport-jwt";
+import { Strategy } from "passport-jwt";
 import { ConfigService } from "@nestjs/config";
-import { Request } from "express";
-import { users, eq } from "@biometric/db";
+import type { Request } from "express";
+import { users, organizations, sessions, eq, and } from "@biometric/db";
 import { DatabaseService } from "../../../database/database.service";
+import { getJwtSecret } from "../../../common/config/jwt-secret";
+import { extractToken, hashToken } from "../../../common/utils/extract-token";
 import { AuthService } from "../auth.service";
 import { UserResponseDto } from "../dto";
 
@@ -18,6 +20,8 @@ export interface JwtPayload {
   exp?: number;
 }
 
+const ACCESS_COOKIE = "access_token";
+
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
   constructor(
@@ -26,29 +30,23 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
     configService: ConfigService,
   ) {
     super({
-      jwtFromRequest: (req: Request) => {
-        let token: string | null = null;
-        if (req && req.cookies) {
-          token = req.cookies["access_token"] || null;
-        }
-        if (!token) {
-          const authHeader = req?.headers?.authorization;
-          if (authHeader && authHeader.startsWith("Bearer ")) {
-            token = authHeader.substring(7);
-          }
-        }
-        return token;
-      },
+      jwtFromRequest: (req: Request) => extractToken(req, ACCESS_COOKIE),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>(
-        "JWT_SECRET",
-        "biometric-mphasis-super-secret-jwt-key-dev",
-      ),
+      secretOrKey: getJwtSecret(configService),
+      passReqToCallback: true,
     });
   }
 
-  async validate(payload: JwtPayload): Promise<UserResponseDto> {
-    const [user] = await this.databaseService.db
+  /**
+   * A valid signature is not enough: the account must still be active, its
+   * organization not suspended/cancelled, and the session not revoked.
+   * One joined query covers all four checks.
+   */
+  async validate(req: Request, payload: JwtPayload): Promise<UserResponseDto> {
+    const token = extractToken(req, ACCESS_COOKIE);
+    if (!token) throw new UnauthorizedException("Missing session token");
+
+    const [row] = await this.databaseService.db
       .select({
         id: users.id,
         username: users.username,
@@ -59,16 +57,38 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
         employeeId: users.employee_id,
         createdAt: users.created_at,
         updatedAt: users.updated_at,
+        isActive: users.is_active,
+        orgStatus: organizations.status,
+        sessionExpiresAt: sessions.expires_at,
+        sessionRevokedAt: sessions.revoked_at,
       })
       .from(users)
+      .leftJoin(organizations, eq(users.organization_id, organizations.id))
+      .leftJoin(
+        sessions,
+        and(eq(sessions.user_id, users.id), eq(sessions.token_hash, hashToken(token))),
+      )
       .where(eq(users.id, payload.sub))
       .limit(1);
 
-    if (!user) {
-      throw new UnauthorizedException(
-        "User session is invalid or user no longer exists",
-      );
+    if (!row) {
+      throw new UnauthorizedException("User session is invalid or user no longer exists");
     }
+    if (!row.isActive) {
+      throw new UnauthorizedException("Account is disabled. Please contact your administrator.");
+    }
+    if (row.orgStatus === "SUSPENDED" || row.orgStatus === "CANCELLED") {
+      throw new UnauthorizedException("Your organization account is not active.");
+    }
+    if (
+      !row.sessionExpiresAt ||
+      row.sessionRevokedAt ||
+      row.sessionExpiresAt.getTime() <= Date.now()
+    ) {
+      throw new UnauthorizedException("Session expired or revoked. Please sign in again.");
+    }
+
+    const { isActive, orgStatus, sessionExpiresAt, sessionRevokedAt, ...user } = row;
 
     const permissions = user.organizationId
       ? await this.authService.getEffectivePermissions(user.organizationId, user.role)

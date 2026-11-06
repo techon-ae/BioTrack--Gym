@@ -9,7 +9,9 @@ import {
   HttpCode,
   HttpStatus,
   UnauthorizedException,
+  ForbiddenException,
 } from "@nestjs/common";
+import { Role } from "@biometric/shared";
 import {
   ApiTags,
   ApiOperation,
@@ -19,6 +21,8 @@ import {
 } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { RequirePermission } from "../../common/decorators/access.decorator";
+import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { OrganizationService } from "./organization.service";
 import {
@@ -31,7 +35,7 @@ import {
 @ApiTags("Organization Structure (Area A)")
 @ApiBearerAuth()
 @ApiCookieAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller("organization")
 export class OrganizationController {
   constructor(private readonly orgService: OrganizationService) {}
@@ -43,9 +47,31 @@ export class OrganizationController {
     return user.organizationId;
   }
 
+  /** Branch Admins are pinned to their own branch; everyone else is unrestricted (null). */
+  private getBranchScope(user: UserResponseDto): string | null {
+    if (user.role !== Role.BRANCH_ADMIN) return null;
+    if (!user.branchId) {
+      throw new ForbiddenException("Branch Admin account is not assigned to a branch.");
+    }
+    return user.branchId;
+  }
+
+  private assertBranchInScope(scope: string | null, ...branchIds: string[]) {
+    if (scope && branchIds.some((id) => id !== scope)) {
+      throw new ForbiddenException("Branch Admins can only manage structure in their own branch.");
+    }
+  }
+
+  private async assertDepartmentInScope(user: UserResponseDto, orgId: string, deptId: string) {
+    const scope = this.getBranchScope(user);
+    if (!scope) return;
+    this.assertBranchInScope(scope, await this.orgService.getDepartmentBranchId(orgId, deptId));
+  }
+
   // ==========================================
   // BRANCHES
   // ==========================================
+  @RequirePermission("canManageStructure")
   @Post("branches")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
@@ -60,6 +86,9 @@ export class OrganizationController {
     @CurrentUser() user: UserResponseDto,
     @Body() dto: CreateBranchDto
   ) {
+    if (this.getBranchScope(user)) {
+      throw new ForbiddenException("Only company-level administrators can create new branches.");
+    }
     return this.orgService.createBranch(this.getOrgId(user), dto);
   }
 
@@ -69,18 +98,21 @@ export class OrganizationController {
     return this.orgService.getBranches(this.getOrgId(user));
   }
 
+  @RequirePermission("canManageStructure")
   @Patch("branches/:id/deactivate")
   @ApiOperation({ summary: "Soft delete branch (sets is_active = false)" })
   async deactivateBranch(
     @CurrentUser() user: UserResponseDto,
     @Param("id") branchId: string
   ) {
+    this.assertBranchInScope(this.getBranchScope(user), branchId);
     return this.orgService.deactivateBranch(this.getOrgId(user), branchId);
   }
 
   // ==========================================
   // DEPARTMENTS
   // ==========================================
+  @RequirePermission("canManageStructure")
   @Post("departments")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
@@ -91,6 +123,7 @@ export class OrganizationController {
     @CurrentUser() user: UserResponseDto,
     @Body() dto: CreateDepartmentDto
   ) {
+    this.assertBranchInScope(this.getBranchScope(user), dto.branchId);
     return this.orgService.createDepartment(this.getOrgId(user), dto);
   }
 
@@ -100,6 +133,7 @@ export class OrganizationController {
     return this.orgService.getDepartments(this.getOrgId(user));
   }
 
+  @RequirePermission("canManageStructure")
   @Patch("departments/:id")
   @ApiOperation({
     summary: "Update department or assign HOD (Area A Safety Rule enforced)",
@@ -110,21 +144,27 @@ export class OrganizationController {
     @Param("id") deptId: string,
     @Body() dto: UpdateDepartmentDto
   ) {
-    return this.orgService.updateDepartment(this.getOrgId(user), deptId, dto);
+    const orgId = this.getOrgId(user);
+    await this.assertDepartmentInScope(user, orgId, deptId);
+    return this.orgService.updateDepartment(orgId, deptId, dto);
   }
 
+  @RequirePermission("canManageStructure")
   @Patch("departments/:id/deactivate")
   @ApiOperation({ summary: "Soft delete department (sets is_active = false)" })
   async deactivateDepartment(
     @CurrentUser() user: UserResponseDto,
     @Param("id") deptId: string
   ) {
-    return this.orgService.deactivateDepartment(this.getOrgId(user), deptId);
+    const orgId = this.getOrgId(user);
+    await this.assertDepartmentInScope(user, orgId, deptId);
+    return this.orgService.deactivateDepartment(orgId, deptId);
   }
 
   // ==========================================
   // DESIGNATIONS
   // ==========================================
+  @RequirePermission("canManageStructure")
   @Post("designations")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
@@ -136,6 +176,7 @@ export class OrganizationController {
     @CurrentUser() user: UserResponseDto,
     @Body() dto: CreateDesignationDto
   ) {
+    this.assertBranchInScope(this.getBranchScope(user), ...dto.branchIds);
     return this.orgService.createDesignation(this.getOrgId(user), dto);
   }
 
@@ -145,12 +186,17 @@ export class OrganizationController {
     return this.orgService.getDesignations(this.getOrgId(user));
   }
 
+  @RequirePermission("canManageStructure")
   @Patch("designations/:id/deactivate")
   @ApiOperation({ summary: "Soft delete designation (sets is_active = false)" })
   async deactivateDesignation(
     @CurrentUser() user: UserResponseDto,
     @Param("id") desigId: string
   ) {
+    // Designations are company-wide (shared across branches), so Branch Admins cannot retire them.
+    if (this.getBranchScope(user)) {
+      throw new ForbiddenException("Only company-level administrators can deactivate designations.");
+    }
     return this.orgService.deactivateDesignation(this.getOrgId(user), desigId);
   }
 }

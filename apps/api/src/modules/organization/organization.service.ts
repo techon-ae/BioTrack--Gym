@@ -173,6 +173,25 @@ export class OrganizationService {
     }));
   }
 
+  /** Branch a department belongs to (used to enforce Branch Admin scope). */
+  async getDepartmentBranchId(organizationId: string, departmentId: string): Promise<string> {
+    const [row] = await this.databaseService.db
+      .select({ branchId: departments.branch_id })
+      .from(departments)
+      .where(
+        and(
+          eq(departments.id, departmentId),
+          eq(departments.organization_id, organizationId)
+        )
+      )
+      .limit(1);
+
+    if (!row) {
+      throw new NotFoundException("Department not found in this organization.");
+    }
+    return row.branchId;
+  }
+
   async deactivateBranch(organizationId: string, branchId: string) {
     // Soft delete: switch is_active off
     const [updated] = await this.databaseService.db

@@ -5,6 +5,7 @@ import { ConfigService } from "@nestjs/config";
 import { Request } from "express";
 import { superAdmins, eq } from "@biometric/db";
 import { DatabaseService } from "../../../database/database.service";
+import { getJwtSecret } from "../../../common/config/jwt-secret";
 
 export interface SuperAdminJwtPayload {
   sub: string;
@@ -35,10 +36,7 @@ export class SuperAdminJwtStrategy extends PassportStrategy(Strategy, "super-adm
         return token;
       },
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>(
-        "JWT_SECRET",
-        "biometric-mphasis-super-secret-jwt-key-dev",
-      ),
+      secretOrKey: getJwtSecret(configService),
     });
   }
 

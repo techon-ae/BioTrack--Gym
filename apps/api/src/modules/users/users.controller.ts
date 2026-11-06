@@ -19,17 +19,22 @@ import {
   ApiCookieAuth,
 } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
+import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { RequireRoles } from "../../common/decorators/access.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { UsersService } from "./users.service";
 import { CreateUserDto, UpdateUserStatusDto } from "./dto/create-user.dto";
 import { UpdateRolePermissionsDto } from "./dto/role-permissions.dto";
 import { Role } from "@biometric/shared";
 
+/** Roles allowed to manage portal accounts and read policy rules (mirrors the web Settings Hub). */
+const ACCOUNT_MANAGERS = [Role.COMPANY_ADMIN, Role.HR_ADMIN, Role.BRANCH_ADMIN];
+
 @ApiTags("User & Role Management (Area B)")
 @ApiBearerAuth()
 @ApiCookieAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller("users")
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
@@ -45,6 +50,7 @@ export class UsersController {
   // GET ALL USERS FOR COMPANY
   // ==========================================
   @Get()
+  @RequireRoles(...ACCOUNT_MANAGERS)
   @ApiOperation({
     summary: "List all portal user accounts (Area B)",
     description: "Returns all company users with their assigned role, status, branch, and linked employee record.",
@@ -59,6 +65,7 @@ export class UsersController {
   // CREATE NEW USER ACCOUNT
   // ==========================================
   @Post()
+  @RequireRoles(...ACCOUNT_MANAGERS)
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: "Create portal user with role assignment (Area B)",
@@ -72,6 +79,9 @@ export class UsersController {
     @CurrentUser() user: UserResponseDto,
     @Body() dto: CreateUserDto
   ) {
+    if (dto.role === Role.COMPANY_ADMIN && user.role !== Role.COMPANY_ADMIN) {
+      throw new ForbiddenException("Only Company Administrators can create Company Administrator accounts.");
+    }
     const orgId = this.getOrgId(user);
     return this.usersService.createUser(orgId, dto);
   }
@@ -80,6 +90,7 @@ export class UsersController {
   // TOGGLE STATUS
   // ==========================================
   @Patch(":id/status")
+  @RequireRoles(...ACCOUNT_MANAGERS)
   @ApiOperation({
     summary: "Toggle user login status (Active / Suspended) (Area B)",
   })
@@ -91,13 +102,14 @@ export class UsersController {
     @Body() dto: UpdateUserStatusDto
   ) {
     const orgId = this.getOrgId(user);
-    return this.usersService.toggleUserStatus(orgId, userId, dto.isActive);
+    return this.usersService.toggleUserStatus(orgId, userId, dto.isActive, user.role as Role);
   }
 
   // ==========================================
   // GET ROLE PERMISSIONS MATRIX
   // ==========================================
   @Get("roles/permissions")
+  @RequireRoles(Role.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Get role feature permissions matrix (Area B)",
     description: "Returns effective feature flags for COMPANY_ADMIN, BRANCH_ADMIN, HR_ADMIN, MANAGER, and EMPLOYEE.",
@@ -154,6 +166,7 @@ export class UsersController {
   // GET AUDIT LOGS (AREA B & G)
   // ==========================================
   @Get("audit-logs")
+  @RequireRoles(Role.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Get security and administrative audit logs (Area B & G)",
     description: "Returns company-scoped event history including user logins, provisioning, and permission adjustments.",
@@ -168,6 +181,7 @@ export class UsersController {
   // GET POLICY RULES (AREA G)
   // ==========================================
   @Get("policy-rules")
+  @RequireRoles(...ACCOUNT_MANAGERS)
   @ApiOperation({
     summary: "Get global company attendance policy rules (Area G)",
   })

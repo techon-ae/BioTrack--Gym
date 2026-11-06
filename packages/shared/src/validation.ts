@@ -4,7 +4,7 @@ import { z } from "zod";
  * Zod validation schemas for BioCloud-style Authentication.
  */
 export const loginSchema = z.object({
-  corporateId: z.string().trim().optional(),
+  corporateId: z.string().trim().min(1, "Corporate ID is required"),
   identifier: z.string().trim().min(1, "Username or email is required"),
   password: z.string().min(1, "Password is required"),
   rememberMe: z.boolean().optional(),

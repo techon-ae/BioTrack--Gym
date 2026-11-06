@@ -141,246 +141,23 @@ export const DashboardPage: React.FC = () => {
   // =========================================================================
   // STATE: AREA A - ORGANIZATION STRUCTURE
   // =========================================================================
-  const [branchesList, setBranchesList] = useState<BranchItem[]>([
-    {
-      id: "b-ad",
-      name: "Abu Dhabi Hub",
-      timezone: "Asia/Dubai",
-      isActive: true,
-      employeeCount: 32,
-    },
-    {
-      id: "b-tech",
-      name: "Global Tech Center",
-      timezone: "Asia/Kolkata",
-      isActive: true,
-      employeeCount: 96,
-    },
-  ]);
+  const [branchesList, setBranchesList] = useState<BranchItem[]>([]);
 
-  const [departmentsList, setDepartmentsList] = useState<DepartmentItem[]>([
-    {
-      id: "d1",
-      name: "Technology & Operations",
-      branchId: "b-tech",
-      branchName: "Global Tech Center",
-      hodEmployeeId: null,
-      isActive: true,
-    },
-    {
-      id: "d2",
-      name: "Regional Operations",
-      branchId: "b-ad",
-      branchName: "Abu Dhabi Hub",
-      hodEmployeeId: null,
-      isActive: true,
-    },
-    {
-      id: "d3",
-      name: "Human Resources",
-      branchId: "b-tech",
-      branchName: "Global Tech Center",
-      hodEmployeeId: null,
-      isActive: true,
-    },
-    {
-      id: "d4",
-      name: "Finance & Accounts",
-      branchId: "b-ad",
-      branchName: "Abu Dhabi Hub",
-      hodEmployeeId: null,
-      isActive: true,
-    },
-  ]);
+  const [departmentsList, setDepartmentsList] = useState<DepartmentItem[]>([]);
 
-  const [designationsList, setDesignationsList] = useState<DesignationItem[]>([
-    {
-      id: "des-1",
-      name: "Senior Biometric Systems Engineer",
-      isActive: true,
-      departmentsCount: 2,
-      branchesCount: 2,
-    },
-    {
-      id: "des-2",
-      name: "Operations Analyst",
-      isActive: true,
-      departmentsCount: 2,
-      branchesCount: 2,
-    },
-    {
-      id: "des-3",
-      name: "HR Business Partner",
-      isActive: true,
-      departmentsCount: 1,
-      branchesCount: 1,
-    },
-  ]);
+  const [designationsList, setDesignationsList] = useState<DesignationItem[]>([]);
 
   // =========================================================================
   // STATE: AREA C - EMPLOYEES & GROUPS
   // =========================================================================
-  const [employeesList, setEmployeesList] = useState<EmployeeRecord[]>([
-    {
-      id: "emp-1",
-      organizationId: "org-1",
-      employeeCode: "EMP-1001",
-      devicePin: "1001",
-      firstName: "Sarah",
-      lastName: "Connor",
-      email: "sarah.connor@mphasis.com",
-      phone: "+91 98765 43210",
-      branchId: "b-tech",
-      branchName: "Global Tech Center",
-      departmentId: "d1",
-      departmentName: "Technology & Operations",
-      designationId: "des-1",
-      designationName: "Senior Biometric Systems Engineer",
-      joinDate: "2024-01-15",
-      endDate: null,
-      status: "ACTIVE",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
-    {
-      id: "emp-2",
-      organizationId: "org-1",
-      employeeCode: "EMP-2001",
-      devicePin: "2001",
-      firstName: "Tariq",
-      lastName: "Al-Mansoor",
-      email: "tariq.mansoor@mphasis.com",
-      phone: "+971 50 123 4567",
-      branchId: "b-ad",
-      branchName: "Abu Dhabi Hub",
-      departmentId: "d2",
-      departmentName: "Regional Operations",
-      designationId: "des-2",
-      designationName: "Operations Analyst",
-      joinDate: "2024-03-01",
-      endDate: null,
-      status: "ACTIVE",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
-    {
-      id: "emp-3",
-      organizationId: "org-1",
-      employeeCode: "EMP-1044",
-      devicePin: "1044",
-      firstName: "Rahul",
-      lastName: "Mehrotra",
-      email: "rahul.mehrotra@mphasis.com",
-      phone: "+91 98111 22334",
-      branchId: "b-tech",
-      branchName: "Global Tech Center",
-      departmentId: "d3",
-      departmentName: "Human Resources",
-      designationId: "des-3",
-      designationName: "HR Business Partner",
-      joinDate: "2024-06-10",
-      endDate: null,
-      status: "ACTIVE",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
-    {
-      id: "emp-4",
-      organizationId: "org-1",
-      employeeCode: "EMP-2004",
-      devicePin: "2004",
-      firstName: "Fatima",
-      lastName: "Zahra",
-      email: "fatima.zahra@mphasis.com",
-      phone: "+971 55 987 6543",
-      branchId: "b-ad",
-      branchName: "Abu Dhabi Hub",
-      departmentId: "d4",
-      departmentName: "Finance & Accounts",
-      designationId: "des-2",
-      designationName: "Operations Analyst",
-      joinDate: "2023-11-20",
-      endDate: null,
-      status: "ACTIVE",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
-  ]);
+  const [employeesList, setEmployeesList] = useState<EmployeeRecord[]>([]);
 
-  const [groupsList, setGroupsList] = useState<EmployeeGroupRecord[]>([
-    {
-      id: "grp-1",
-      organizationId: "org-1",
-      name: "Engineering Core On-Call",
-      description: "Primary responder roster for biometric hardware and API services",
-      memberCount: 1,
-      members: [
-        { employeeId: "emp-1", employeeCode: "EMP-1001", firstName: "Sarah", lastName: "Connor" },
-      ],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
-    {
-      id: "grp-2",
-      organizationId: "org-1",
-      name: "Regional Branch Managers",
-      description: "Heads of regional satellite offices and hub operations",
-      memberCount: 1,
-      members: [
-        { employeeId: "emp-2", employeeCode: "EMP-2001", firstName: "Tariq", lastName: "Al-Mansoor" },
-      ],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    },
-  ]);
+  const [groupsList, setGroupsList] = useState<EmployeeGroupRecord[]>([]);
 
   // =========================================================================
   // STATE: AREA B - USER ACCOUNTS & ROLES (RBAC)
   // =========================================================================
-  const [usersList, setUsersList] = useState<UserAccountItem[]>([
-    {
-      id: "u-1",
-      username: "admin",
-      email: "admin@mphasis.com",
-      role: Role.COMPANY_ADMIN,
-      isActive: true,
-      branchId: null,
-      branchName: null,
-      employeeId: null,
-      employeeName: null,
-      employeeCode: null,
-      lastLoginAt: new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-    },
-    {
-      id: "u-2",
-      username: "tariq_admin",
-      email: "tariq.mansoor@mphasis.com",
-      role: Role.BRANCH_ADMIN,
-      isActive: true,
-      branchId: "b-ad",
-      branchName: "Abu Dhabi Hub",
-      employeeId: "emp-2",
-      employeeName: "Tariq Al-Mansoor",
-      employeeCode: "EMP-2001",
-      lastLoginAt: new Date().toISOString(),
-      createdAt: new Date().toISOString(),
-    },
-    {
-      id: "u-3",
-      username: "sarah_c",
-      email: "sarah.connor@mphasis.com",
-      role: Role.EMPLOYEE,
-      isActive: true,
-      branchId: "b-tech",
-      branchName: "Global Tech Center",
-      employeeId: "emp-1",
-      employeeName: "Sarah Connor",
-      employeeCode: "EMP-1001",
-      lastLoginAt: null,
-      createdAt: new Date().toISOString(),
-    },
-  ]);
+  const [usersList, setUsersList] = useState<UserAccountItem[]>([]);
 
   // =========================================================================
   // STATE: AREA D - DEVICES (real API data only, no mock fallback)
@@ -547,42 +324,46 @@ export const DashboardPage: React.FC = () => {
   // =========================================================================
   // API LOADERS
   // =========================================================================
+  // Real API data only: an empty company shows empty lists, a failed request shows an error.
   const loadOrganizationData = async () => {
-    try {
-      const [b, d, desig] = await Promise.all([
-        organizationApi.getBranches().catch(() => null),
-        organizationApi.getDepartments().catch(() => null),
-        organizationApi.getDesignations().catch(() => null),
-      ]);
-      if (b && b.length > 0) setBranchesList(b);
-      if (d && d.length > 0) setDepartmentsList(d);
-      if (desig && desig.length > 0) setDesignationsList(desig);
-    } catch {
-      // Keep initial seed
+    const [b, d, desig] = await Promise.allSettled([
+      organizationApi.getBranches(),
+      organizationApi.getDepartments(),
+      organizationApi.getDesignations(),
+    ]);
+    if (b.status === "fulfilled") setBranchesList(b.value);
+    if (d.status === "fulfilled") setDepartmentsList(d.value);
+    if (desig.status === "fulfilled") setDesignationsList(desig.value);
+    if ([b, d, desig].some((r) => r.status === "rejected")) {
+      toast.error("Failed to load organization structure.");
     }
   };
 
   const loadEmployeesAndGroups = async () => {
-    try {
-      const [emps, grps] = await Promise.all([
-        employeesApi.getEmployees().catch(() => null),
-        employeesApi.getGroups().catch(() => null),
-      ]);
-      if (emps && emps.length > 0) setEmployeesList(emps);
-      if (grps && grps.length > 0) setGroupsList(grps);
-    } catch {
-      // Keep initial seed
+    const [emps, grps] = await Promise.allSettled([
+      employeesApi.getEmployees(),
+      employeesApi.getGroups(),
+    ]);
+    if (emps.status === "fulfilled") setEmployeesList(emps.value);
+    if (grps.status === "fulfilled") setGroupsList(grps.value);
+    if ([emps, grps].some((r) => r.status === "rejected")) {
+      toast.error("Failed to load employees.");
     }
   };
 
   const loadUsers = async () => {
     try {
-      const u = await usersApi.getUsers().catch(() => null);
-      if (u && u.length > 0) setUsersList(u);
+      setUsersList(await usersApi.getUsers());
     } catch {
-      // Keep initial seed
+      toast.error("Failed to load user accounts.");
     }
   };
+
+  // Mirrors the API rules so we never call an endpoint the role may not use.
+  const canViewWorkforce =
+    isMaster || perms.canManageWorkforce || perms.canApproveRequests;
+  const canManageAccounts =
+    isMaster || role === Role.HR_ADMIN || role === Role.BRANCH_ADMIN;
 
   const canManageDevices = isMaster || perms.canManageDevices;
   // Branch Admins can only register/manage devices in their own branch (enforced by the API too)
@@ -606,8 +387,8 @@ export const DashboardPage: React.FC = () => {
     authApi.checkHealth().catch(() => {});
     loadOrganizationData();
     if (canManageDevices) loadDevices();
-    loadEmployeesAndGroups();
-    loadUsers();
+    if (canViewWorkforce) loadEmployeesAndGroups();
+    if (canManageAccounts) loadUsers();
 
     const updateClock = () => {
       const now = new Date();

@@ -2,13 +2,13 @@ import { IsNotEmpty, IsOptional, IsString, MinLength, IsBoolean } from "class-va
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 export class LoginDto {
-  @ApiPropertyOptional({
+  @ApiProperty({
     example: "mphasis-demo",
-    description: "Corporate ID / Company Code (Required unless on company subdomain)",
+    description: "Corporate ID / Company Code",
   })
   @IsString()
-  @IsOptional()
-  corporateId?: string;
+  @IsNotEmpty({ message: "Corporate ID is required" })
+  corporateId: string;
 
   @ApiProperty({
     example: "admin",

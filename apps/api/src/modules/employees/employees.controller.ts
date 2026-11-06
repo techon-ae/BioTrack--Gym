@@ -9,10 +9,14 @@ import {
   Query,
   UseGuards,
   UnauthorizedException,
+  ForbiddenException,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiCookieAuth, ApiQuery } from "@nestjs/swagger";
+import { Role } from "@biometric/shared";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
+import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { RequirePermission } from "../../common/decorators/access.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { EmployeesService } from "./employees.service";
 import {
@@ -22,10 +26,15 @@ import {
   UpdateGroupDto,
 } from "./dto";
 
+/**
+ * Reads need workforce management OR request-approval rights (so Managers can
+ * see their team); every write needs workforce management. EMPLOYEE-role users
+ * hold neither by default, so they cannot list the company directory.
+ */
 @ApiTags("Workforce Management (Area C)")
 @ApiBearerAuth()
 @ApiCookieAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller("employees")
 export class EmployeesController {
   constructor(private readonly employeesService: EmployeesService) {}
@@ -37,10 +46,26 @@ export class EmployeesController {
     return user.organizationId;
   }
 
+  /** Branch Admins are pinned to their own branch; everyone else is unrestricted (null). */
+  private getBranchScope(user: UserResponseDto): string | null {
+    if (user.role !== Role.BRANCH_ADMIN) return null;
+    if (!user.branchId) {
+      throw new ForbiddenException("Branch Admin account is not assigned to a branch.");
+    }
+    return user.branchId;
+  }
+
+  private assertBranchInScope(scope: string | null, branchId?: string | null) {
+    if (scope && branchId && branchId !== scope) {
+      throw new ForbiddenException("Branch Admins can only manage employees in their own branch.");
+    }
+  }
+
   // =========================================================================
   // EMPLOYEES CRUD & LIFECYCLE
   // =========================================================================
   @Post()
+  @RequirePermission("canManageWorkforce")
   @ApiOperation({
     summary: "Register new Employee (Area C)",
     description:
@@ -48,19 +73,21 @@ export class EmployeesController {
   })
   @ApiResponse({ status: 201, description: "Employee created successfully" })
   @ApiResponse({ status: 400, description: "Validation failure or plan quota reached" })
+  @ApiResponse({ status: 403, description: "Missing permission or branch out of scope" })
   @ApiResponse({ status: 409, description: "Employee code or active PIN collision" })
   async createEmployee(
     @CurrentUser() user: UserResponseDto,
     @Body() dto: CreateEmployeeDto
   ) {
-    const orgId = this.getOrgId(user);
-    return this.employeesService.createEmployee(orgId, dto);
+    this.assertBranchInScope(this.getBranchScope(user), dto.branchId);
+    return this.employeesService.createEmployee(this.getOrgId(user), dto);
   }
 
   @Get()
+  @RequirePermission("canManageWorkforce", "canApproveRequests")
   @ApiOperation({
     summary: "List Employees with filter parameters",
-    description: "Returns workforce list filtered by branch, department, status, and search query.",
+    description: "Returns workforce list filtered by branch, department, status, and search query. Branch Admins only receive their own branch.",
   })
   @ApiQuery({ name: "branchId", required: false })
   @ApiQuery({ name: "departmentId", required: false })
@@ -73,9 +100,8 @@ export class EmployeesController {
     @Query("status") status?: string,
     @Query("search") search?: string
   ) {
-    const orgId = this.getOrgId(user);
-    return this.employeesService.getEmployees(orgId, {
-      branchId,
+    return this.employeesService.getEmployees(this.getOrgId(user), {
+      branchId: this.getBranchScope(user) ?? branchId,
       departmentId,
       status,
       search,
@@ -83,54 +109,57 @@ export class EmployeesController {
   }
 
   @Get("groups")
+  @RequirePermission("canManageWorkforce", "canApproveRequests")
   @ApiOperation({ summary: "List Employee Groups (Area C)" })
   async getGroups(@CurrentUser() user: UserResponseDto) {
-    const orgId = this.getOrgId(user);
-    return this.employeesService.getGroups(orgId);
+    return this.employeesService.getGroups(this.getOrgId(user));
   }
 
   @Post("groups")
+  @RequirePermission("canManageWorkforce")
   @ApiOperation({ summary: "Create Employee Group (Area C)" })
   async createGroup(
     @CurrentUser() user: UserResponseDto,
     @Body() dto: CreateGroupDto
   ) {
-    const orgId = this.getOrgId(user);
-    return this.employeesService.createGroup(orgId, dto);
+    return this.employeesService.createGroup(this.getOrgId(user), dto);
   }
 
   @Patch("groups/:id")
+  @RequirePermission("canManageWorkforce")
   @ApiOperation({ summary: "Update Employee Group & Membership (Area C)" })
   async updateGroup(
     @CurrentUser() user: UserResponseDto,
     @Param("id") id: string,
     @Body() dto: UpdateGroupDto
   ) {
-    const orgId = this.getOrgId(user);
-    return this.employeesService.updateGroup(orgId, id, dto);
+    return this.employeesService.updateGroup(this.getOrgId(user), id, dto);
   }
 
   @Delete("groups/:id")
+  @RequirePermission("canManageWorkforce")
   @ApiOperation({ summary: "Delete Employee Group (Area C)" })
   async deleteGroup(
     @CurrentUser() user: UserResponseDto,
     @Param("id") id: string
   ) {
-    const orgId = this.getOrgId(user);
-    return this.employeesService.deleteGroup(orgId, id);
+    return this.employeesService.deleteGroup(this.getOrgId(user), id);
   }
 
   @Get(":id")
+  @RequirePermission("canManageWorkforce", "canApproveRequests")
   @ApiOperation({ summary: "Get Employee Details by ID" })
   async getEmployeeById(
     @CurrentUser() user: UserResponseDto,
     @Param("id") id: string
   ) {
-    const orgId = this.getOrgId(user);
-    return this.employeesService.getEmployeeById(orgId, id);
+    const employee = await this.employeesService.getEmployeeById(this.getOrgId(user), id);
+    this.assertBranchInScope(this.getBranchScope(user), employee.branchId);
+    return employee;
   }
 
   @Patch(":id")
+  @RequirePermission("canManageWorkforce")
   @ApiOperation({
     summary: "Update, Transfer, Terminate, or Reactivate Employee (Area C)",
     description:
@@ -142,6 +171,14 @@ export class EmployeesController {
     @Body() dto: UpdateEmployeeDto
   ) {
     const orgId = this.getOrgId(user);
+    const scope = this.getBranchScope(user);
+    if (scope) {
+      // Branch Admin may only touch employees currently in their branch,
+      // and may only transfer within it.
+      const current = await this.employeesService.getEmployeeById(orgId, id);
+      this.assertBranchInScope(scope, current.branchId);
+      this.assertBranchInScope(scope, dto.branchId);
+    }
     return this.employeesService.updateEmployee(orgId, id, dto);
   }
 }

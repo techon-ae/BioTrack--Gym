@@ -6,6 +6,7 @@ import { SuperAdminController } from "./super-admin.controller";
 import { SuperAdminService } from "./super-admin.service";
 import { SuperAdminJwtStrategy } from "./guards/super-admin-jwt.strategy";
 import { DatabaseModule } from "../../database/database.module";
+import { getJwtSecret } from "../../common/config/jwt-secret";
 
 @Module({
   imports: [
@@ -15,10 +16,7 @@ import { DatabaseModule } from "../../database/database.module";
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>(
-          "JWT_SECRET",
-          "biometric-mphasis-super-secret-jwt-key-dev",
-        ),
+        secret: getJwtSecret(configService),
         signOptions: {
           expiresIn: configService.get<string>("JWT_EXPIRES_IN", "7d") as any,
         },

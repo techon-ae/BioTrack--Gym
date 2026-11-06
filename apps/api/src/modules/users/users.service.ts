@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  ForbiddenException,
 } from "@nestjs/common";
 import * as bcrypt from "bcryptjs";
 import {
@@ -208,7 +209,12 @@ export class UsersService {
   // =========================================================================
   // 3. TOGGLE USER STATUS
   // =========================================================================
-  async toggleUserStatus(organizationId: string, userId: string, isActive: boolean) {
+  async toggleUserStatus(
+    organizationId: string,
+    userId: string,
+    isActive: boolean,
+    actorRole: Role,
+  ) {
     const [existing] = await this.databaseService.db
       .select({ id: users.id, username: users.username, role: users.role })
       .from(users)
@@ -217,6 +223,10 @@ export class UsersService {
 
     if (!existing) {
       throw new NotFoundException("User account not found.");
+    }
+
+    if (existing.role === Role.COMPANY_ADMIN && actorRole !== Role.COMPANY_ADMIN) {
+      throw new ForbiddenException("Only Company Administrators can change a Company Administrator's status.");
     }
 
     await this.databaseService.db

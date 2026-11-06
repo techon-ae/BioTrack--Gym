@@ -44,7 +44,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
     setValidationErrors({});
 
     const result = loginSchema.safeParse({
-      corporateId: corporateId.trim() || undefined,
+      corporateId: corporateId.trim(),
       identifier: identifier.trim(),
       password,
       rememberMe,

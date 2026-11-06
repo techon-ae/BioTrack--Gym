@@ -5,6 +5,7 @@ import { ConfigModule, ConfigService } from "@nestjs/config";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { JwtStrategy } from "./strategies/jwt.strategy";
+import { getJwtSecret } from "../../common/config/jwt-secret";
 
 @Module({
   imports: [
@@ -13,10 +14,7 @@ import { JwtStrategy } from "./strategies/jwt.strategy";
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        secret: configService.get<string>(
-          "JWT_SECRET",
-          "biometric-mphasis-super-secret-jwt-key-dev",
-        ),
+        secret: getJwtSecret(configService),
         signOptions: {
           expiresIn: configService.get<string>("JWT_EXPIRES_IN", "7d") as any,
         },

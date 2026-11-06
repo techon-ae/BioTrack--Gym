@@ -23,6 +23,7 @@ import { AuthService } from "./auth.service";
 import { LoginDto, UserResponseDto, AuthResponseDto } from "./dto";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { extractToken } from "../../common/utils/extract-token";
 
 @ApiTags("Authentication")
 @Controller("auth")
@@ -88,7 +89,12 @@ export class AuthController {
     summary: "Sign out and clear session cookie",
   })
   @ApiResponse({ status: 200, description: "Successfully logged out" })
-  async logout(@Res({ passthrough: true }) res: Response) {
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const token = extractToken(req, this.cookieName);
+    if (token) {
+      await this.authService.revokeSession(token);
+    }
+
     res.clearCookie(this.cookieName, {
       httpOnly: true,
       secure: this.isProduction,

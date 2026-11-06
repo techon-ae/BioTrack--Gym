@@ -5,7 +5,6 @@ import {
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcryptjs";
-import * as crypto from "crypto";
 import {
   users,
   organizations,
@@ -23,6 +22,7 @@ import {
   type RolePermissionsConfig,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { hashToken } from "../../common/utils/extract-token";
 import { LoginDto, UserResponseDto } from "./dto";
 
 export interface AuthResult {
@@ -46,48 +46,30 @@ export class AuthService {
   ): Promise<AuthResult> {
     const identifier = dto.identifier.toLowerCase().trim();
 
-    // 1. Resolve Company / Corporate ID
-    let orgId: string;
-    let orgSlug: string;
+    // 1. Resolve Company / Corporate ID (required: never guess a tenant)
+    const corporateId = dto.corporateId.toLowerCase().trim();
+    const [org] = await this.databaseService.db
+      .select()
+      .from(organizations)
+      .where(eq(organizations.slug, corporateId))
+      .limit(1);
 
-    if (dto.corporateId && dto.corporateId.trim() !== "") {
-      const corporateId = dto.corporateId.toLowerCase().trim();
-      const [org] = await this.databaseService.db
-        .select()
-        .from(organizations)
-        .where(eq(organizations.slug, corporateId))
-        .limit(1);
-
-      if (!org) {
-        throw new UnauthorizedException(`Corporate ID '${corporateId}' not found`);
-      }
-
-      if (org.status === "SUSPENDED") {
-        throw new UnauthorizedException(
-          "Your organization account is suspended. Please contact your billing administrator.",
-        );
-      }
-
-      if (org.status === "CANCELLED") {
-        throw new UnauthorizedException("This organization account has been closed.");
-      }
-
-      orgId = org.id;
-      orgSlug = org.slug;
-    } else {
-      // Fallback: Default organization for single-tenant local access
-      const [defaultOrg] = await this.databaseService.db
-        .select()
-        .from(organizations)
-        .limit(1);
-
-      if (!defaultOrg) {
-        throw new UnauthorizedException("No active organization found in the system");
-      }
-
-      orgId = defaultOrg.id;
-      orgSlug = defaultOrg.slug;
+    if (!org) {
+      throw new UnauthorizedException(`Corporate ID '${corporateId}' not found`);
     }
+
+    if (org.status === "SUSPENDED") {
+      throw new UnauthorizedException(
+        "Your organization account is suspended. Please contact your billing administrator.",
+      );
+    }
+
+    if (org.status === "CANCELLED") {
+      throw new UnauthorizedException("This organization account has been closed.");
+    }
+
+    const orgId = org.id;
+    const orgSlug = org.slug;
 
     // 2. Find User within this specific organization
     const [foundUser] = await this.databaseService.db
@@ -149,7 +131,7 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + sessionDurationDays * 24 * 60 * 60 * 1000);
 
     const accessToken = this.generateToken(user, orgSlug, rememberMe);
-    const tokenHash = crypto.createHash("sha256").update(accessToken).digest("hex");
+    const tokenHash = hashToken(accessToken);
 
     // Persist Session
     await this.databaseService.db.insert(sessions).values({
@@ -178,6 +160,14 @@ export class AuthService {
     });
 
     return { accessToken, user, rememberMe };
+  }
+
+  /** Revoke the session behind a token so it stops working immediately (logout). */
+  async revokeSession(token: string): Promise<void> {
+    await this.databaseService.db
+      .update(sessions)
+      .set({ revoked_at: new Date() })
+      .where(eq(sessions.token_hash, hashToken(token)));
   }
 
   /** Calculate effective role permissions with database override check */

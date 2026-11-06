@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsEnum,
   IsUUID,
+  IsBoolean,
   Matches,
 } from "class-validator";
 import { Role } from "@biometric/shared";
@@ -74,6 +75,7 @@ export class UpdateUserStatusDto {
     example: true,
     description: "Whether account is allowed to log in",
   })
+  @IsBoolean({ message: "isActive must be true or false" })
   isActive!: boolean;
 }
 
