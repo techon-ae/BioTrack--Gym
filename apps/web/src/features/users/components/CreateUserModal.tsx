@@ -20,6 +20,8 @@ interface CreateUserModalProps {
   onDataChange: (data: CreateUserInput) => void;
   branchesList: BranchItem[];
   employeesList: EmployeeRecord[];
+  /** Roles the signed-in user may assign; omit to allow all. */
+  allowedRoles?: Role[];
   onSubmit: (e: React.FormEvent) => void;
   isLoading: boolean;
 }
@@ -31,9 +33,11 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
   onDataChange,
   branchesList,
   employeesList,
+  allowedRoles,
   onSubmit,
   isLoading,
 }) => {
+  const canAssign = (r: Role) => !allowedRoles || allowedRoles.includes(r);
   const [showPassword, setShowPassword] = useState(false);
 
   const handleGeneratePassword = () => {
@@ -148,21 +152,31 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
               className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-3 py-2 font-medium focus:ring-1 focus:ring-blue-500 focus:outline-none"
               required
             >
-              <option value={Role.COMPANY_ADMIN}>
-                Company Administrator (Full Company Master Access)
-              </option>
-              <option value={Role.HR_ADMIN}>
-                HR Administrator (Workforce, Groups, Rosters)
-              </option>
-              <option value={Role.BRANCH_ADMIN}>
-                Branch Administrator (Strictly Scoped to One Branch)
-              </option>
-              <option value={Role.MANAGER}>
-                Department Manager (Approves Requests & Rosters)
-              </option>
-              <option value={Role.EMPLOYEE}>
-                Employee Self-Service (Own Punches & Schedules)
-              </option>
+              {canAssign(Role.COMPANY_ADMIN) && (
+                <option value={Role.COMPANY_ADMIN}>
+                  Company Administrator (Full Company Master Access)
+                </option>
+              )}
+              {canAssign(Role.HR_ADMIN) && (
+                <option value={Role.HR_ADMIN}>
+                  HR Administrator (Workforce, Groups, Rosters)
+                </option>
+              )}
+              {canAssign(Role.BRANCH_ADMIN) && (
+                <option value={Role.BRANCH_ADMIN}>
+                  Branch Administrator (Strictly Scoped to One Branch)
+                </option>
+              )}
+              {canAssign(Role.MANAGER) && (
+                <option value={Role.MANAGER}>
+                  Department Manager (Approves Requests & Rosters)
+                </option>
+              )}
+              {canAssign(Role.EMPLOYEE) && (
+                <option value={Role.EMPLOYEE}>
+                  Employee Self-Service (Own Punches & Schedules)
+                </option>
+              )}
             </select>
           </div>
 

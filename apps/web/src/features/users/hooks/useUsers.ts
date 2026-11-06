@@ -1,0 +1,168 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "@biometric/ui";
+import { Role, type EmployeeRecord } from "@biometric/shared";
+import { errorMessage } from "@/lib/error-message";
+import {
+  usersApi,
+  type CreateUserInput,
+  type UserAccountItem,
+} from "../services/users.service";
+import type { BranchItem } from "../../organization/services/organization.service";
+
+export const usersKeys = {
+  all: ["users"] as const,
+};
+
+/** Roles each actor may assign. Mirrors UsersController on the API (the real enforcement). */
+function rolesAssignableBy(actor: Role): Role[] {
+  switch (actor) {
+    case Role.COMPANY_ADMIN:
+      return Object.values(Role);
+    case Role.BRANCH_ADMIN:
+      return [Role.HR_ADMIN, Role.MANAGER, Role.EMPLOYEE];
+    default:
+      return Object.values(Role).filter((r) => r !== Role.COMPANY_ADMIN);
+  }
+}
+
+const emptyUserForm = (role: Role, branchId = ""): CreateUserInput => ({
+  username: "",
+  email: "",
+  password: "",
+  role,
+  branchId,
+  employeeId: "",
+});
+
+interface UseUsersOptions {
+  /** Only fetch when the role may manage accounts. */
+  enabled: boolean;
+  actorRole: Role;
+  /** The signed-in Branch Admin's branch (accounts they create are tied to it). */
+  actorBranchId: string | null;
+  branches: BranchItem[];
+  employees: EmployeeRecord[];
+  selectedBranch: string;
+  activeBranch: BranchItem | null;
+  searchQuery: string;
+}
+
+/** User accounts: cached server state, header filtering, create dialog and enable/disable. */
+export function useUsers({
+  enabled,
+  actorRole,
+  actorBranchId,
+  branches,
+  employees,
+  selectedBranch,
+  activeBranch,
+  searchQuery,
+}: UseUsersOptions) {
+  const queryClient = useQueryClient();
+
+  const query = useQuery({
+    queryKey: usersKeys.all,
+    queryFn: usersApi.getUsers,
+    enabled,
+  });
+
+  useEffect(() => {
+    if (query.error) toast.error(errorMessage(query.error, "Failed to load user accounts."));
+  }, [query.error]);
+
+  const users = useMemo<UserAccountItem[]>(() => query.data ?? [], [query.data]);
+
+  const filteredUsers = useMemo(() => {
+    let list = users;
+    if (selectedBranch !== "ALL" && activeBranch) {
+      list = list.filter(
+        (u) =>
+          u.role === Role.COMPANY_ADMIN ||
+          u.branchId === activeBranch.id ||
+          u.branchName?.toLowerCase() === activeBranch.name.toLowerCase(),
+      );
+    }
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      list = list.filter(
+        (u) =>
+          u.username.toLowerCase().includes(q) ||
+          (u.email && u.email.toLowerCase().includes(q)) ||
+          u.role.toLowerCase().includes(q) ||
+          (u.branchName && u.branchName.toLowerCase().includes(q)) ||
+          (u.employeeName && u.employeeName.toLowerCase().includes(q)) ||
+          (u.employeeCode && u.employeeCode.toLowerCase().includes(q)),
+      );
+    }
+    return list;
+  }, [users, selectedBranch, activeBranch, searchQuery]);
+
+  const allowedRoles = useMemo(() => rolesAssignableBy(actorRole), [actorRole]);
+  const newForm = () =>
+    emptyUserForm(allowedRoles[0], actorRole === Role.BRANCH_ADMIN ? actorBranchId || "" : "");
+
+  const [isOpen, setIsOpen] = useState(false);
+  const [form, setForm] = useState<CreateUserInput>(newForm);
+
+  const createMutation = useMutation({
+    mutationFn: usersApi.createUser,
+    onSuccess: (res) => {
+      toast.success(res.message);
+      setIsOpen(false);
+      setForm(newForm());
+      queryClient.invalidateQueries({ queryKey: usersKeys.all });
+    },
+    onError: (err) => toast.error(errorMessage(err, "Failed to create user.")),
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: (vars: { id: string; isActive: boolean }) =>
+      usersApi.toggleStatus(vars.id, vars.isActive),
+    onSuccess: (res) => {
+      toast.success(res.message);
+      queryClient.invalidateQueries({ queryKey: usersKeys.all });
+    },
+    onError: (err) => toast.error(errorMessage(err, "Failed to update user status.")),
+  });
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!form.username.trim() || !form.password) {
+      toast.error("Please provide both username and password.");
+      return;
+    }
+    if (form.role === Role.BRANCH_ADMIN && !form.branchId) {
+      toast.error("Please assign a branch for this Branch Administrator.");
+      return;
+    }
+    if (form.role === Role.EMPLOYEE && !form.employeeId) {
+      toast.error("Please link an employee record for this Employee login.");
+      return;
+    }
+    createMutation.mutate(form);
+  };
+
+  return {
+    users,
+    filteredUsers,
+    openCreate: () => {
+      setForm(newForm());
+      setIsOpen(true);
+    },
+    toggleStatus: (userId: string, currentStatus: boolean) =>
+      toggleMutation.mutate({ id: userId, isActive: !currentStatus }),
+    /** Props for <CreateUserModal />. */
+    createModal: {
+      open: isOpen,
+      onOpenChange: setIsOpen,
+      userData: form,
+      onDataChange: setForm,
+      branchesList: branches,
+      employeesList: employees,
+      allowedRoles,
+      onSubmit: submit,
+      isLoading: createMutation.isPending,
+    },
+  };
+}

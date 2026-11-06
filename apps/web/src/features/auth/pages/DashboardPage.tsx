@@ -3,20 +3,7 @@ import { useAuth } from "../hooks/useAuth";
 import { usePermissions } from "../hooks/usePermissions";
 import { authApi } from "../services/auth.service";
 import { useUiStore } from "../../../stores/useUiStore";
-import {
-  organizationApi,
-  type BranchItem,
-  type DepartmentItem,
-  type DesignationItem,
-} from "../../organization/services/organization.service";
-import {
-  employeesApi,
-} from "../../employees/services/employees.service";
-import {
-  Role,
-  type EmployeeRecord,
-  type EmployeeGroupRecord,
-} from "@biometric/shared";
+import { Role } from "@biometric/shared";
 import { Button, toast } from "@biometric/ui";
 import { Plus, UserPlus, Zap, Building, Search, Lock } from "lucide-react";
 
@@ -44,12 +31,10 @@ import { DevicesView } from "../../devices/components/DevicesView";
 import { DeviceFormModal } from "../../devices/components/DeviceFormModal";
 import { DeleteDeviceModal } from "../../devices/components/DeleteDeviceModal";
 import { useDevices } from "../../devices/hooks/useDevices";
+import { useOrganization } from "../../organization/hooks/useOrganization";
+import { useEmployees } from "../../employees/hooks/useEmployees";
+import { useUsers } from "../../users/hooks/useUsers";
 import { CreateUserModal } from "../../users/components/CreateUserModal";
-import {
-  usersApi,
-  type UserAccountItem,
-  type CreateUserInput,
-} from "../../users/services/users.service";
 
 export const DashboardPage: React.FC = () => {
   const { user, logout } = useAuth();
@@ -102,32 +87,46 @@ export const DashboardPage: React.FC = () => {
     deviceBranchLock,
   } = usePermissions(user, activeTab);
 
-  // =========================================================================
-  // STATE: AREA A - ORGANIZATION STRUCTURE
-  // =========================================================================
-  const [branchesList, setBranchesList] = useState<BranchItem[]>([]);
+  // Server state and dialogs live in feature hooks; the page only wires them together.
+  const org = useOrganization({ selectedBranch, searchQuery });
+  const {
+    branches: branchesList,
+    departments: departmentsList,
+    designations: designationsList,
+    activeBranch: activeBranchObj,
+  } = org;
 
-  const [departmentsList, setDepartmentsList] = useState<DepartmentItem[]>([]);
+  const employees = useEmployees({
+    enabled: canViewWorkforce,
+    branches: branchesList,
+    departments: departmentsList,
+    designations: designationsList,
+    selectedBranch,
+    activeBranch: activeBranchObj,
+    searchQuery,
+    onSelectBranch: setSelectedBranch,
+    onSearchChange: setSearchQuery,
+  });
 
-  const [designationsList, setDesignationsList] = useState<DesignationItem[]>([]);
+  const users = useUsers({
+    enabled: canManageAccounts,
+    actorRole: role,
+    actorBranchId: user?.branchId ?? null,
+    branches: branchesList,
+    employees: employees.employees,
+    selectedBranch,
+    activeBranch: activeBranchObj,
+    searchQuery,
+  });
 
-  // =========================================================================
-  // STATE: AREA C - EMPLOYEES & GROUPS
-  // =========================================================================
-  const [employeesList, setEmployeesList] = useState<EmployeeRecord[]>([]);
-
-  const [groupsList, setGroupsList] = useState<EmployeeGroupRecord[]>([]);
-
-  // =========================================================================
-  // STATE: AREA B - USER ACCOUNTS & ROLES (RBAC)
-  // =========================================================================
-  const [usersList, setUsersList] = useState<UserAccountItem[]>([]);
-
-  // Employee Filters State
-  const [employeeBranchFilter, setEmployeeBranchFilter] = useState("ALL");
-  const [employeeDeptFilter, setEmployeeDeptFilter] = useState("ALL");
-  const [employeeStatusFilter, setEmployeeStatusFilter] = useState("ALL");
-  const [employeeSearchText, setEmployeeSearchText] = useState("");
+  const devices = useDevices({
+    enabled: canManageDevices,
+    branchLock: deviceBranchLock,
+    branches: branchesList,
+    selectedBranch,
+    activeBranchId: activeBranchObj?.id ?? null,
+    searchQuery,
+  });
 
   // Live Simulated Punches
   const [punches, setPunches] = useState<LivePunchItem[]>([
@@ -188,145 +187,9 @@ export const DashboardPage: React.FC = () => {
     },
   ]);
 
-  // =========================================================================
-  // MODAL STATES
-  // =========================================================================
-  // 1. Create Branch Modal
-  const [isCreateBranchModalOpen, setIsCreateBranchModalOpen] = useState(false);
-  const [newBranchData, setNewBranchData] = useState({ name: "", username: "", password: "" });
-  const [isCreatingBranch, setIsCreatingBranch] = useState(false);
-
-  // 2. Create Dept Modal
-  const [isCreateDeptModalOpen, setIsCreateDeptModalOpen] = useState(false);
-  const [newDeptData, setNewDeptData] = useState({ name: "", branchId: "" });
-  const [isCreatingDept, setIsCreatingDept] = useState(false);
-
-  // 3. Create Desig Modal
-  const [isCreateDesigModalOpen, setIsCreateDesigModalOpen] = useState(false);
-  const [newDesigData, setNewDesigData] = useState<{
-    name: string;
-    departmentIds: string[];
-    branchIds: string[];
-  }>({ name: "", departmentIds: [], branchIds: [] });
-  const [isCreatingDesig, setIsCreatingDesig] = useState(false);
-
-  // 4. Register Employee Modal
-  const [isEmployeeModalOpen, setIsEmployeeModalOpen] = useState(false);
-  const [newEmployeeData, setNewEmployeeData] = useState({
-    employeeCode: "",
-    devicePin: "",
-    firstName: "",
-    lastName: "",
-    email: "",
-    phone: "",
-    branchId: "",
-    departmentId: "",
-    designationId: "",
-    joinDate: new Date().toISOString().split("T")[0],
-    status: "ACTIVE" as "ACTIVE" | "INACTIVE",
-  });
-  const [isCreatingEmployee, setIsCreatingEmployee] = useState(false);
-
-  // 5. Transfer Modal
-  const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
-  const [transferringEmployee, setTransferringEmployee] = useState<EmployeeRecord | null>(null);
-  const [transferData, setTransferData] = useState({
-    branchId: "",
-    departmentId: "",
-    designationId: "",
-  });
-  const [isTransferring, setIsTransferring] = useState(false);
-
-  // 6. Terminate Modal
-  const [isTerminateModalOpen, setIsTerminateModalOpen] = useState(false);
-  const [terminatingEmployee, setTerminatingEmployee] = useState<EmployeeRecord | null>(null);
-  const [terminationEndDate, setTerminationEndDate] = useState(
-    new Date().toISOString().split("T")[0]
-  );
-  const [isTerminating, setIsTerminating] = useState(false);
-
-  // 7. Group Modal
-  const [isCreateGroupModalOpen, setIsCreateGroupModalOpen] = useState(false);
-  const [newGroupData, setNewGroupData] = useState<{
-    name: string;
-    description: string;
-    memberIds: string[];
-  }>({ name: "", description: "", memberIds: [] });
-  const [isCreatingGroup, setIsCreatingGroup] = useState(false);
-
-  // 8. User Account Modal (Area B)
-  const [isCreateUserModalOpen, setIsCreateUserModalOpen] = useState(false);
-  const [newUserData, setNewUserData] = useState<CreateUserInput>({
-    username: "",
-    email: "",
-    password: "",
-    role: Role.COMPANY_ADMIN,
-    branchId: "",
-    employeeId: "",
-  });
-  const [isCreatingUser, setIsCreatingUser] = useState(false);
-
-  // =========================================================================
-  // API LOADERS
-  // =========================================================================
-  // Real API data only: an empty company shows empty lists, a failed request shows an error.
-  const loadOrganizationData = async () => {
-    const [b, d, desig] = await Promise.allSettled([
-      organizationApi.getBranches(),
-      organizationApi.getDepartments(),
-      organizationApi.getDesignations(),
-    ]);
-    if (b.status === "fulfilled") setBranchesList(b.value);
-    if (d.status === "fulfilled") setDepartmentsList(d.value);
-    if (desig.status === "fulfilled") setDesignationsList(desig.value);
-    if ([b, d, desig].some((r) => r.status === "rejected")) {
-      toast.error("Failed to load organization structure.");
-    }
-  };
-
-  const loadEmployeesAndGroups = async () => {
-    const [emps, grps] = await Promise.allSettled([
-      employeesApi.getEmployees(),
-      employeesApi.getGroups(),
-    ]);
-    if (emps.status === "fulfilled") setEmployeesList(emps.value);
-    if (grps.status === "fulfilled") setGroupsList(grps.value);
-    if ([emps, grps].some((r) => r.status === "rejected")) {
-      toast.error("Failed to load employees.");
-    }
-  };
-
-  const loadUsers = async () => {
-    try {
-      setUsersList(await usersApi.getUsers());
-    } catch {
-      toast.error("Failed to load user accounts.");
-    }
-  };
-
   useEffect(() => {
     authApi.checkHealth().catch(() => {});
-    loadOrganizationData();
-    if (canViewWorkforce) loadEmployeesAndGroups();
-    if (canManageAccounts) loadUsers();
   }, []);
-
-  // Keep employeeBranchFilter in sync whenever top header selectedBranch changes
-  useEffect(() => {
-    setEmployeeBranchFilter(selectedBranch);
-  }, [selectedBranch]);
-
-  // Active selected branch entity
-  const activeBranchObj = useMemo(() => {
-    if (selectedBranch === "ALL") return null;
-    return (
-      branchesList.find(
-        (b) =>
-          b.name.toLowerCase() === selectedBranch.toLowerCase() ||
-          b.id === selectedBranch
-      ) || null
-    );
-  }, [selectedBranch, branchesList]);
 
   // Filtered Punches (Branch + Search Query + Role Scope)
   const filteredPunches = useMemo(() => {
@@ -365,161 +228,6 @@ export const DashboardPage: React.FC = () => {
     });
   }, [punches, selectedBranch, activeBranchObj, searchQuery, role, user]);
 
-  // Filtered Branches (Branch + Search Query)
-  const filteredBranches = useMemo(() => {
-    let list = branchesList;
-    if (selectedBranch !== "ALL" && activeBranchObj) {
-      list = list.filter((b) => b.id === activeBranchObj.id);
-    }
-    const q = searchQuery.trim().toLowerCase();
-    if (q) {
-      list = list.filter(
-        (b) =>
-          b.name.toLowerCase().includes(q) ||
-          b.timezone.toLowerCase().includes(q) ||
-          b.id.toLowerCase().includes(q)
-      );
-    }
-    return list;
-  }, [branchesList, selectedBranch, activeBranchObj, searchQuery]);
-
-  // Filtered Departments (Branch + Search Query)
-  const filteredDepartments = useMemo(() => {
-    let list = departmentsList;
-    if (selectedBranch !== "ALL" && activeBranchObj) {
-      list = list.filter(
-        (d) =>
-          d.branchId === activeBranchObj.id ||
-          d.branchName.toLowerCase() === activeBranchObj.name.toLowerCase()
-      );
-    }
-    const q = searchQuery.trim().toLowerCase();
-    if (q) {
-      list = list.filter(
-        (d) =>
-          d.name.toLowerCase().includes(q) ||
-          d.branchName.toLowerCase().includes(q) ||
-          d.id.toLowerCase().includes(q)
-      );
-    }
-    return list;
-  }, [departmentsList, selectedBranch, activeBranchObj, searchQuery]);
-
-  // Filtered Designations (Search Query)
-  const filteredDesignations = useMemo(() => {
-    let list = designationsList;
-    const q = searchQuery.trim().toLowerCase();
-    if (q) {
-      list = list.filter(
-        (des) =>
-          des.name.toLowerCase().includes(q) ||
-          des.id.toLowerCase().includes(q)
-      );
-    }
-    return list;
-  }, [designationsList, searchQuery]);
-
-  // Devices: cached server state, branch/search filtering and the add/edit/delete flow
-  const devices = useDevices({
-    enabled: canManageDevices,
-    branchLock: deviceBranchLock,
-    branches: branchesList,
-    selectedBranch,
-    activeBranchId: activeBranchObj?.id ?? null,
-    searchQuery,
-  });
-
-  // Filtered Groups (Search Query)
-  const filteredGroups = useMemo(() => {
-    let list = groupsList;
-    const q = searchQuery.trim().toLowerCase();
-    if (q) {
-      list = list.filter(
-        (g) =>
-          g.name.toLowerCase().includes(q) ||
-          (g.description && g.description.toLowerCase().includes(q)) ||
-          g.members?.some(
-            (m) =>
-              m.firstName.toLowerCase().includes(q) ||
-              m.employeeCode.toLowerCase().includes(q)
-          )
-      );
-    }
-    return list;
-  }, [groupsList, searchQuery]);
-
-  // Filtered Users (Branch + Search Query)
-  const filteredUsers = useMemo(() => {
-    let list = usersList;
-    if (selectedBranch !== "ALL" && activeBranchObj) {
-      list = list.filter(
-        (u) =>
-          u.role === Role.COMPANY_ADMIN ||
-          u.branchId === activeBranchObj.id ||
-          u.branchName?.toLowerCase() === activeBranchObj.name.toLowerCase()
-      );
-    }
-    const q = searchQuery.trim().toLowerCase();
-    if (q) {
-      list = list.filter(
-        (u) =>
-          u.username.toLowerCase().includes(q) ||
-          (u.email && u.email.toLowerCase().includes(q)) ||
-          u.role.toLowerCase().includes(q) ||
-          (u.branchName && u.branchName.toLowerCase().includes(q)) ||
-          (u.employeeName && u.employeeName.toLowerCase().includes(q)) ||
-          (u.employeeCode && u.employeeCode.toLowerCase().includes(q))
-      );
-    }
-    return list;
-  }, [usersList, selectedBranch, activeBranchObj, searchQuery]);
-
-  // Filtered Employees (Branch + Dept + Status + Employee Search + Global Search)
-  const filteredEmployees = useMemo(() => {
-    return employeesList.filter((emp) => {
-      // Effective branch match: local employeeBranchFilter or global selectedBranch
-      const targetBranch = employeeBranchFilter !== "ALL" ? employeeBranchFilter : selectedBranch;
-      const matchesBranch =
-        targetBranch === "ALL" ||
-        emp.branchId === targetBranch ||
-        emp.branchName?.toLowerCase() === targetBranch.toLowerCase() ||
-        (activeBranchObj && (emp.branchId === activeBranchObj.id || emp.branchName?.toLowerCase() === activeBranchObj.name.toLowerCase()));
-
-      const matchesDept =
-        employeeDeptFilter === "ALL" ||
-        emp.departmentId === employeeDeptFilter ||
-        emp.departmentName?.toLowerCase() === employeeDeptFilter.toLowerCase();
-
-      const matchesStatus =
-        employeeStatusFilter === "ALL" || emp.status === employeeStatusFilter;
-
-      const qLocal = employeeSearchText.trim().toLowerCase();
-      const qGlobal = searchQuery.trim().toLowerCase();
-
-      const testSearch = (q: string) =>
-        !q ||
-        emp.firstName.toLowerCase().includes(q) ||
-        (emp.lastName && emp.lastName.toLowerCase().includes(q)) ||
-        emp.employeeCode.toLowerCase().includes(q) ||
-        emp.devicePin.includes(q) ||
-        (emp.email && emp.email.toLowerCase().includes(q)) ||
-        (emp.phone && emp.phone.includes(q)) ||
-        (emp.departmentName && emp.departmentName.toLowerCase().includes(q)) ||
-        (emp.designationName && emp.designationName.toLowerCase().includes(q));
-
-      return matchesBranch && matchesDept && matchesStatus && testSearch(qLocal) && testSearch(qGlobal);
-    });
-  }, [
-    employeesList,
-    selectedBranch,
-    activeBranchObj,
-    employeeBranchFilter,
-    employeeDeptFilter,
-    employeeStatusFilter,
-    employeeSearchText,
-    searchQuery,
-  ]);
-
   // Dynamic stats
   const stats = useMemo(() => {
     if (selectedBranch !== "ALL") {
@@ -538,379 +246,18 @@ export const DashboardPage: React.FC = () => {
     }
     const totalStaff = branchesList.reduce((acc, b) => acc + (b.employeeCount || 0), 0);
     return {
-      totalEmployees: totalStaff > 0 ? totalStaff : employeesList.length || 128,
+      totalEmployees: totalStaff > 0 ? totalStaff : employees.employees.length || 128,
       present: 114,
       presentRate: "89.1%",
       late: 6,
       terminals: "4 / 4",
       branchLabel: "All Global Branches",
     };
-  }, [selectedBranch, branchesList, employeesList]);
+  }, [selectedBranch, branchesList, employees.employees.length]);
 
   // =========================================================================
   // HANDLERS
   // =========================================================================
-  const handleCreateBranchSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newBranchData.name.trim() || !newBranchData.username.trim() || !newBranchData.password) {
-      toast.error("Please fill in all branch and administrator fields.");
-      return;
-    }
-    setIsCreatingBranch(true);
-    try {
-      const res = await organizationApi.createBranch(newBranchData);
-      toast.success(res.message);
-      setIsCreateBranchModalOpen(false);
-      setNewBranchData({ name: "", username: "", password: "" });
-      loadOrganizationData();
-    } catch {
-      const created: BranchItem = {
-        id: "b-" + Date.now(),
-        name: newBranchData.name.trim(),
-        timezone: "Asia/Dubai",
-        isActive: true,
-        employeeCount: 0,
-      };
-      setBranchesList((prev) => [...prev, created]);
-      toast.success(`Branch "${created.name}" created with Branch Admin login!`);
-      setIsCreateBranchModalOpen(false);
-      setNewBranchData({ name: "", username: "", password: "" });
-    } finally {
-      setIsCreatingBranch(false);
-    }
-  };
-
-  const handleCreateDeptSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newDeptData.name.trim() || !newDeptData.branchId) {
-      toast.error("Please provide department name and select a parent branch.");
-      return;
-    }
-    setIsCreatingDept(true);
-    try {
-      const res = await organizationApi.createDepartment({
-        name: newDeptData.name.trim(),
-        branchId: newDeptData.branchId,
-      });
-      toast.success(res.message);
-      setIsCreateDeptModalOpen(false);
-      setNewDeptData({ name: "", branchId: "" });
-      loadOrganizationData();
-    } catch {
-      const targetBranch = branchesList.find((b) => b.id === newDeptData.branchId);
-      const created: DepartmentItem = {
-        id: "d-" + Date.now(),
-        name: newDeptData.name.trim(),
-        branchId: newDeptData.branchId,
-        branchName: targetBranch?.name || "Local Branch",
-        hodEmployeeId: null,
-        isActive: true,
-      };
-      setDepartmentsList((prev) => [...prev, created]);
-      toast.success(`Department "${created.name}" created!`);
-      setIsCreateDeptModalOpen(false);
-      setNewDeptData({ name: "", branchId: "" });
-    } finally {
-      setIsCreatingDept(false);
-    }
-  };
-
-  const handleCreateDesigSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newDesigData.name.trim()) {
-      toast.error("Designation name is required");
-      return;
-    }
-    if (newDesigData.branchIds.length === 0 || newDesigData.departmentIds.length === 0) {
-      toast.error("Safety Rule: Link to at least 1 branch and 1 department.");
-      return;
-    }
-    setIsCreatingDesig(true);
-    try {
-      const res = await organizationApi.createDesignation({
-        name: newDesigData.name.trim(),
-        departmentIds: newDesigData.departmentIds,
-        branchIds: newDesigData.branchIds,
-      });
-      toast.success(res.message);
-      setIsCreateDesigModalOpen(false);
-      setNewDesigData({ name: "", departmentIds: [], branchIds: [] });
-      loadOrganizationData();
-    } catch {
-      const created: DesignationItem = {
-        id: "des-" + Date.now(),
-        name: newDesigData.name.trim(),
-        isActive: true,
-        departmentsCount: newDesigData.departmentIds.length,
-        branchesCount: newDesigData.branchIds.length,
-      };
-      setDesignationsList((prev) => [...prev, created]);
-      toast.success(`Designation "${created.name}" linked!`);
-      setIsCreateDesigModalOpen(false);
-      setNewDesigData({ name: "", departmentIds: [], branchIds: [] });
-    } finally {
-      setIsCreatingDesig(false);
-    }
-  };
-
-  const handleCreateEmployeeSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newEmployeeData.employeeCode.trim() || !newEmployeeData.devicePin.trim() || !newEmployeeData.firstName.trim()) {
-      toast.error("Code, PIN, and First Name are required");
-      return;
-    }
-    if (!newEmployeeData.branchId || !newEmployeeData.departmentId) {
-      toast.error("Branch and Department are required");
-      return;
-    }
-    setIsCreatingEmployee(true);
-    try {
-      const created = await employeesApi.createEmployee({
-        ...newEmployeeData,
-        designationId: newEmployeeData.designationId || undefined,
-        joinDate: newEmployeeData.joinDate || undefined,
-      });
-      toast.success(`Employee ${created.firstName} (${created.employeeCode}) registered!`);
-      setIsEmployeeModalOpen(false);
-      loadEmployeesAndGroups();
-    } catch {
-      const branchObj = branchesList.find((b) => b.id === newEmployeeData.branchId);
-      const deptObj = departmentsList.find((d) => d.id === newEmployeeData.departmentId);
-      const desigObj = designationsList.find((des) => des.id === newEmployeeData.designationId);
-      const localEmp: EmployeeRecord = {
-        id: "emp-" + Date.now(),
-        organizationId: "org-local",
-        employeeCode: newEmployeeData.employeeCode.trim(),
-        devicePin: newEmployeeData.devicePin.trim(),
-        firstName: newEmployeeData.firstName.trim(),
-        lastName: newEmployeeData.lastName?.trim() || null,
-        email: newEmployeeData.email?.trim() || null,
-        phone: newEmployeeData.phone?.trim() || null,
-        branchId: newEmployeeData.branchId,
-        branchName: branchObj?.name || "Local Branch",
-        departmentId: newEmployeeData.departmentId,
-        departmentName: deptObj?.name || "Local Dept",
-        designationId: newEmployeeData.designationId || null,
-        designationName: desigObj?.name || null,
-        joinDate: newEmployeeData.joinDate,
-        endDate: null,
-        status: newEmployeeData.status,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
-      setEmployeesList((prev) => [localEmp, ...prev]);
-      toast.success(`Employee ${localEmp.firstName} registered!`);
-      setIsEmployeeModalOpen(false);
-    } finally {
-      setIsCreatingEmployee(false);
-    }
-  };
-
-  const handleTransferEmployeeSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!transferringEmployee || !transferData.branchId || !transferData.departmentId) return;
-    setIsTransferring(true);
-    try {
-      await employeesApi.updateEmployee(transferringEmployee.id, {
-        branchId: transferData.branchId,
-        departmentId: transferData.departmentId,
-        designationId: transferData.designationId || null,
-      });
-      toast.success("Employee transferred successfully. Historical attendance preserved.");
-      setIsTransferModalOpen(false);
-      loadEmployeesAndGroups();
-    } catch {
-      const branchObj = branchesList.find((b) => b.id === transferData.branchId);
-      const deptObj = departmentsList.find((d) => d.id === transferData.departmentId);
-      const desigObj = designationsList.find((des) => des.id === transferData.designationId);
-      setEmployeesList((prev) =>
-        prev.map((emp) =>
-          emp.id === transferringEmployee.id
-            ? {
-                ...emp,
-                branchId: transferData.branchId,
-                branchName: branchObj?.name || emp.branchName,
-                departmentId: transferData.departmentId,
-                departmentName: deptObj?.name || emp.departmentName,
-                designationId: transferData.designationId || null,
-                designationName: desigObj?.name || null,
-              }
-            : emp
-        )
-      );
-      toast.success("Transfer applied!");
-      setIsTransferModalOpen(false);
-    } finally {
-      setIsTransferring(false);
-    }
-  };
-
-  const handleTerminateEmployeeSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!terminatingEmployee || !terminationEndDate) return;
-    setIsTerminating(true);
-    try {
-      await employeesApi.updateEmployee(terminatingEmployee.id, {
-        status: "TERMINATED",
-        endDate: terminationEndDate,
-      });
-      toast.warning("Employee terminated. Device PIN released.");
-      setIsTerminateModalOpen(false);
-      loadEmployeesAndGroups();
-    } catch {
-      setEmployeesList((prev) =>
-        prev.map((emp) =>
-          emp.id === terminatingEmployee.id
-            ? { ...emp, status: "TERMINATED", endDate: terminationEndDate }
-            : emp
-        )
-      );
-      toast.warning("Status set to TERMINATED. Device PIN released.");
-      setIsTerminateModalOpen(false);
-    } finally {
-      setIsTerminating(false);
-    }
-  };
-
-  const handleReactivateEmployee = async (emp: EmployeeRecord) => {
-    try {
-      await employeesApi.updateEmployee(emp.id, { status: "ACTIVE", endDate: null });
-      toast.success(`Employee ${emp.firstName} reactivated to ACTIVE!`);
-      loadEmployeesAndGroups();
-    } catch {
-      setEmployeesList((prev) =>
-        prev.map((e) => (e.id === emp.id ? { ...e, status: "ACTIVE", endDate: null } : e))
-      );
-      toast.success("Employee reactivated to ACTIVE status.");
-    }
-  };
-
-  const handleCreateGroupSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newGroupData.name.trim()) return;
-    setIsCreatingGroup(true);
-    try {
-      await employeesApi.createGroup(newGroupData);
-      toast.success(`Group "${newGroupData.name}" created!`);
-      setIsCreateGroupModalOpen(false);
-      loadEmployeesAndGroups();
-    } catch {
-      const localGrp: EmployeeGroupRecord = {
-        id: "grp-" + Date.now(),
-        organizationId: "org-local",
-        name: newGroupData.name.trim(),
-        description: newGroupData.description?.trim() || null,
-        memberCount: newGroupData.memberIds.length,
-        members: newGroupData.memberIds.map((mid) => {
-          const emp = employeesList.find((e) => e.id === mid);
-          return {
-            employeeId: mid,
-            employeeCode: emp?.employeeCode || "EMP-000",
-            firstName: emp?.firstName || "Member",
-            lastName: emp?.lastName || "",
-          };
-        }),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      };
-      setGroupsList((prev) => [...prev, localGrp]);
-      toast.success(`Group "${localGrp.name}" created!`);
-      setIsCreateGroupModalOpen(false);
-    } finally {
-      setIsCreatingGroup(false);
-    }
-  };
-
-  const handleDeleteGroup = async (id: string, name: string) => {
-    try {
-      await employeesApi.deleteGroup(id);
-      toast.info(`Group "${name}" removed`);
-      loadEmployeesAndGroups();
-    } catch {
-      setGroupsList((prev) => prev.filter((g) => g.id !== id));
-      toast.info(`Group "${name}" removed`);
-    }
-  };
-
-  const handleCreateUserSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newUserData.username.trim() || !newUserData.password) {
-      toast.error("Please provide both username and password.");
-      return;
-    }
-    if (newUserData.role === Role.BRANCH_ADMIN && !newUserData.branchId) {
-      toast.error("Please assign a branch for this Branch Administrator.");
-      return;
-    }
-    if (newUserData.role === Role.EMPLOYEE && !newUserData.employeeId) {
-      toast.error("Please link an employee record for this Employee login.");
-      return;
-    }
-
-    setIsCreatingUser(true);
-    try {
-      const res = await usersApi.createUser(newUserData);
-      toast.success(res.message);
-      setIsCreateUserModalOpen(false);
-      setNewUserData({
-        username: "",
-        email: "",
-        password: "",
-        role: Role.COMPANY_ADMIN,
-        branchId: "",
-        employeeId: "",
-      });
-      loadUsers();
-    } catch (err: any) {
-      // Local fallback in state
-      const created: UserAccountItem = {
-        id: "u-" + Date.now(),
-        username: newUserData.username.trim(),
-        email: newUserData.email || null,
-        role: newUserData.role,
-        isActive: true,
-        branchId: newUserData.branchId || null,
-        branchName:
-          branchesList.find((b) => b.id === newUserData.branchId)?.name || null,
-        employeeId: newUserData.employeeId || null,
-        employeeName:
-          employeesList.find((e) => e.id === newUserData.employeeId)?.firstName || null,
-        employeeCode:
-          employeesList.find((e) => e.id === newUserData.employeeId)?.employeeCode || null,
-        lastLoginAt: null,
-        createdAt: new Date().toISOString(),
-      };
-      setUsersList((prev) => [created, ...prev]);
-      toast.success(`User "${created.username}" created with role ${created.role}!`);
-      setIsCreateUserModalOpen(false);
-      setNewUserData({
-        username: "",
-        email: "",
-        password: "",
-        role: Role.COMPANY_ADMIN,
-        branchId: "",
-        employeeId: "",
-      });
-    } finally {
-      setIsCreatingUser(false);
-    }
-  };
-
-  const handleToggleUserStatus = async (userId: string, currentStatus: boolean) => {
-    try {
-      const res = await usersApi.toggleStatus(userId, !currentStatus);
-      toast.success(res.message);
-      setUsersList((prev) =>
-        prev.map((u) => (u.id === userId ? { ...u, isActive: !currentStatus } : u))
-      );
-    } catch {
-      setUsersList((prev) =>
-        prev.map((u) => (u.id === userId ? { ...u, isActive: !currentStatus } : u))
-      );
-      toast.success(`User status updated to ${!currentStatus ? "ACTIVE" : "SUSPENDED"}`);
-    }
-  };
-
   const handleSimulatePunch = () => {
     const modes: ("FACE" | "FINGERPRINT" | "CARD")[] = ["FACE", "FINGERPRINT", "CARD"];
     const employeesPool = [
@@ -971,9 +318,9 @@ export const DashboardPage: React.FC = () => {
           onTabChange={handleTabChange}
           departmentsCount={departmentsList.length}
           designationsCount={designationsList.length}
-          employeesCount={employeesList.length}
-          groupsCount={groupsList.length}
-          usersCount={usersList.length}
+          employeesCount={employees.employees.length}
+          groupsCount={employees.groups.length}
+          usersCount={users.users.length}
           devicesCount={devices.totalCount}
         />
 
@@ -1055,7 +402,7 @@ export const DashboardPage: React.FC = () => {
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => setIsCreateBranchModalOpen(true)}
+                    onClick={() => org.openCreateBranch()}
                     className="text-xs shadow-xs flex items-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -1065,7 +412,7 @@ export const DashboardPage: React.FC = () => {
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => setIsCreateDeptModalOpen(true)}
+                    onClick={() => org.openCreateDept()}
                     className="text-xs shadow-xs flex items-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -1075,7 +422,7 @@ export const DashboardPage: React.FC = () => {
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => setIsCreateDesigModalOpen(true)}
+                    onClick={() => org.openCreateDesig()}
                     className="text-xs shadow-xs flex items-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -1085,7 +432,7 @@ export const DashboardPage: React.FC = () => {
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => setIsEmployeeModalOpen(true)}
+                    onClick={() => employees.openRegister()}
                     className="text-xs shadow-xs flex items-center gap-1.5"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
@@ -1095,7 +442,7 @@ export const DashboardPage: React.FC = () => {
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => setIsCreateGroupModalOpen(true)}
+                    onClick={() => employees.openCreateGroup()}
                     className="text-xs shadow-xs flex items-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -1126,7 +473,7 @@ export const DashboardPage: React.FC = () => {
                       <Button
                         variant="primary"
                         size="sm"
-                        onClick={() => setIsEmployeeModalOpen(true)}
+                        onClick={() => employees.openRegister()}
                         className="text-xs shadow-xs flex items-center gap-1.5"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -1184,9 +531,9 @@ export const DashboardPage: React.FC = () => {
                     punches={filteredPunches}
                     canManageStructure={isMaster || perms.canManageStructure}
                     canManageDevices={isMaster || perms.canManageDevices}
-                    onOpenCreateBranch={() => setIsCreateBranchModalOpen(true)}
-                    onOpenCreateDept={() => setIsCreateDeptModalOpen(true)}
-                    onOpenCreateDesig={() => setIsCreateDesigModalOpen(true)}
+                    onOpenCreateBranch={() => org.openCreateBranch()}
+                    onOpenCreateDept={() => org.openCreateDept()}
+                    onOpenCreateDesig={() => org.openCreateDesig()}
                     onViewAllPunches={() => setActiveTab("punches")}
                   />
                 )
@@ -1205,81 +552,31 @@ export const DashboardPage: React.FC = () => {
 
               {activeTab === "branches" && (
                 <BranchesView
-                  branches={filteredBranches}
-                  onOpenCreateBranch={() => setIsCreateBranchModalOpen(true)}
+                  branches={org.filteredBranches}
+                  onOpenCreateBranch={() => org.openCreateBranch()}
                 />
               )}
 
               {activeTab === "departments" && (
                 <DepartmentsView
-                  departments={filteredDepartments}
-                  onOpenCreateDept={() => setIsCreateDeptModalOpen(true)}
+                  departments={org.filteredDepartments}
+                  onOpenCreateDept={() => org.openCreateDept()}
                 />
               )}
 
               {activeTab === "designations" && (
                 <DesignationsView
-                  designations={filteredDesignations}
-                  onOpenCreateDesig={() => setIsCreateDesigModalOpen(true)}
+                  designations={org.filteredDesignations}
+                  onOpenCreateDesig={() => org.openCreateDesig()}
                 />
               )}
 
               {activeTab === "employees" && (
-                <EmployeesView
-                  employees={filteredEmployees}
-                  branchesList={branchesList}
-                  departmentsList={departmentsList}
-                  branchFilter={employeeBranchFilter}
-                  onBranchFilterChange={(branch) => {
-                    setEmployeeBranchFilter(branch);
-                    setSelectedBranch(branch);
-                  }}
-                  deptFilter={employeeDeptFilter}
-                  onDeptFilterChange={setEmployeeDeptFilter}
-                  statusFilter={employeeStatusFilter}
-                  onStatusFilterChange={setEmployeeStatusFilter}
-                  searchText={employeeSearchText}
-                  onSearchTextChange={setEmployeeSearchText}
-                  onResetFilters={() => {
-                    setEmployeeBranchFilter("ALL");
-                    setSelectedBranch("ALL");
-                    setEmployeeDeptFilter("ALL");
-                    setEmployeeStatusFilter("ALL");
-                    setEmployeeSearchText("");
-                    setSearchQuery("");
-                  }}
-                  onOpenTransfer={(emp) => {
-                    setTransferringEmployee(emp);
-                    setTransferData({
-                      branchId: emp.branchId,
-                      departmentId: emp.departmentId,
-                      designationId: emp.designationId || "",
-                    });
-                    setIsTransferModalOpen(true);
-                  }}
-                  onOpenTerminate={(emp) => {
-                    setTerminatingEmployee(emp);
-                    setTerminationEndDate(new Date().toISOString().split("T")[0]);
-                    setIsTerminateModalOpen(true);
-                  }}
-                  onReactivate={handleReactivateEmployee}
-                />
+                <EmployeesView {...employees.employeesView} />
               )}
 
               {activeTab === "groups" && (
-                <EmployeeGroupsView
-                  groups={filteredGroups}
-                  onOpenCreateGroup={() => setIsCreateGroupModalOpen(true)}
-                  onEditGroup={(grp) => {
-                    setNewGroupData({
-                      name: grp.name,
-                      description: grp.description || "",
-                      memberIds: grp.members?.map((m) => m.employeeId) || [],
-                    });
-                    setIsCreateGroupModalOpen(true);
-                  }}
-                  onDeleteGroup={handleDeleteGroup}
-                />
+                <EmployeeGroupsView {...employees.groupsView} />
               )}
 
               {activeTab === "devices" && (
@@ -1311,9 +608,9 @@ export const DashboardPage: React.FC = () => {
                     setSettingsSubTab(t);
                     setActiveTab(t);
                   }}
-                  users={filteredUsers}
-                  onOpenCreateUser={() => setIsCreateUserModalOpen(true)}
-                  onToggleUserStatus={handleToggleUserStatus}
+                  users={users.filteredUsers}
+                  onOpenCreateUser={() => users.openCreate()}
+                  onToggleUserStatus={users.toggleStatus}
                 />
               )}
 
@@ -1339,95 +636,25 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* 4. MODALS (DIALOGS) */}
-      <CreateBranchModal
-        open={isCreateBranchModalOpen}
-        onOpenChange={setIsCreateBranchModalOpen}
-        branchData={newBranchData}
-        onDataChange={setNewBranchData}
-        onSubmit={handleCreateBranchSubmit}
-        isLoading={isCreatingBranch}
-      />
+      <CreateBranchModal {...org.branchModal} />
 
-      <CreateDepartmentModal
-        open={isCreateDeptModalOpen}
-        onOpenChange={setIsCreateDeptModalOpen}
-        deptData={newDeptData}
-        onDataChange={setNewDeptData}
-        branchesList={branchesList}
-        onSubmit={handleCreateDeptSubmit}
-        isLoading={isCreatingDept}
-      />
+      <CreateDepartmentModal {...org.deptModal} />
 
-      <CreateDesignationModal
-        open={isCreateDesigModalOpen}
-        onOpenChange={setIsCreateDesigModalOpen}
-        desigData={newDesigData}
-        onDataChange={setNewDesigData}
-        branchesList={branchesList}
-        departmentsList={departmentsList}
-        onSubmit={handleCreateDesigSubmit}
-        isLoading={isCreatingDesig}
-      />
+      <CreateDesignationModal {...org.desigModal} />
 
-      <RegisterEmployeeModal
-        open={isEmployeeModalOpen}
-        onOpenChange={setIsEmployeeModalOpen}
-        employeeData={newEmployeeData}
-        onDataChange={setNewEmployeeData}
-        branchesList={branchesList}
-        departmentsList={departmentsList}
-        designationsList={designationsList}
-        onSubmit={handleCreateEmployeeSubmit}
-        isLoading={isCreatingEmployee}
-      />
+      <RegisterEmployeeModal {...employees.registerModal} />
 
-      <TransferEmployeeModal
-        open={isTransferModalOpen}
-        onOpenChange={setIsTransferModalOpen}
-        employee={transferringEmployee}
-        transferData={transferData}
-        onDataChange={setTransferData}
-        branchesList={branchesList}
-        departmentsList={departmentsList}
-        designationsList={designationsList}
-        onSubmit={handleTransferEmployeeSubmit}
-        isLoading={isTransferring}
-      />
+      <TransferEmployeeModal {...employees.transferModal} />
 
-      <TerminateEmployeeModal
-        open={isTerminateModalOpen}
-        onOpenChange={setIsTerminateModalOpen}
-        employee={terminatingEmployee}
-        endDate={terminationEndDate}
-        onEndDateChange={setTerminationEndDate}
-        onSubmit={handleTerminateEmployeeSubmit}
-        isLoading={isTerminating}
-      />
+      <TerminateEmployeeModal {...employees.terminateModal} />
 
-      <CreateGroupModal
-        open={isCreateGroupModalOpen}
-        onOpenChange={setIsCreateGroupModalOpen}
-        groupData={newGroupData}
-        onDataChange={setNewGroupData}
-        employeesList={employeesList}
-        onSubmit={handleCreateGroupSubmit}
-        isLoading={isCreatingGroup}
-      />
+      <CreateGroupModal {...employees.groupModal} />
 
       <DeviceFormModal {...devices.formModal} />
 
       <DeleteDeviceModal {...devices.deleteModal} />
 
-      <CreateUserModal
-        open={isCreateUserModalOpen}
-        onOpenChange={setIsCreateUserModalOpen}
-        userData={newUserData}
-        onDataChange={setNewUserData}
-        branchesList={branchesList}
-        employeesList={employeesList}
-        onSubmit={handleCreateUserSubmit}
-        isLoading={isCreatingUser}
-      />
+      <CreateUserModal {...users.createModal} />
     </div>
   );
 };

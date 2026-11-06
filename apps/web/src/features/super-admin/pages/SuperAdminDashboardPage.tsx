@@ -2,10 +2,13 @@ import React, { useEffect, useState, useMemo } from "react";
 import { useSuperAdminAuth } from "../context/SuperAdminAuthContext";
 import { superAdminApi, type CompanyItem } from "../services/super-admin.service";
 import { CreateCompanyModal } from "../components/CreateCompanyModal";
+import { SuperAdminDevicesView } from "../components/SuperAdminDevicesView";
+import { SuperAdminPlansView } from "../components/SuperAdminPlansView";
+import { SuperAdminAuditView } from "../components/SuperAdminAuditView";
+import { SuperAdminSystemView } from "../components/SuperAdminSystemView";
 import {
   Button,
   Card,
-  Badge,
   toast,
   DataTable,
   type ColumnDef,
@@ -45,9 +48,6 @@ import {
   Database,
   Activity,
   CreditCard,
-  KeyRound,
-  Server,
-  ArrowUpRight,
 } from "lucide-react";
 
 interface NavItem {
@@ -806,240 +806,13 @@ export const SuperAdminDashboardPage: React.FC = () => {
             </>
           )}
 
-          {/* ========================================================= */}
-          {/* VIEW: GLOBAL TERMINAL HARDWARE FLEET                      */}
-          {/* ========================================================= */}
-          {activeTab === "devices" && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <Card variant="dark" className="border-slate-800 p-5 space-y-3">
-                  <div className="flex justify-between items-start">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-lg bg-blue-950 text-blue-400 flex items-center justify-center">
-                        <Cpu className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-sm text-white">Bangalore HQ - Gate 01</h4>
-                        <p className="text-xs text-slate-400 font-mono">SN: BIO-9921 • 192.168.1.101</p>
-                      </div>
-                    </div>
-                    <Badge variant="success">ONLINE</Badge>
-                  </div>
-                  <div className="text-xs text-slate-400 space-y-1 pt-2 border-t border-slate-800">
-                    <p>Tenant: Mphasis Biometric Global (mphasis-demo)</p>
-                    <p>Mode: Face + Fingerprint • Port 4370 TCP</p>
-                  </div>
-                </Card>
+          {activeTab === "devices" && <SuperAdminDevicesView />}
 
-                <Card variant="dark" className="border-slate-800 p-5 space-y-3">
-                  <div className="flex justify-between items-start">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-lg bg-blue-950 text-blue-400 flex items-center justify-center">
-                        <Cpu className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-sm text-white">Bangalore HQ - Gate 02</h4>
-                        <p className="text-xs text-slate-400 font-mono">SN: BIO-9922 • 192.168.1.102</p>
-                      </div>
-                    </div>
-                    <Badge variant="success">ONLINE</Badge>
-                  </div>
-                  <div className="text-xs text-slate-400 space-y-1 pt-2 border-t border-slate-800">
-                    <p>Tenant: Mphasis Biometric Global (mphasis-demo)</p>
-                    <p>Mode: Fingerprint + Card • Port 4370 TCP</p>
-                  </div>
-                </Card>
+          {activeTab === "plans" && <SuperAdminPlansView />}
 
-                <Card variant="dark" className="border-slate-800 p-5 space-y-3">
-                  <div className="flex justify-between items-start">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-10 h-10 rounded-lg bg-purple-950 text-purple-400 flex items-center justify-center">
-                        <Cpu className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h4 className="font-bold text-sm text-white">Abu Dhabi Hub - Terminal 01</h4>
-                        <p className="text-xs text-slate-400 font-mono">SN: BIO-9924 • 10.20.1.50</p>
-                      </div>
-                    </div>
-                    <Badge variant="success">ONLINE</Badge>
-                  </div>
-                  <div className="text-xs text-slate-400 space-y-1 pt-2 border-t border-slate-800">
-                    <p>Tenant: Mphasis Biometric Global (mphasis-demo)</p>
-                    <p>Mode: Face Recognition • Port 4370 TCP</p>
-                  </div>
-                </Card>
-              </div>
+          {activeTab === "audit" && <SuperAdminAuditView />}
 
-              <Card variant="dark" className="border-slate-800 p-6 space-y-4">
-                <div className="flex justify-between items-center pb-3 border-b border-slate-800">
-                  <h3 className="font-bold text-base text-white flex items-center gap-2">
-                    <Radio className="w-4 h-4 text-emerald-400" />
-                    Master Push Server Port 4370 Listener
-                  </h3>
-                  <Badge variant="success">TCP Listener Active</Badge>
-                </div>
-                <p className="text-xs text-slate-400">
-                  The Node.js Push daemon listens for incoming TCP telemetry packets on port 4370. Devices authenticate via their registered Serial Number, matching the tenant company in PostgreSQL before biometric log ingestion.
-                </p>
-              </Card>
-            </div>
-          )}
-
-          {/* ========================================================= */}
-          {/* VIEW: SUBSCRIPTION PLANS & TIERS                          */}
-          {/* ========================================================= */}
-          {activeTab === "plans" && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <Card variant="dark" className="border-slate-800 p-6 space-y-4">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h3 className="font-bold text-lg text-white">STARTER</h3>
-                    <p className="text-xs text-slate-400">Small business & single branch</p>
-                  </div>
-                  <Badge variant="info">Tier 1</Badge>
-                </div>
-                <div className="text-2xl font-bold text-white">$49 <span className="text-xs text-slate-400 font-normal">/ month</span></div>
-                <ul className="text-xs text-slate-300 space-y-2 py-3 border-y border-slate-800">
-                  <li>• Max 1 Branch</li>
-                  <li>• Up to 50 Employees</li>
-                  <li>• Up to 2 Biometric Terminals</li>
-                  <li>• Daily Attendance Reports</li>
-                </ul>
-                <Button variant="dark" size="sm" className="w-full text-xs">Edit Plan Limits</Button>
-              </Card>
-
-              <Card variant="dark" className="border-blue-600/60 p-6 space-y-4 bg-blue-950/20">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h3 className="font-bold text-lg text-white">PRO (Default)</h3>
-                    <p className="text-xs text-slate-400">Multi-branch enterprise</p>
-                  </div>
-                  <Badge variant="info">Popular</Badge>
-                </div>
-                <div className="text-2xl font-bold text-white">$149 <span className="text-xs text-slate-400 font-normal">/ month</span></div>
-                <ul className="text-xs text-slate-300 space-y-2 py-3 border-y border-slate-800">
-                  <li>• Up to 10 Branches</li>
-                  <li>• Up to 500 Employees</li>
-                  <li>• Up to 15 Biometric Terminals</li>
-                  <li>• Real-time Push Telemetry (Port 4370)</li>
-                </ul>
-                <Button variant="primary" size="sm" className="w-full text-xs">Edit Plan Limits</Button>
-              </Card>
-
-              <Card variant="dark" className="border-slate-800 p-6 space-y-4">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h3 className="font-bold text-lg text-white">ENTERPRISE</h3>
-                    <p className="text-xs text-slate-400">Unlimited global deployments</p>
-                  </div>
-                  <Badge variant="success">Unlimited</Badge>
-                </div>
-                <div className="text-2xl font-bold text-white">Custom <span className="text-xs text-slate-400 font-normal">quote</span></div>
-                <ul className="text-xs text-slate-300 space-y-2 py-3 border-y border-slate-800">
-                  <li>• Unlimited Branches</li>
-                  <li>• Unlimited Employees</li>
-                  <li>• Unlimited Terminals</li>
-                  <li>• Dedicated PostgreSQL Schema & Priority SLA</li>
-                </ul>
-                <Button variant="dark" size="sm" className="w-full text-xs">Edit Plan Limits</Button>
-              </Card>
-            </div>
-          )}
-
-          {/* ========================================================= */}
-          {/* VIEW: MASTER AUDIT LOGS                                   */}
-          {/* ========================================================= */}
-          {activeTab === "audit" && (
-            <Card variant="dark" className="border-slate-800 p-0 overflow-hidden">
-              <div className="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-900/60">
-                <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                  System Security & Tenant Audit Trail
-                </h3>
-                <Badge variant="success">RLS Enforced</Badge>
-              </div>
-              <div className="divide-y divide-slate-800 text-xs">
-                <div className="p-4 flex justify-between items-center hover:bg-slate-900/40">
-                  <div>
-                    <p className="font-semibold text-slate-200">Organization Initialized: Mphasis Biometric Global</p>
-                    <p className="text-[11px] text-slate-400 font-mono">Slug: mphasis-demo • Bangalore HQ & Abu Dhabi Hub</p>
-                  </div>
-                  <span className="text-[11px] font-mono text-slate-400">Seed Script Verified</span>
-                </div>
-                <div className="p-4 flex justify-between items-center hover:bg-slate-900/40">
-                  <div>
-                    <p className="font-semibold text-slate-200">Super Administrator Sign-in Verified</p>
-                    <p className="text-[11px] text-slate-400 font-mono">superadmin@mphasis.com • Signed JWT 24h</p>
-                  </div>
-                  <span className="text-[11px] font-mono text-emerald-400">SUCCESS</span>
-                </div>
-                <div className="p-4 flex justify-between items-center hover:bg-slate-900/40">
-                  <div>
-                    <p className="font-semibold text-slate-200">PostgreSQL Schema Migrations Synchronized</p>
-                    <p className="text-[11px] text-slate-400 font-mono">drizzle/0000_massive_firebird.sql • 0 errors</p>
-                  </div>
-                  <span className="text-[11px] font-mono text-blue-400">APPLIED</span>
-                </div>
-              </div>
-            </Card>
-          )}
-
-          {/* ========================================================= */}
-          {/* VIEW: SYSTEM TELEMETRY                                    */}
-          {/* ========================================================= */}
-          {activeTab === "system" && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Card variant="dark" className="border-slate-800 p-5 space-y-3">
-                <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                  <Server className="w-4 h-4 text-blue-400" />
-                  NestJS Backend API Cluster
-                </h3>
-                <div className="space-y-2 text-xs text-slate-300">
-                  <p className="flex justify-between">
-                    <span className="text-slate-400">Runtime:</span>
-                    <span className="font-mono">Node.js v22.15.0</span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span className="text-slate-400">Port:</span>
-                    <span className="font-mono">4000 (REST + Swagger)</span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span className="text-slate-400">Push Listener Port:</span>
-                    <span className="font-mono text-emerald-400">4370 TCP (Push SDK)</span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span className="text-slate-400">Swagger Docs:</span>
-                    <span className="font-mono text-blue-400">/api/docs</span>
-                  </p>
-                </div>
-              </Card>
-
-              <Card variant="dark" className="border-slate-800 p-5 space-y-3">
-                <h3 className="font-bold text-sm text-white flex items-center gap-2">
-                  <Database className="w-4 h-4 text-emerald-400" />
-                  PostgreSQL 16 Connection Pool
-                </h3>
-                <div className="space-y-2 text-xs text-slate-300">
-                  <p className="flex justify-between">
-                    <span className="text-slate-400">Engine:</span>
-                    <span className="font-mono">PostgreSQL 16.1 (Alpine)</span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span className="text-slate-400">ORM:</span>
-                    <span className="font-mono">Drizzle ORM v0.45.1</span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span className="text-slate-400">Connection:</span>
-                    <span className="font-mono text-emerald-400">Host localhost:5432 (biometric)</span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span className="text-slate-400">Isolation:</span>
-                    <span className="font-mono text-blue-400">Tenant organization_id Indexing</span>
-                  </p>
-                </div>
-              </Card>
-            </div>
-          )}
+          {activeTab === "system" && <SuperAdminSystemView />}
         </main>
       </div>
 

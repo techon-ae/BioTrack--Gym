@@ -1,0 +1,403 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "@biometric/ui";
+import type { EmployeeGroupRecord, EmployeeRecord } from "@biometric/shared";
+import { errorMessage } from "@/lib/error-message";
+import { employeesApi } from "../services/employees.service";
+import type {
+  BranchItem,
+  DepartmentItem,
+  DesignationItem,
+} from "../../organization/services/organization.service";
+
+export const employeesKeys = {
+  employees: ["employees", "list"] as const,
+  groups: ["employees", "groups"] as const,
+};
+
+const today = () => new Date().toISOString().split("T")[0];
+
+const emptyEmployeeForm = () => ({
+  employeeCode: "",
+  devicePin: "",
+  firstName: "",
+  lastName: "",
+  email: "",
+  phone: "",
+  branchId: "",
+  departmentId: "",
+  designationId: "",
+  joinDate: today(),
+  status: "ACTIVE" as "ACTIVE" | "INACTIVE",
+});
+
+const EMPTY_GROUP_FORM = { name: "", description: "", memberIds: [] as string[] };
+const EMPTY_TRANSFER = { branchId: "", departmentId: "", designationId: "" };
+
+interface UseEmployeesOptions {
+  /** Only fetch when the role may read the workforce directory. */
+  enabled: boolean;
+  branches: BranchItem[];
+  departments: DepartmentItem[];
+  designations: DesignationItem[];
+  /** Header branch filter and its resolved branch. */
+  selectedBranch: string;
+  activeBranch: BranchItem | null;
+  searchQuery: string;
+  onSelectBranch: (branch: string) => void;
+  onSearchChange: (query: string) => void;
+}
+
+/**
+ * Employees and employee groups: cached server state, the local filters of the
+ * Employees screen, and the register / transfer / terminate / group dialogs.
+ */
+export function useEmployees({
+  enabled,
+  branches,
+  departments,
+  designations,
+  selectedBranch,
+  activeBranch,
+  searchQuery,
+  onSelectBranch,
+  onSearchChange,
+}: UseEmployeesOptions) {
+  const queryClient = useQueryClient();
+
+  const employeesQuery = useQuery({
+    queryKey: employeesKeys.employees,
+    queryFn: () => employeesApi.getEmployees(),
+    enabled,
+  });
+  const groupsQuery = useQuery({
+    queryKey: employeesKeys.groups,
+    queryFn: employeesApi.getGroups,
+    enabled,
+  });
+
+  const loadError = employeesQuery.error || groupsQuery.error;
+  useEffect(() => {
+    if (loadError) toast.error(errorMessage(loadError, "Failed to load employees."));
+  }, [loadError]);
+
+  const employees = useMemo<EmployeeRecord[]>(
+    () => employeesQuery.data ?? [],
+    [employeesQuery.data],
+  );
+  const groups = useMemo<EmployeeGroupRecord[]>(() => groupsQuery.data ?? [], [groupsQuery.data]);
+
+  const refreshEmployees = () =>
+    queryClient.invalidateQueries({ queryKey: employeesKeys.employees });
+  const refreshGroups = () => queryClient.invalidateQueries({ queryKey: employeesKeys.groups });
+
+  // ----- Local filters of the Employees screen -----
+  const [branchFilter, setBranchFilter] = useState("ALL");
+  const [deptFilter, setDeptFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [searchText, setSearchText] = useState("");
+
+  // Keep the screen's branch filter in sync with the header branch switcher.
+  useEffect(() => {
+    setBranchFilter(selectedBranch);
+  }, [selectedBranch]);
+
+  const filteredEmployees = useMemo(() => {
+    const qLocal = searchText.trim().toLowerCase();
+    const qGlobal = searchQuery.trim().toLowerCase();
+    const targetBranch = branchFilter !== "ALL" ? branchFilter : selectedBranch;
+
+    const matchesSearch = (emp: EmployeeRecord, q: string) =>
+      !q ||
+      emp.firstName.toLowerCase().includes(q) ||
+      (emp.lastName && emp.lastName.toLowerCase().includes(q)) ||
+      emp.employeeCode.toLowerCase().includes(q) ||
+      emp.devicePin.includes(q) ||
+      (emp.email && emp.email.toLowerCase().includes(q)) ||
+      (emp.phone && emp.phone.includes(q)) ||
+      (emp.departmentName && emp.departmentName.toLowerCase().includes(q)) ||
+      (emp.designationName && emp.designationName.toLowerCase().includes(q));
+
+    return employees.filter((emp) => {
+      const matchesBranch =
+        targetBranch === "ALL" ||
+        emp.branchId === targetBranch ||
+        emp.branchName?.toLowerCase() === targetBranch.toLowerCase() ||
+        (activeBranch &&
+          (emp.branchId === activeBranch.id ||
+            emp.branchName?.toLowerCase() === activeBranch.name.toLowerCase()));
+
+      const matchesDept =
+        deptFilter === "ALL" ||
+        emp.departmentId === deptFilter ||
+        emp.departmentName?.toLowerCase() === deptFilter.toLowerCase();
+
+      const matchesStatus = statusFilter === "ALL" || emp.status === statusFilter;
+
+      return (
+        matchesBranch &&
+        matchesDept &&
+        matchesStatus &&
+        matchesSearch(emp, qLocal) &&
+        matchesSearch(emp, qGlobal)
+      );
+    });
+  }, [
+    employees,
+    selectedBranch,
+    activeBranch,
+    branchFilter,
+    deptFilter,
+    statusFilter,
+    searchText,
+    searchQuery,
+  ]);
+
+  const filteredGroups = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return groups;
+    return groups.filter(
+      (g) =>
+        g.name.toLowerCase().includes(q) ||
+        (g.description && g.description.toLowerCase().includes(q)) ||
+        g.members?.some(
+          (m) => m.firstName.toLowerCase().includes(q) || m.employeeCode.toLowerCase().includes(q),
+        ),
+    );
+  }, [groups, searchQuery]);
+
+  // ----- Register employee -----
+  const [isRegisterOpen, setIsRegisterOpen] = useState(false);
+  const [registerForm, setRegisterForm] = useState(emptyEmployeeForm);
+  const registerMutation = useMutation({
+    mutationFn: employeesApi.createEmployee,
+    onSuccess: (created) => {
+      toast.success(`Employee ${created.firstName} (${created.employeeCode}) registered!`);
+      setIsRegisterOpen(false);
+      setRegisterForm(emptyEmployeeForm());
+      refreshEmployees();
+    },
+    onError: (err) => toast.error(errorMessage(err, "Failed to register employee.")),
+  });
+  const submitRegister = (e: FormEvent) => {
+    e.preventDefault();
+    if (
+      !registerForm.employeeCode.trim() ||
+      !registerForm.devicePin.trim() ||
+      !registerForm.firstName.trim()
+    ) {
+      toast.error("Code, PIN, and First Name are required");
+      return;
+    }
+    if (!registerForm.branchId || !registerForm.departmentId) {
+      toast.error("Branch and Department are required");
+      return;
+    }
+    registerMutation.mutate({
+      ...registerForm,
+      designationId: registerForm.designationId || undefined,
+      joinDate: registerForm.joinDate || undefined,
+    });
+  };
+
+  // ----- Transfer employee -----
+  const [isTransferOpen, setIsTransferOpen] = useState(false);
+  const [transferring, setTransferring] = useState<EmployeeRecord | null>(null);
+  const [transferForm, setTransferForm] = useState(EMPTY_TRANSFER);
+  const transferMutation = useMutation({
+    mutationFn: (vars: { id: string; data: typeof EMPTY_TRANSFER }) =>
+      employeesApi.updateEmployee(vars.id, {
+        branchId: vars.data.branchId,
+        departmentId: vars.data.departmentId,
+        designationId: vars.data.designationId || null,
+      }),
+    onSuccess: () => {
+      toast.success("Employee transferred successfully. Historical attendance preserved.");
+      setIsTransferOpen(false);
+      refreshEmployees();
+    },
+    onError: (err) => toast.error(errorMessage(err, "Failed to transfer employee.")),
+  });
+  const openTransfer = (emp: EmployeeRecord) => {
+    setTransferring(emp);
+    setTransferForm({
+      branchId: emp.branchId,
+      departmentId: emp.departmentId,
+      designationId: emp.designationId || "",
+    });
+    setIsTransferOpen(true);
+  };
+  const submitTransfer = (e: FormEvent) => {
+    e.preventDefault();
+    if (!transferring || !transferForm.branchId || !transferForm.departmentId) return;
+    transferMutation.mutate({ id: transferring.id, data: transferForm });
+  };
+
+  // ----- Terminate / reactivate employee -----
+  const [isTerminateOpen, setIsTerminateOpen] = useState(false);
+  const [terminating, setTerminating] = useState<EmployeeRecord | null>(null);
+  const [endDate, setEndDate] = useState(today);
+  const terminateMutation = useMutation({
+    mutationFn: (vars: { id: string; endDate: string }) =>
+      employeesApi.updateEmployee(vars.id, { status: "TERMINATED", endDate: vars.endDate }),
+    onSuccess: () => {
+      toast.warning("Employee terminated. Device PIN released.");
+      setIsTerminateOpen(false);
+      refreshEmployees();
+    },
+    onError: (err) => toast.error(errorMessage(err, "Failed to terminate employee.")),
+  });
+  const openTerminate = (emp: EmployeeRecord) => {
+    setTerminating(emp);
+    setEndDate(today());
+    setIsTerminateOpen(true);
+  };
+  const submitTerminate = (e: FormEvent) => {
+    e.preventDefault();
+    if (!terminating || !endDate) return;
+    terminateMutation.mutate({ id: terminating.id, endDate });
+  };
+
+  const reactivateMutation = useMutation({
+    mutationFn: (emp: EmployeeRecord) =>
+      employeesApi.updateEmployee(emp.id, { status: "ACTIVE", endDate: null }),
+    onSuccess: (_res, emp) => {
+      toast.success(`Employee ${emp.firstName} reactivated to ACTIVE!`);
+      refreshEmployees();
+    },
+    onError: (err) => toast.error(errorMessage(err, "Failed to reactivate employee.")),
+  });
+
+  // ----- Create / edit group -----
+  const [isGroupOpen, setIsGroupOpen] = useState(false);
+  const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
+  const [groupForm, setGroupForm] = useState(EMPTY_GROUP_FORM);
+  const groupMutation = useMutation({
+    mutationFn: (data: typeof EMPTY_GROUP_FORM) =>
+      editingGroupId
+        ? employeesApi.updateGroup(editingGroupId, data)
+        : employeesApi.createGroup(data),
+    onSuccess: (_res, data) => {
+      toast.success(`Group "${data.name}" ${editingGroupId ? "updated" : "created"}!`);
+      setIsGroupOpen(false);
+      refreshGroups();
+    },
+    onError: (err) => toast.error(errorMessage(err, "Failed to save group.")),
+  });
+  const openCreateGroup = () => {
+    setEditingGroupId(null);
+    setGroupForm(EMPTY_GROUP_FORM);
+    setIsGroupOpen(true);
+  };
+  const openEditGroup = (grp: EmployeeGroupRecord) => {
+    setEditingGroupId(grp.id);
+    setGroupForm({
+      name: grp.name,
+      description: grp.description || "",
+      memberIds: grp.members?.map((m) => m.employeeId) || [],
+    });
+    setIsGroupOpen(true);
+  };
+  const submitGroup = (e: FormEvent) => {
+    e.preventDefault();
+    if (!groupForm.name.trim()) return;
+    groupMutation.mutate(groupForm);
+  };
+
+  const deleteGroupMutation = useMutation({
+    mutationFn: (vars: { id: string; name: string }) => employeesApi.deleteGroup(vars.id),
+    onSuccess: (_res, vars) => {
+      toast.info(`Group "${vars.name}" removed`);
+      refreshGroups();
+    },
+    onError: (err) => toast.error(errorMessage(err, "Failed to delete group.")),
+  });
+
+  return {
+    employees,
+    groups,
+    filteredGroups,
+    openRegister: () => setIsRegisterOpen(true),
+    openCreateGroup,
+    /** Props for <EmployeesView />. */
+    employeesView: {
+      employees: filteredEmployees,
+      branchesList: branches,
+      departmentsList: departments,
+      branchFilter,
+      onBranchFilterChange: (branch: string) => {
+        setBranchFilter(branch);
+        onSelectBranch(branch);
+      },
+      deptFilter,
+      onDeptFilterChange: setDeptFilter,
+      statusFilter,
+      onStatusFilterChange: setStatusFilter,
+      searchText,
+      onSearchTextChange: setSearchText,
+      onResetFilters: () => {
+        setBranchFilter("ALL");
+        onSelectBranch("ALL");
+        setDeptFilter("ALL");
+        setStatusFilter("ALL");
+        setSearchText("");
+        onSearchChange("");
+      },
+      onOpenTransfer: openTransfer,
+      onOpenTerminate: openTerminate,
+      onReactivate: (emp: EmployeeRecord) => reactivateMutation.mutate(emp),
+    },
+    /** Props for <EmployeeGroupsView />. */
+    groupsView: {
+      groups: filteredGroups,
+      onOpenCreateGroup: openCreateGroup,
+      onEditGroup: openEditGroup,
+      onDeleteGroup: (id: string, name: string) => deleteGroupMutation.mutate({ id, name }),
+    },
+    /** Props for <RegisterEmployeeModal />. */
+    registerModal: {
+      open: isRegisterOpen,
+      onOpenChange: setIsRegisterOpen,
+      employeeData: registerForm,
+      onDataChange: setRegisterForm,
+      branchesList: branches,
+      departmentsList: departments,
+      designationsList: designations,
+      onSubmit: submitRegister,
+      isLoading: registerMutation.isPending,
+    },
+    /** Props for <TransferEmployeeModal />. */
+    transferModal: {
+      open: isTransferOpen,
+      onOpenChange: setIsTransferOpen,
+      employee: transferring,
+      transferData: transferForm,
+      onDataChange: setTransferForm,
+      branchesList: branches,
+      departmentsList: departments,
+      designationsList: designations,
+      onSubmit: submitTransfer,
+      isLoading: transferMutation.isPending,
+    },
+    /** Props for <TerminateEmployeeModal />. */
+    terminateModal: {
+      open: isTerminateOpen,
+      onOpenChange: setIsTerminateOpen,
+      employee: terminating,
+      endDate,
+      onEndDateChange: setEndDate,
+      onSubmit: submitTerminate,
+      isLoading: terminateMutation.isPending,
+    },
+    /** Props for <CreateGroupModal />. */
+    groupModal: {
+      open: isGroupOpen,
+      onOpenChange: setIsGroupOpen,
+      groupData: groupForm,
+      onDataChange: setGroupForm,
+      employeesList: employees,
+      onSubmit: submitGroup,
+      isLoading: groupMutation.isPending,
+    },
+  };
+}

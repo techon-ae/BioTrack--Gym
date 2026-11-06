@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
+import { errorMessage } from "@/lib/error-message";
 import {
   devicesApi,
   type DeviceItem,
@@ -19,9 +20,6 @@ const EMPTY_DEVICE: DevicePayload = {
   branchId: "",
   deviceType: "BOTH",
 };
-
-const errorMessage = (err: unknown, fallback: string) =>
-  err instanceof Error && err.message ? err.message : fallback;
 
 interface UseDevicesOptions {
   /** Only fetch when the user may manage devices. */
