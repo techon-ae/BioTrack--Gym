@@ -1,0 +1,70 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+Multi-tenant workforce & biometric attendance system ("Biometric Mphasis"). pnpm + Turborepo monorepo (Node 22, pnpm 12.16.1): NestJS 11 API, React 19 + Vite 6 + Tailwind 4 SPA, PostgreSQL 16 via Drizzle ORM.
+
+| Package | Name | Role |
+| :--- | :--- | :--- |
+| `apps/api` | `@biometric/api` | NestJS REST API (global prefix `/api`, port 4000, Swagger at `/api/docs`) |
+| `apps/web` | `@biometric/web` | SPA (dev port 3000, Vite proxies `/api` → `localhost:4000`) |
+| `packages/db` | `@biometric/db` | Drizzle schema, client, `withTenant`, seed/migration scripts |
+| `packages/shared` | `@biometric/shared` | Enums (`Role`), `DEFAULT_ROLE_PERMISSIONS`, types, validation, timezone helpers |
+| `packages/ui` | `@biometric/ui` | Radix-based component library + re-exported lucide icons/sonner toast/TanStack table |
+| `packages/config` | `@biometric/config` | Shared tsconfig bases (`tsconfig.nest/react/node.json`) |
+
+## Commands
+
+```bash
+pnpm start:fresh        # env:init -> postgres container -> db:push -> db:seed -> dev (first-time local setup)
+pnpm dev                # turbo build, then dev servers in parallel (api :4000, web :3000)
+pnpm typecheck          # tsc --noEmit in every package (also the husky pre-commit hook and the CI gate)
+pnpm build              # turbo build (CI runs typecheck then build)
+pnpm --filter @biometric/api dev     # API only (nest start --watch)
+pnpm --filter @biometric/web dev     # web only
+
+pnpm docker:db-only     # just Postgres (localhost:5432, postgres/password123, db `biometric`)
+pnpm docker:up          # full stack: postgres -> db-init (push+seed) -> api -> web(nginx :3000)
+pnpm db:push            # sync Drizzle schema to DB (what docker/start:fresh use)
+pnpm db:generate        # create a new drizzle-kit migration in packages/db/drizzle
+pnpm db:seed            # builds @biometric/db first, then runs dist/seed.js
+pnpm db:studio
+```
+
+- **No test runner exists.** Checks are `pnpm typecheck` and `pnpm lint` (root ESLint 9 flat config, `eslint.config.mjs`; ~37 `any` warnings remain, 0 errors). The pre-commit hook runs lint-staged then typecheck; CI runs typecheck, lint, build. `packages/db/src/test-isolation.ts` is a manual RLS script, not a test suite.
+- Setup: `pnpm env:init` copies `apps/*/.env.example` to `.env`. Use `127.0.0.1`, not `localhost`, in `DATABASE_URL` (IPv6 ECONNREFUSED on Windows).
+- `@biometric/db` and `@biometric/shared` are consumed from **built `dist/`** output. After editing them, rebuild (`pnpm build`, or `pnpm --filter @biometric/db build`) before the API/web see the change; `pnpm dev` does this once up front but does not watch them.
+- Seed logins (corporate ID `mphasis-demo`, password `admin123`): `admin` (COMPANY_ADMIN), `branchadmin`, `hradmin`, `manager`, `employee`. Super admin: `superadmin@mphasis.com` / `admin123`. The seed script is idempotent.
+
+## Architecture
+
+### Two separate auth realms
+- **Tenant users**: `AuthService.login` takes corporate ID (= `organizations.slug`), username/email, password. Handles suspended/cancelled orgs, 5-failed-attempt 15-min lockout, a `sessions` row (SHA-256 token hash) and an `audit_logs` entry. JWT goes in the `access_token` HttpOnly cookie (Bearer header also accepted). `corporateId` is required. Passport strategy `jwt` (`JwtAuthGuard`) runs one joined query per request (user + org + session): inactive users, SUSPENDED/CANCELLED orgs and revoked/expired sessions get 401; logout revokes the session. It attaches effective `permissions`. `JWT_SECRET` comes from `common/config/jwt-secret.ts` (throws in production if unset).
+- **Super admin**: separate module, table (`superAdmins`), cookie (`super_admin_token`), Passport strategy `super-admin-jwt`, and a payload flag `isSuperAdmin`. Both realms share `JWT_SECRET`. The web app mirrors this with two providers/route trees in `App.tsx` (`/super-admin/*` vs `/login` + `/`).
+
+### RBAC
+Roles come from `Role` in `@biometric/shared`. Effective permissions (`canManageStructure/Workforce/Devices/Shifts`, `canApproveRequests`, `canExportReports`) = hardcoded all-access for `COMPANY_ADMIN`, else per-org override row in `rolePermissions`, else `DEFAULT_ROLE_PERMISSIONS`. The web UI gates sidebar/views on these permissions, and employees get a separate self-service view (`EmployeeDashboardView`). Controllers use `PermissionsGuard` with `@RequirePermission(...)` (any-of) / `@RequireRoles(...)`; employees reads need canManageWorkforce or canApproveRequests, writes canManageWorkforce, structure writes canManageStructure. BRANCH_ADMIN is locked to its `branchId` (cannot create branches or deactivate designations) and may create only HR_ADMIN, MANAGER and EMPLOYEE accounts, forced into its own branch; only COMPANY_ADMIN manages COMPANY_ADMIN accounts.
+
+### Multi-tenancy and RLS
+Every domain table carries `organization_id` with an RLS policy `tenant_isolation_<table>` on `current_setting('app.organization_id')`. The policy is **fail-open when unset** (login and super-admin run unscoped on purpose). The API connects as the restricted `app` role via `APP_DATABASE_URL` (without it, it warns and uses owner `DATABASE_URL`, which bypasses RLS). `TenantContextInterceptor` wraps each authenticated request in `runWithTenant(orgId, ...)` (AsyncLocalStorage in `packages/db/src/client.ts`); the tenant-aware pool sets `app.organization_id` per connection. After `db:push`, run `pnpm db:rls` (roles, grants, policies; `start:fresh` and Docker `db-init` do it). Still filter by `organization_id` in queries as defense in depth.
+
+### API structure
+Feature modules under `apps/api/src/modules/{auth,super-admin,organization,employees,users}`, each with controller/service/module/`dto/`. Large services are split by sub-domain (organization → branches/departments/designations, employees → employee-groups). Services query Drizzle directly via `DatabaseService.db` (no repository layer). `@biometric/db` re-exports `eq, and, or, not, sql, desc, asc, inArray` — import operators from there so versions match. Global `ValidationPipe` is `whitelist + forbidNonWhitelisted + transform`, so DTOs need class-validator decorators on every accepted field. A global `ThrottlerGuard` limits to 100 req/min. New controllers should add `@ApiTags` matching the tags registered in `main.ts`.
+
+Domain rules (documented in README, enforced in services): branch creation checks the plan's `max_branches` under a company row lock and creates the branch plus its `BRANCH_ADMIN` user in one transaction; department names unique per branch; designations must be linked via `designation_departments`/`designation_branches`; FKs use `onDelete: restrict`, so deactivate with `is_active = false` rather than delete.
+
+The README advertises a ZKTeco push listener on TCP/UDP 4370 and Docker maps the port, but **no listener code exists in `apps/api/src` yet**. The punches view and parts of the dashboard are placeholders/mock (`UpcomingModulePlaceholder`, `RealtimePunchesView`).
+
+### Database package
+Schema is split per domain in `packages/db/src/schema/*` (organizations, users/auth, employees, devices, schedules, attendance, rules, requests) with enums in `enums.ts`. `packages/db/DATABASE_SPEC_V3.md` is the design spec. There is a single migration, `drizzle/0000_romantic_tyger_tiger.sql`; `reset-migrate.ts` is a destructive helper that **drops the `public` schema** and replays that hard-coded file. `createDbConnection` auto-enables SSL for supabase/neon/`sslmode=require` URLs.
+
+### Frontend
+Feature-folder layout `apps/web/src/features/<feature>/{components,services,pages,context,hooks}`. All HTTP goes through `lib/api-client.ts` (`credentials: "include"`, base `VITE_API_URL` or `/api`, throws `ApiError`, and also errors if a 200 returns HTML). Per-feature `*.service.ts` files wrap it. Server state uses TanStack Query (`lib/query-client.ts`) in feature hooks (`useDevices`, `useOrganization`, `useEmployees`, `useUsers`, `usePermissions`) that return props objects for views/modals, so `DashboardPage` stays a thin composer. Employees list is server-paginated (`{items,total,page,pageSize}`, `DataTable` `serverPagination`); pickers use `GET /employees/options` (capped 1000). New large lists should follow this pattern. `DashboardPage` renders views by `useUiStore().activeTab` (not by URL route); the Zustand store persists `selectedBranch`, `isSidebarCollapsed` and `soundEnabled` to localStorage key `biometric-mphasis-ui-store`.
+
+### UI conventions (from README, mandatory)
+Import modals, dropdowns, tabs, tables, toasts, buttons, cards and icons from `@biometric/ui`; don't hand-roll overlays in pages. Components take a `dark` prop (the Super Admin console uses the dark theme). Icons are lucide SVGs only, with no emojis in source.
+
+### Docker
+`apps/api/Dockerfile` and `apps/web/Dockerfile` are multi-stage builds with the repo root as context. The web container is Nginx serving the SPA (`try_files` fallback to `index.html`) and reverse-proxying `/api/` to the `api` service (`apps/web/nginx.conf`). `db-init` runs `db:push`, `db:seed`, then `db:rls` once before the API starts.
