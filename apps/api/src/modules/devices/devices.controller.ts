@@ -82,10 +82,21 @@ export class DevicesController {
     return this.devicesService.update(orgId, id, dto, branchScope);
   }
 
+  @Post(":id/rotate-secret")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Issue a new device secret",
+    description: "The previous secret stops working immediately. The new secret is returned once.",
+  })
+  async rotateSecret(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
+    const { orgId, branchScope } = this.getScope(user);
+    return this.devicesService.rotateSecret(orgId, id, branchScope);
+  }
+
   @Delete(":id")
   @ApiOperation({
     summary: "Delete a biometric device",
-    description: "Hard delete. Historical punch logs are retained with their device reference cleared.",
+    description: "Hard delete, refused when the device has collected punches (deactivate it instead).",
   })
   async remove(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
     const { orgId, branchScope } = this.getScope(user);

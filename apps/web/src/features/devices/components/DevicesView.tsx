@@ -10,6 +10,7 @@ import {
   Clock,
   Layers,
   Wifi,
+  KeyRound,
 } from "lucide-react";
 import { DataTable, type ColumnDef, Badge, Button, Card } from "@biometric/ui";
 import type { DeviceItem, DeviceType } from "../services/devices.service";
@@ -48,6 +49,7 @@ interface DevicesViewProps {
   onOpenCreate: () => void;
   onEdit: (device: DeviceItem) => void;
   onDelete: (device: DeviceItem) => void;
+  onRotateSecret: (device: DeviceItem) => void;
 }
 
 export const DevicesView: React.FC<DevicesViewProps> = ({
@@ -57,6 +59,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
   onOpenCreate,
   onEdit,
   onDelete,
+  onRotateSecret,
 }) => {
   const columns = useMemo<ColumnDef<DeviceItem>[]>(
     () => [
@@ -138,6 +141,14 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
                   </button>
                   <button
                     type="button"
+                    onClick={() => onRotateSecret(row.original)}
+                    title="Issue a new device secret"
+                    className="p-1.5 bg-white hover:bg-amber-50 text-amber-600 rounded-md border border-amber-200 transition-colors shadow-2xs"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => onDelete(row.original)}
                     title="Delete device"
                     className="p-1.5 bg-white hover:bg-rose-50 text-rose-600 rounded-md border border-rose-200 transition-colors shadow-2xs"
@@ -150,7 +161,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
           ] as ColumnDef<DeviceItem>[])
         : []),
     ],
-    [canManage, onEdit, onDelete]
+    [canManage, onEdit, onDelete, onRotateSecret]
   );
 
   const registrationCount = devices.filter(

@@ -7,6 +7,7 @@ import {
   type DeviceItem,
   type DevicePayload,
 } from "../services/devices.service";
+import type { DeviceSecretReveal } from "../components/DeviceSecretModal";
 import type { BranchItem } from "../../organization/services/organization.service";
 
 export const devicesKeys = {
@@ -62,13 +63,21 @@ export function useDevices({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<DevicePayload>(EMPTY_DEVICE);
   const [deletingDevice, setDeletingDevice] = useState<DeviceItem | null>(null);
+  const [secretReveal, setSecretReveal] = useState<DeviceSecretReveal | null>(null);
 
   const saveMutation = useMutation({
-    mutationFn: (payload: DevicePayload) =>
+    mutationFn: (payload: DevicePayload): Promise<{ message: string; device: DeviceItem; secret?: string }> =>
       editingId ? devicesApi.updateDevice(editingId, payload) : devicesApi.createDevice(payload),
     onSuccess: (res) => {
       toast.success(res.message);
       setIsFormOpen(false);
+      if (res.secret) {
+        setSecretReveal({
+          deviceName: res.device.name,
+          serialNumber: res.device.serialNumber,
+          secret: res.secret,
+        });
+      }
       queryClient.invalidateQueries({ queryKey: devicesKeys.all });
     },
     onError: (err) => toast.error(errorMessage(err, "Failed to save device.")),
@@ -82,6 +91,20 @@ export function useDevices({
       queryClient.invalidateQueries({ queryKey: devicesKeys.all });
     },
     onError: (err) => toast.error(errorMessage(err, "Failed to delete device.")),
+  });
+
+  const rotateMutation = useMutation({
+    mutationFn: (device: DeviceItem) =>
+      devicesApi.rotateSecret(device.id).then((res) => ({ res, device })),
+    onSuccess: ({ res, device }) => {
+      toast.success(res.message);
+      setSecretReveal({
+        deviceName: device.name,
+        serialNumber: device.serialNumber,
+        secret: res.secret,
+      });
+    },
+    onError: (err) => toast.error(errorMessage(err, "Failed to issue a new secret.")),
   });
 
   const allDevices = useMemo(() => query.data ?? [], [query.data]);
@@ -160,6 +183,10 @@ export function useDevices({
     openCreate,
     openEdit,
     requestDelete: setDeletingDevice,
+    /** Issues a new secret for a device (shown once in <DeviceSecretModal />). */
+    rotateSecret: (device: DeviceItem) => rotateMutation.mutate(device),
+    /** Props for <DeviceSecretModal />. */
+    secretModal: { reveal: secretReveal, onClose: () => setSecretReveal(null) },
     /** Props for <DeviceFormModal />. */
     formModal: {
       open: isFormOpen,

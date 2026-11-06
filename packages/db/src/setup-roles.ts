@@ -84,6 +84,29 @@ async function setupRoles() {
       `);
     }
 
+    // 4. Punches are append-only: no DELETE, and UPDATE may only change employee_id
+    //    (linking a punch to an employee). The `purge` role may delete (company purge).
+    await client.query(`
+      CREATE OR REPLACE FUNCTION punches_append_only() RETURNS trigger AS $fn$
+      BEGIN
+        IF TG_OP = 'DELETE' THEN
+          IF current_user = 'purge' THEN RETURN OLD; END IF;
+          RAISE EXCEPTION 'punches are append-only: DELETE is not allowed';
+        END IF;
+        IF (to_jsonb(NEW) - 'employee_id') IS DISTINCT FROM (to_jsonb(OLD) - 'employee_id') THEN
+          RAISE EXCEPTION 'punches are append-only: only employee_id may be updated';
+        END IF;
+        RETURN NEW;
+      END
+      $fn$ LANGUAGE plpgsql
+    `);
+    await client.query(`DROP TRIGGER IF EXISTS punches_append_only_trg ON punches`);
+    await client.query(`
+      CREATE TRIGGER punches_append_only_trg
+      BEFORE UPDATE OR DELETE ON punches
+      FOR EACH ROW EXECUTE FUNCTION punches_append_only()
+    `);
+
     console.log(`Roles configured; row-level security applied to ${rows.length} tables.`);
   } finally {
     await client.end();

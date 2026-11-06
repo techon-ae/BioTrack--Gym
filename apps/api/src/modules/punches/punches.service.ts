@@ -1,0 +1,83 @@
+import { Injectable } from "@nestjs/common";
+import { punches, devices, employees, branches, eq, and, desc, sql } from "@biometric/db";
+import { DatabaseService } from "../../database/database.service";
+
+export interface PunchFilters {
+  branchId?: string;
+  employeeId?: string;
+  from?: string;
+  to?: string;
+}
+
+const DEFAULT_PAGE_SIZE = 50;
+const MAX_PAGE_SIZE = 200;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const validDate = (value?: string) => {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
+@Injectable()
+export class PunchesService {
+  constructor(private readonly databaseService: DatabaseService) {}
+
+  async list(
+    organizationId: string,
+    filters: PunchFilters,
+    branchScope: string | null,
+    page = 1,
+    pageSize = DEFAULT_PAGE_SIZE,
+  ) {
+    const size = Math.min(Math.max(Math.trunc(pageSize) || DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
+    const current = Math.max(Math.trunc(page) || 1, 1);
+    const branch = branchScope ?? (filters.branchId && UUID.test(filters.branchId) ? filters.branchId : undefined);
+    const employee = filters.employeeId && UUID.test(filters.employeeId) ? filters.employeeId : undefined;
+    const from = validDate(filters.from);
+    const to = validDate(filters.to);
+    const db = this.databaseService.db;
+
+    const where = and(
+      eq(punches.organization_id, organizationId),
+      branch ? eq(devices.branch_id, branch) : undefined,
+      employee ? eq(punches.employee_id, employee) : undefined,
+      from ? sql`${punches.punched_at} >= ${from}` : undefined,
+      to ? sql`${punches.punched_at} <= ${to}` : undefined,
+    );
+
+    const [items, [{ total }]] = await Promise.all([
+      db
+        .select({
+          id: punches.id,
+          pin: punches.device_pin,
+          punchedAt: punches.punched_at,
+          state: punches.punch_state,
+          verifyMode: punches.verify_mode,
+          source: punches.source,
+          receivedAt: punches.received_at,
+          employeeId: punches.employee_id,
+          employeeName: sql<string | null>`nullif(concat_ws(' ', ${employees.first_name}, ${employees.last_name}), '')`,
+          deviceId: punches.device_id,
+          deviceName: devices.name,
+          branchId: devices.branch_id,
+          branchName: branches.name,
+        })
+        .from(punches)
+        .leftJoin(devices, eq(punches.device_id, devices.id))
+        .leftJoin(branches, eq(devices.branch_id, branches.id))
+        .leftJoin(employees, eq(punches.employee_id, employees.id))
+        .where(where)
+        .orderBy(desc(punches.punched_at), desc(punches.id))
+        .limit(size)
+        .offset((current - 1) * size),
+      db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(punches)
+        .leftJoin(devices, eq(punches.device_id, devices.id))
+        .where(where),
+    ]);
+
+    return { items, total, page: current, pageSize: size };
+  }
+}

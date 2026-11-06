@@ -5,7 +5,9 @@ import {
   BadRequestException,
   ForbiddenException,
 } from "@nestjs/common";
-import { devices, branches, eq, and, sql, asc } from "@biometric/db";
+import { randomBytes } from "crypto";
+import * as bcrypt from "bcryptjs";
+import { devices, branches, punches, eq, and, sql, asc } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
 import { CreateDeviceDto, UpdateDeviceDto, type DeviceType } from "./dto";
 
@@ -127,6 +129,8 @@ export class DevicesService {
     await this.assertActiveBranch(organizationId, dto.branchId);
     await this.assertUnique(organizationId, { name, serialNumber });
 
+    // Shown to the admin once; only the hash is stored.
+    const secret = this.newSecret();
     const [created] = await this.db
       .insert(devices)
       .values({
@@ -136,12 +140,36 @@ export class DevicesService {
         serial_number: serialNumber,
         ip_address: dto.ipAddress.trim(),
         roles: typeToRoles(dto.deviceType),
+        secret_hash: await bcrypt.hash(secret, 10),
+        secret_rotated_at: new Date(),
         is_active: true,
       })
       .returning({ id: devices.id });
 
     const [row] = await this.findRows(organizationId, created.id, branchScope);
-    return { message: `Device "${name}" registered.`, device: this.toItem(row) };
+    return { message: `Device "${name}" registered.`, device: this.toItem(row), secret };
+  }
+
+  private newSecret() {
+    return randomBytes(24).toString("base64url");
+  }
+
+  /** Issues a new secret (old one stops working at once); returned once, stored as a hash. */
+  async rotateSecret(organizationId: string, id: string, branchScope: string | null = null) {
+    const secret = this.newSecret();
+    const [updated] = await this.db
+      .update(devices)
+      .set({ secret_hash: await bcrypt.hash(secret, 10), secret_rotated_at: new Date(), updated_at: new Date() })
+      .where(
+        and(
+          eq(devices.id, id),
+          eq(devices.organization_id, organizationId),
+          branchScope ? eq(devices.branch_id, branchScope) : undefined
+        )
+      )
+      .returning({ id: devices.id, name: devices.name });
+    if (!updated) throw new NotFoundException("Device not found in this organization.");
+    return { message: `New secret issued for "${updated.name}". Copy it now; it is not shown again.`, secret };
   }
 
   async update(
@@ -186,6 +214,17 @@ export class DevicesService {
   }
 
   async remove(organizationId: string, id: string, branchScope: string | null = null) {
+    // Punches are append-only and keep their device, so a device with punches cannot be deleted.
+    const [used] = await this.db
+      .select({ id: punches.id })
+      .from(punches)
+      .where(and(eq(punches.device_id, id), eq(punches.organization_id, organizationId)))
+      .limit(1);
+    if (used) {
+      throw new ConflictException(
+        "This device has collected punches and cannot be deleted. Deactivate it instead."
+      );
+    }
     const [deleted] = await this.db
       .delete(devices)
       .where(

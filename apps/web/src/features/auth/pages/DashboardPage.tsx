@@ -12,7 +12,8 @@ import { DashboardHeader } from "../../dashboard/components/DashboardHeader";
 import { DashboardSidebar } from "../../dashboard/components/DashboardSidebar";
 import { OverviewView, type LivePunchItem } from "../../dashboard/components/OverviewView";
 import { EmployeeDashboardView } from "../../dashboard/components/EmployeeDashboardView";
-import { RealtimePunchesView } from "../../punches/components/RealtimePunchesView";
+import { PunchesView } from "../../punches/components/PunchesView";
+import { usePunches } from "../../punches/hooks/usePunches";
 import { BranchesView } from "../../organization/components/BranchesView";
 import { DepartmentsView } from "../../organization/components/DepartmentsView";
 import { DesignationsView } from "../../organization/components/DesignationsView";
@@ -29,6 +30,7 @@ import { SettingsHubView, type SettingsSubTab } from "../../users/components/Set
 import { UpcomingModulePlaceholder } from "../../dashboard/components/UpcomingModulePlaceholder";
 import { DevicesView } from "../../devices/components/DevicesView";
 import { DeviceFormModal } from "../../devices/components/DeviceFormModal";
+import { DeviceSecretModal } from "../../devices/components/DeviceSecretModal";
 import { DeleteDeviceModal } from "../../devices/components/DeleteDeviceModal";
 import { useDevices } from "../../devices/hooks/useDevices";
 import { useOrganization } from "../../organization/hooks/useOrganization";
@@ -125,6 +127,12 @@ export const DashboardPage: React.FC = () => {
     selectedBranch,
     activeBranchId: activeBranchObj?.id ?? null,
     searchQuery,
+  });
+
+  const canViewPunches = isMaster || perms.canManageWorkforce || perms.canManageDevices;
+  const punchLog = usePunches({
+    enabled: activeTab === "punches" && canViewPunches,
+    branchId: selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null,
   });
 
   // Live Simulated Punches
@@ -480,16 +488,6 @@ export const DashboardPage: React.FC = () => {
                       </Button>
                     )}
                   </>
-                ) : activeTab === "punches" ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleSimulatePunch}
-                    className="text-xs bg-white text-slate-700 shadow-xs flex items-center gap-1.5"
-                  >
-                    <Zap className="w-3.5 h-3.5 text-blue-600 fill-blue-600" />
-                    Simulate Punch
-                  </Button>
                 ) : null}
               </div>
             </div>
@@ -539,12 +537,12 @@ export const DashboardPage: React.FC = () => {
               )}
 
               {activeTab === "punches" && (
-                <RealtimePunchesView
-                  punches={filteredPunches}
-                  onResetFilters={() => {
-                    setSelectedBranch("ALL");
-                    setSearchQuery("");
-                  }}
+                <PunchesView
+                  punches={punchLog.punches}
+                  total={punchLog.total}
+                  isLoading={punchLog.isLoading}
+                  canView={canViewPunches}
+                  pagination={punchLog.pagination}
                   onBackToDashboard={() => setActiveTab("dashboard")}
                 />
               )}
@@ -586,6 +584,7 @@ export const DashboardPage: React.FC = () => {
                   onOpenCreate={devices.openCreate}
                   onEdit={devices.openEdit}
                   onDelete={devices.requestDelete}
+                  onRotateSecret={devices.rotateSecret}
                 />
               )}
 
@@ -652,6 +651,7 @@ export const DashboardPage: React.FC = () => {
       <DeviceFormModal {...devices.formModal} />
 
       <DeleteDeviceModal {...devices.deleteModal} />
+      <DeviceSecretModal {...devices.secretModal} />
 
       <CreateUserModal {...users.createModal} />
     </div>

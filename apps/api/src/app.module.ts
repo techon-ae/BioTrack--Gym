@@ -9,6 +9,7 @@ import { OrganizationModule } from "./modules/organization/organization.module";
 import { EmployeesModule } from "./modules/employees/employees.module";
 import { UsersModule } from "./modules/users/users.module";
 import { DevicesModule } from "./modules/devices/devices.module";
+import { PunchesModule } from "./modules/punches/punches.module";
 import { AppController } from "./app.controller";
 import { DatabaseExceptionFilter } from "./common/filters/database-exception.filter";
 import { TenantContextInterceptor } from "./common/interceptors/tenant-context.interceptor";
@@ -32,6 +33,7 @@ import { TenantContextInterceptor } from "./common/interceptors/tenant-context.i
     EmployeesModule,
     UsersModule,
     DevicesModule,
+    PunchesModule,
   ],
   controllers: [AppController],
   providers: [

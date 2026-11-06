@@ -106,6 +106,25 @@ export const daily_attendances = pgTable(
   ]
 );
 
+// 31. Attendance recalculation queue: a day whose punches changed and must be recomputed.
+export const attendance_recalc_queue = pgTable(
+  "attendance_recalc_queue",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    employee_id: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    work_date: date("work_date").notNull(),
+    queued_at: timestamp("queued_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("attendance_recalc_emp_date_idx").on(table.employee_id, table.work_date),
+  ]
+);
+
 export type Punch = typeof punches.$inferSelect;
 export type NewPunch = typeof punches.$inferInsert;
 export type DailyAttendance = typeof daily_attendances.$inferSelect;

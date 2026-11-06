@@ -27,7 +27,7 @@ export const devicesApi = {
     return apiClient<DeviceItem[]>("/devices");
   },
   createDevice(data: DevicePayload) {
-    return apiClient<{ message: string; device: DeviceItem }>("/devices", {
+    return apiClient<{ message: string; device: DeviceItem; secret: string }>("/devices", {
       method: "POST",
       body: JSON.stringify(data),
     });
@@ -36,6 +36,11 @@ export const devicesApi = {
     return apiClient<{ message: string; device: DeviceItem }>(`/devices/${id}`, {
       method: "PATCH",
       body: JSON.stringify(data),
+    });
+  },
+  rotateSecret(id: string) {
+    return apiClient<{ message: string; secret: string }>(`/devices/${id}/rotate-secret`, {
+      method: "POST",
     });
   },
   deleteDevice(id: string) {
