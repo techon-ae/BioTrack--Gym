@@ -154,15 +154,18 @@ export const schedule_assignments = pgTable(
       "schedule_assignments_dates_chk",
       sql`${table.end_date} IS NULL OR ${table.end_date} >= ${table.start_date}`
     ),
-    // Two rows for the same target cannot start on the same day.
-    uniqueIndex("schedule_assignments_dept_start_idx")
-      .on(table.department_id, table.start_date)
+    // The same shift cannot be assigned to the same target twice with the same start day
+    // (a safety net for double submits). Different shifts may start on the same day: the
+    // service rejects the ones that would fall on the same days, so a rotation such as
+    // "weeks 1, 3, 5" plus "weeks 2, 4" can begin together.
+    uniqueIndex("schedule_assignments_dept_shift_start_idx")
+      .on(table.department_id, table.shift_id, table.start_date)
       .where(sql`${table.target_type} = 'DEPARTMENT'`),
-    uniqueIndex("schedule_assignments_group_start_idx")
-      .on(table.employee_group_id, table.start_date)
+    uniqueIndex("schedule_assignments_group_shift_start_idx")
+      .on(table.employee_group_id, table.shift_id, table.start_date)
       .where(sql`${table.target_type} = 'GROUP'`),
-    uniqueIndex("schedule_assignments_employee_start_idx")
-      .on(table.employee_id, table.start_date)
+    uniqueIndex("schedule_assignments_employee_shift_start_idx")
+      .on(table.employee_id, table.shift_id, table.start_date)
       .where(sql`${table.target_type} = 'EMPLOYEE'`),
   ]
 );

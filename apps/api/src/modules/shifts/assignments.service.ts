@@ -309,7 +309,7 @@ export class AssignmentsService {
       const e = err as { code?: string; cause?: { code?: string } };
       if ((e.code ?? e.cause?.code) === "23505") {
         throw new ConflictException(
-          "A selected target already has an assignment starting on that date. Nothing was saved. Pick a different start date."
+          "A selected target already has this shift starting on that date. Nothing was saved. Pick a different start date or shift."
         );
       }
       throw err;
