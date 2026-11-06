@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/error-message";
-import { UsersRound } from "lucide-react";
+import { Search, UsersRound } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -15,12 +16,20 @@ import {
   shiftsApi,
   type AssignTarget,
   type AssignmentItem,
-  type AssignmentTargets,
+  type EmployeeOption,
   type ResolvedShift,
   type ShiftItem,
 } from "../services/shifts.service";
 import {
+  ASSIGNMENTS_PAGE_SIZE,
+  useAssignmentsPage,
+  useAssignmentTargets,
+  useDebounced,
+} from "../hooks/useAssignments";
+import { EmployeeMultiPicker, EmployeePicker } from "./EmployeePicker";
+import {
   AlignedTable,
+  Pager,
   Chip,
   ConfirmDeleteModal,
   FieldLabel,
@@ -45,38 +54,76 @@ const today = () => new Date().toISOString().slice(0, 10);
 interface FormState {
   shiftId: string;
   targetType: AssignTarget;
-  targetId: string;
+  /** Selected department or group ids. Employees are kept separately (they are searched). */
+  targetIds: string[];
   startDate: string;
   endDate: string;
 }
 const emptyForm = (): FormState => ({
   shiftId: "",
   targetType: "DEPARTMENT",
-  targetId: "",
+  targetIds: [],
   startDate: today(),
   endDate: "",
 });
 
+/** Checkbox list with select-all, for the (small) department and group lists. */
+const CheckList: React.FC<{
+  options: { id: string; name: string }[];
+  selected: string[];
+  onChange: (ids: string[]) => void;
+  noun: string;
+}> = ({ options, selected, onChange, noun }) => {
+  if (options.length === 0) {
+    return <p className="text-xs text-slate-400">No {noun} available.</p>;
+  }
+  const allSelected = selected.length === options.length;
+  return (
+    <div className="rounded-lg border border-slate-200 bg-slate-50">
+      <label className="flex items-center gap-2 px-3 py-2 border-b border-slate-200 text-xs font-bold text-slate-700">
+        <input
+          type="checkbox"
+          checked={allSelected}
+          onChange={() => onChange(allSelected ? [] : options.map((o) => o.id))}
+        />
+        Select all ({selected.length} of {options.length} selected)
+      </label>
+      <div className="max-h-44 overflow-y-auto divide-y divide-slate-100">
+        {options.map((o) => (
+          <label key={o.id} className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-800">
+            <input
+              type="checkbox"
+              checked={selected.includes(o.id)}
+              onChange={() =>
+                onChange(
+                  selected.includes(o.id) ? selected.filter((id) => id !== o.id) : [...selected, o.id]
+                )
+              }
+            />
+            {o.name}
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 interface Props {
-  assignments: AssignmentItem[];
   shifts: ShiftItem[];
-  isLoading: boolean;
-  onChanged: () => void;
   registerAdd: (open: () => void) => void;
 }
 
-export const AssignmentsSection: React.FC<Props> = ({
-  assignments,
-  shifts,
-  isLoading,
-  onChanged,
-  registerAdd,
-}) => {
-  const [targets, setTargets] = useState<AssignmentTargets>({
-    departments: [],
-    groups: [],
-    employees: [],
-  });
+export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => {
+  const queryClient = useQueryClient();
+  const { data: targets = { departments: [], groups: [] } } = useAssignmentTargets();
+  const [page, setPage] = useState(1);
+  const [searchText, setSearchText] = useState("");
+  const search = useDebounced(searchText.trim());
+  const { data: pageData, isLoading } = useAssignmentsPage(page, search);
+  const assignments = pageData?.items ?? [];
+  const onChanged = () => queryClient.invalidateQueries({ queryKey: ["shifts"] });
+
+  const [formEmployees, setFormEmployees] = useState<EmployeeOption[]>([]);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<FormState>(emptyForm());
   const [saving, setSaving] = useState(false);
@@ -84,32 +131,30 @@ export const AssignmentsSection: React.FC<Props> = ({
   const [isDeleting, setIsDeleting] = useState(false);
 
   // "Check a date" tool
-  const [checkEmployee, setCheckEmployee] = useState("");
+  const [checkEmployee, setCheckEmployee] = useState<EmployeeOption | null>(null);
   const [checkDate, setCheckDate] = useState(today());
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<ResolvedShift | null>(null);
 
-  useEffect(() => {
-    shiftsApi
-      .getAssignmentTargets()
-      .then(setTargets)
-      .catch((e: unknown) => toast.error(errorMessage(e, "Failed to load assignment targets.")));
-  }, []);
-
   registerAdd(() => {
     setForm(emptyForm());
+    setFormEmployees([]);
     setOpen(true);
   });
 
   const targetOptions =
     form.targetType === "DEPARTMENT"
       ? targets.departments
-      : form.targetType === "GROUP"
-      ? targets.groups
-      : targets.employees;
+      : targets.groups;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const targetIds =
+      form.targetType === "EMPLOYEE" ? formEmployees.map((x) => x.id) : form.targetIds;
+    if (targetIds.length === 0) {
+      toast.error("Select at least one target for the shift.");
+      return;
+    }
     if (form.endDate && form.endDate < form.startDate) {
       toast.error("End date cannot be before the start date.");
       return;
@@ -119,7 +164,7 @@ export const AssignmentsSection: React.FC<Props> = ({
       const res = await shiftsApi.createAssignment({
         shiftId: form.shiftId,
         targetType: form.targetType,
-        targetId: form.targetId,
+        targetIds,
         startDate: form.startDate,
         endDate: form.endDate || null,
       });
@@ -140,6 +185,7 @@ export const AssignmentsSection: React.FC<Props> = ({
       const res = await shiftsApi.deleteAssignment(deleting.id);
       toast.info(res.message);
       setDeleting(null);
+      if (assignments.length === 1 && page > 1) setPage(page - 1);
       onChanged();
     } catch (err) {
       toast.error(errorMessage(err, "Failed to remove assignment."));
@@ -155,7 +201,7 @@ export const AssignmentsSection: React.FC<Props> = ({
     }
     setChecking(true);
     try {
-      setResult(await shiftsApi.resolveShift(checkEmployee, checkDate));
+      setResult(await shiftsApi.resolveShift(checkEmployee.id, checkDate));
     } catch (err) {
       setResult(null);
       toast.error(errorMessage(err, "Check failed."));
@@ -209,18 +255,7 @@ export const AssignmentsSection: React.FC<Props> = ({
         <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
           <div className="flex-1 min-w-0">
             <FieldLabel>Employee</FieldLabel>
-            <select
-              className={selectClass}
-              value={checkEmployee}
-              onChange={(e) => setCheckEmployee(e.target.value)}
-            >
-              <option value="">Select employee...</option>
-              {targets.employees.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
-                </option>
-              ))}
-            </select>
+            <EmployeePicker value={checkEmployee} onChange={setCheckEmployee} />
           </div>
           <div>
             <FieldLabel>Date</FieldLabel>
@@ -255,15 +290,44 @@ export const AssignmentsSection: React.FC<Props> = ({
         )}
       </div>
 
+      <div className="relative mb-3 max-w-sm">
+        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+        <input
+          type="search"
+          value={searchText}
+          onChange={(e) => {
+            setSearchText(e.target.value);
+            setPage(1);
+          }}
+          placeholder="Search by shift, department, group or employee..."
+          className={`${selectClass} pl-9`}
+        />
+      </div>
+
       <AlignedTable
         icon={UsersRound}
         columns={columns}
         data={assignments}
         onDelete={setDeleting}
         emptyMessage={
-          isLoading ? "Loading assignments..." : "No assignments yet. Assign a shift to a department, group or employee."
+          isLoading
+            ? "Loading assignments..."
+            : search
+            ? "No assignments match your search."
+            : "No assignments yet. Assign a shift to a department, group or employee."
         }
       />
+      {pageData && (
+        <div className="mt-2 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden empty:hidden">
+          <Pager
+            page={pageData.page}
+            pageSize={ASSIGNMENTS_PAGE_SIZE}
+            total={pageData.total}
+            onPage={setPage}
+            noun="assignments"
+          />
+        </div>
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent dark={false} className="max-w-lg">
@@ -298,25 +362,25 @@ export const AssignmentsSection: React.FC<Props> = ({
                   <Chip
                     key={t}
                     selected={form.targetType === t}
-                    onClick={() => setForm({ ...form, targetType: t, targetId: "" })}
+                    onClick={() => {
+                      setForm({ ...form, targetType: t, targetIds: [] });
+                      setFormEmployees([]);
+                    }}
                   >
                     {TARGET_LABEL[t]}
                   </Chip>
                 ))}
               </div>
-              <select
-                className={selectClass}
-                value={form.targetId}
-                onChange={(e) => setForm({ ...form, targetId: e.target.value })}
-                required
-              >
-                <option value="">Select {TARGET_LABEL[form.targetType].toLowerCase()}...</option>
-                {targetOptions.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
+              {form.targetType === "EMPLOYEE" ? (
+                <EmployeeMultiPicker value={formEmployees} onChange={setFormEmployees} />
+              ) : (
+                <CheckList
+                  options={targetOptions}
+                  selected={form.targetIds}
+                  onChange={(targetIds) => setForm({ ...form, targetIds })}
+                  noun={TARGET_LABEL[form.targetType].toLowerCase() + "s"}
+                />
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

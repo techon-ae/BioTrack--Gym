@@ -64,14 +64,23 @@ export interface AssignmentItem {
 export interface AssignmentPayload {
   shiftId: string;
   targetType: AssignTarget;
-  targetId: string;
+  targetIds: string[];
   startDate: string;
   endDate?: string | null;
 }
 export interface AssignmentTargets {
   departments: { id: string; name: string }[];
   groups: { id: string; name: string }[];
-  employees: { id: string; name: string }[];
+}
+export interface EmployeeOption {
+  id: string;
+  name: string;
+}
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
 }
 export interface ResolvedShift {
   date: string;
@@ -89,6 +98,45 @@ export interface ResolvedShift {
     startsAt: string;
     endsAt: string;
   };
+}
+
+export type DayType = "WORKING" | "WEEKEND" | "HOLIDAY";
+
+export interface PreviewParams {
+  from: string;
+  to: string;
+  page: number;
+  pageSize: number;
+  branchId?: string;
+  departmentId?: string;
+  employeeId?: string;
+}
+export interface PreviewDay {
+  date: string;
+  weekday: number;
+  dayType: DayType;
+  holidayName: string | null;
+}
+export interface PreviewResult {
+  from: string;
+  to: string;
+  page: number;
+  pageSize: number;
+  total: number;
+  days: PreviewDay[];
+  shifts: {
+    id: string;
+    name: string;
+    startTime: string;
+    endTime: string;
+    crossesMidnight: boolean;
+  }[];
+  employees: {
+    employeeId: string;
+    name: string;
+    code: string;
+    cells: ({ shiftId: string; via: AssignTarget } | null)[];
+  }[];
 }
 
 type Msg = { message: string };
@@ -110,7 +158,15 @@ export const shiftsApi = {
   deleteTimeTable: (id: string) =>
     apiClient<Msg>(`/shifts/time-tables/${id}`, { method: "DELETE" }),
 
-  getAssignments: () => apiClient<AssignmentItem[]>("/shifts/assignments"),
+  getAssignments: (p: { page: number; pageSize: number; search?: string }) => {
+    const qs = new URLSearchParams({ page: String(p.page), pageSize: String(p.pageSize) });
+    if (p.search) qs.set("search", p.search);
+    return apiClient<Page<AssignmentItem>>(`/shifts/assignments?${qs.toString()}`);
+  },
+  searchEmployees: (q: string) =>
+    apiClient<EmployeeOption[]>(
+      `/shifts/assignments/employee-options?q=${encodeURIComponent(q)}`
+    ),
   getAssignmentTargets: () => apiClient<AssignmentTargets>("/shifts/assignments/targets"),
   createAssignment: (d: AssignmentPayload) =>
     apiClient<Msg>("/shifts/assignments", { method: "POST", body: json(d) }),
@@ -120,6 +176,19 @@ export const shiftsApi = {
     apiClient<ResolvedShift>(
       `/shifts/assignments/resolve?employeeId=${encodeURIComponent(employeeId)}&date=${date}`
     ),
+
+  getPreview: (p: PreviewParams) => {
+    const qs = new URLSearchParams({
+      from: p.from,
+      to: p.to,
+      page: String(p.page),
+      pageSize: String(p.pageSize),
+    });
+    if (p.branchId) qs.set("branchId", p.branchId);
+    if (p.departmentId) qs.set("departmentId", p.departmentId);
+    if (p.employeeId) qs.set("employeeId", p.employeeId);
+    return apiClient<PreviewResult>(`/shifts/preview?${qs.toString()}`);
+  },
 
   getShifts: () => apiClient<ShiftItem[]>("/shifts"),
   createShift: (d: ShiftPayload) => apiClient<Msg>("/shifts", { method: "POST", body: json(d) }),

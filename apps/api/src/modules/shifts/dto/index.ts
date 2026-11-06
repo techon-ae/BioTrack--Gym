@@ -1,4 +1,6 @@
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsBoolean,
@@ -15,6 +17,7 @@ import {
   MinLength,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
+import { Type } from "class-transformer";
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const TIME_MSG = "Time must be in 24-hour HH:MM format";
@@ -127,9 +130,16 @@ export class CreateAssignmentDto {
   @IsIn(ASSIGN_TARGETS, { message: "Target must be DEPARTMENT, GROUP or EMPLOYEE" })
   targetType: AssignTarget;
 
-  @ApiProperty({ description: "Department, group or employee id, matching targetType" })
-  @IsUUID("all", { message: "Select a valid target" })
-  targetId: string;
+  @ApiProperty({
+    type: [String],
+    description: "Department, group or employee ids matching targetType. One assignment is saved for each.",
+  })
+  @IsArray()
+  @ArrayMinSize(1, { message: "Select at least one target" })
+  @ArrayMaxSize(100, { message: "Select at most 100 targets at a time" })
+  @ArrayUnique()
+  @IsUUID("all", { each: true, message: "Select valid targets" })
+  targetIds: string[];
 
   @ApiProperty({ example: "2026-12-01" })
   @Matches(DATE_RE, { message: DATE_MSG })
@@ -139,4 +149,63 @@ export class CreateAssignmentDto {
   @IsOptional()
   @Matches(DATE_RE, { message: DATE_MSG })
   endDate?: string | null;
+}
+
+/** 1-based page and page size for list endpoints. */
+export class PageQueryDto {
+  @ApiPropertyOptional({ description: "1-based page number (default 1)" })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @ApiPropertyOptional({ description: "Rows per page (default 25, max 50)" })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  pageSize: number = 25;
+}
+
+export class ListAssignmentsQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({ description: "Matches shift, department, group or employee name" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+}
+
+export class EmployeeOptionsQueryDto {
+  @ApiPropertyOptional({ description: "Matches employee name or code. Returns at most 20." })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+}
+
+export class PreviewQueryDto extends PageQueryDto {
+  @ApiProperty({ example: "2026-12-01" })
+  @Matches(DATE_RE, { message: DATE_MSG })
+  from: string;
+
+  @ApiProperty({ example: "2026-12-31" })
+  @Matches(DATE_RE, { message: DATE_MSG })
+  to: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID("all", { message: "Select a valid branch" })
+  branchId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID("all", { message: "Select a valid department" })
+  departmentId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID("all", { message: "Select a valid employee" })
+  employeeId?: string;
 }

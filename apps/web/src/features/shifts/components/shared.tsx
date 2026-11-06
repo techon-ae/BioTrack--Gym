@@ -1,5 +1,5 @@
 import React from "react";
-import { Edit3, Trash2, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, Edit3, Trash2, type LucideIcon } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -11,6 +11,52 @@ import {
 
 export const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export const WEEK_NUMBERS = [1, 2, 3, 4, 5];
+
+/** Previous / next controls for server-paged lists. Hidden when everything fits on one page. */
+export const Pager: React.FC<{
+  page: number;
+  pageSize: number;
+  total: number;
+  onPage: (page: number) => void;
+  noun: string;
+}> = ({ page, pageSize, total, onPage, noun }) => {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  if (total <= pageSize) return null;
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(total, page * pageSize);
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-slate-100 text-xs text-slate-600">
+      <span>
+        {from}-{to} of {total} {noun}
+      </span>
+      <div className="flex items-center gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          type="button"
+          disabled={page <= 1}
+          onClick={() => onPage(page - 1)}
+          aria-label="Previous page"
+        >
+          <ChevronLeft className="w-3.5 h-3.5" />
+        </Button>
+        <span className="font-semibold">
+          Page {page} of {pages}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          type="button"
+          disabled={page >= pages}
+          onClick={() => onPage(page + 1)}
+          aria-label="Next page"
+        >
+          <ChevronRight className="w-3.5 h-3.5" />
+        </Button>
+      </div>
+    </div>
+  );
+};
 
 export const selectClass =
   "w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-3 py-2 font-medium";
