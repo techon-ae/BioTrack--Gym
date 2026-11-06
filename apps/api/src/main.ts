@@ -3,12 +3,22 @@ import { NestFactory } from "@nestjs/core";
 import { ValidationPipe, Logger } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import cookieParser from "cookie-parser";
+import helmet from "helmet";
 import { AppModule } from "./app.module";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     logger: ["error", "warn"], // Suppress framework startup chatter for a clean developer terminal
   });
+
+  // Security headers. CSP is off because this server returns JSON and the Swagger UI
+  // needs inline scripts; cross-origin resource loading stays allowed for the SPA.
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: "cross-origin" },
+    }),
+  );
 
   // Parse HTTP-Only cookies
   const cookieMiddleware =

@@ -62,8 +62,6 @@ import {
 
 export const DashboardPage: React.FC = () => {
   const { user, logout } = useAuth();
-  const [currentTime, setCurrentTime] = useState<string>("");
-  const [currentDate, setCurrentDate] = useState<string>("");
   const [activeTab, setActiveTab] = useState<string>("dashboard");
   const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>("overview");
 
@@ -389,25 +387,6 @@ export const DashboardPage: React.FC = () => {
     if (canManageDevices) loadDevices();
     if (canViewWorkforce) loadEmployeesAndGroups();
     if (canManageAccounts) loadUsers();
-
-    const updateClock = () => {
-      const now = new Date();
-      setCurrentTime(
-        now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
-      );
-      setCurrentDate(
-        now.toLocaleDateString("en-US", {
-          weekday: "short",
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        })
-      );
-    };
-
-    updateClock();
-    const timer = setInterval(updateClock, 1000);
-    return () => clearInterval(timer);
   }, []);
 
   // Keep employeeBranchFilter in sync whenever top header selectedBranch changes
@@ -1132,8 +1111,6 @@ export const DashboardPage: React.FC = () => {
         onSearchChange={setSearchQuery}
         soundEnabled={soundEnabled}
         onToggleSound={toggleSound}
-        currentTime={currentTime}
-        currentDate={currentDate}
         user={user}
         onLogout={logout}
       />

@@ -56,9 +56,9 @@ export async function apiClient<T>(
 
   if (!response.ok) {
     const isHtml = rawText.trim().startsWith("<");
+    // Nest validation failures return `message` as an array of strings.
     const errorMessage =
-      data?.message ||
-      (Array.isArray(data?.message) ? data.message.join(", ") : null) ||
+      (Array.isArray(data?.message) ? data.message.join(", ") : data?.message) ||
       data?.error ||
       (isHtml
         ? `API error (${response.status}): Server returned an HTML error page instead of JSON.`

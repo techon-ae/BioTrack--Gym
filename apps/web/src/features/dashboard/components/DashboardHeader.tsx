@@ -22,6 +22,7 @@ import {
   toast,
 } from "@biometric/ui";
 import type { BranchItem } from "../../organization/services/organization.service";
+import { LiveClock } from "./LiveClock";
 import type { AuthUser } from "@biometric/shared";
 
 interface DashboardHeaderProps {
@@ -34,8 +35,6 @@ interface DashboardHeaderProps {
   onSearchChange: (q: string) => void;
   soundEnabled: boolean;
   onToggleSound: () => void;
-  currentTime: string;
-  currentDate: string;
   user: AuthUser | null;
   onLogout: () => void;
 }
@@ -50,8 +49,6 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   onSearchChange,
   soundEnabled,
   onToggleSound,
-  currentTime,
-  currentDate,
   user,
   onLogout,
 }) => {
@@ -168,14 +165,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
 
-          <div className="hidden xl:block text-right">
-            <span className="text-xs font-semibold text-slate-800 block">
-              {currentTime || "11:30:00 AM"}
-            </span>
-            <span className="text-[11px] text-slate-400 block font-medium">
-              {currentDate || "Tuesday, Nov 3"}
-            </span>
-          </div>
+          <LiveClock />
 
           <div className="h-6 w-px bg-slate-200 hidden sm:block" />
 

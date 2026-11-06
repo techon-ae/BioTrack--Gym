@@ -1,15 +1,29 @@
-import React from "react";
+import React, { Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./features/auth/context/AuthContext";
 import { ProtectedRoute } from "./features/auth/components/ProtectedRoute";
 import { LoginPage } from "./features/auth/pages/LoginPage";
-import { DashboardPage } from "./features/auth/pages/DashboardPage";
 import { SuperAdminAuthProvider } from "./features/super-admin/context/SuperAdminAuthContext";
 import { SuperAdminProtectedRoute } from "./features/super-admin/components/SuperAdminProtectedRoute";
 import { SuperAdminLoginPage } from "./features/super-admin/pages/SuperAdminLoginPage";
-import { SuperAdminDashboardPage } from "./features/super-admin/pages/SuperAdminDashboardPage";
 
 import { Toaster } from "@biometric/ui";
+
+// The two large dashboards load on demand, so the login screens stay light.
+const DashboardPage = React.lazy(() =>
+  import("./features/auth/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
+);
+const SuperAdminDashboardPage = React.lazy(() =>
+  import("./features/super-admin/pages/SuperAdminDashboardPage").then((m) => ({
+    default: m.SuperAdminDashboardPage,
+  })),
+);
+
+const PageFallback: React.FC = () => (
+  <div className="min-h-screen flex items-center justify-center text-sm text-slate-400">
+    Loading...
+  </div>
+);
 
 export const App: React.FC = () => {
   return (
@@ -17,27 +31,29 @@ export const App: React.FC = () => {
       <SuperAdminAuthProvider>
         <AuthProvider>
           <Toaster richColors closeButton />
-          <Routes>
-            {/* Super Admin Console Routes */}
-            <Route path="/super-admin/login" element={<SuperAdminLoginPage />} />
-            <Route
-              path="/super-admin"
-              element={
-                <SuperAdminProtectedRoute>
-                  <SuperAdminDashboardPage />
-                </SuperAdminProtectedRoute>
-              }
-            />
+          <Suspense fallback={<PageFallback />}>
+            <Routes>
+              {/* Super Admin Console Routes */}
+              <Route path="/super-admin/login" element={<SuperAdminLoginPage />} />
+              <Route
+                path="/super-admin"
+                element={
+                  <SuperAdminProtectedRoute>
+                    <SuperAdminDashboardPage />
+                  </SuperAdminProtectedRoute>
+                }
+              />
 
-            {/* Client Biometric Portal Routes */}
-            <Route path="/login" element={<LoginPage />} />
-            <Route element={<ProtectedRoute />}>
-              <Route path="/" element={<DashboardPage />} />
-            </Route>
+              {/* Client Biometric Portal Routes */}
+              <Route path="/login" element={<LoginPage />} />
+              <Route element={<ProtectedRoute />}>
+                <Route path="/" element={<DashboardPage />} />
+              </Route>
 
-            {/* Fallback */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+              {/* Fallback */}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </AuthProvider>
       </SuperAdminAuthProvider>
     </BrowserRouter>
