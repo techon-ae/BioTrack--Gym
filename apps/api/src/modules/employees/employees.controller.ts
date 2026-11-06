@@ -19,6 +19,7 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { RequirePermission } from "../../common/decorators/access.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { EmployeesService } from "./employees.service";
+import { EmployeeGroupsService } from "./employee-groups.service";
 import {
   CreateEmployeeDto,
   UpdateEmployeeDto,
@@ -37,7 +38,10 @@ import {
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller("employees")
 export class EmployeesController {
-  constructor(private readonly employeesService: EmployeesService) {}
+  constructor(
+    private readonly employeesService: EmployeesService,
+    private readonly groupsService: EmployeeGroupsService,
+  ) {}
 
   private getOrgId(user: UserResponseDto): string {
     if (!user.organizationId) {
@@ -112,7 +116,7 @@ export class EmployeesController {
   @RequirePermission("canManageWorkforce", "canApproveRequests")
   @ApiOperation({ summary: "List Employee Groups (Area C)" })
   async getGroups(@CurrentUser() user: UserResponseDto) {
-    return this.employeesService.getGroups(this.getOrgId(user));
+    return this.groupsService.getGroups(this.getOrgId(user));
   }
 
   @Post("groups")
@@ -122,7 +126,7 @@ export class EmployeesController {
     @CurrentUser() user: UserResponseDto,
     @Body() dto: CreateGroupDto
   ) {
-    return this.employeesService.createGroup(this.getOrgId(user), dto);
+    return this.groupsService.createGroup(this.getOrgId(user), dto);
   }
 
   @Patch("groups/:id")
@@ -133,7 +137,7 @@ export class EmployeesController {
     @Param("id") id: string,
     @Body() dto: UpdateGroupDto
   ) {
-    return this.employeesService.updateGroup(this.getOrgId(user), id, dto);
+    return this.groupsService.updateGroup(this.getOrgId(user), id, dto);
   }
 
   @Delete("groups/:id")
@@ -143,7 +147,7 @@ export class EmployeesController {
     @CurrentUser() user: UserResponseDto,
     @Param("id") id: string
   ) {
-    return this.employeesService.deleteGroup(this.getOrgId(user), id);
+    return this.groupsService.deleteGroup(this.getOrgId(user), id);
   }
 
   @Get(":id")

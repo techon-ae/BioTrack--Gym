@@ -24,7 +24,9 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { RequirePermission } from "../../common/decorators/access.decorator";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
-import { OrganizationService } from "./organization.service";
+import { BranchesService } from "./branches.service";
+import { DepartmentsService } from "./departments.service";
+import { DesignationsService } from "./designations.service";
 import {
   CreateBranchDto,
   CreateDepartmentDto,
@@ -38,7 +40,11 @@ import {
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller("organization")
 export class OrganizationController {
-  constructor(private readonly orgService: OrganizationService) {}
+  constructor(
+    private readonly branchesService: BranchesService,
+    private readonly departmentsService: DepartmentsService,
+    private readonly designationsService: DesignationsService,
+  ) {}
 
   private getOrgId(user: UserResponseDto): string {
     if (!user.organizationId) {
@@ -65,7 +71,7 @@ export class OrganizationController {
   private async assertDepartmentInScope(user: UserResponseDto, orgId: string, deptId: string) {
     const scope = this.getBranchScope(user);
     if (!scope) return;
-    this.assertBranchInScope(scope, await this.orgService.getDepartmentBranchId(orgId, deptId));
+    this.assertBranchInScope(scope, await this.departmentsService.getDepartmentBranchId(orgId, deptId));
   }
 
   // ==========================================
@@ -89,13 +95,13 @@ export class OrganizationController {
     if (this.getBranchScope(user)) {
       throw new ForbiddenException("Only company-level administrators can create new branches.");
     }
-    return this.orgService.createBranch(this.getOrgId(user), dto);
+    return this.branchesService.createBranch(this.getOrgId(user), dto);
   }
 
   @Get("branches")
   @ApiOperation({ summary: "List all branches for authenticated organization" })
   async getBranches(@CurrentUser() user: UserResponseDto) {
-    return this.orgService.getBranches(this.getOrgId(user));
+    return this.branchesService.getBranches(this.getOrgId(user));
   }
 
   @RequirePermission("canManageStructure")
@@ -106,7 +112,7 @@ export class OrganizationController {
     @Param("id") branchId: string
   ) {
     this.assertBranchInScope(this.getBranchScope(user), branchId);
-    return this.orgService.deactivateBranch(this.getOrgId(user), branchId);
+    return this.branchesService.deactivateBranch(this.getOrgId(user), branchId);
   }
 
   // ==========================================
@@ -124,13 +130,13 @@ export class OrganizationController {
     @Body() dto: CreateDepartmentDto
   ) {
     this.assertBranchInScope(this.getBranchScope(user), dto.branchId);
-    return this.orgService.createDepartment(this.getOrgId(user), dto);
+    return this.departmentsService.createDepartment(this.getOrgId(user), dto);
   }
 
   @Get("departments")
   @ApiOperation({ summary: "List all departments with branch names" })
   async getDepartments(@CurrentUser() user: UserResponseDto) {
-    return this.orgService.getDepartments(this.getOrgId(user));
+    return this.departmentsService.getDepartments(this.getOrgId(user));
   }
 
   @RequirePermission("canManageStructure")
@@ -146,7 +152,7 @@ export class OrganizationController {
   ) {
     const orgId = this.getOrgId(user);
     await this.assertDepartmentInScope(user, orgId, deptId);
-    return this.orgService.updateDepartment(orgId, deptId, dto);
+    return this.departmentsService.updateDepartment(orgId, deptId, dto);
   }
 
   @RequirePermission("canManageStructure")
@@ -158,7 +164,7 @@ export class OrganizationController {
   ) {
     const orgId = this.getOrgId(user);
     await this.assertDepartmentInScope(user, orgId, deptId);
-    return this.orgService.deactivateDepartment(orgId, deptId);
+    return this.departmentsService.deactivateDepartment(orgId, deptId);
   }
 
   // ==========================================
@@ -177,13 +183,13 @@ export class OrganizationController {
     @Body() dto: CreateDesignationDto
   ) {
     this.assertBranchInScope(this.getBranchScope(user), ...dto.branchIds);
-    return this.orgService.createDesignation(this.getOrgId(user), dto);
+    return this.designationsService.createDesignation(this.getOrgId(user), dto);
   }
 
   @Get("designations")
   @ApiOperation({ summary: "List designations with linked department/branch counts" })
   async getDesignations(@CurrentUser() user: UserResponseDto) {
-    return this.orgService.getDesignations(this.getOrgId(user));
+    return this.designationsService.getDesignations(this.getOrgId(user));
   }
 
   @RequirePermission("canManageStructure")
@@ -197,6 +203,6 @@ export class OrganizationController {
     if (this.getBranchScope(user)) {
       throw new ForbiddenException("Only company-level administrators can deactivate designations.");
     }
-    return this.orgService.deactivateDesignation(this.getOrgId(user), desigId);
+    return this.designationsService.deactivateDesignation(this.getOrgId(user), desigId);
   }
 }
