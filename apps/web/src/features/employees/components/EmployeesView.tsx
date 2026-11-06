@@ -9,12 +9,14 @@ import {
   RefreshCw,
   Tag,
 } from "lucide-react";
-import { DataTable, type ColumnDef, Badge, Button } from "@biometric/ui";
+import { DataTable, type ColumnDef, type ServerPagination, Badge, Button } from "@biometric/ui";
 import type { EmployeeRecord } from "@biometric/shared";
 import type { BranchItem, DepartmentItem } from "../../organization/services/organization.service";
 
 interface EmployeesViewProps {
+  /** The current page of employees (filtering and paging happen on the server). */
   employees: EmployeeRecord[];
+  pagination: ServerPagination;
   branchesList: BranchItem[];
   departmentsList: DepartmentItem[];
   branchFilter: string;
@@ -33,6 +35,7 @@ interface EmployeesViewProps {
 
 export const EmployeesView: React.FC<EmployeesViewProps> = ({
   employees,
+  pagination,
   branchesList,
   departmentsList,
   branchFilter,
@@ -282,7 +285,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
       <DataTable
         columns={employeeColumns}
         data={employees}
-        pageSize={10}
+        serverPagination={pagination}
         emptyMessage="No employees found matching filter criteria."
       />
     </div>

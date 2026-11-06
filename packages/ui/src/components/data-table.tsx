@@ -13,6 +13,16 @@ import { ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { cn } from "../utils";
 import { Button } from "../index";
 
+/** Server-side paging: the parent owns the page and passes only the current page of rows as `data`. */
+export interface ServerPagination {
+  /** 1-based current page. */
+  page: number;
+  pageSize: number;
+  /** Total rows across all pages. */
+  total: number;
+  onPageChange: (page: number) => void;
+}
+
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
@@ -22,6 +32,8 @@ interface DataTableProps<TData, TValue> {
   className?: string;
   globalFilter?: string;
   onGlobalFilterChange?: (value: string) => void;
+  /** When set, paging is done by the server instead of in the browser. */
+  serverPagination?: ServerPagination;
 }
 
 export function DataTable<TData, TValue>({
@@ -33,6 +45,7 @@ export function DataTable<TData, TValue>({
   className,
   globalFilter: controlledGlobalFilter,
   onGlobalFilterChange,
+  serverPagination,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [internalGlobalFilter, setInternalGlobalFilter] = React.useState("");
@@ -49,9 +62,31 @@ export function DataTable<TData, TValue>({
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     onGlobalFilterChange: setGlobalFilter,
+    ...(serverPagination
+      ? {
+          manualPagination: true,
+          pageCount: Math.max(1, Math.ceil(serverPagination.total / serverPagination.pageSize)),
+          onPaginationChange: (updater) => {
+            const current = {
+              pageIndex: serverPagination.page - 1,
+              pageSize: serverPagination.pageSize,
+            };
+            const next = typeof updater === "function" ? updater(current) : updater;
+            serverPagination.onPageChange(next.pageIndex + 1);
+          },
+        }
+      : {}),
     state: {
       sorting,
       globalFilter,
+      ...(serverPagination
+        ? {
+            pagination: {
+              pageIndex: serverPagination.page - 1,
+              pageSize: serverPagination.pageSize,
+            },
+          }
+        : {}),
     },
     initialState: {
       pagination: {
@@ -169,7 +204,7 @@ export function DataTable<TData, TValue>({
         <div className="flex items-center justify-between px-2 text-xs text-slate-500">
           <span>
             Page {table.getState().pagination.pageIndex + 1} of{" "}
-            {table.getPageCount()} ({data.length} total items)
+            {table.getPageCount()} ({serverPagination ? serverPagination.total : data.length} total items)
           </span>
           <div className="flex items-center space-x-2">
             <Button

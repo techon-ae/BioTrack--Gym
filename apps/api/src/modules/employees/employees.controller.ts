@@ -90,26 +90,49 @@ export class EmployeesController {
   @Get()
   @RequirePermission("canManageWorkforce", "canApproveRequests")
   @ApiOperation({
-    summary: "List Employees with filter parameters",
-    description: "Returns workforce list filtered by branch, department, status, and search query. Branch Admins only receive their own branch.",
+    summary: "List Employees (paged) with filter parameters",
+    description:
+      "Returns { items, total, page, pageSize }, newest first. Branch Admins only receive their own branch.",
   })
   @ApiQuery({ name: "branchId", required: false })
   @ApiQuery({ name: "departmentId", required: false })
   @ApiQuery({ name: "status", required: false, enum: ["ACTIVE", "INACTIVE", "TERMINATED", "ALL"] })
   @ApiQuery({ name: "search", required: false })
+  @ApiQuery({ name: "page", required: false, description: "1-based page number (default 1)" })
+  @ApiQuery({ name: "pageSize", required: false, description: "Rows per page (default 50, max 200)" })
   async getEmployees(
     @CurrentUser() user: UserResponseDto,
     @Query("branchId") branchId?: string,
     @Query("departmentId") departmentId?: string,
     @Query("status") status?: string,
-    @Query("search") search?: string
+    @Query("search") search?: string,
+    @Query("page") page?: string,
+    @Query("pageSize") pageSize?: string
   ) {
-    return this.employeesService.getEmployees(this.getOrgId(user), {
-      branchId: this.getBranchScope(user) ?? branchId,
-      departmentId,
-      status,
-      search,
-    });
+    return this.employeesService.getEmployees(
+      this.getOrgId(user),
+      {
+        branchId: this.getBranchScope(user) ?? branchId,
+        departmentId,
+        status,
+        search,
+      },
+      Number(page),
+      Number(pageSize)
+    );
+  }
+
+  @Get("options")
+  @RequirePermission("canManageWorkforce", "canApproveRequests")
+  @ApiOperation({
+    summary: "All employees for pickers (capped at 1000)",
+    description: "Unpaged list used by the group-member and user-link pickers.",
+  })
+  async getEmployeeOptions(@CurrentUser() user: UserResponseDto) {
+    return this.employeesService.getEmployeeOptions(
+      this.getOrgId(user),
+      this.getBranchScope(user) ?? undefined
+    );
   }
 
   @Get("groups")

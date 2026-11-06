@@ -40,20 +40,39 @@ export interface UpdateGroupPayload {
   memberIds?: string[];
 }
 
+/** One page of results from a paged list endpoint. */
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export const EMPLOYEES_PAGE_SIZE = 25;
+
 export const employeesApi = {
   getEmployees(params?: {
     branchId?: string;
     departmentId?: string;
     status?: string;
     search?: string;
+    page?: number;
+    pageSize?: number;
   }) {
     const query = new URLSearchParams();
     if (params?.branchId) query.append("branchId", params.branchId);
     if (params?.departmentId) query.append("departmentId", params.departmentId);
     if (params?.status) query.append("status", params.status);
     if (params?.search) query.append("search", params.search);
+    if (params?.page) query.append("page", String(params.page));
+    if (params?.pageSize) query.append("pageSize", String(params.pageSize));
     const qs = query.toString();
-    return apiClient<EmployeeRecord[]>(`/employees${qs ? `?${qs}` : ""}`);
+    return apiClient<Page<EmployeeRecord>>(`/employees${qs ? `?${qs}` : ""}`);
+  },
+
+  /** Every employee (capped at 1000) for pickers that cannot work from one page. */
+  getEmployeeOptions() {
+    return apiClient<EmployeeRecord[]>("/employees/options");
   },
 
   getEmployeeById(id: string) {

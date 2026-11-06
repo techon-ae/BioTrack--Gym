@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
 import type { EmployeeGroupRecord, EmployeeRecord } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
-import { employeesApi } from "../services/employees.service";
+import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import { EMPLOYEES_PAGE_SIZE, employeesApi } from "../services/employees.service";
 import type {
   BranchItem,
   DepartmentItem,
@@ -12,6 +13,7 @@ import type {
 
 export const employeesKeys = {
   employees: ["employees", "list"] as const,
+  options: ["employees", "options"] as const,
   groups: ["employees", "groups"] as const,
 };
 
@@ -65,93 +67,87 @@ export function useEmployees({
 }: UseEmployeesOptions) {
   const queryClient = useQueryClient();
 
-  const employeesQuery = useQuery({
-    queryKey: employeesKeys.employees,
-    queryFn: () => employeesApi.getEmployees(),
-    enabled,
-  });
   const groupsQuery = useQuery({
     queryKey: employeesKeys.groups,
     queryFn: employeesApi.getGroups,
     enabled,
   });
 
-  const loadError = employeesQuery.error || groupsQuery.error;
-  useEffect(() => {
-    if (loadError) toast.error(errorMessage(loadError, "Failed to load employees."));
-  }, [loadError]);
-
-  const employees = useMemo<EmployeeRecord[]>(
-    () => employeesQuery.data ?? [],
-    [employeesQuery.data],
-  );
-  const groups = useMemo<EmployeeGroupRecord[]>(() => groupsQuery.data ?? [], [groupsQuery.data]);
-
-  const refreshEmployees = () =>
-    queryClient.invalidateQueries({ queryKey: employeesKeys.employees });
-  const refreshGroups = () => queryClient.invalidateQueries({ queryKey: employeesKeys.groups });
-
-  // ----- Local filters of the Employees screen -----
+  // Local filters of the Employees screen (declared early: they drive the server query)
   const [branchFilter, setBranchFilter] = useState("ALL");
   const [deptFilter, setDeptFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [searchText, setSearchText] = useState("");
+  const [page, setPage] = useState(1);
 
-  // Keep the screen's branch filter in sync with the header branch switcher.
+  // Keep the screen branch filter in sync with the header branch switcher.
   useEffect(() => {
     setBranchFilter(selectedBranch);
   }, [selectedBranch]);
 
-  const filteredEmployees = useMemo(() => {
-    const qLocal = searchText.trim().toLowerCase();
-    const qGlobal = searchQuery.trim().toLowerCase();
-    const targetBranch = branchFilter !== "ALL" ? branchFilter : selectedBranch;
+  const debouncedSearch = useDebouncedValue(searchText.trim() || searchQuery.trim());
+  const targetBranch = branchFilter !== "ALL" ? branchFilter : selectedBranch;
+  const branchId = useMemo(() => {
+    if (targetBranch === "ALL") return undefined;
+    return branches.find(
+      (b) => b.id === targetBranch || b.name.toLowerCase() === targetBranch.toLowerCase(),
+    )?.id;
+  }, [targetBranch, branches]);
+  const departmentId = useMemo(() => {
+    if (deptFilter === "ALL") return undefined;
+    return departments.find(
+      (d) => d.id === deptFilter || d.name.toLowerCase() === deptFilter.toLowerCase(),
+    )?.id;
+  }, [deptFilter, departments]);
+  const status = statusFilter === "ALL" ? undefined : statusFilter;
 
-    const matchesSearch = (emp: EmployeeRecord, q: string) =>
-      !q ||
-      emp.firstName.toLowerCase().includes(q) ||
-      (emp.lastName && emp.lastName.toLowerCase().includes(q)) ||
-      emp.employeeCode.toLowerCase().includes(q) ||
-      emp.devicePin.includes(q) ||
-      (emp.email && emp.email.toLowerCase().includes(q)) ||
-      (emp.phone && emp.phone.includes(q)) ||
-      (emp.departmentName && emp.departmentName.toLowerCase().includes(q)) ||
-      (emp.designationName && emp.designationName.toLowerCase().includes(q));
+  // A new filter always starts from the first page.
+  useEffect(() => {
+    setPage(1);
+  }, [branchId, departmentId, status, debouncedSearch]);
 
-    return employees.filter((emp) => {
-      const matchesBranch =
-        targetBranch === "ALL" ||
-        emp.branchId === targetBranch ||
-        emp.branchName?.toLowerCase() === targetBranch.toLowerCase() ||
-        (activeBranch &&
-          (emp.branchId === activeBranch.id ||
-            emp.branchName?.toLowerCase() === activeBranch.name.toLowerCase()));
+  const listParams = {
+    branchId,
+    departmentId,
+    status,
+    search: debouncedSearch || undefined,
+    page,
+    pageSize: EMPLOYEES_PAGE_SIZE,
+  };
+  const employeesQuery = useQuery({
+    queryKey: [...employeesKeys.employees, listParams],
+    queryFn: () => employeesApi.getEmployees(listParams),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+  const optionsQuery = useQuery({
+    queryKey: employeesKeys.options,
+    queryFn: employeesApi.getEmployeeOptions,
+    enabled,
+  });
 
-      const matchesDept =
-        deptFilter === "ALL" ||
-        emp.departmentId === deptFilter ||
-        emp.departmentName?.toLowerCase() === deptFilter.toLowerCase();
+  const loadError = employeesQuery.error || groupsQuery.error || optionsQuery.error;
+  useEffect(() => {
+    if (loadError) toast.error(errorMessage(loadError, "Failed to load employees."));
+  }, [loadError]);
 
-      const matchesStatus = statusFilter === "ALL" || emp.status === statusFilter;
+  const pageItems = useMemo<EmployeeRecord[]>(
+    () => employeesQuery.data?.items ?? [],
+    [employeesQuery.data],
+  );
+  const total = employeesQuery.data?.total ?? 0;
+  /** Every employee (capped), for pickers and cross-references. */
+  const employees = useMemo<EmployeeRecord[]>(
+    () => optionsQuery.data ?? [],
+    [optionsQuery.data],
+  );
+  const groups = useMemo<EmployeeGroupRecord[]>(() => groupsQuery.data ?? [], [groupsQuery.data]);
 
-      return (
-        matchesBranch &&
-        matchesDept &&
-        matchesStatus &&
-        matchesSearch(emp, qLocal) &&
-        matchesSearch(emp, qGlobal)
-      );
-    });
-  }, [
-    employees,
-    selectedBranch,
-    activeBranch,
-    branchFilter,
-    deptFilter,
-    statusFilter,
-    searchText,
-    searchQuery,
-  ]);
+  const refreshEmployees = () => {
+    queryClient.invalidateQueries({ queryKey: employeesKeys.employees });
+    queryClient.invalidateQueries({ queryKey: employeesKeys.options });
+  };
+  const refreshGroups = () => queryClient.invalidateQueries({ queryKey: employeesKeys.groups });
 
   const filteredGroups = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -314,14 +310,23 @@ export function useEmployees({
   });
 
   return {
+    /** Every employee (capped at 1000) for pickers. */
     employees,
+    /** Total employees matching the current filters (all pages). */
+    total,
     groups,
     filteredGroups,
     openRegister: () => setIsRegisterOpen(true),
     openCreateGroup,
     /** Props for <EmployeesView />. */
     employeesView: {
-      employees: filteredEmployees,
+      employees: pageItems,
+      pagination: {
+        page,
+        pageSize: EMPLOYEES_PAGE_SIZE,
+        total,
+        onPageChange: setPage,
+      },
       branchesList: branches,
       departmentsList: departments,
       branchFilter,

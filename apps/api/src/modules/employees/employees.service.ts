@@ -23,6 +23,17 @@ import {
   UpdateEmployeeDto,
 } from "./dto";
 
+export interface EmployeeFilters {
+  branchId?: string;
+  departmentId?: string;
+  status?: string;
+  search?: string;
+}
+
+const DEFAULT_PAGE_SIZE = 50;
+const MAX_PAGE_SIZE = 200;
+const OPTIONS_LIMIT = 1000;
+
 @Injectable()
 export class EmployeesService {
   constructor(private readonly databaseService: DatabaseService) {}
@@ -464,15 +475,8 @@ export class EmployeesService {
   // =========================================================================
   // 3. QUERY EMPLOYEES (With Branch, Dept, Designation, and Status Filters)
   // =========================================================================
-  async getEmployees(
-    organizationId: string,
-    filters?: {
-      branchId?: string;
-      departmentId?: string;
-      status?: string;
-      search?: string;
-    }
-  ) {
+  /** WHERE conditions shared by the page query, its count, and the options query. */
+  private employeeConditions(organizationId: string, filters?: EmployeeFilters) {
     const conditions = [eq(employees.organization_id, organizationId)];
 
     if (filters?.branchId && filters.branchId !== "ALL") {
@@ -492,11 +496,18 @@ export class EmployeesService {
     if (filters?.search && filters.search.trim()) {
       const q = `%${filters.search.trim()}%`;
       conditions.push(
-        sql`(${employees.first_name} ILIKE ${q} OR ${employees.last_name} ILIKE ${q} OR ${employees.employee_code} ILIKE ${q} OR ${employees.device_pin} ILIKE ${q})`
+        sql`(${employees.first_name} ILIKE ${q} OR ${employees.last_name} ILIKE ${q} OR ${employees.employee_code} ILIKE ${q} OR ${employees.device_pin} ILIKE ${q} OR ${employees.email} ILIKE ${q} OR ${employees.phone} ILIKE ${q})`
       );
     }
 
-    const rows = await this.databaseService.db
+    return conditions;
+  }
+
+  private queryEmployees(
+    conditions: ReturnType<EmployeesService["employeeConditions"]>,
+    window: { limit: number; offset: number }
+  ) {
+    return this.databaseService.db
       .select({
         id: employees.id,
         organizationId: employees.organization_id,
@@ -523,9 +534,43 @@ export class EmployeesService {
       .innerJoin(departments, eq(employees.department_id, departments.id))
       .leftJoin(designations, eq(employees.designation_id, designations.id))
       .where(and(...conditions))
-      .orderBy(sql`${employees.created_at} DESC`);
+      // id breaks ties so pages never overlap or skip rows
+      .orderBy(sql`${employees.created_at} DESC, ${employees.id} DESC`)
+      .limit(window.limit)
+      .offset(window.offset);
+  }
 
-    return rows;
+  /** One page of employees plus the total number of matches. */
+  async getEmployees(
+    organizationId: string,
+    filters?: EmployeeFilters,
+    page = 1,
+    pageSize = DEFAULT_PAGE_SIZE
+  ) {
+    const size = Math.min(Math.max(Math.floor(pageSize) || DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
+    const current = Math.max(Math.floor(page) || 1, 1);
+    const conditions = this.employeeConditions(organizationId, filters);
+
+    const [items, [{ total }]] = await Promise.all([
+      this.queryEmployees(conditions, { limit: size, offset: (current - 1) * size }),
+      this.databaseService.db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(employees)
+        .where(and(...conditions)),
+    ]);
+
+    return { items, total, page: current, pageSize: size };
+  }
+
+  /**
+   * Compact, capped list for pickers (group members, user-to-employee link) that
+   * need every employee rather than one page.
+   */
+  async getEmployeeOptions(organizationId: string, branchId?: string) {
+    return this.queryEmployees(this.employeeConditions(organizationId, { branchId }), {
+      limit: OPTIONS_LIMIT,
+      offset: 0,
+    });
   }
 
   async getEmployeeById(organizationId: string, employeeId: string) {
