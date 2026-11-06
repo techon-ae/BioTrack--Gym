@@ -12,6 +12,8 @@ import {
   HttpStatus,
   UnauthorizedException,
   ForbiddenException,
+  BadRequestException,
+  ParseUUIDPipe,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiCookieAuth } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
@@ -34,6 +36,12 @@ import {
   CreateShiftDto,
   UpdateShiftDto,
 } from "./dto";
+
+/** A malformed id is a client mistake: answer 400 instead of letting the database fail with a 500. */
+const idPipe = new ParseUUIDPipe({ exceptionFactory: () => new BadRequestException("Invalid id.") });
+const employeeIdPipe = new ParseUUIDPipe({
+  exceptionFactory: () => new BadRequestException("Select a valid employee."),
+});
 
 @ApiTags("Shifts & Scheduling (Area E)")
 @ApiBearerAuth()
@@ -83,7 +91,7 @@ export class ShiftsController {
   @ApiOperation({ summary: "Edit a break" })
   updateBreak(
     @CurrentUser() user: UserResponseDto,
-    @Param("id") id: string,
+    @Param("id", idPipe) id: string,
     @Body() dto: UpdateBreakDto
   ) {
     return this.shiftsService.updateBreak(this.orgId(user), id, dto);
@@ -91,7 +99,7 @@ export class ShiftsController {
 
   @Delete("breaks/:id")
   @ApiOperation({ summary: "Delete a break (also detaches it from time tables)" })
-  removeBreak(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
+  removeBreak(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
     return this.shiftsService.removeBreak(this.orgId(user), id);
   }
 
@@ -113,7 +121,7 @@ export class ShiftsController {
   @ApiOperation({ summary: "Edit a time table" })
   updateTimeTable(
     @CurrentUser() user: UserResponseDto,
-    @Param("id") id: string,
+    @Param("id", idPipe) id: string,
     @Body() dto: UpdateTimeTableDto
   ) {
     return this.shiftsService.updateTimeTable(this.orgId(user), id, dto);
@@ -121,7 +129,7 @@ export class ShiftsController {
 
   @Delete("time-tables/:id")
   @ApiOperation({ summary: "Delete a time table (blocked while a shift uses it)" })
-  removeTimeTable(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
+  removeTimeTable(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
     return this.shiftsService.removeTimeTable(this.orgId(user), id);
   }
 
@@ -172,7 +180,7 @@ export class ShiftsController {
   })
   resolveAssignment(
     @CurrentUser() user: UserResponseDto,
-    @Query("employeeId") employeeId: string,
+    @Query("employeeId", employeeIdPipe) employeeId: string,
     @Query("date") date: string
   ) {
     return this.assignmentsService.resolve(
@@ -201,7 +209,7 @@ export class ShiftsController {
 
   @Delete("assignments/:id")
   @ApiOperation({ summary: "Remove a shift assignment" })
-  removeAssignment(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
+  removeAssignment(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
     return this.assignmentsService.remove(this.orgId(user), id, this.branchScope(user));
   }
 
@@ -227,7 +235,7 @@ export class ShiftsController {
   @ApiOperation({ summary: "Edit a shift" })
   updateShift(
     @CurrentUser() user: UserResponseDto,
-    @Param("id") id: string,
+    @Param("id", idPipe) id: string,
     @Body() dto: UpdateShiftDto
   ) {
     return this.shiftsService.updateShift(this.orgId(user), id, dto);
@@ -235,7 +243,7 @@ export class ShiftsController {
 
   @Delete(":id")
   @ApiOperation({ summary: "Delete a shift" })
-  removeShift(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
+  removeShift(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
     return this.shiftsService.removeShift(this.orgId(user), id);
   }
 }
