@@ -1,0 +1,187 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "@biometric/ui";
+import {
+  devicesApi,
+  type DeviceItem,
+  type DevicePayload,
+} from "../services/devices.service";
+import type { BranchItem } from "../../organization/services/organization.service";
+
+export const devicesKeys = {
+  all: ["devices"] as const,
+};
+
+const EMPTY_DEVICE: DevicePayload = {
+  name: "",
+  serialNumber: "",
+  ipAddress: "",
+  branchId: "",
+  deviceType: "BOTH",
+};
+
+const errorMessage = (err: unknown, fallback: string) =>
+  err instanceof Error && err.message ? err.message : fallback;
+
+interface UseDevicesOptions {
+  /** Only fetch when the user may manage devices. */
+  enabled: boolean;
+  /** Branch Admins can only manage their own branch ("" = unrestricted). */
+  branchLock: string;
+  branches: BranchItem[];
+  /** Header branch filter ("ALL" or a branch name/id) and its resolved branch id. */
+  selectedBranch: string;
+  activeBranchId: string | null;
+  searchQuery: string;
+}
+
+/**
+ * Everything the Devices screen needs: the cached device list, the filtered view,
+ * the add/edit form and the delete confirmation. Server state lives in TanStack
+ * Query; only the modal/form state is local.
+ */
+export function useDevices({
+  enabled,
+  branchLock,
+  branches,
+  selectedBranch,
+  activeBranchId,
+  searchQuery,
+}: UseDevicesOptions) {
+  const queryClient = useQueryClient();
+
+  const query = useQuery({
+    queryKey: devicesKeys.all,
+    queryFn: devicesApi.getDevices,
+    enabled,
+  });
+
+  useEffect(() => {
+    if (query.error) toast.error(errorMessage(query.error, "Failed to load devices."));
+  }, [query.error]);
+
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formData, setFormData] = useState<DevicePayload>(EMPTY_DEVICE);
+  const [deletingDevice, setDeletingDevice] = useState<DeviceItem | null>(null);
+
+  const saveMutation = useMutation({
+    mutationFn: (payload: DevicePayload) =>
+      editingId ? devicesApi.updateDevice(editingId, payload) : devicesApi.createDevice(payload),
+    onSuccess: (res) => {
+      toast.success(res.message);
+      setIsFormOpen(false);
+      queryClient.invalidateQueries({ queryKey: devicesKeys.all });
+    },
+    onError: (err) => toast.error(errorMessage(err, "Failed to save device.")),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => devicesApi.deleteDevice(id),
+    onSuccess: (res) => {
+      toast.info(res.message);
+      setDeletingDevice(null);
+      queryClient.invalidateQueries({ queryKey: devicesKeys.all });
+    },
+    onError: (err) => toast.error(errorMessage(err, "Failed to delete device.")),
+  });
+
+  const allDevices = useMemo(() => query.data ?? [], [query.data]);
+
+  const devices = useMemo(() => {
+    let list = allDevices;
+    if (selectedBranch !== "ALL" && activeBranchId) {
+      list = list.filter((d) => d.branchId === activeBranchId);
+    }
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      list = list.filter(
+        (d) =>
+          d.name.toLowerCase().includes(q) ||
+          d.serialNumber.toLowerCase().includes(q) ||
+          (d.ipAddress || "").toLowerCase().includes(q) ||
+          d.branchName.toLowerCase().includes(q) ||
+          d.deviceType.toLowerCase().includes(q),
+      );
+    }
+    return list;
+  }, [allDevices, selectedBranch, activeBranchId, searchQuery]);
+
+  const formBranches = useMemo(
+    () => (branchLock ? branches.filter((b) => b.id === branchLock) : branches),
+    [branches, branchLock],
+  );
+
+  const openCreate = () => {
+    setEditingId(null);
+    setFormData({ ...EMPTY_DEVICE, branchId: branchLock || activeBranchId || "" });
+    setIsFormOpen(true);
+  };
+
+  const openEdit = (d: DeviceItem) => {
+    setEditingId(d.id);
+    setFormData({
+      name: d.name,
+      serialNumber: d.serialNumber,
+      ipAddress: d.ipAddress || "",
+      branchId: d.branchId,
+      deviceType: d.deviceType,
+    });
+    setIsFormOpen(true);
+  };
+
+  const submitForm = (e: FormEvent) => {
+    e.preventDefault();
+    if (
+      !formData.name.trim() ||
+      !formData.serialNumber.trim() ||
+      !formData.ipAddress.trim() ||
+      !formData.branchId
+    ) {
+      toast.error("Device name, serial number, IP and branch are required.");
+      return;
+    }
+    saveMutation.mutate({
+      ...formData,
+      name: formData.name.trim(),
+      serialNumber: formData.serialNumber.trim(),
+      ipAddress: formData.ipAddress.trim(),
+    });
+  };
+
+  const confirmDelete = () => {
+    if (deletingDevice) deleteMutation.mutate(deletingDevice.id);
+  };
+
+  return {
+    /** Devices after the branch and search filters. */
+    devices,
+    /** Unfiltered count (sidebar badge). */
+    totalCount: allDevices.length,
+    isLoading: query.isLoading,
+    openCreate,
+    openEdit,
+    requestDelete: setDeletingDevice,
+    /** Props for <DeviceFormModal />. */
+    formModal: {
+      open: isFormOpen,
+      onOpenChange: setIsFormOpen,
+      mode: editingId ? ("edit" as const) : ("create" as const),
+      deviceData: formData,
+      onDataChange: setFormData,
+      branchesList: formBranches,
+      onSubmit: submitForm,
+      isLoading: saveMutation.isPending,
+    },
+    /** Props for <DeleteDeviceModal />. */
+    deleteModal: {
+      open: !!deletingDevice,
+      onOpenChange: (open: boolean) => {
+        if (!open) setDeletingDevice(null);
+      },
+      device: deletingDevice,
+      onConfirm: confirmDelete,
+      isLoading: deleteMutation.isPending,
+    },
+  };
+}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { useAuth } from "../hooks/useAuth";
+import { usePermissions } from "../hooks/usePermissions";
 import { authApi } from "../services/auth.service";
 import { useUiStore } from "../../../stores/useUiStore";
 import {
@@ -13,13 +14,11 @@ import {
 } from "../../employees/services/employees.service";
 import {
   Role,
-  DEFAULT_ROLE_PERMISSIONS,
   type EmployeeRecord,
   type EmployeeGroupRecord,
-  type RolePermissionsConfig,
 } from "@biometric/shared";
-import { Button, Badge, toast } from "@biometric/ui";
-import { Plus, UserPlus, Zap, Building, Search, ShieldCheck, Lock } from "lucide-react";
+import { Button, toast } from "@biometric/ui";
+import { Plus, UserPlus, Zap, Building, Search, Lock } from "lucide-react";
 
 // Modular Subcomponents
 import { DashboardHeader } from "../../dashboard/components/DashboardHeader";
@@ -39,20 +38,12 @@ import { RegisterEmployeeModal } from "../../employees/components/RegisterEmploy
 import { TransferEmployeeModal } from "../../employees/components/TransferEmployeeModal";
 import { TerminateEmployeeModal } from "../../employees/components/TerminateEmployeeModal";
 import { CreateGroupModal } from "../../employees/components/CreateGroupModal";
-import { UsersView } from "../../users/components/UsersView";
-import { RolePermissionsView } from "../../users/components/RolePermissionsView";
 import { SettingsHubView, type SettingsSubTab } from "../../users/components/SettingsHubView";
-import { AuditLogsView } from "../../users/components/AuditLogsView";
-import { PolicyRulesView } from "../../users/components/PolicyRulesView";
 import { UpcomingModulePlaceholder } from "../../dashboard/components/UpcomingModulePlaceholder";
 import { DevicesView } from "../../devices/components/DevicesView";
 import { DeviceFormModal } from "../../devices/components/DeviceFormModal";
 import { DeleteDeviceModal } from "../../devices/components/DeleteDeviceModal";
-import {
-  devicesApi,
-  type DeviceItem,
-  type DevicePayload,
-} from "../../devices/services/devices.service";
+import { useDevices } from "../../devices/hooks/useDevices";
 import { CreateUserModal } from "../../users/components/CreateUserModal";
 import {
   usersApi,
@@ -100,41 +91,16 @@ export const DashboardPage: React.FC = () => {
     toggleSound,
   } = useUiStore();
 
-  const role = (user?.role as Role) || Role.EMPLOYEE;
-  const isMaster = role === Role.COMPANY_ADMIN;
-  const perms: RolePermissionsConfig =
-    (user as any)?.permissions ||
-    ({
-      role,
-      ...(DEFAULT_ROLE_PERMISSIONS[role] || DEFAULT_ROLE_PERMISSIONS[Role.EMPLOYEE]),
-    } as RolePermissionsConfig);
-
-  const isTabPermitted = useMemo(() => {
-    if (isMaster) return true;
-    if (activeTab === "branches" || activeTab === "departments" || activeTab === "designations") {
-      return perms.canManageStructure;
-    }
-    if (activeTab === "employees" || activeTab === "groups" || activeTab === "pins") {
-      return role !== Role.EMPLOYEE && perms.canManageWorkforce;
-    }
-    if (activeTab === "devices" || activeTab === "messages") {
-      return perms.canManageDevices;
-    }
-    if (
-      activeTab === "settings" ||
-      activeTab === "users" ||
-      activeTab === "permissions" ||
-      activeTab === "audit" ||
-      activeTab === "rules" ||
-      activeTab === "profile"
-    ) {
-      if (activeTab === "permissions" || activeTab === "audit") {
-        return isMaster;
-      }
-      return role === Role.HR_ADMIN || role === Role.BRANCH_ADMIN;
-    }
-    return true;
-  }, [isMaster, role, perms, activeTab]);
+  const {
+    role,
+    isMaster,
+    perms,
+    isTabPermitted,
+    canViewWorkforce,
+    canManageAccounts,
+    canManageDevices,
+    deviceBranchLock,
+  } = usePermissions(user, activeTab);
 
   // =========================================================================
   // STATE: AREA A - ORGANIZATION STRUCTURE
@@ -156,25 +122,6 @@ export const DashboardPage: React.FC = () => {
   // STATE: AREA B - USER ACCOUNTS & ROLES (RBAC)
   // =========================================================================
   const [usersList, setUsersList] = useState<UserAccountItem[]>([]);
-
-  // =========================================================================
-  // STATE: AREA D - DEVICES (real API data only, no mock fallback)
-  // =========================================================================
-  const [devicesList, setDevicesList] = useState<DeviceItem[]>([]);
-  const [isLoadingDevices, setIsLoadingDevices] = useState(false);
-  const [isDeviceModalOpen, setIsDeviceModalOpen] = useState(false);
-  const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null);
-  const emptyDevice: DevicePayload = {
-    name: "",
-    serialNumber: "",
-    ipAddress: "",
-    branchId: "",
-    deviceType: "BOTH",
-  };
-  const [deviceData, setDeviceData] = useState<DevicePayload>(emptyDevice);
-  const [isSavingDevice, setIsSavingDevice] = useState(false);
-  const [deletingDevice, setDeletingDevice] = useState<DeviceItem | null>(null);
-  const [isDeletingDevice, setIsDeletingDevice] = useState(false);
 
   // Employee Filters State
   const [employeeBranchFilter, setEmployeeBranchFilter] = useState("ALL");
@@ -357,34 +304,9 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
-  // Mirrors the API rules so we never call an endpoint the role may not use.
-  const canViewWorkforce =
-    isMaster || perms.canManageWorkforce || perms.canApproveRequests;
-  const canManageAccounts =
-    isMaster || role === Role.HR_ADMIN || role === Role.BRANCH_ADMIN;
-
-  const canManageDevices = isMaster || perms.canManageDevices;
-  // Branch Admins can only register/manage devices in their own branch (enforced by the API too)
-  const deviceBranchLock = role === Role.BRANCH_ADMIN ? user?.branchId || "" : "";
-  const deviceFormBranches = deviceBranchLock
-    ? branchesList.filter((b) => b.id === deviceBranchLock)
-    : branchesList;
-
-  const loadDevices = async () => {
-    setIsLoadingDevices(true);
-    try {
-      setDevicesList(await devicesApi.getDevices());
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to load devices.");
-    } finally {
-      setIsLoadingDevices(false);
-    }
-  };
-
   useEffect(() => {
     authApi.checkHealth().catch(() => {});
     loadOrganizationData();
-    if (canManageDevices) loadDevices();
     if (canViewWorkforce) loadEmployeesAndGroups();
     if (canManageAccounts) loadUsers();
   }, []);
@@ -497,25 +419,15 @@ export const DashboardPage: React.FC = () => {
     return list;
   }, [designationsList, searchQuery]);
 
-  // Filtered Devices (Branch + Search Query)
-  const filteredDevices = useMemo(() => {
-    let list = devicesList;
-    if (selectedBranch !== "ALL" && activeBranchObj) {
-      list = list.filter((d) => d.branchId === activeBranchObj.id);
-    }
-    const q = searchQuery.trim().toLowerCase();
-    if (q) {
-      list = list.filter(
-        (d) =>
-          d.name.toLowerCase().includes(q) ||
-          d.serialNumber.toLowerCase().includes(q) ||
-          (d.ipAddress || "").toLowerCase().includes(q) ||
-          d.branchName.toLowerCase().includes(q) ||
-          d.deviceType.toLowerCase().includes(q)
-      );
-    }
-    return list;
-  }, [devicesList, selectedBranch, activeBranchObj, searchQuery]);
+  // Devices: cached server state, branch/search filtering and the add/edit/delete flow
+  const devices = useDevices({
+    enabled: canManageDevices,
+    branchLock: deviceBranchLock,
+    branches: branchesList,
+    selectedBranch,
+    activeBranchId: activeBranchObj?.id ?? null,
+    searchQuery,
+  });
 
   // Filtered Groups (Search Query)
   const filteredGroups = useMemo(() => {
@@ -999,74 +911,6 @@ export const DashboardPage: React.FC = () => {
     }
   };
 
-  const openAddDevice = () => {
-    setEditingDeviceId(null);
-    setDeviceData({
-      ...emptyDevice,
-      branchId: deviceBranchLock || activeBranchObj?.id || "",
-    });
-    setIsDeviceModalOpen(true);
-  };
-
-  const openEditDevice = (d: DeviceItem) => {
-    setEditingDeviceId(d.id);
-    setDeviceData({
-      name: d.name,
-      serialNumber: d.serialNumber,
-      ipAddress: d.ipAddress || "",
-      branchId: d.branchId,
-      deviceType: d.deviceType,
-    });
-    setIsDeviceModalOpen(true);
-  };
-
-  const handleSaveDevice = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (
-      !deviceData.name.trim() ||
-      !deviceData.serialNumber.trim() ||
-      !deviceData.ipAddress.trim() ||
-      !deviceData.branchId
-    ) {
-      toast.error("Device name, serial number, IP and branch are required.");
-      return;
-    }
-    setIsSavingDevice(true);
-    try {
-      const payload = {
-        ...deviceData,
-        name: deviceData.name.trim(),
-        serialNumber: deviceData.serialNumber.trim(),
-        ipAddress: deviceData.ipAddress.trim(),
-      };
-      const res = editingDeviceId
-        ? await devicesApi.updateDevice(editingDeviceId, payload)
-        : await devicesApi.createDevice(payload);
-      toast.success(res.message);
-      setIsDeviceModalOpen(false);
-      loadDevices();
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to save device.");
-    } finally {
-      setIsSavingDevice(false);
-    }
-  };
-
-  const handleConfirmDeleteDevice = async () => {
-    if (!deletingDevice) return;
-    setIsDeletingDevice(true);
-    try {
-      const res = await devicesApi.deleteDevice(deletingDevice.id);
-      toast.info(res.message);
-      setDeletingDevice(null);
-      loadDevices();
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to delete device.");
-    } finally {
-      setIsDeletingDevice(false);
-    }
-  };
-
   const handleSimulatePunch = () => {
     const modes: ("FACE" | "FINGERPRINT" | "CARD")[] = ["FACE", "FINGERPRINT", "CARD"];
     const employeesPool = [
@@ -1130,7 +974,7 @@ export const DashboardPage: React.FC = () => {
           employeesCount={employeesList.length}
           groupsCount={groupsList.length}
           usersCount={usersList.length}
-          devicesCount={devicesList.length}
+          devicesCount={devices.totalCount}
         />
 
         {/* 3. MAIN CONTENT VIEW */}
@@ -1261,7 +1105,7 @@ export const DashboardPage: React.FC = () => {
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={openAddDevice}
+                    onClick={devices.openCreate}
                     className="text-xs shadow-xs flex items-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -1440,12 +1284,12 @@ export const DashboardPage: React.FC = () => {
 
               {activeTab === "devices" && (
                 <DevicesView
-                  devices={filteredDevices}
+                  devices={devices.devices}
                   canManage={canManageDevices}
-                  isLoading={isLoadingDevices}
-                  onOpenCreate={openAddDevice}
-                  onEdit={openEditDevice}
-                  onDelete={setDeletingDevice}
+                  isLoading={devices.isLoading}
+                  onOpenCreate={devices.openCreate}
+                  onEdit={devices.openEdit}
+                  onDelete={devices.requestDelete}
                 />
               )}
 
@@ -1570,24 +1414,9 @@ export const DashboardPage: React.FC = () => {
         isLoading={isCreatingGroup}
       />
 
-      <DeviceFormModal
-        open={isDeviceModalOpen}
-        onOpenChange={setIsDeviceModalOpen}
-        mode={editingDeviceId ? "edit" : "create"}
-        deviceData={deviceData}
-        onDataChange={setDeviceData}
-        branchesList={deviceFormBranches}
-        onSubmit={handleSaveDevice}
-        isLoading={isSavingDevice}
-      />
+      <DeviceFormModal {...devices.formModal} />
 
-      <DeleteDeviceModal
-        open={!!deletingDevice}
-        onOpenChange={(o) => !o && setDeletingDevice(null)}
-        device={deletingDevice}
-        onConfirm={handleConfirmDeleteDevice}
-        isLoading={isDeletingDevice}
-      />
+      <DeleteDeviceModal {...devices.deleteModal} />
 
       <CreateUserModal
         open={isCreateUserModalOpen}
