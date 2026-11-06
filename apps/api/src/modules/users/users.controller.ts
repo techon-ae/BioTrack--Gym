@@ -32,6 +32,9 @@ import { Role } from "@biometric/shared";
 /** Roles allowed to manage portal accounts and read policy rules (mirrors the web Settings Hub). */
 const ACCOUNT_MANAGERS = [Role.COMPANY_ADMIN, Role.HR_ADMIN, Role.BRANCH_ADMIN];
 
+/** Roles a Branch Admin may create (always inside their own branch). */
+const BRANCH_ADMIN_CREATABLE_ROLES: Role[] = [Role.HR_ADMIN, Role.MANAGER, Role.EMPLOYEE];
+
 @ApiTags("User & Role Management (Area B)")
 @ApiBearerAuth()
 @ApiCookieAuth()
@@ -47,6 +50,15 @@ export class UsersController {
     return user.organizationId;
   }
 
+  /** Branch Admins are pinned to their own branch; everyone else is unrestricted (null). */
+  private getBranchScope(user: UserResponseDto): string | null {
+    if (user.role !== Role.BRANCH_ADMIN) return null;
+    if (!user.branchId) {
+      throw new ForbiddenException("Branch Admin account is not assigned to a branch.");
+    }
+    return user.branchId;
+  }
+
   // ==========================================
   // GET ALL USERS FOR COMPANY
   // ==========================================
@@ -59,7 +71,7 @@ export class UsersController {
   @ApiResponse({ status: 200, description: "List of company portal users" })
   async getUsers(@CurrentUser() user: UserResponseDto) {
     const orgId = this.getOrgId(user);
-    return this.usersService.getUsers(orgId);
+    return this.usersService.getUsers(orgId, this.getBranchScope(user));
   }
 
   // ==========================================
@@ -83,8 +95,12 @@ export class UsersController {
     if (dto.role === Role.COMPANY_ADMIN && user.role !== Role.COMPANY_ADMIN) {
       throw new ForbiddenException("Only Company Administrators can create Company Administrator accounts.");
     }
+    const scope = this.getBranchScope(user);
+    if (scope && !BRANCH_ADMIN_CREATABLE_ROLES.includes(dto.role)) {
+      throw new ForbiddenException("Branch Admins can only create HR Admin, Manager or Employee accounts.");
+    }
     const orgId = this.getOrgId(user);
-    return this.usersService.createUser(orgId, dto);
+    return this.usersService.createUser(orgId, dto, scope);
   }
 
   // ==========================================
@@ -103,7 +119,13 @@ export class UsersController {
     @Body() dto: UpdateUserStatusDto
   ) {
     const orgId = this.getOrgId(user);
-    return this.usersService.toggleUserStatus(orgId, userId, dto.isActive, user.role as Role);
+    return this.usersService.toggleUserStatus(
+      orgId,
+      userId,
+      dto.isActive,
+      user.role as Role,
+      this.getBranchScope(user),
+    );
   }
 
   // ==========================================

@@ -49,7 +49,7 @@ export class UsersService {
   // =========================================================================
   // 1. GET ALL USERS FOR COMPANY
   // =========================================================================
-  async getUsers(organizationId: string): Promise<UserListItem[]> {
+  async getUsers(organizationId: string, branchScope: string | null = null): Promise<UserListItem[]> {
     const rows = await this.databaseService.db
       .select({
         id: users.id,
@@ -69,7 +69,12 @@ export class UsersService {
       .from(users)
       .leftJoin(branches, eq(users.branch_id, branches.id))
       .leftJoin(employees, eq(users.employee_id, employees.id))
-      .where(eq(users.organization_id, organizationId))
+      .where(
+        and(
+          eq(users.organization_id, organizationId),
+          branchScope ? eq(users.branch_id, branchScope) : undefined,
+        ),
+      )
       .orderBy(desc(users.created_at));
 
     return rows.map((r) => ({
@@ -93,9 +98,31 @@ export class UsersService {
   // =========================================================================
   // 2. CREATE NEW USER ACCOUNT
   // =========================================================================
-  async createUser(organizationId: string, dto: CreateUserDto) {
+  async createUser(
+    organizationId: string,
+    input: CreateUserDto,
+    branchScope: string | null = null,
+  ) {
+    // A Branch Admin's accounts always belong to that branch, whatever the request says.
+    const dto: CreateUserDto = branchScope ? { ...input, branchId: branchScope } : input;
     const normalizedUsername = dto.username.toLowerCase().trim();
     const normalizedEmail = dto.email ? dto.email.toLowerCase().trim() : null;
+
+    // Safety Rule 0: a linked employee record must be in the Branch Admin's branch
+    if (branchScope && dto.employeeId) {
+      const [linked] = await this.databaseService.db
+        .select({ branchId: employees.branch_id })
+        .from(employees)
+        .where(and(eq(employees.id, dto.employeeId), eq(employees.organization_id, organizationId)))
+        .limit(1);
+
+      if (!linked) {
+        throw new NotFoundException("Selected employee record does not belong to this company.");
+      }
+      if (linked.branchId !== branchScope) {
+        throw new ForbiddenException("Branch Admins can only link employees from their own branch.");
+      }
+    }
 
     // Safety Rule 1: BRANCH_ADMIN requires branchId
     if (dto.role === Role.BRANCH_ADMIN) {
@@ -214,9 +241,15 @@ export class UsersService {
     userId: string,
     isActive: boolean,
     actorRole: Role,
+    branchScope: string | null = null,
   ) {
     const [existing] = await this.databaseService.db
-      .select({ id: users.id, username: users.username, role: users.role })
+      .select({
+        id: users.id,
+        username: users.username,
+        role: users.role,
+        branchId: users.branch_id,
+      })
       .from(users)
       .where(and(eq(users.id, userId), eq(users.organization_id, organizationId)))
       .limit(1);
@@ -227,6 +260,16 @@ export class UsersService {
 
     if (existing.role === Role.COMPANY_ADMIN && actorRole !== Role.COMPANY_ADMIN) {
       throw new ForbiddenException("Only Company Administrators can change a Company Administrator's status.");
+    }
+
+    // Branch Admins manage only the accounts in their own branch, below their own level.
+    if (branchScope) {
+      if (existing.branchId !== branchScope) {
+        throw new ForbiddenException("Branch Admins can only manage users in their own branch.");
+      }
+      if (existing.role === Role.COMPANY_ADMIN || existing.role === Role.BRANCH_ADMIN) {
+        throw new ForbiddenException("Branch Admins cannot change administrator accounts.");
+      }
     }
 
     await this.databaseService.db
