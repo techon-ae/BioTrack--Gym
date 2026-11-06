@@ -7,7 +7,6 @@ import {
   IsEmail,
   IsOptional,
   IsEnum,
-  IsUUID,
   IsBoolean,
   Matches,
 } from "class-validator";

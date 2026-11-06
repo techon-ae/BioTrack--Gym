@@ -9,7 +9,6 @@ import {
   ScanFace,
   CreditCard,
   CheckCircle2,
-  AlertCircle,
   Coffee,
   Building,
   Briefcase,

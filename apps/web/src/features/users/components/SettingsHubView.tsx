@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  Settings,
   Users,
   Shield,
   ShieldCheck,
@@ -13,10 +12,7 @@ import {
   Database,
   Lock,
   Activity,
-  CheckCircle2,
   ChevronRight,
-  MapPin,
-  Clock,
   Sparkles,
 } from "lucide-react";
 import {

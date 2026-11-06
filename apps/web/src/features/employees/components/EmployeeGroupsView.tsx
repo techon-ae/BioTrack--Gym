@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { FolderKanban, UserCheck, Trash2, Edit3, Users, Plus, CheckCircle2 } from "lucide-react";
-import { DataTable, type ColumnDef, Badge, Button, Card } from "@biometric/ui";
+import { DataTable, type ColumnDef, Button, Card } from "@biometric/ui";
 import type { EmployeeGroupRecord } from "@biometric/shared";
 
 interface EmployeeGroupsViewProps {

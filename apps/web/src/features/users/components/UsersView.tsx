@@ -6,13 +6,12 @@ import {
   Building,
   UserCheck,
   UserX,
-  Plus,
   Clock,
   ShieldCheck,
   Mail,
   User,
 } from "lucide-react";
-import { DataTable, type ColumnDef, Badge, Button, Card } from "@biometric/ui";
+import { DataTable, type ColumnDef, Badge, Card } from "@biometric/ui";
 import { Role } from "@biometric/shared";
 import type { UserAccountItem } from "../services/users.service";
 
@@ -24,7 +23,6 @@ interface UsersViewProps {
 
 export const UsersView: React.FC<UsersViewProps> = ({
   users,
-  onOpenCreateUser,
   onToggleStatus,
 }) => {
   const userColumns = useMemo<ColumnDef<UserAccountItem>[]>(

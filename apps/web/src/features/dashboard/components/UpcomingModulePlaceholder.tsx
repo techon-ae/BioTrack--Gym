@@ -1,16 +1,6 @@
 import React from "react";
-import {
-  Layers,
-  ArrowLeft,
-  Settings,
-  Database,
-  ExternalLink,
-} from "lucide-react";
-import {
-  Card,
-  Button,
-  Badge,
-} from "@biometric/ui";
+import { Layers, ArrowLeft, Settings, Database } from "lucide-react";
+import { Card, Button } from "@biometric/ui";
 
 interface UpcomingModulePlaceholderProps {
   tabId: string;

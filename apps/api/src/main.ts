@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
-import { ValidationPipe, Logger } from "@nestjs/common";
+import { ValidationPipe } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
@@ -24,7 +24,7 @@ async function bootstrap() {
   const cookieMiddleware =
     typeof cookieParser === "function"
       ? cookieParser
-      : (cookieParser as any).default;
+      : (cookieParser as unknown as { default: typeof cookieParser }).default;
   app.use(cookieMiddleware());
 
   // Global validation pipe for all DTOs

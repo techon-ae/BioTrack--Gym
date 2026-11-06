@@ -35,7 +35,7 @@ export const PolicyRulesView: React.FC = () => {
     isActive: true,
   });
 
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [, setIsLoading] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [hasChanges, setHasChanges] = useState<boolean>(false);
 

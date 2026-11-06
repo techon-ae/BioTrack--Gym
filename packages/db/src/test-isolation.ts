@@ -77,7 +77,7 @@ async function runTenantIsolationTest() {
       .returning();
 
     // 4. Create Employee in Company A and Employee in Company B
-    const [empA] = await ownerDb
+    const [_empA] = await ownerDb
       .insert(employees)
       .values({
         organization_id: compA.id,

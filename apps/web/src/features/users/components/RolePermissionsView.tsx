@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
 import {
-  Shield,
-  ShieldCheck,
   Building2,
   Users,
   Cpu,
@@ -22,7 +20,6 @@ import {
 import {
   Card,
   Button,
-  Badge,
   Switch,
   Input,
   Tabs,
@@ -194,7 +191,7 @@ export const RolePermissionsView: React.FC = () => {
   const [activeSubTab, setActiveSubTab] = useState<string>("toggles");
   const [permissionsState, setPermissionsState] = useState<Record<Role, RolePermissionsConfig>>({} as any);
   const [savedState, setSavedState] = useState<Record<Role, RolePermissionsConfig>>({} as any);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [, setIsLoading] = useState<boolean>(true);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [searchFilter, setSearchFilter] = useState<string>("");
 

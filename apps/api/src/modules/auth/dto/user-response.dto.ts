@@ -1,3 +1,4 @@
+import type { RolePermissionsConfig } from "@biometric/shared";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 export class UserResponseDto {
@@ -26,7 +27,7 @@ export class UserResponseDto {
   employeeId?: string | null;
 
   @ApiPropertyOptional({ description: "Effective role permissions matrix for this user" })
-  permissions?: any;
+  permissions?: RolePermissionsConfig;
 
   @ApiProperty({ example: "2026-10-31T10:00:00.000Z" })
   createdAt: Date | string;

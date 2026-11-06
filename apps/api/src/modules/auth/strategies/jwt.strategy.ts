@@ -88,7 +88,13 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
       throw new UnauthorizedException("Session expired or revoked. Please sign in again.");
     }
 
-    const { isActive, orgStatus, sessionExpiresAt, sessionRevokedAt, ...user } = row;
+    const {
+      isActive: _isActive,
+      orgStatus: _orgStatus,
+      sessionExpiresAt: _expiresAt,
+      sessionRevokedAt: _revokedAt,
+      ...user
+    } = row;
 
     const permissions = user.organizationId
       ? await this.authService.getEffectivePermissions(user.organizationId, user.role)

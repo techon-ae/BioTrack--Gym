@@ -8,7 +8,6 @@ import {
   Building2,
   Users2,
   Tag,
-  Zap,
   ScanFace,
   Fingerprint,
   CreditCard,

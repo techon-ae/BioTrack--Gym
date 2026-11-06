@@ -11,11 +11,14 @@ import {
   Req,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiCookieAuth } from "@nestjs/swagger";
-import type { Response, Request } from "express";
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiCookieAuth } from "@nestjs/swagger";
+import type { Request as ExpressRequest, Response } from "express";
 import { SuperAdminService } from "./super-admin.service";
 import { SuperAdminLoginDto, CreateCompanyDto } from "./dto";
 import { SuperAdminAuthGuard } from "./guards/super-admin-auth.guard";
+
+/** Request after SuperAdminJwtStrategy has attached the authenticated admin. */
+type SuperAdminRequest = ExpressRequest & { user: { id: string } };
 
 @ApiTags("Super Admin Console")
 @Controller("super-admin")
@@ -73,7 +76,7 @@ export class SuperAdminController {
   @ApiBearerAuth()
   @ApiCookieAuth()
   @ApiOperation({ summary: "Get current Super Admin profile" })
-  async me(@Req() req: any) {
+  async me(@Req() req: SuperAdminRequest) {
     return { admin: req.user };
   }
 
@@ -92,7 +95,7 @@ export class SuperAdminController {
   @ApiBearerAuth()
   @ApiCookieAuth()
   @ApiOperation({ summary: "Provision a new customer company with limits and starter admin" })
-  async createCompany(@Body() dto: CreateCompanyDto, @Req() req: any) {
+  async createCompany(@Body() dto: CreateCompanyDto, @Req() req: SuperAdminRequest) {
     return await this.superAdminService.createCompany(dto, req.user.id);
   }
 
@@ -101,7 +104,7 @@ export class SuperAdminController {
   @ApiBearerAuth()
   @ApiCookieAuth()
   @ApiOperation({ summary: "Suspend a company and revoke all active employee sessions" })
-  async suspendCompany(@Param("id") id: string, @Req() req: any) {
+  async suspendCompany(@Param("id") id: string, @Req() req: SuperAdminRequest) {
     return await this.superAdminService.suspendCompany(id, req.user.id);
   }
 
@@ -110,7 +113,7 @@ export class SuperAdminController {
   @ApiBearerAuth()
   @ApiCookieAuth()
   @ApiOperation({ summary: "Reactivate a suspended company" })
-  async reactivateCompany(@Param("id") id: string, @Req() req: any) {
+  async reactivateCompany(@Param("id") id: string, @Req() req: SuperAdminRequest) {
     return await this.superAdminService.reactivateCompany(id, req.user.id);
   }
 
@@ -119,7 +122,7 @@ export class SuperAdminController {
   @ApiBearerAuth()
   @ApiCookieAuth()
   @ApiOperation({ summary: "Free up a biometric device serial assigned to wrong company" })
-  async releaseDeviceSerial(@Body("serialNumber") serialNumber: string, @Req() req: any) {
+  async releaseDeviceSerial(@Body("serialNumber") serialNumber: string, @Req() req: SuperAdminRequest) {
     return await this.superAdminService.releaseDeviceSerial(serialNumber, req.user.id);
   }
 }
