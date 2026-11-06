@@ -42,9 +42,8 @@ interface UseEmployeesOptions {
   branches: BranchItem[];
   departments: DepartmentItem[];
   designations: DesignationItem[];
-  /** Header branch filter and its resolved branch. */
+  /** Header branch filter ("ALL", or a branch name/id). */
   selectedBranch: string;
-  activeBranch: BranchItem | null;
   searchQuery: string;
   onSelectBranch: (branch: string) => void;
   onSearchChange: (query: string) => void;
@@ -60,7 +59,6 @@ export function useEmployees({
   departments,
   designations,
   selectedBranch,
-  activeBranch,
   searchQuery,
   onSelectBranch,
   onSearchChange,

@@ -102,7 +102,6 @@ export const DashboardPage: React.FC = () => {
     departments: departmentsList,
     designations: designationsList,
     selectedBranch,
-    activeBranch: activeBranchObj,
     searchQuery,
     onSelectBranch: setSelectedBranch,
     onSearchChange: setSearchQuery,
