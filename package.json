@@ -6,7 +6,7 @@
     "env:init": "node -e \"const fs = require('fs'); ['apps/api', 'apps/web'].forEach(d => { if (!fs.existsSync(d + '/.env')) fs.copyFileSync(d + '/.env.example', d + '/.env'); }); console.log('Environment files initialized (apps/api/.env & apps/web/.env).');\"",
     "build": "turbo run build",
     "dev": "turbo run build && turbo run dev --parallel",
-    "lint": "turbo run lint",
+    "lint": "eslint .",
     "typecheck": "turbo run typecheck",
     "docker:up": "docker compose up --build -d",
     "docker:down": "docker compose down",
@@ -26,8 +26,13 @@
     ]
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^17.14.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.0",
-    "turbo": "^2"
+    "turbo": "^2",
+    "typescript-eslint": "^8.72.1"
   }
 }

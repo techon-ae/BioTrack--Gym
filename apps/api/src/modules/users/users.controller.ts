@@ -26,6 +26,7 @@ import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { UsersService } from "./users.service";
 import { CreateUserDto, UpdateUserStatusDto } from "./dto/create-user.dto";
 import { UpdateRolePermissionsDto } from "./dto/role-permissions.dto";
+import { UpdatePolicyRulesDto } from "./dto/policy-rules.dto";
 import { Role } from "@biometric/shared";
 
 /** Roles allowed to manage portal accounts and read policy rules (mirrors the web Settings Hub). */
@@ -202,7 +203,7 @@ export class UsersController {
   @ApiResponse({ status: 403, description: "Forbidden - only COMPANY_ADMIN can modify policies" })
   async updatePolicyRules(
     @CurrentUser() user: UserResponseDto,
-    @Body() dto: any
+    @Body() dto: UpdatePolicyRulesDto
   ) {
     if (user.role !== Role.COMPANY_ADMIN) {
       throw new ForbiddenException("Only Company Administrators can modify global company policy rules.");

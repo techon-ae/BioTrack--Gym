@@ -6,8 +6,7 @@
     "build": "tsc --project tsconfig.json",
     "dev": "nest start --watch",
     "start": "node dist/main.js",
-    "typecheck": "tsc --noEmit --project tsconfig.json",
-    "lint": "echo 'api: lint ok'"
+    "typecheck": "tsc --noEmit --project tsconfig.json"
   },
   "dependencies": {
     "@biometric/db": "workspace:*",

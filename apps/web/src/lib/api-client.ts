@@ -4,11 +4,17 @@ const API_BASE_URL =
     ? envUrl.replace(/^["']|["']$/g, "").trim()
     : "/api");
 
+/** Error body shape returned by the Nest API. */
+interface ApiErrorBody {
+  message?: string | string[];
+  error?: string;
+}
+
 export class ApiError extends Error {
   status: number;
-  data: any;
+  data: unknown;
 
-  constructor(message: string, status: number, data?: any) {
+  constructor(message: string, status: number, data?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -36,16 +42,17 @@ export async function apiClient<T>(
       headers,
       credentials: "include", // Industry standard: always sends and receives HTTP-only cookies!
     });
-  } catch (netErr: any) {
+  } catch (netErr: unknown) {
+    const reason = netErr instanceof Error ? netErr.message : "";
     throw new ApiError(
-      `Network connection error: Unable to reach backend API at ${url}. ${netErr?.message || ""}`,
+      `Network connection error: Unable to reach backend API at ${url}. ${reason}`,
       0,
       null
     );
   }
 
   const rawText = await response.text();
-  let data: any = null;
+  let data: (ApiErrorBody & Record<string, unknown>) | null = null;
   if (rawText && rawText.trim().length > 0) {
     try {
       data = JSON.parse(rawText);

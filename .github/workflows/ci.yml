@@ -31,6 +31,9 @@ jobs:
       - name: Run Typecheck
         run: pnpm typecheck
 
+      - name: Run Lint
+        run: pnpm lint
+
       - name: Build Workspace
         run: pnpm build
 

@@ -3,7 +3,7 @@ import React from "react";
 
 export { toast };
 
-export interface ToasterProps extends React.ComponentProps<typeof SonnerToaster> {}
+export type ToasterProps = React.ComponentProps<typeof SonnerToaster>;
 
 export const Toaster: React.FC<ToasterProps> = ({ ...props }) => {
   return (
