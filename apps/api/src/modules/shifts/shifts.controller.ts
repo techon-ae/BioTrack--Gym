@@ -1,0 +1,188 @@
+import {
+  Controller,
+  Post,
+  Get,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+  UnauthorizedException,
+} from "@nestjs/common";
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiCookieAuth } from "@nestjs/swagger";
+import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
+import { PermissionsGuard } from "../../common/guards/permissions.guard";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { RequirePermission } from "../../common/decorators/access.decorator";
+import type { UserResponseDto } from "../auth/dto/user-response.dto";
+import { ShiftsService } from "./shifts.service";
+import { AssignmentsService } from "./assignments.service";
+import {
+  CreateAssignmentDto,
+  CreateBreakDto,
+  UpdateBreakDto,
+  CreateTimeTableDto,
+  UpdateTimeTableDto,
+  CreateShiftDto,
+  UpdateShiftDto,
+} from "./dto";
+
+@ApiTags("Shifts & Scheduling (Area E)")
+@ApiBearerAuth()
+@ApiCookieAuth()
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequirePermission("canManageShifts")
+@Controller("shifts")
+export class ShiftsController {
+  constructor(
+    private readonly shiftsService: ShiftsService,
+    private readonly assignmentsService: AssignmentsService
+  ) {}
+
+  /** Tenant of the caller. The canManageShifts permission is enforced by PermissionsGuard. */
+  private orgId(user: UserResponseDto): string {
+    if (!user.organizationId) {
+      throw new UnauthorizedException("User does not belong to an active company context.");
+    }
+    return user.organizationId;
+  }
+
+  // Breaks
+  @Get("breaks")
+  @ApiOperation({ summary: "List break times" })
+  listBreaks(@CurrentUser() user: UserResponseDto) {
+    return this.shiftsService.listBreaks(this.orgId(user));
+  }
+
+  @Post("breaks")
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: "Create a break (end must be after start)" })
+  createBreak(@CurrentUser() user: UserResponseDto, @Body() dto: CreateBreakDto) {
+    return this.shiftsService.createBreak(this.orgId(user), dto);
+  }
+
+  @Patch("breaks/:id")
+  @ApiOperation({ summary: "Edit a break" })
+  updateBreak(
+    @CurrentUser() user: UserResponseDto,
+    @Param("id") id: string,
+    @Body() dto: UpdateBreakDto
+  ) {
+    return this.shiftsService.updateBreak(this.orgId(user), id, dto);
+  }
+
+  @Delete("breaks/:id")
+  @ApiOperation({ summary: "Delete a break (also detaches it from time tables)" })
+  removeBreak(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
+    return this.shiftsService.removeBreak(this.orgId(user), id);
+  }
+
+  // Time tables
+  @Get("time-tables")
+  @ApiOperation({ summary: "List time tables with their breaks" })
+  listTimeTables(@CurrentUser() user: UserResponseDto) {
+    return this.shiftsService.listTimeTables(this.orgId(user));
+  }
+
+  @Post("time-tables")
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: "Create a time table and attach breaks" })
+  createTimeTable(@CurrentUser() user: UserResponseDto, @Body() dto: CreateTimeTableDto) {
+    return this.shiftsService.createTimeTable(this.orgId(user), dto);
+  }
+
+  @Patch("time-tables/:id")
+  @ApiOperation({ summary: "Edit a time table" })
+  updateTimeTable(
+    @CurrentUser() user: UserResponseDto,
+    @Param("id") id: string,
+    @Body() dto: UpdateTimeTableDto
+  ) {
+    return this.shiftsService.updateTimeTable(this.orgId(user), id, dto);
+  }
+
+  @Delete("time-tables/:id")
+  @ApiOperation({ summary: "Delete a time table (blocked while a shift uses it)" })
+  removeTimeTable(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
+    return this.shiftsService.removeTimeTable(this.orgId(user), id);
+  }
+
+  // Assignments (declared before ":id" routes)
+  @Get("assignments")
+  @ApiOperation({ summary: "List shift assignments" })
+  listAssignments(@CurrentUser() user: UserResponseDto) {
+    return this.assignmentsService.list(this.orgId(user));
+  }
+
+  @Get("assignments/targets")
+  @ApiOperation({ summary: "Departments, groups and employees that can be assigned a shift" })
+  assignmentTargets(@CurrentUser() user: UserResponseDto) {
+    return this.assignmentsService.targets(this.orgId(user));
+  }
+
+  @Get("assignments/resolve")
+  @ApiOperation({
+    summary: "Which shift does an employee work on a date?",
+    description: "Employee assignment beats group, group beats department. Weekly shifts cover every day of their weeks.",
+  })
+  resolveAssignment(
+    @CurrentUser() user: UserResponseDto,
+    @Query("employeeId") employeeId: string,
+    @Query("date") date: string
+  ) {
+    return this.assignmentsService.resolve(this.orgId(user), employeeId, date);
+  }
+
+  @Post("assignments")
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: "Assign a shift to a department, group or employee",
+    description: "Rejected when the same target already has a shift that would fall on the same days in an overlapping period.",
+  })
+  createAssignment(@CurrentUser() user: UserResponseDto, @Body() dto: CreateAssignmentDto) {
+    return this.assignmentsService.create(this.orgId(user), user.id ?? null, dto);
+  }
+
+  @Delete("assignments/:id")
+  @ApiOperation({ summary: "Remove a shift assignment" })
+  removeAssignment(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
+    return this.assignmentsService.remove(this.orgId(user), id);
+  }
+
+  // Shifts
+  @Get()
+  @ApiOperation({ summary: "List shifts with their weeks / weekdays" })
+  listShifts(@CurrentUser() user: UserResponseDto) {
+    return this.shiftsService.listShifts(this.orgId(user));
+  }
+
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: "Create a shift",
+    description:
+      "WEEKLY holds week numbers 1-5 only; DAILY holds weekdays 0 (Sun) to 6 (Sat) only. A night shift counts for the day it starts.",
+  })
+  createShift(@CurrentUser() user: UserResponseDto, @Body() dto: CreateShiftDto) {
+    return this.shiftsService.createShift(this.orgId(user), dto);
+  }
+
+  @Patch(":id")
+  @ApiOperation({ summary: "Edit a shift" })
+  updateShift(
+    @CurrentUser() user: UserResponseDto,
+    @Param("id") id: string,
+    @Body() dto: UpdateShiftDto
+  ) {
+    return this.shiftsService.updateShift(this.orgId(user), id, dto);
+  }
+
+  @Delete(":id")
+  @ApiOperation({ summary: "Delete a shift" })
+  removeShift(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
+    return this.shiftsService.removeShift(this.orgId(user), id);
+  }
+}

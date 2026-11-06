@@ -27,6 +27,7 @@ import { TerminateEmployeeModal } from "../../employees/components/TerminateEmpl
 import { CreateGroupModal } from "../../employees/components/CreateGroupModal";
 import { SettingsHubView, type SettingsSubTab } from "../../users/components/SettingsHubView";
 import { UpcomingModulePlaceholder } from "../../dashboard/components/UpcomingModulePlaceholder";
+import { ShiftsView } from "../../shifts/components/ShiftsView";
 import { DevicesView } from "../../devices/components/DevicesView";
 import { DeviceFormModal } from "../../devices/components/DeviceFormModal";
 import { DeleteDeviceModal } from "../../devices/components/DeleteDeviceModal";
@@ -344,6 +345,8 @@ export const DashboardPage: React.FC = () => {
                       ? "Employee Groups & Rosters (Area C)"
                       : activeTab === "devices"
                       ? "Biometric Devices (Area D)"
+                      : activeTab === "shifts" && role !== Role.EMPLOYEE
+                      ? "Shifts & Working Hours"
                       : role === Role.EMPLOYEE
                       ? "My Attendance & Self-Service"
                       : "Attendance & Workforce Dashboard"}
@@ -388,6 +391,8 @@ export const DashboardPage: React.FC = () => {
                     ? "Free lists of employees used in rules, schedules and reports. Filtered and linked across departments."
                     : activeTab === "devices"
                     ? "Biometric terminals registered under this organization. Each device serves Registration, Attendance, or both."
+                    : activeTab === "shifts" && role !== Role.EMPLOYEE
+                    ? "Define working hours in three steps: breaks, then time tables, then shifts."
                     : activeTab === "punches"
                     ? "Continuous streaming feed of biometric clock-ins across all company terminal readers."
                     : role === Role.EMPLOYEE
@@ -589,6 +594,8 @@ export const DashboardPage: React.FC = () => {
                 />
               )}
 
+              {activeTab === "shifts" && role !== Role.EMPLOYEE && <ShiftsView />}
+
               {/* 1. SETTINGS & SECURITY HUB (AREA B & G) */}
               {(activeTab === "settings" ||
                 activeTab === "users" ||
@@ -614,15 +621,15 @@ export const DashboardPage: React.FC = () => {
               )}
 
               {/* 2. UPCOMING MODULES FALLBACK (AREA C, D, E, F) */}
-              {[
+              {([
                 "pins",
                 "messages",
-                "shifts",
                 "daily",
                 "breaks",
                 "leaves",
                 "overtime",
-              ].includes(activeTab) && (
+              ].includes(activeTab) ||
+                (activeTab === "shifts" && role === Role.EMPLOYEE)) && (
                 <UpcomingModulePlaceholder
                   tabId={activeTab}
                   onNavigateHome={() => setActiveTab("dashboard")}
