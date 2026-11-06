@@ -15,6 +15,7 @@ import {
   MinLength,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
+import { Type } from "class-transformer";
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const TIME_MSG = "Time must be in 24-hour HH:MM format";
@@ -141,7 +142,41 @@ export class CreateAssignmentDto {
   endDate?: string | null;
 }
 
-export class PreviewQueryDto {
+/** 1-based page and page size for list endpoints. */
+export class PageQueryDto {
+  @ApiPropertyOptional({ description: "1-based page number (default 1)" })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page: number = 1;
+
+  @ApiPropertyOptional({ description: "Rows per page (default 25, max 50)" })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  pageSize: number = 25;
+}
+
+export class ListAssignmentsQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({ description: "Matches shift, department, group or employee name" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+}
+
+export class EmployeeOptionsQueryDto {
+  @ApiPropertyOptional({ description: "Matches employee name or code. Returns at most 20." })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+}
+
+export class PreviewQueryDto extends PageQueryDto {
   @ApiProperty({ example: "2026-12-01" })
   @Matches(DATE_RE, { message: DATE_MSG })
   from: string;

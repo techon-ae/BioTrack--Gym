@@ -11,9 +11,13 @@ import {
   employee_group_members,
   employees,
   organizations,
+  shifts,
+  time_tables,
   eq,
   and,
   asc,
+  desc,
+  sql,
 } from "@biometric/db";
 import {
   dateRangesOverlap,
@@ -28,7 +32,15 @@ import {
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { ShiftsService } from "./shifts.service";
-import { CreateAssignmentDto } from "./dto";
+import { CreateAssignmentDto, ListAssignmentsQueryDto } from "./dto";
+
+const OPTIONS_LIMIT = 20;
+
+/** "%term%" for ILIKE, with LIKE wildcards in the term escaped. Null when there is nothing to search. */
+const likePattern = (term?: string): string | null => {
+  const t = term?.trim();
+  return t ? `%${t.replace(/[\\%_]/g, "\\$&")}%` : null;
+};
 
 type ShiftRow = Awaited<ReturnType<ShiftsService["listShifts"]>>[number];
 
@@ -58,38 +70,9 @@ export class AssignmentsService {
     return (row.department_id ?? row.employee_group_id ?? row.employee_id) as string;
   }
 
-  private async nameMaps(organizationId: string) {
-    const [deps, groups, emps] = await Promise.all([
-      this.db
-        .select({ id: departments.id, name: departments.name })
-        .from(departments)
-        .where(eq(departments.organization_id, organizationId)),
-      this.db
-        .select({ id: employee_groups.id, name: employee_groups.name })
-        .from(employee_groups)
-        .where(eq(employee_groups.organization_id, organizationId)),
-      this.db
-        .select({
-          id: employees.id,
-          code: employees.employee_code,
-          first: employees.first_name,
-          last: employees.last_name,
-        })
-        .from(employees)
-        .where(eq(employees.organization_id, organizationId)),
-    ]);
-    return {
-      DEPARTMENT: new Map(deps.map((d) => [d.id, d.name])),
-      GROUP: new Map(groups.map((g) => [g.id, g.name])),
-      EMPLOYEE: new Map(
-        emps.map((e) => [e.id, `${e.first}${e.last ? " " + e.last : ""} (${e.code})`])
-      ),
-    };
-  }
-
-  /** Options for the "assign to" dropdowns. */
+  /** Departments and groups for the "assign to" dropdowns. Employees are searched separately. */
   async targets(organizationId: string) {
-    const [deps, groups, emps] = await Promise.all([
+    const [deps, groups] = await Promise.all([
       this.db
         .select({ id: departments.id, name: departments.name })
         .from(departments)
@@ -100,54 +83,81 @@ export class AssignmentsService {
         .from(employee_groups)
         .where(eq(employee_groups.organization_id, organizationId))
         .orderBy(asc(employee_groups.name)),
-      this.db
-        .select({
-          id: employees.id,
-          code: employees.employee_code,
-          first: employees.first_name,
-          last: employees.last_name,
-          status: employees.status,
-        })
-        .from(employees)
-        .where(eq(employees.organization_id, organizationId))
-        .orderBy(asc(employees.first_name)),
     ]);
-    return {
-      departments: deps,
-      groups,
-      employees: emps
-        .filter((e) => e.status !== "TERMINATED")
-        .map((e) => ({ id: e.id, name: `${e.first}${e.last ? " " + e.last : ""} (${e.code})` })),
-    };
+    return { departments: deps, groups };
   }
 
-  async list(organizationId: string) {
-    const [rows, shifts, names] = await Promise.all([
+  /** Type-ahead employee search: at most 20 matches, optionally limited to one branch. */
+  async employeeOptions(organizationId: string, branchScope: string | null, q?: string) {
+    const pattern = likePattern(q);
+    const rows = await this.db
+      .select({
+        id: employees.id,
+        code: employees.employee_code,
+        first: employees.first_name,
+        last: employees.last_name,
+      })
+      .from(employees)
+      .where(
+        and(
+          eq(employees.organization_id, organizationId),
+          sql`${employees.status} != 'TERMINATED'`,
+          branchScope ? eq(employees.branch_id, branchScope) : undefined,
+          pattern
+            ? sql`((${employees.first_name} || coalesce(' ' || ${employees.last_name}, '')) ILIKE ${pattern} OR ${employees.employee_code} ILIKE ${pattern})`
+            : undefined
+        )
+      )
+      .orderBy(asc(employees.first_name), asc(employees.employee_code))
+      .limit(OPTIONS_LIMIT);
+    return rows.map((e) => ({ id: e.id, name: `${e.first}${e.last ? " " + e.last : ""} (${e.code})` }));
+  }
+
+  /** One page of assignments, newest start first. Names are joined in a single query. */
+  async list(organizationId: string, query: ListAssignmentsQueryDto) {
+    const targetName = sql<string>`coalesce(${departments.name}, ${employee_groups.name}, ${employees.first_name} || coalesce(' ' || ${employees.last_name}, '') || ' (' || ${employees.employee_code} || ')')`;
+    const pattern = likePattern(query.search);
+    const where = and(
+      eq(schedule_assignments.organization_id, organizationId),
+      pattern ? sql`(${shifts.name} ILIKE ${pattern} OR ${targetName} ILIKE ${pattern})` : undefined
+    );
+
+    const base = this.db
+      .select({
+        id: schedule_assignments.id,
+        shiftId: schedule_assignments.shift_id,
+        shiftName: shifts.name,
+        timeTableName: time_tables.name,
+        periodType: shifts.period_type,
+        targetType: schedule_assignments.target_type,
+        targetId: sql<string>`coalesce(${schedule_assignments.department_id}, ${schedule_assignments.employee_group_id}, ${schedule_assignments.employee_id})`,
+        targetName,
+        startDate: schedule_assignments.start_date,
+        endDate: schedule_assignments.end_date,
+      })
+      .from(schedule_assignments)
+      .innerJoin(shifts, eq(shifts.id, schedule_assignments.shift_id))
+      .innerJoin(time_tables, eq(time_tables.id, shifts.time_table_id))
+      .leftJoin(departments, eq(departments.id, schedule_assignments.department_id))
+      .leftJoin(employee_groups, eq(employee_groups.id, schedule_assignments.employee_group_id))
+      .leftJoin(employees, eq(employees.id, schedule_assignments.employee_id))
+      .where(where);
+
+    const [items, [{ total }]] = await Promise.all([
+      base
+        .orderBy(desc(schedule_assignments.start_date), asc(schedule_assignments.id))
+        .limit(query.pageSize)
+        .offset((query.page - 1) * query.pageSize),
       this.db
-        .select()
+        .select({ total: sql<number>`count(*)::int` })
         .from(schedule_assignments)
-        .where(eq(schedule_assignments.organization_id, organizationId))
-        .orderBy(asc(schedule_assignments.start_date)),
-      this.shiftsService.listShifts(organizationId),
-      this.nameMaps(organizationId),
+        .innerJoin(shifts, eq(shifts.id, schedule_assignments.shift_id))
+        .leftJoin(departments, eq(departments.id, schedule_assignments.department_id))
+        .leftJoin(employee_groups, eq(employee_groups.id, schedule_assignments.employee_group_id))
+        .leftJoin(employees, eq(employees.id, schedule_assignments.employee_id))
+        .where(where),
     ]);
-    const shiftById = new Map(shifts.map((s) => [s.id, s]));
-    return rows.map((r) => {
-      const targetId = this.targetIdOf(r);
-      const shift = shiftById.get(r.shift_id);
-      return {
-        id: r.id,
-        shiftId: r.shift_id,
-        shiftName: shift?.name ?? "",
-        timeTableName: shift?.timeTableName ?? "",
-        periodType: shift?.periodType ?? "WEEKLY",
-        targetType: r.target_type,
-        targetId,
-        targetName: names[r.target_type].get(targetId) ?? "(deleted)",
-        startDate: r.start_date,
-        endDate: r.end_date,
-      };
-    });
+    return { items, total, page: query.page, pageSize: query.pageSize };
   }
 
   private async assertTargetExists(

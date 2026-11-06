@@ -1,13 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { shiftsApi, type PreviewParams } from "../services/shifts.service";
 import { organizationApi } from "../../organization/services/organization.service";
 
-/** Calculated schedule for the chosen filters. Nothing is stored server side. */
+/** Calculated schedule (one page of employees) for the chosen filters. Nothing is stored. */
 export const usePreview = (params: PreviewParams) =>
   useQuery({
     queryKey: ["shifts", "preview", params],
     queryFn: () => shiftsApi.getPreview(params),
     enabled: !!params.from && !!params.to && params.to >= params.from,
+    placeholderData: keepPreviousData,
   });
 
 export const usePreviewFilters = () => {
@@ -16,13 +17,5 @@ export const usePreviewFilters = () => {
     queryKey: ["org", "departments"],
     queryFn: organizationApi.getDepartments,
   });
-  const targets = useQuery({
-    queryKey: ["shifts", "assignment-targets"],
-    queryFn: shiftsApi.getAssignmentTargets,
-  });
-  return {
-    branches: branches.data ?? [],
-    departments: departments.data ?? [],
-    employees: targets.data?.employees ?? [],
-  };
+  return { branches: branches.data ?? [], departments: departments.data ?? [] };
 };

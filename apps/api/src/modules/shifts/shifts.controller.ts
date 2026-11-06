@@ -24,6 +24,8 @@ import { AssignmentsService } from "./assignments.service";
 import { PreviewService } from "./preview.service";
 import {
   PreviewQueryDto,
+  ListAssignmentsQueryDto,
+  EmployeeOptionsQueryDto,
   CreateAssignmentDto,
   CreateBreakDto,
   UpdateBreakDto,
@@ -52,6 +54,15 @@ export class ShiftsController {
       throw new UnauthorizedException("User does not belong to an active company context.");
     }
     return user.organizationId;
+  }
+
+  /** Branch Admins only see their own branch; everyone else sees all (null). */
+  private branchScope(user: UserResponseDto): string | null {
+    if (user.role !== "BRANCH_ADMIN") return null;
+    if (!user.branchId) {
+      throw new ForbiddenException("Branch Admin account is not assigned to a branch.");
+    }
+    return user.branchId;
   }
 
   // Breaks
@@ -122,24 +133,36 @@ export class ShiftsController {
       "Not stored. Built from assignments, shifts, time tables, holidays and weekends. Branch Admins only see their own branch.",
   })
   preview(@CurrentUser() user: UserResponseDto, @Query() query: PreviewQueryDto) {
-    const branchScope = user.role === "BRANCH_ADMIN" ? user.branchId ?? null : null;
-    if (user.role === "BRANCH_ADMIN" && !branchScope) {
-      throw new ForbiddenException("Branch Admin account is not assigned to a branch.");
-    }
-    return this.previewService.preview(this.orgId(user), branchScope, query);
+    return this.previewService.preview(this.orgId(user), this.branchScope(user), query);
   }
 
   // Assignments (declared before ":id" routes)
   @Get("assignments")
-  @ApiOperation({ summary: "List shift assignments" })
-  listAssignments(@CurrentUser() user: UserResponseDto) {
-    return this.assignmentsService.list(this.orgId(user));
+  @ApiOperation({
+    summary: "List shift assignments (paged)",
+    description: "Returns { items, total, page, pageSize }, newest start date first.",
+  })
+  listAssignments(@CurrentUser() user: UserResponseDto, @Query() query: ListAssignmentsQueryDto) {
+    return this.assignmentsService.list(this.orgId(user), query);
   }
 
   @Get("assignments/targets")
-  @ApiOperation({ summary: "Departments, groups and employees that can be assigned a shift" })
+  @ApiOperation({ summary: "Departments and groups that can be assigned a shift" })
   assignmentTargets(@CurrentUser() user: UserResponseDto) {
     return this.assignmentsService.targets(this.orgId(user));
+  }
+
+  @Get("assignments/employee-options")
+  @ApiOperation({
+    summary: "Search employees by name or code (at most 20)",
+    description: "Type-ahead for the employee pickers. Branch Admins only see their own branch.",
+  })
+  employeeOptions(@CurrentUser() user: UserResponseDto, @Query() query: EmployeeOptionsQueryDto) {
+    return this.assignmentsService.employeeOptions(
+      this.orgId(user),
+      this.branchScope(user),
+      query.q
+    );
   }
 
   @Get("assignments/resolve")

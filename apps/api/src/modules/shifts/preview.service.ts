@@ -8,6 +8,7 @@ import {
   eq,
   and,
   asc,
+  or,
   inArray,
   sql,
 } from "@biometric/db";
@@ -24,7 +25,6 @@ import { ShiftsService } from "./shifts.service";
 import { PreviewQueryDto } from "./dto";
 
 const MAX_DAYS = 62;
-const MAX_EMPLOYEES = 200;
 /** Used when the company has no global rule set yet. */
 const DEFAULT_WEEKEND_DAYS = [0, 6];
 
@@ -97,50 +97,74 @@ export class PreviewService {
     }
 
     const branchId = branchScope ?? q.branchId;
-    const empRows = await this.db
-      .select({
-        id: employees.id,
-        code: employees.employee_code,
-        first: employees.first_name,
-        last: employees.last_name,
-        departmentId: employees.department_id,
-      })
-      .from(employees)
-      .where(
-        and(
-          eq(employees.organization_id, organizationId),
-          sql`${employees.status} != 'TERMINATED'`,
-          branchId ? eq(employees.branch_id, branchId) : undefined,
-          q.departmentId ? eq(employees.department_id, q.departmentId) : undefined,
-          q.employeeId ? eq(employees.id, q.employeeId) : undefined
-        )
-      )
-      .orderBy(asc(employees.first_name), asc(employees.employee_code))
-      .limit(MAX_EMPLOYEES + 1);
-    const truncated = empRows.length > MAX_EMPLOYEES;
-    const emps = truncated ? empRows.slice(0, MAX_EMPLOYEES) : empRows;
+    const where = and(
+      eq(employees.organization_id, organizationId),
+      sql`${employees.status} != 'TERMINATED'`,
+      branchId ? eq(employees.branch_id, branchId) : undefined,
+      q.departmentId ? eq(employees.department_id, q.departmentId) : undefined,
+      q.employeeId ? eq(employees.id, q.employeeId) : undefined
+    );
 
-    const [days, assignmentRows, shifts, memberships] = await Promise.all([
-      this.calendar(organizationId, dates),
+    const [[{ total }], emps] = await Promise.all([
+      this.db.select({ total: sql<number>`count(*)::int` }).from(employees).where(where),
       this.db
-        .select()
-        .from(schedule_assignments)
-        .where(eq(schedule_assignments.organization_id, organizationId)),
-      this.shiftsService.listShifts(organizationId),
+        .select({
+          id: employees.id,
+          code: employees.employee_code,
+          first: employees.first_name,
+          last: employees.last_name,
+          departmentId: employees.department_id,
+        })
+        .from(employees)
+        .where(where)
+        .orderBy(asc(employees.first_name), asc(employees.employee_code), asc(employees.id))
+        .limit(q.pageSize)
+        .offset((q.page - 1) * q.pageSize),
+    ]);
+
+    // Only assignments that overlap the range and target someone on this page.
+    const groupRows = emps.length
+      ? await this.db
+          .select({
+            employeeId: employee_group_members.employee_id,
+            groupId: employee_group_members.employee_group_id,
+          })
+          .from(employee_group_members)
+          .where(
+            and(
+              eq(employee_group_members.organization_id, organizationId),
+              inArray(employee_group_members.employee_id, emps.map((e) => e.id))
+            )
+          )
+      : [];
+    const targetIds = {
+      employees: emps.map((e) => e.id),
+      departments: [...new Set(emps.map((e) => e.departmentId))],
+      groups: [...new Set(groupRows.map((m) => m.groupId))],
+    };
+
+    const [days, assignmentRows, shifts] = await Promise.all([
+      this.calendar(organizationId, dates),
       emps.length
         ? this.db
-            .select({
-              employeeId: employee_group_members.employee_id,
-              groupId: employee_group_members.employee_group_id,
-            })
-            .from(employee_group_members)
+            .select()
+            .from(schedule_assignments)
             .where(
               and(
-                eq(employee_group_members.organization_id, organizationId),
-                inArray(employee_group_members.employee_id, emps.map((e) => e.id))
+                eq(schedule_assignments.organization_id, organizationId),
+                sql`${schedule_assignments.start_date} <= ${q.to}`,
+                sql`(${schedule_assignments.end_date} IS NULL OR ${schedule_assignments.end_date} >= ${q.from})`,
+                or(
+                  inArray(schedule_assignments.employee_id, targetIds.employees),
+                  inArray(schedule_assignments.department_id, targetIds.departments),
+                  targetIds.groups.length
+                    ? inArray(schedule_assignments.employee_group_id, targetIds.groups)
+                    : undefined
+                )
               )
             )
         : Promise.resolve([]),
+      this.shiftsService.listShifts(organizationId),
     ]);
 
     const shiftById = new Map(shifts.map((s) => [s.id, s]));
@@ -153,7 +177,7 @@ export class PreviewService {
       endDate: r.end_date,
     }));
     const groupsByEmployee = new Map<string, string[]>();
-    for (const m of memberships) {
+    for (const m of groupRows) {
       groupsByEmployee.set(m.employeeId, [...(groupsByEmployee.get(m.employeeId) ?? []), m.groupId]);
     }
 
@@ -184,7 +208,9 @@ export class PreviewService {
     return {
       from: q.from,
       to: q.to,
-      truncated,
+      page: q.page,
+      pageSize: q.pageSize,
+      total,
       days,
       shifts: [...usedShiftIds].map((id) => {
         const s = shiftById.get(id)!;

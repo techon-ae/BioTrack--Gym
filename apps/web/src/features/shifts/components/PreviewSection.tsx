@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import { usePreview, usePreviewFilters } from "../hooks/usePreview";
-import type { AssignTarget, DayType } from "../services/shifts.service";
-import { FieldLabel, WEEKDAY_LABELS, selectClass } from "./shared";
+import type { AssignTarget, DayType, EmployeeOption } from "../services/shifts.service";
+import { EmployeePicker } from "./EmployeePicker";
+import { FieldLabel, Pager, WEEKDAY_LABELS, selectClass } from "./shared";
 
 const SHIFT_COLORS = [
   "bg-blue-100 text-blue-800",
@@ -36,6 +37,8 @@ const monthBounds = () => {
   return { from: first.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10) };
 };
 
+const PAGE_SIZE = 25;
+
 const shortName = (name: string) => (name.length > 4 ? name.slice(0, 4) : name);
 
 export const PreviewSection: React.FC = () => {
@@ -44,7 +47,8 @@ export const PreviewSection: React.FC = () => {
   const [to, setTo] = useState(initial.to);
   const [branchId, setBranchId] = useState("");
   const [departmentId, setDepartmentId] = useState("");
-  const [employeeId, setEmployeeId] = useState("");
+  const [employee, setEmployee] = useState<EmployeeOption | null>(null);
+  const [page, setPage] = useState(1);
 
   const filters = usePreviewFilters();
   const departmentOptions = filters.departments.filter(
@@ -56,7 +60,9 @@ export const PreviewSection: React.FC = () => {
     to,
     branchId: branchId || undefined,
     departmentId: departmentId || undefined,
-    employeeId: employeeId || undefined,
+    employeeId: employee?.id,
+    page,
+    pageSize: PAGE_SIZE,
   });
 
   const colorOf = useMemo(() => {
@@ -85,6 +91,7 @@ export const PreviewSection: React.FC = () => {
               onChange={(e) => {
                 setBranchId(e.target.value);
                 setDepartmentId("");
+                setPage(1);
               }}
             >
               <option value="">All branches</option>
@@ -100,7 +107,10 @@ export const PreviewSection: React.FC = () => {
             <select
               className={selectClass}
               value={departmentId}
-              onChange={(e) => setDepartmentId(e.target.value)}
+              onChange={(e) => {
+                setDepartmentId(e.target.value);
+                setPage(1);
+              }}
             >
               <option value="">All departments</option>
               {departmentOptions.map((d) => (
@@ -112,18 +122,14 @@ export const PreviewSection: React.FC = () => {
           </div>
           <div>
             <FieldLabel>Employee</FieldLabel>
-            <select
-              className={selectClass}
-              value={employeeId}
-              onChange={(e) => setEmployeeId(e.target.value)}
-            >
-              <option value="">All employees</option>
-              {filters.employees.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
-                </option>
-              ))}
-            </select>
+            <EmployeePicker
+              value={employee}
+              onChange={(e) => {
+                setEmployee(e);
+                setPage(1);
+              }}
+              placeholder="All employees"
+            />
           </div>
           <div>
             <FieldLabel>From</FieldLabel>
@@ -131,7 +137,10 @@ export const PreviewSection: React.FC = () => {
               type="date"
               className={selectClass}
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(e) => {
+                setFrom(e.target.value);
+                setPage(1);
+              }}
             />
           </div>
           <div>
@@ -141,7 +150,10 @@ export const PreviewSection: React.FC = () => {
               className={selectClass}
               value={to}
               min={from}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => {
+                setTo(e.target.value);
+                setPage(1);
+              }}
             />
           </div>
         </div>
@@ -226,6 +238,15 @@ export const PreviewSection: React.FC = () => {
             </table>
           </div>
         )}
+        {data && (
+          <Pager
+            page={data.page}
+            pageSize={data.pageSize}
+            total={data.total}
+            onPage={setPage}
+            noun="employees"
+          />
+        )}
       </div>
 
       {data && (
@@ -245,11 +266,6 @@ export const PreviewSection: React.FC = () => {
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-3 rounded bg-orange-100" /> Holiday
           </span>
-          {data.truncated && (
-            <span className="font-semibold text-amber-700">
-              Showing the first 200 employees. Narrow the filters to see others.
-            </span>
-          )}
         </div>
       )}
     </div>

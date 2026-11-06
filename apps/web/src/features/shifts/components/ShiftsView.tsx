@@ -4,7 +4,6 @@ import { Plus } from "lucide-react";
 import { Button, toast } from "@biometric/ui";
 import {
   shiftsApi,
-  type AssignmentItem,
   type BreakItem,
   type ShiftItem,
   type TimeTableItem,
@@ -16,6 +15,7 @@ import { AssignmentsSection } from "./AssignmentsSection";
 import { PreviewSection } from "./PreviewSection";
 
 type Step = "breaks" | "timeTables" | "shifts" | "assignments" | "preview";
+type CountedStep = "breaks" | "timeTables" | "shifts";
 
 const STEPS: { id: Step; no: number; label: string; hint: string; addLabel: string | null }[] = [
   { id: "breaks", no: 1, label: "Breaks", hint: "e.g. Lunch 13:00 to 14:00", addLabel: "Add Break" },
@@ -54,7 +54,6 @@ export const ShiftsView: React.FC = () => {
   const [breaks, setBreaks] = useState<BreakItem[]>([]);
   const [timeTables, setTimeTables] = useState<TimeTableItem[]>([]);
   const [shifts, setShifts] = useState<ShiftItem[]>([]);
-  const [assignments, setAssignments] = useState<AssignmentItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // Each section registers its "open add dialog" function so the shared header button can call it.
@@ -68,16 +67,14 @@ export const ShiftsView: React.FC = () => {
 
   const load = useCallback(async () => {
     try {
-      const [b, t, s, a] = await Promise.all([
+      const [b, t, s] = await Promise.all([
         shiftsApi.getBreaks(),
         shiftsApi.getTimeTables(),
         shiftsApi.getShifts(),
-        shiftsApi.getAssignments(),
       ]);
       setBreaks(b);
       setTimeTables(t);
       setShifts(s);
-      setAssignments(a);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to load shifts."));
     } finally {
@@ -89,12 +86,10 @@ export const ShiftsView: React.FC = () => {
     load();
   }, [load]);
 
-  const counts: Record<Step, number> = {
+  const counts: Record<CountedStep, number> = {
     breaks: breaks.length,
     timeTables: timeTables.length,
     shifts: shifts.length,
-    assignments: assignments.length,
-    preview: 0,
   };
   const current = STEPS.find((s) => s.id === step)!;
 
@@ -126,8 +121,10 @@ export const ShiftsView: React.FC = () => {
                   <span className={`text-sm font-bold ${active ? "text-blue-700" : "text-slate-800"}`}>
                     {s.label}
                   </span>
-                  {s.id !== "preview" && (
-                    <span className="ml-auto text-xs font-semibold text-slate-400">{counts[s.id]}</span>
+                  {s.id in counts && (
+                    <span className="ml-auto text-xs font-semibold text-slate-400">
+                      {counts[s.id as CountedStep]}
+                    </span>
                   )}
                 </div>
                 <span className="block text-[11px] text-slate-500 mt-1">{s.hint}</span>
@@ -176,10 +173,7 @@ export const ShiftsView: React.FC = () => {
       )}
       {step === "assignments" && (
         <AssignmentsSection
-          assignments={assignments}
           shifts={shifts}
-          isLoading={isLoading}
-          onChanged={load}
           registerAdd={(fn) => (addRef.current.assignments = fn)}
         />
       )}
