@@ -91,6 +91,41 @@ export interface ResolvedShift {
   };
 }
 
+export type DayType = "WORKING" | "WEEKEND" | "HOLIDAY";
+
+export interface PreviewParams {
+  from: string;
+  to: string;
+  branchId?: string;
+  departmentId?: string;
+  employeeId?: string;
+}
+export interface PreviewDay {
+  date: string;
+  weekday: number;
+  dayType: DayType;
+  holidayName: string | null;
+}
+export interface PreviewResult {
+  from: string;
+  to: string;
+  truncated: boolean;
+  days: PreviewDay[];
+  shifts: {
+    id: string;
+    name: string;
+    startTime: string;
+    endTime: string;
+    crossesMidnight: boolean;
+  }[];
+  employees: {
+    employeeId: string;
+    name: string;
+    code: string;
+    cells: ({ shiftId: string; via: AssignTarget } | null)[];
+  }[];
+}
+
 type Msg = { message: string };
 const json = (data: unknown) => JSON.stringify(data);
 
@@ -120,6 +155,14 @@ export const shiftsApi = {
     apiClient<ResolvedShift>(
       `/shifts/assignments/resolve?employeeId=${encodeURIComponent(employeeId)}&date=${date}`
     ),
+
+  getPreview: (p: PreviewParams) => {
+    const qs = new URLSearchParams({ from: p.from, to: p.to });
+    if (p.branchId) qs.set("branchId", p.branchId);
+    if (p.departmentId) qs.set("departmentId", p.departmentId);
+    if (p.employeeId) qs.set("employeeId", p.employeeId);
+    return apiClient<PreviewResult>(`/shifts/preview?${qs.toString()}`);
+  },
 
   getShifts: () => apiClient<ShiftItem[]>("/shifts"),
   createShift: (d: ShiftPayload) => apiClient<Msg>("/shifts", { method: "POST", body: json(d) }),

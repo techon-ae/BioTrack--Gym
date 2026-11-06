@@ -1,0 +1,202 @@
+import { Injectable, BadRequestException } from "@nestjs/common";
+import {
+  schedule_assignments,
+  employees,
+  employee_group_members,
+  rule_sets,
+  holidays,
+  eq,
+  and,
+  asc,
+  inArray,
+  sql,
+} from "@biometric/db";
+import {
+  addDays,
+  resolveAssignment,
+  shiftAppliesOn,
+  weekdayOf,
+  type AssignmentRule,
+  type AssignmentTargetType,
+} from "@biometric/shared";
+import { DatabaseService } from "../../database/database.service";
+import { ShiftsService } from "./shifts.service";
+import { PreviewQueryDto } from "./dto";
+
+const MAX_DAYS = 62;
+const MAX_EMPLOYEES = 200;
+/** Used when the company has no global rule set yet. */
+const DEFAULT_WEEKEND_DAYS = [0, 6];
+
+export type DayType = "WORKING" | "WEEKEND" | "HOLIDAY";
+
+const isRealDate = (s: string) => {
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+};
+
+/**
+ * Calculated schedule: who works which shift on which day, with weekends and holidays.
+ * Nothing is stored; it is derived from assignments, shifts, time tables, holidays and weekends.
+ */
+@Injectable()
+export class PreviewService {
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly shiftsService: ShiftsService
+  ) {}
+
+  private get db() {
+    return this.databaseService.db;
+  }
+
+  private async calendar(organizationId: string, dates: string[]) {
+    const [globalRule] = await this.db
+      .select({ id: rule_sets.id, weekendDays: rule_sets.weekend_days })
+      .from(rule_sets)
+      .where(and(eq(rule_sets.organization_id, organizationId), eq(rule_sets.scope, "GLOBAL")))
+      .limit(1);
+
+    // An empty list means weekends were never configured, so use the default.
+    const weekendDays = globalRule?.weekendDays?.length
+      ? globalRule.weekendDays
+      : DEFAULT_WEEKEND_DAYS;
+    const holidayRows = globalRule
+      ? await this.db
+          .select({ name: holidays.name, start: holidays.start_date, end: holidays.end_date })
+          .from(holidays)
+          .where(
+            and(
+              eq(holidays.organization_id, organizationId),
+              eq(holidays.rule_set_id, globalRule.id),
+              sql`${holidays.start_date} <= ${dates[dates.length - 1]}`,
+              sql`${holidays.end_date} >= ${dates[0]}`
+            )
+          )
+      : [];
+
+    return dates.map((date) => {
+      const holiday = holidayRows.find((h) => h.start <= date && date <= h.end);
+      const dayType: DayType = holiday
+        ? "HOLIDAY"
+        : weekendDays.includes(weekdayOf(date))
+        ? "WEEKEND"
+        : "WORKING";
+      return { date, weekday: weekdayOf(date), dayType, holidayName: holiday?.name ?? null };
+    });
+  }
+
+  async preview(organizationId: string, branchScope: string | null, q: PreviewQueryDto) {
+    if (!isRealDate(q.from) || !isRealDate(q.to)) throw new BadRequestException("Enter valid dates.");
+    if (q.to < q.from) throw new BadRequestException("End date cannot be before the start date.");
+
+    const dates: string[] = [];
+    for (let d = q.from; d <= q.to && dates.length <= MAX_DAYS; d = addDays(d, 1)) dates.push(d);
+    if (dates.length > MAX_DAYS) {
+      throw new BadRequestException(`Choose a range of at most ${MAX_DAYS} days.`);
+    }
+
+    const branchId = branchScope ?? q.branchId;
+    const empRows = await this.db
+      .select({
+        id: employees.id,
+        code: employees.employee_code,
+        first: employees.first_name,
+        last: employees.last_name,
+        departmentId: employees.department_id,
+      })
+      .from(employees)
+      .where(
+        and(
+          eq(employees.organization_id, organizationId),
+          sql`${employees.status} != 'TERMINATED'`,
+          branchId ? eq(employees.branch_id, branchId) : undefined,
+          q.departmentId ? eq(employees.department_id, q.departmentId) : undefined,
+          q.employeeId ? eq(employees.id, q.employeeId) : undefined
+        )
+      )
+      .orderBy(asc(employees.first_name), asc(employees.employee_code))
+      .limit(MAX_EMPLOYEES + 1);
+    const truncated = empRows.length > MAX_EMPLOYEES;
+    const emps = truncated ? empRows.slice(0, MAX_EMPLOYEES) : empRows;
+
+    const [days, assignmentRows, shifts, memberships] = await Promise.all([
+      this.calendar(organizationId, dates),
+      this.db
+        .select()
+        .from(schedule_assignments)
+        .where(eq(schedule_assignments.organization_id, organizationId)),
+      this.shiftsService.listShifts(organizationId),
+      emps.length
+        ? this.db
+            .select({
+              employeeId: employee_group_members.employee_id,
+              groupId: employee_group_members.employee_group_id,
+            })
+            .from(employee_group_members)
+            .where(
+              and(
+                eq(employee_group_members.organization_id, organizationId),
+                inArray(employee_group_members.employee_id, emps.map((e) => e.id))
+              )
+            )
+        : Promise.resolve([]),
+    ]);
+
+    const shiftById = new Map(shifts.map((s) => [s.id, s]));
+    const rules: AssignmentRule[] = assignmentRows.map((r) => ({
+      id: r.id,
+      shiftId: r.shift_id,
+      targetType: r.target_type,
+      targetId: (r.department_id ?? r.employee_group_id ?? r.employee_id) as string,
+      startDate: r.start_date,
+      endDate: r.end_date,
+    }));
+    const groupsByEmployee = new Map<string, string[]>();
+    for (const m of memberships) {
+      groupsByEmployee.set(m.employeeId, [...(groupsByEmployee.get(m.employeeId) ?? []), m.groupId]);
+    }
+
+    const usedShiftIds = new Set<string>();
+    const rows = emps.map((e) => {
+      const ctx = {
+        employeeId: e.id,
+        departmentId: e.departmentId,
+        groupIds: groupsByEmployee.get(e.id) ?? [],
+      };
+      const cells = dates.map((date) => {
+        const match = resolveAssignment(rules, ctx, date, (a, d) => {
+          const s = shiftById.get(a.shiftId);
+          return !!s && shiftAppliesOn(s, d);
+        });
+        if (!match) return null;
+        usedShiftIds.add(match.shiftId);
+        return { shiftId: match.shiftId, via: match.targetType as AssignmentTargetType };
+      });
+      return {
+        employeeId: e.id,
+        name: `${e.first}${e.last ? " " + e.last : ""}`,
+        code: e.code,
+        cells,
+      };
+    });
+
+    return {
+      from: q.from,
+      to: q.to,
+      truncated,
+      days,
+      shifts: [...usedShiftIds].map((id) => {
+        const s = shiftById.get(id)!;
+        return {
+          id,
+          name: s.name,
+          startTime: s.startTime,
+          endTime: s.endTime,
+          crossesMidnight: s.crossesMidnight,
+        };
+      }),
+      employees: rows,
+    };
+  }
+}

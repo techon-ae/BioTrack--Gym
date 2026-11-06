@@ -140,3 +140,28 @@ export class CreateAssignmentDto {
   @Matches(DATE_RE, { message: DATE_MSG })
   endDate?: string | null;
 }
+
+export class PreviewQueryDto {
+  @ApiProperty({ example: "2026-12-01" })
+  @Matches(DATE_RE, { message: DATE_MSG })
+  from: string;
+
+  @ApiProperty({ example: "2026-12-31" })
+  @Matches(DATE_RE, { message: DATE_MSG })
+  to: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID("all", { message: "Select a valid branch" })
+  branchId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID("all", { message: "Select a valid department" })
+  departmentId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID("all", { message: "Select a valid employee" })
+  employeeId?: string;
+}

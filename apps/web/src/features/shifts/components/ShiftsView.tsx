@@ -13,10 +13,11 @@ import { BreaksSection } from "./BreaksSection";
 import { TimeTablesSection } from "./TimeTablesSection";
 import { ShiftsSection } from "./ShiftsSection";
 import { AssignmentsSection } from "./AssignmentsSection";
+import { PreviewSection } from "./PreviewSection";
 
-type Step = "breaks" | "timeTables" | "shifts" | "assignments";
+type Step = "breaks" | "timeTables" | "shifts" | "assignments" | "preview";
 
-const STEPS: { id: Step; no: number; label: string; hint: string; addLabel: string }[] = [
+const STEPS: { id: Step; no: number; label: string; hint: string; addLabel: string | null }[] = [
   { id: "breaks", no: 1, label: "Breaks", hint: "e.g. Lunch 13:00 to 14:00", addLabel: "Add Break" },
   {
     id: "timeTables",
@@ -39,6 +40,13 @@ const STEPS: { id: Step; no: number; label: string; hint: string; addLabel: stri
     hint: "Who works which shift",
     addLabel: "Assign Shift",
   },
+  {
+    id: "preview",
+    no: 5,
+    label: "Preview",
+    hint: "Calendar of the resulting schedule",
+    addLabel: null,
+  },
 ];
 
 export const ShiftsView: React.FC = () => {
@@ -55,6 +63,7 @@ export const ShiftsView: React.FC = () => {
     timeTables: () => {},
     shifts: () => {},
     assignments: () => {},
+    preview: () => {},
   });
 
   const load = useCallback(async () => {
@@ -85,13 +94,14 @@ export const ShiftsView: React.FC = () => {
     timeTables: timeTables.length,
     shifts: shifts.length,
     assignments: assignments.length,
+    preview: 0,
   };
   const current = STEPS.find((s) => s.id === step)!;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2 flex-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2 flex-1">
           {STEPS.map((s) => {
             const active = s.id === step;
             return (
@@ -116,22 +126,26 @@ export const ShiftsView: React.FC = () => {
                   <span className={`text-sm font-bold ${active ? "text-blue-700" : "text-slate-800"}`}>
                     {s.label}
                   </span>
-                  <span className="ml-auto text-xs font-semibold text-slate-400">{counts[s.id]}</span>
+                  {s.id !== "preview" && (
+                    <span className="ml-auto text-xs font-semibold text-slate-400">{counts[s.id]}</span>
+                  )}
                 </div>
                 <span className="block text-[11px] text-slate-500 mt-1">{s.hint}</span>
               </button>
             );
           })}
         </div>
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => addRef.current[step]()}
-          className="text-xs shadow-xs flex items-center gap-1.5 self-start lg:self-center"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          {current.addLabel}
-        </Button>
+        {current.addLabel && (
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => addRef.current[step]()}
+            className="text-xs shadow-xs flex items-center gap-1.5 self-start lg:self-center"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            {current.addLabel}
+          </Button>
+        )}
       </div>
 
       {step === "breaks" && (
@@ -169,6 +183,7 @@ export const ShiftsView: React.FC = () => {
           registerAdd={(fn) => (addRef.current.assignments = fn)}
         />
       )}
+      {step === "preview" && <PreviewSection />}
     </div>
   );
 };

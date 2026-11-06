@@ -9,7 +9,9 @@ import {
   smallint,
   uniqueIndex,
   primaryKey,
+  check,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { periodTypeEnum, assignTargetEnum } from "./enums";
 import { organizations, departments } from "./organizations";
 import { employees, employee_groups } from "./employees";
@@ -109,33 +111,61 @@ export const shift_period_items = pgTable("shift_period_items", {
 });
 
 // 24. ScheduleAssignment (`schedule_assignments`)
-export const schedule_assignments = pgTable("schedule_assignments", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organization_id: uuid("organization_id")
-    .notNull()
-    .references(() => organizations.id, { onDelete: "cascade" }),
-  shift_id: uuid("shift_id")
-    .notNull()
-    .references(() => shifts.id, { onDelete: "cascade" }),
-  target_type: assignTargetEnum("target_type").notNull(),
-  department_id: uuid("department_id").references(() => departments.id, {
-    onDelete: "cascade",
-  }),
-  employee_group_id: uuid("employee_group_id").references(
-    () => employee_groups.id,
-    { onDelete: "cascade" }
-  ),
-  employee_id: uuid("employee_id").references(() => employees.id, {
-    onDelete: "cascade",
-  }),
-  start_date: date("start_date").notNull(),
-  end_date: date("end_date"),
-  created_by_user_id: uuid("created_by_user_id").references(() => users.id, {
-    onDelete: "set null",
-  }),
-  created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-});
+export const schedule_assignments = pgTable(
+  "schedule_assignments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    shift_id: uuid("shift_id")
+      .notNull()
+      .references(() => shifts.id, { onDelete: "cascade" }),
+    target_type: assignTargetEnum("target_type").notNull(),
+    department_id: uuid("department_id").references(() => departments.id, {
+      onDelete: "cascade",
+    }),
+    employee_group_id: uuid("employee_group_id").references(
+      () => employee_groups.id,
+      { onDelete: "cascade" }
+    ),
+    employee_id: uuid("employee_id").references(() => employees.id, {
+      onDelete: "cascade",
+    }),
+    start_date: date("start_date").notNull(),
+    end_date: date("end_date"),
+    created_by_user_id: uuid("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    // Exactly one target column is filled and it matches target_type.
+    check(
+      "schedule_assignments_one_target_chk",
+      sql`(
+        (${table.target_type} = 'DEPARTMENT' AND ${table.department_id} IS NOT NULL AND ${table.employee_group_id} IS NULL AND ${table.employee_id} IS NULL) OR
+        (${table.target_type} = 'GROUP' AND ${table.employee_group_id} IS NOT NULL AND ${table.department_id} IS NULL AND ${table.employee_id} IS NULL) OR
+        (${table.target_type} = 'EMPLOYEE' AND ${table.employee_id} IS NOT NULL AND ${table.department_id} IS NULL AND ${table.employee_group_id} IS NULL)
+      )`
+    ),
+    check(
+      "schedule_assignments_dates_chk",
+      sql`${table.end_date} IS NULL OR ${table.end_date} >= ${table.start_date}`
+    ),
+    // Two rows for the same target cannot start on the same day.
+    uniqueIndex("schedule_assignments_dept_start_idx")
+      .on(table.department_id, table.start_date)
+      .where(sql`${table.target_type} = 'DEPARTMENT'`),
+    uniqueIndex("schedule_assignments_group_start_idx")
+      .on(table.employee_group_id, table.start_date)
+      .where(sql`${table.target_type} = 'GROUP'`),
+    uniqueIndex("schedule_assignments_employee_start_idx")
+      .on(table.employee_id, table.start_date)
+      .where(sql`${table.target_type} = 'EMPLOYEE'`),
+  ]
+);
 
 export type BreakTime = typeof break_times.$inferSelect;
 export type NewBreakTime = typeof break_times.$inferInsert;

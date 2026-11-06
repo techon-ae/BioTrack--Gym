@@ -221,17 +221,27 @@ export class AssignmentsService {
       }
     }
 
-    await this.db.insert(schedule_assignments).values({
-      organization_id: organizationId,
-      shift_id: dto.shiftId,
-      target_type: dto.targetType,
-      department_id: dto.targetType === "DEPARTMENT" ? dto.targetId : null,
-      employee_group_id: dto.targetType === "GROUP" ? dto.targetId : null,
-      employee_id: dto.targetType === "EMPLOYEE" ? dto.targetId : null,
-      start_date: dto.startDate,
-      end_date: endDate,
-      created_by_user_id: userId,
-    });
+    try {
+      await this.db.insert(schedule_assignments).values({
+        organization_id: organizationId,
+        shift_id: dto.shiftId,
+        target_type: dto.targetType,
+        department_id: dto.targetType === "DEPARTMENT" ? dto.targetId : null,
+        employee_group_id: dto.targetType === "GROUP" ? dto.targetId : null,
+        employee_id: dto.targetType === "EMPLOYEE" ? dto.targetId : null,
+        start_date: dto.startDate,
+        end_date: endDate,
+        created_by_user_id: userId,
+      });
+    } catch (err) {
+      const e = err as { code?: string; cause?: { code?: string } };
+      if ((e.code ?? e.cause?.code) === "23505") {
+        throw new ConflictException(
+          "This target already has an assignment starting on that date. Pick a different start date."
+        );
+      }
+      throw err;
+    }
     return { message: `Shift "${shift.name}" assigned.` };
   }
 

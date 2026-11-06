@@ -11,6 +11,7 @@ import {
   HttpCode,
   HttpStatus,
   UnauthorizedException,
+  ForbiddenException,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiCookieAuth } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
@@ -20,7 +21,9 @@ import { RequirePermission } from "../../common/decorators/access.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { ShiftsService } from "./shifts.service";
 import { AssignmentsService } from "./assignments.service";
+import { PreviewService } from "./preview.service";
 import {
+  PreviewQueryDto,
   CreateAssignmentDto,
   CreateBreakDto,
   UpdateBreakDto,
@@ -39,7 +42,8 @@ import {
 export class ShiftsController {
   constructor(
     private readonly shiftsService: ShiftsService,
-    private readonly assignmentsService: AssignmentsService
+    private readonly assignmentsService: AssignmentsService,
+    private readonly previewService: PreviewService
   ) {}
 
   /** Tenant of the caller. The canManageShifts permission is enforced by PermissionsGuard. */
@@ -108,6 +112,21 @@ export class ShiftsController {
   @ApiOperation({ summary: "Delete a time table (blocked while a shift uses it)" })
   removeTimeTable(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
     return this.shiftsService.removeTimeTable(this.orgId(user), id);
+  }
+
+  // Preview (declared before ":id" routes)
+  @Get("preview")
+  @ApiOperation({
+    summary: "Calculated schedule for a date range",
+    description:
+      "Not stored. Built from assignments, shifts, time tables, holidays and weekends. Branch Admins only see their own branch.",
+  })
+  preview(@CurrentUser() user: UserResponseDto, @Query() query: PreviewQueryDto) {
+    const branchScope = user.role === "BRANCH_ADMIN" ? user.branchId ?? null : null;
+    if (user.role === "BRANCH_ADMIN" && !branchScope) {
+      throw new ForbiddenException("Branch Admin account is not assigned to a branch.");
+    }
+    return this.previewService.preview(this.orgId(user), branchScope, query);
   }
 
   // Assignments (declared before ":id" routes)
