@@ -7,6 +7,7 @@ import {
   date,
   bigserial,
   jsonb,
+  index,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import {
@@ -54,6 +55,9 @@ export const punches = pgTable(
       table.punched_at
     ),
     uniqueIndex("punches_request_id_idx").on(table.request_id),
+    // Serves linking orphan punches to a newly registered/updated employee's PIN
+    // (employees.service createEmployee/updateEmployee).
+    index("punches_org_pin_idx").on(table.organization_id, table.device_pin),
   ]
 );
 

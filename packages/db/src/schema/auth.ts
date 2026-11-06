@@ -7,6 +7,7 @@ import {
   timestamp,
   bigserial,
   jsonb,
+  index,
   uniqueIndex,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
@@ -100,24 +101,31 @@ export const password_reset_tokens = pgTable("password_reset_tokens", {
 });
 
 // 14. AuditLog (`audit_logs`)
-export const audit_logs = pgTable("audit_logs", {
-  id: bigserial("id", { mode: "number" }).primaryKey(),
-  organization_id: uuid("organization_id").references(
-    (): AnyPgColumn => organizations.id,
-    { onDelete: "set null" }
-  ),
-  user_id: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
-  super_admin_id: uuid("super_admin_id").references(
-    () => superAdmins.id,
-    { onDelete: "set null" }
-  ),
-  action: varchar("action", { length: 100 }).notNull(),
-  entity: varchar("entity", { length: 100 }).notNull(),
-  entity_id: varchar("entity_id", { length: 64 }),
-  details: jsonb("details"),
-  ip_address: varchar("ip_address", { length: 45 }),
-  created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-});
+export const audit_logs = pgTable(
+  "audit_logs",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    organization_id: uuid("organization_id").references(
+      (): AnyPgColumn => organizations.id,
+      { onDelete: "set null" }
+    ),
+    user_id: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    super_admin_id: uuid("super_admin_id").references(
+      () => superAdmins.id,
+      { onDelete: "set null" }
+    ),
+    action: varchar("action", { length: 100 }).notNull(),
+    entity: varchar("entity", { length: 100 }).notNull(),
+    entity_id: varchar("entity_id", { length: 64 }),
+    details: jsonb("details"),
+    ip_address: varchar("ip_address", { length: 45 }),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    // Serves "latest audit events for this company" (users.service getAuditLogs).
+    index("audit_logs_org_created_idx").on(table.organization_id, table.created_at),
+  ]
+);
 
 export type SuperAdmin = typeof superAdmins.$inferSelect;
 export type NewSuperAdmin = typeof superAdmins.$inferInsert;
