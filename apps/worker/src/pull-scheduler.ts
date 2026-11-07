@@ -120,15 +120,18 @@ export class PullScheduler {
             });
 
       let saved = 0;
+      let skipped = 0;
       for (let i = 0; i < fresh.length; i += CHUNK) {
         const result = await storePunches(this.db, ctx, fresh.slice(i, i + CHUNK), "DEVICE_PULL");
         saved += result.saved;
+        skipped += result.rejected.length;
       }
 
       // Stamp with the START time so punches made while we were downloading are re-read next time.
       await this.db
         .update(devices)
-        .set({ last_sync_at: startedAt, last_sync_error: null, pull_lease_until: null })
+        .set({ last_sync_at: startedAt, last_sync_error: skipped > 0 ? `${skipped} punch(es) skipped: invalid time from device` : null,
+          pull_lease_until: null })
         .where(eq(devices.id, device.id));
       return { saved, failed: false };
     } catch (err) {

@@ -10,6 +10,8 @@ export interface DevicePunch {
   time: string;
   state?: PunchStateValue;
   verifyMode?: VerifyModeValue;
+  /** The record exactly as the device gave it (pull drivers). Stored in raw_payload; defaults to this punch. */
+  raw?: unknown;
 }
 
 export type PunchSource = "DEVICE_PUSH" | "DEVICE_PULL";

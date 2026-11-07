@@ -80,7 +80,7 @@ export async function storePunches(
         pin: p.pin,
         at: when.at,
         workDate: when.workDate,
-        raw: p,
+        raw: p.raw ?? p,
         state: p.state ?? "UNKNOWN",
         verify: p.verifyMode ?? null,
       });

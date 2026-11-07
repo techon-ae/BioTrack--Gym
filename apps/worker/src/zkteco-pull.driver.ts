@@ -34,7 +34,11 @@ export class ZktecoPullDriver implements PullDriver {
     try {
       await withTimeout(zk.createSocket(), timeoutMs, `Connecting to ${ip}:${port}`);
       const { data } = await withTimeout(zk.getAttendances(), timeoutMs * 4, "Downloading punches");
-      return (data ?? []).map((r) => ({ pin: String(r.deviceUserId), time: wallClock(r.recordTime) }));
+      return (data ?? []).map((r) => ({
+        pin: String(r.deviceUserId),
+        time: wallClock(r.recordTime),
+        raw: { ...r, recordTime: wallClock(r.recordTime) },
+      }));
     } catch (err) {
       throw new Error(`${ip}:${port} - ${describeError(err)}`);
     } finally {
