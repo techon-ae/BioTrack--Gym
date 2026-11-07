@@ -1,16 +1,14 @@
 import React, { useMemo } from "react";
-import { Building2, Clock, Users, ShieldCheck, Plus } from "lucide-react";
-import { DataTable, type ColumnDef, Badge, Button, Card } from "@biometric/ui";
+import { Building2, Clock, Users, ShieldCheck } from "lucide-react";
+import { DataTable, type ColumnDef, Badge, Card } from "@biometric/ui";
 import type { BranchItem } from "../services/organization.service";
 
 interface BranchesViewProps {
   branches: BranchItem[];
-  onOpenCreateBranch: () => void;
 }
 
 export const BranchesView: React.FC<BranchesViewProps> = ({
   branches,
-  onOpenCreateBranch,
 }) => {
   const branchColumns = useMemo<ColumnDef<BranchItem>[]>(
     () => [
@@ -106,15 +104,6 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
               {branches.length} / 10 Allowed
             </span>
           </div>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={onOpenCreateBranch}
-            className="text-xs shadow-xs flex items-center gap-1"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Add Branch
-          </Button>
         </Card>
       </div>
 

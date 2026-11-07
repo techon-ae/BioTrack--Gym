@@ -500,7 +500,6 @@ export const DashboardPage: React.FC = () => {
               {activeTab === "branches" && (
                 <BranchesView
                   branches={org.filteredBranches}
-                  onOpenCreateBranch={() => org.openCreateBranch()}
                 />
               )}
 
