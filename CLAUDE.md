@@ -64,7 +64,13 @@ Schema is split per domain in `packages/db/src/schema/*` (organizations, users/a
 Feature-folder layout `apps/web/src/features/<feature>/{components,services,pages,context,hooks}`. All HTTP goes through `lib/api-client.ts` (`credentials: "include"`, base `VITE_API_URL` or `/api`, throws `ApiError`, and also errors if a 200 returns HTML). Per-feature `*.service.ts` files wrap it. Server state uses TanStack Query (`lib/query-client.ts`) in feature hooks (`useDevices`, `useOrganization`, `useEmployees`, `useUsers`, `usePermissions`) that return props objects for views/modals, so `DashboardPage` stays a thin composer. Employees list is server-paginated (`{items,total,page,pageSize}`, `DataTable` `serverPagination`); pickers use `GET /employees/options` (capped 1000). New large lists should follow this pattern. `DashboardPage` renders views by `useUiStore().activeTab` (not by URL route); the Zustand store persists `selectedBranch`, `isSidebarCollapsed` and `soundEnabled` to localStorage key `biometric-mphasis-ui-store`.
 
 ### UI conventions (from README, mandatory)
-Import modals, dropdowns, tabs, tables, toasts, buttons, cards and icons from `@biometric/ui`; don't hand-roll overlays in pages. Components take a `dark` prop (the Super Admin console uses the dark theme). Icons are lucide SVGs only, with no emojis in source.
+Import modals, dropdowns, tabs, tables, toasts, buttons, cards and icons from `@biometric/ui`; don't hand-roll overlays in pages. `packages/ui/src` has one file per component under `components/`, re-exported from `index.tsx`; new shared components go there. Lucide also exports a `Badge` icon, so re-export our own components by name (not `export *`) to keep them winning.
+
+Reuse before writing markup (new code must follow this; migrate old screens as you touch them):
+- Forms: use `Input` / `Select`, or wrap any other control in `FormField` (label, required marker, error, hint). Don't write raw `<label>`, `<input>` or `<select>` with hand-copied classes.
+- Page title row: `PageHeader`. KPI tiles: `StatCard`. Empty lists/panels: `EmptyState`. Initials circles: `Avatar`. Loading placeholders: `Skeleton`. Confirm/delete prompts: `ConfirmDialog`.
+- Device online/offline logic lives in `getConnectionStatus` (devices `DevicesView`); import it instead of re-deriving it.
+- Keep view components under ~300 lines; split into sections/subcomponents rather than growing a file. Components take a `dark` prop (the Super Admin console uses the dark theme). Icons are lucide SVGs only, with no emojis in source.
 
 ### Docker
 `apps/api/Dockerfile` and `apps/web/Dockerfile` are multi-stage builds with the repo root as context. The web container is Nginx serving the SPA (`try_files` fallback to `index.html`) and reverse-proxying `/api/` to the `api` service (`apps/web/nginx.conf`). `db-init` runs `db:push`, `db:seed`, then `db:rls` once before the API starts.

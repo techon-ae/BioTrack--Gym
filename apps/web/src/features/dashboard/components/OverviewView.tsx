@@ -16,7 +16,7 @@ import {
   Plus,
   Inbox,
 } from "lucide-react";
-import { Button } from "@biometric/ui";
+import { Button, StatCard, EmptyState, Avatar } from "@biometric/ui";
 import type { DeviceItem } from "../../devices/services/devices.service";
 import { getConnectionStatus } from "../../devices/components/DevicesView";
 
@@ -67,25 +67,6 @@ function greeting(): string {
 
 const Card: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className = "", ...rest }) => (
   <div className={`rounded-xl ${className}`} {...rest} />
-);
-
-const StatCard: React.FC<{
-  label: string;
-  value: React.ReactNode;
-  hint: string;
-  icon: React.ComponentType<{ className?: string }>;
-  tone: string;
-}> = ({ label, value, hint, icon: Icon, tone }) => (
-  <Card className="p-5 bg-white border border-slate-200 ">
-    <div className="flex items-center justify-between">
-      <span className="text-sm font-medium text-slate-500">{label}</span>
-      <span className={`w-9 h-9 rounded-lg flex items-center justify-center ${tone}`}>
-        <Icon className="w-[18px] h-[18px]" />
-      </span>
-    </div>
-    <p className="text-3xl font-semibold text-slate-900 mt-3 tabular-nums">{value}</p>
-    <p className="text-xs text-slate-400 mt-1">{hint}</p>
-  </Card>
 );
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -240,35 +221,24 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           </div>
 
           {punches.length === 0 ? (
-            <div className="px-5 py-14 flex flex-col items-center text-center">
-              <div className="w-11 h-11 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
-                <Fingerprint className="w-5 h-5" />
-              </div>
-              <p className="mt-3 text-sm font-medium text-slate-900">No punches yet today</p>
-              <p className="mt-1 text-xs text-slate-500 max-w-xs">
-                Punches appear here as soon as employees clock in on a device.
-              </p>
-            </div>
+            <EmptyState
+              icon={Fingerprint}
+              title="No punches yet today"
+              description="Punches appear here as soon as employees clock in on a device."
+              className="py-14"
+            />
           ) : (
             <ul className="divide-y divide-slate-100">
               {punches.slice(0, 6).map((punch) => {
                 const mode = MODE_META[punch.mode];
                 const ModeIcon = mode.icon;
                 const isIn = punch.type === "IN";
-                const initials = punch.employeeName
-                  .split(" ")
-                  .map((p) => p[0])
-                  .slice(0, 2)
-                  .join("")
-                  .toUpperCase();
                 return (
                   <li
                     key={punch.id}
                     className="px-5 py-3 flex items-center gap-3 hover:bg-slate-50/70 transition-colors"
                   >
-                    <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold flex items-center justify-center shrink-0">
-                      {initials}
-                    </div>
+                    <Avatar name={punch.employeeName} />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-slate-900 truncate">
                         {punch.employeeName}
