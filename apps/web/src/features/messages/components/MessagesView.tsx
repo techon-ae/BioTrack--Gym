@@ -6,14 +6,12 @@ import {
   Eye,
   Megaphone,
   MessageSquare,
-  PageHeader,
-  Plus,
   Radio,
   StatCard,
   Trash2,
   type ColumnDef,
 } from "@biometric/ui";
-import type { MessageItem } from "../services/messages.service";
+import type { MessageItem, MessageSummary } from "../services/messages.service";
 import {
   DeliverySummary,
   MessageKindBadge,
@@ -24,20 +22,21 @@ import {
 import { MessageTargetList } from "./MessageTargetList";
 
 interface MessagesViewProps {
+  /** The current page of messages. */
   messages: MessageItem[];
-  /** Unfiltered list used for the summary tiles. */
-  allMessages: MessageItem[];
+  /** Totals across all pages; undefined until the first load. */
+  summary?: MessageSummary;
+  pagination: { page: number; pageSize: number; total: number; onPageChange: (page: number) => void };
   isLoading?: boolean;
-  onOpenCreate: () => void;
   onView: (message: MessageItem) => void;
   onDelete: (message: MessageItem) => void;
 }
 
 export const MessagesView: React.FC<MessagesViewProps> = ({
   messages,
-  allMessages,
+  summary,
+  pagination,
   isLoading,
-  onOpenCreate,
   onView,
   onDelete,
 }) => {
@@ -111,46 +110,26 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
     [onView, onDelete]
   );
 
-  const stats = useMemo(
-    () => ({
-      active: allMessages.filter((m) => m.status === "ACTIVE").length,
-      pending: allMessages.reduce((sum, m) => sum + m.delivery.pending, 0),
-      failed: allMessages.reduce((sum, m) => sum + m.delivery.failed, 0),
-    }),
-    [allMessages]
-  );
-
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Broadcasts"
-        description="Show a text on device screens, to one person or to many."
-        actions={
-          <Button variant="primary" size="sm" onClick={onOpenCreate} className="flex items-center gap-1">
-            <Plus className="w-3.5 h-3.5" />
-            New Message
-          </Button>
-        }
-      />
-
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard label="Total Messages" value={allMessages.length} icon={MessageSquare} />
+        <StatCard label="Total Messages" value={summary?.total ?? 0} icon={MessageSquare} />
         <StatCard
           label="Showing Now"
-          value={stats.active}
+          value={summary?.active ?? 0}
           icon={Radio}
           tone="bg-emerald-50 text-emerald-600"
         />
         <StatCard
           label="Pending Deliveries"
-          value={stats.pending}
+          value={summary?.pendingDeliveries ?? 0}
           hint="Waiting for a device to pick them up"
           icon={Megaphone}
           tone="bg-amber-50 text-amber-600"
         />
         <StatCard
           label="Failed Deliveries"
-          value={stats.failed}
+          value={summary?.failedDeliveries ?? 0}
           icon={AlertTriangle}
           tone="bg-rose-50 text-rose-600"
         />
@@ -159,7 +138,8 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
       <DataTable
         columns={columns}
         data={messages}
-        pageSize={10}
+        pageSize={pagination.pageSize}
+        serverPagination={pagination}
         emptyMessage={isLoading ? "Loading messages..." : "No messages have been sent yet."}
       />
     </div>

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
+import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import {
   messagesApi,
   type MessageItem,
@@ -10,14 +11,17 @@ import {
   type MessagePayload,
 } from "../services/messages.service";
 
-export const messagesKeys = {
-  all: ["messages"] as const,
-  detail: (id: string) => ["messages", id] as const,
-  options: ["messages", "options"] as const,
-};
-
+export const MESSAGES_PAGE_SIZE = 20;
 export const DEFAULT_DURATION_MINUTES = "60";
 export const MAX_CONTENT_LENGTH = 200;
+
+export const messagesKeys = {
+  all: ["messages"] as const,
+  list: (page: number, search: string) => ["messages", "list", page, search] as const,
+  detail: (id: string) => ["messages", "detail", id] as const,
+  options: ["messages", "options"] as const,
+  employees: (filters: object) => ["messages", "employees", filters] as const,
+};
 
 export interface MessageFormState {
   kind: MessageKind;
@@ -25,11 +29,13 @@ export interface MessageFormState {
   /** Value of a datetime-local input; empty means "start now". */
   startsAt: string;
   durationMinutes: string;
-  // PRIVATE: filters that narrow the employee picker, then the chosen employee.
+  // PRIVATE: filters that narrow the employee search, then the chosen employee.
   branchFilter: string;
   departmentFilter: string;
   designationFilter: string;
   employeeId: string;
+  /** Display name of the chosen employee (the search results change as the user types). */
+  employeeLabel: string;
   // PUBLIC: the chosen targets.
   branchIds: string[];
   departmentIds: string[];
@@ -45,22 +51,45 @@ export const EMPTY_MESSAGE_FORM: MessageFormState = {
   departmentFilter: "",
   designationFilter: "",
   employeeId: "",
+  employeeLabel: "",
   branchIds: [],
   departmentIds: [],
   designationIds: [],
 };
 
-/** Employees matching the private-message filters (branch, department, designation). */
-export function filterEmployees(
-  employees: MessageOptions["employees"],
-  form: Pick<MessageFormState, "branchFilter" | "departmentFilter" | "designationFilter">
+/** Departments inside the chosen branches (all of them when no branch is chosen). */
+export function filterDepartments(
+  departments: MessageOptions["departments"],
+  branchIds: string[]
 ) {
-  return employees.filter(
-    (e) =>
-      (!form.branchFilter || e.branchId === form.branchFilter) &&
-      (!form.departmentFilter || e.departmentId === form.departmentFilter) &&
-      (!form.designationFilter || e.designationId === form.designationFilter)
-  );
+  return branchIds.length ? departments.filter((d) => branchIds.includes(d.branchId)) : departments;
+}
+
+/**
+ * Designations linked to the chosen departments; when no department is chosen, to the
+ * chosen branches; when neither is chosen, all of them.
+ */
+export function filterDesignations(
+  designations: MessageOptions["designations"],
+  branchIds: string[],
+  departmentIds: string[]
+) {
+  if (departmentIds.length) {
+    return designations.filter((d) => d.departmentIds.some((id) => departmentIds.includes(id)));
+  }
+  if (branchIds.length) {
+    return designations.filter((d) => d.branchIds.some((id) => branchIds.includes(id)));
+  }
+  return designations;
+}
+
+/** Drops chosen departments and designations that the current branch choice no longer allows. */
+export function pruneSelections(form: MessageFormState, options: MessageOptions): MessageFormState {
+  const departments = filterDepartments(options.departments, form.branchIds);
+  const departmentIds = form.departmentIds.filter((id) => departments.some((d) => d.id === id));
+  const designations = filterDesignations(options.designations, form.branchIds, departmentIds);
+  const designationIds = form.designationIds.filter((id) => designations.some((d) => d.id === id));
+  return { ...form, departmentIds, designationIds };
 }
 
 /** Validates the form and builds the API payload; returns an error message when invalid. */
@@ -101,29 +130,46 @@ function buildPayload(form: MessageFormState): MessagePayload | string {
 interface UseMessagesOptions {
   /** Only fetch when the user may manage devices. */
   enabled: boolean;
+  /** Header search box text; matched against message content on the server. */
   searchQuery: string;
 }
 
 /**
- * Everything the Broadcasts screen needs: the cached message list, the compose form,
- * the detail view and the delete confirmation. Server state lives in TanStack Query;
- * only modal and form state is local.
+ * Everything the Broadcasts screen needs: the server-paginated message list, the compose
+ * form with its employee search, the detail view and the delete confirmation. Server state
+ * lives in TanStack Query; only modal and form state is local.
  */
 export function useMessages({ enabled, searchQuery }: UseMessagesOptions) {
   const queryClient = useQueryClient();
 
+  const [page, setPage] = useState(1);
+  const search = useDebouncedValue(searchQuery.trim());
+
+  // A new search always starts from the first page.
+  useEffect(() => {
+    setPage(1);
+  }, [search]);
+
   const query = useQuery({
-    queryKey: messagesKeys.all,
-    queryFn: messagesApi.getMessages,
+    queryKey: messagesKeys.list(page, search),
+    queryFn: () =>
+      messagesApi.getMessages({ page, pageSize: MESSAGES_PAGE_SIZE, search: search || undefined }),
     enabled,
+    placeholderData: keepPreviousData,
   });
 
   useEffect(() => {
     if (query.error) toast.error(errorMessage(query.error, "Failed to load messages."));
   }, [query.error]);
 
+  // Deleting the last row of the final page leaves it empty: step back one page.
+  useEffect(() => {
+    if (query.data && query.data.items.length === 0 && page > 1) setPage(page - 1);
+  }, [query.data, page]);
+
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [form, setForm] = useState<MessageFormState>(EMPTY_MESSAGE_FORM);
+  const [employeeSearchText, setEmployeeSearchText] = useState("");
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [deletingMessage, setDeletingMessage] = useState<MessageItem | null>(null);
 
@@ -131,6 +177,26 @@ export function useMessages({ enabled, searchQuery }: UseMessagesOptions) {
     queryKey: messagesKeys.options,
     queryFn: messagesApi.getOptions,
     enabled: enabled && isFormOpen,
+  });
+
+  const debouncedEmployeeSearch = useDebouncedValue(employeeSearchText.trim());
+  const employeeFilters = {
+    search: debouncedEmployeeSearch,
+    branchId: form.branchFilter,
+    departmentId: form.departmentFilter,
+    designationId: form.designationFilter,
+  };
+  const employeesQuery = useQuery({
+    queryKey: messagesKeys.employees(employeeFilters),
+    queryFn: () =>
+      messagesApi.searchEmployees({
+        search: employeeFilters.search || undefined,
+        branchId: employeeFilters.branchId || undefined,
+        departmentId: employeeFilters.departmentId || undefined,
+        designationId: employeeFilters.designationId || undefined,
+      }),
+    enabled: enabled && isFormOpen && form.kind === "PRIVATE",
+    placeholderData: keepPreviousData,
   });
 
   const detailQuery = useQuery({
@@ -144,6 +210,7 @@ export function useMessages({ enabled, searchQuery }: UseMessagesOptions) {
     onSuccess: (res) => {
       toast.success(res.message);
       setIsFormOpen(false);
+      setPage(1);
       queryClient.invalidateQueries({ queryKey: messagesKeys.all });
     },
     onError: (err) => toast.error(errorMessage(err, "Failed to send message.")),
@@ -159,21 +226,19 @@ export function useMessages({ enabled, searchQuery }: UseMessagesOptions) {
     onError: (err) => toast.error(errorMessage(err, "Failed to delete message.")),
   });
 
-  const allMessages = useMemo(() => query.data ?? [], [query.data]);
-
-  const messages = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return allMessages;
-    return allMessages.filter(
-      (m) =>
-        m.content.toLowerCase().includes(q) ||
-        m.kind.toLowerCase().includes(q) ||
-        m.targets.some((t) => t.name.toLowerCase().includes(q))
-    );
-  }, [allMessages, searchQuery]);
+  const employeeResults = useMemo(
+    () =>
+      (employeesQuery.data?.items ?? []).map((e) => ({
+        value: e.id,
+        label: `${e.name} (${e.employeeCode})`,
+        description: `${e.departmentName} · ${e.branchName}`,
+      })),
+    [employeesQuery.data]
+  );
 
   const openCreate = () => {
     setForm(EMPTY_MESSAGE_FORM);
+    setEmployeeSearchText("");
     setIsFormOpen(true);
   };
 
@@ -191,11 +256,19 @@ export function useMessages({ enabled, searchQuery }: UseMessagesOptions) {
     if (deletingMessage) deleteMutation.mutate(deletingMessage.id);
   };
 
+  const data = query.data;
+
   return {
-    /** Messages after the search filter. */
-    messages,
-    /** Unfiltered list, for the summary tiles. */
-    allMessages,
+    /** The current page of messages. */
+    messages: data?.items ?? [],
+    /** Totals for the summary tiles across all pages. */
+    summary: data?.summary,
+    pagination: {
+      page,
+      pageSize: MESSAGES_PAGE_SIZE,
+      total: data?.total ?? 0,
+      onPageChange: setPage,
+    },
     isLoading: query.isLoading,
     openCreate,
     openDetail: (message: MessageItem) => setViewingId(message.id),
@@ -208,6 +281,12 @@ export function useMessages({ enabled, searchQuery }: UseMessagesOptions) {
       onFormChange: setForm,
       options: optionsQuery.data,
       isLoadingOptions: optionsQuery.isLoading,
+      employeePicker: {
+        results: employeeResults,
+        hasMore: employeesQuery.data?.hasMore ?? false,
+        isLoading: employeesQuery.isFetching,
+        onSearchChange: setEmployeeSearchText,
+      },
       onSubmit: submitForm,
       isLoading: createMutation.isPending,
     },

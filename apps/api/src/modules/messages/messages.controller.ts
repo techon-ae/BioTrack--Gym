@@ -9,6 +9,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   UnauthorizedException,
   UseGuards,
 } from "@nestjs/common";
@@ -16,7 +17,7 @@ import { ApiBearerAuth, ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swa
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
-import { CreateMessageDto } from "./dto";
+import { CreateMessageDto, ListMessagesQueryDto, SearchEmployeesQueryDto } from "./dto";
 import { MessagesService } from "./messages.service";
 
 @ApiTags("Devices & Hardware (Area D)")
@@ -52,20 +53,34 @@ export class MessagesController {
   @Get()
   @ApiOperation({
     summary: "List device messages with delivery counts",
-    description: "Latest 100 messages. Branch Admins only see messages for their own branch.",
+    description:
+      "Newest first, server-paginated, with summary totals. Branch Admins only see messages for their own branch.",
   })
-  async list(@CurrentUser() user: UserResponseDto) {
+  async list(@CurrentUser() user: UserResponseDto, @Query() query: ListMessagesQueryDto) {
     const { orgId, branchScope } = this.getScope(user);
-    return this.messagesService.list(orgId, branchScope);
+    return this.messagesService.list(orgId, branchScope, query);
   }
 
   @Get("options")
   @ApiOperation({
-    summary: "Branches, departments, designations and employees for the compose form",
+    summary: "Branches, departments and designations for the compose form",
   })
   async options(@CurrentUser() user: UserResponseDto) {
     const { orgId, branchScope } = this.getScope(user);
     return this.messagesService.getOptions(orgId, branchScope);
+  }
+
+  @Get("employees")
+  @ApiOperation({
+    summary: "Search active employees for the private-message picker",
+    description: "At most 20 matches, narrowed by name or code and branch / department / designation.",
+  })
+  async searchEmployees(
+    @CurrentUser() user: UserResponseDto,
+    @Query() query: SearchEmployeesQueryDto
+  ) {
+    const { orgId, branchScope } = this.getScope(user);
+    return this.messagesService.searchEmployees(orgId, branchScope, query);
   }
 
   @Get(":id")

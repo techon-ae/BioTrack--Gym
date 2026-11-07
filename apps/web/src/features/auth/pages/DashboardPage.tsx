@@ -291,6 +291,8 @@ export const DashboardPage: React.FC = () => {
                       ? "Employee Groups"
                       : activeTab === "devices"
                       ? "Devices"
+                      : activeTab === "messages"
+                      ? "Broadcasts"
                       : activeTab === "shifts" && role !== Role.EMPLOYEE
                       ? "Shifts & Working Hours"
                       : role === Role.EMPLOYEE
@@ -337,6 +339,8 @@ export const DashboardPage: React.FC = () => {
                     ? "Free lists of employees used in rules, schedules and reports. Filtered and linked across departments."
                     : activeTab === "devices"
                     ? "Biometric terminals registered under this organization. Each device serves Registration, Attendance, or both."
+                    : activeTab === "messages"
+                    ? "Show a text on device screens, to one person or to many."
                     : activeTab === "shifts" && role !== Role.EMPLOYEE
                     ? "Define working hours in three steps: breaks, then time tables, then shifts."
                     : activeTab === "punches"
@@ -407,6 +411,16 @@ export const DashboardPage: React.FC = () => {
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Add Device
+                  </Button>
+                ) : activeTab === "messages" && canManageDevices ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={messages.openCreate}
+                    className="text-xs shadow-xs flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    New Message
                   </Button>
                 ) : activeTab === "dashboard" && role !== Role.EMPLOYEE ? (
                   <>
@@ -572,9 +586,9 @@ export const DashboardPage: React.FC = () => {
               {activeTab === "messages" && canManageDevices && (
                 <MessagesView
                   messages={messages.messages}
-                  allMessages={messages.allMessages}
+                  summary={messages.summary}
+                  pagination={messages.pagination}
                   isLoading={messages.isLoading}
-                  onOpenCreate={messages.openCreate}
                   onView={messages.openDetail}
                   onDelete={messages.requestDelete}
                 />

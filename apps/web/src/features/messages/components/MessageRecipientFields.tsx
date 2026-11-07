@@ -1,7 +1,12 @@
 import React, { useMemo } from "react";
-import { FormField, MultiSelect, Select } from "@biometric/ui";
+import { Combobox, FormField, MultiSelect, Select, type ComboboxOption } from "@biometric/ui";
 import type { MessageOptions } from "../services/messages.service";
-import { filterEmployees, type MessageFormState } from "../hooks/useMessages";
+import {
+  filterDepartments,
+  filterDesignations,
+  pruneSelections,
+  type MessageFormState,
+} from "../hooks/useMessages";
 
 interface RecipientFieldsProps {
   form: MessageFormState;
@@ -9,24 +14,38 @@ interface RecipientFieldsProps {
   options: MessageOptions;
 }
 
-/** PRIVATE: filters (branch, department, designation) narrow the list, then pick one employee. */
-export const PrivateRecipientFields: React.FC<RecipientFieldsProps> = ({
-  form,
-  onChange,
-  options,
-}) => {
+/** Server-side employee search state owned by useMessages. */
+export interface EmployeePickerProps {
+  results: ComboboxOption[];
+  hasMore: boolean;
+  isLoading: boolean;
+  onSearchChange: (text: string) => void;
+}
+
+/**
+ * PRIVATE: filters (branch, department, designation) narrow the search, then pick one
+ * employee by typing a name or code. Results come from the server, 20 at a time.
+ */
+export const PrivateRecipientFields: React.FC<
+  RecipientFieldsProps & { employeePicker: EmployeePickerProps }
+> = ({ form, onChange, options, employeePicker }) => {
   const departments = useMemo(
-    () =>
-      form.branchFilter
-        ? options.departments.filter((d) => d.branchId === form.branchFilter)
-        : options.departments,
+    () => filterDepartments(options.departments, form.branchFilter ? [form.branchFilter] : []),
     [options.departments, form.branchFilter]
   );
-  const employees = useMemo(() => filterEmployees(options.employees, form), [options.employees, form]);
+  const designations = useMemo(
+    () =>
+      filterDesignations(
+        options.designations,
+        form.branchFilter ? [form.branchFilter] : [],
+        form.departmentFilter ? [form.departmentFilter] : []
+      ),
+    [options.designations, form.branchFilter, form.departmentFilter]
+  );
 
-  // Changing a filter clears the chosen employee, who may no longer match.
+  // Changing a filter clears the choices below it (branch > department > designation > employee).
   const setFilter = (patch: Partial<MessageFormState>) =>
-    onChange({ ...form, ...patch, employeeId: "" });
+    onChange({ ...form, ...patch, employeeId: "", employeeLabel: "" });
 
   return (
     <div className="space-y-3">
@@ -35,7 +54,11 @@ export const PrivateRecipientFields: React.FC<RecipientFieldsProps> = ({
           <Select
             id="msg-branch"
             value={form.branchFilter}
-            onChange={(e) => setFilter({ branchFilter: e.target.value, departmentFilter: "" })}
+            onChange={(e) => setFilter({
+                branchFilter: e.target.value,
+                departmentFilter: "",
+                designationFilter: "",
+              })}
           >
             <option value="">All branches</option>
             {options.branches.map((b) => (
@@ -49,7 +72,7 @@ export const PrivateRecipientFields: React.FC<RecipientFieldsProps> = ({
           <Select
             id="msg-department"
             value={form.departmentFilter}
-            onChange={(e) => setFilter({ departmentFilter: e.target.value })}
+            onChange={(e) => setFilter({ departmentFilter: e.target.value, designationFilter: "" })}
           >
             <option value="">All departments</option>
             {departments.map((d) => (
@@ -66,7 +89,7 @@ export const PrivateRecipientFields: React.FC<RecipientFieldsProps> = ({
             onChange={(e) => setFilter({ designationFilter: e.target.value })}
           >
             <option value="">All designations</option>
-            {options.designations.map((d) => (
+            {designations.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
               </option>
@@ -79,20 +102,26 @@ export const PrivateRecipientFields: React.FC<RecipientFieldsProps> = ({
         label="Employee"
         htmlFor="msg-employee"
         required
-        hint={`${employees.length} employee${employees.length === 1 ? "" : "s"} match the filters`}
+        hint="Type a name or employee code."
       >
-        <Select
+        <Combobox
           id="msg-employee"
+          options={employeePicker.results}
           value={form.employeeId}
-          onChange={(e) => onChange({ ...form, employeeId: e.target.value })}
-        >
-          <option value="">Select employee...</option>
-          {employees.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.name} ({e.employeeCode})
-            </option>
-          ))}
-        </Select>
+          selectedLabel={form.employeeLabel}
+          onChange={(employeeId, option) =>
+            onChange({ ...form, employeeId, employeeLabel: option?.label ?? "" })
+          }
+          onSearchChange={employeePicker.onSearchChange}
+          isLoading={employeePicker.isLoading}
+          placeholder="Search employees..."
+          emptyText="No employees match."
+          footer={
+            employeePicker.hasMore
+              ? "Showing the first 20 matches. Type or filter to narrow the search."
+              : undefined
+          }
+        />
       </FormField>
     </div>
   );
@@ -104,6 +133,14 @@ export const PublicTargetFields: React.FC<RecipientFieldsProps> = ({ form, onCha
     () => new Map(options.branches.map((b) => [b.id, b.name])),
     [options.branches]
   );
+  const departments = useMemo(
+    () => filterDepartments(options.departments, form.branchIds),
+    [options.departments, form.branchIds]
+  );
+  const designations = useMemo(
+    () => filterDesignations(options.designations, form.branchIds, form.departmentIds),
+    [options.designations, form.branchIds, form.departmentIds]
+  );
 
   return (
     <div className="space-y-3">
@@ -111,25 +148,30 @@ export const PublicTargetFields: React.FC<RecipientFieldsProps> = ({ form, onCha
         <MultiSelect
           options={options.branches.map((b) => ({ value: b.id, label: b.name }))}
           value={form.branchIds}
-          onChange={(branchIds) => onChange({ ...form, branchIds })}
+          onChange={(branchIds) => onChange(pruneSelections({ ...form, branchIds }, options))}
           emptyText="No active branches."
         />
       </FormField>
-      <FormField label="Departments">
+      <FormField
+        label="Departments"
+        hint={form.branchIds.length ? "Only departments in the chosen branches." : undefined}
+      >
         <MultiSelect
-          options={options.departments.map((d) => ({
+          options={departments.map((d) => ({
             value: d.id,
             label: d.name,
             description: branchNames.get(d.branchId),
           }))}
           value={form.departmentIds}
-          onChange={(departmentIds) => onChange({ ...form, departmentIds })}
+          onChange={(departmentIds) =>
+            onChange(pruneSelections({ ...form, departmentIds }, options))
+          }
           emptyText="No active departments."
         />
       </FormField>
       <FormField label="Designations">
         <MultiSelect
-          options={options.designations.map((d) => ({ value: d.id, label: d.name }))}
+          options={designations.map((d) => ({ value: d.id, label: d.name }))}
           value={form.designationIds}
           onChange={(designationIds) => onChange({ ...form, designationIds })}
           emptyText="No active designations."

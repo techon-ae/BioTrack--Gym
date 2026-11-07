@@ -61,26 +61,68 @@ export interface MessagePayload {
 export interface MessageOptions {
   branches: { id: string; name: string }[];
   departments: { id: string; name: string; branchId: string }[];
-  designations: { id: string; name: string }[];
-  employees: {
-    id: string;
-    name: string;
-    employeeCode: string;
-    branchId: string;
-    departmentId: string;
-    designationId: string | null;
-  }[];
+  /** branchIds / departmentIds are the branches and departments the designation is linked to. */
+  designations: { id: string; name: string; branchIds: string[]; departmentIds: string[] }[];
 }
 
+export interface MessageSummary {
+  total: number;
+  active: number;
+  pendingDeliveries: number;
+  failedDeliveries: number;
+}
+
+export interface MessagePage {
+  items: MessageItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  /** Totals across every message in scope, not only this page. */
+  summary: MessageSummary;
+}
+
+export interface EmployeeOption {
+  id: string;
+  name: string;
+  employeeCode: string;
+  branchName: string;
+  departmentName: string;
+}
+
+export interface EmployeeSearchResult {
+  items: EmployeeOption[];
+  /** More employees match than were returned: the user should narrow the search. */
+  hasMore: boolean;
+}
+
+export interface EmployeeSearchParams {
+  search?: string;
+  branchId?: string;
+  departmentId?: string;
+  designationId?: string;
+}
+
+const toQuery = (params: Record<string, string | number | undefined>) => {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") query.append(key, String(value));
+  }
+  const qs = query.toString();
+  return qs ? `?${qs}` : "";
+};
+
 export const messagesApi = {
-  getMessages() {
-    return apiClient<MessageItem[]>("/messages");
+  getMessages(params: { page: number; pageSize: number; search?: string }) {
+    return apiClient<MessagePage>(`/messages${toQuery(params)}`);
   },
   getMessage(id: string) {
     return apiClient<MessageDetail>(`/messages/${id}`);
   },
   getOptions() {
     return apiClient<MessageOptions>("/messages/options");
+  },
+  searchEmployees(params: EmployeeSearchParams) {
+    return apiClient<EmployeeSearchResult>(`/messages/employees${toQuery({ ...params })}`);
   },
   createMessage(data: MessagePayload) {
     return apiClient<{ message: string; item: MessageDetail }>("/messages", {

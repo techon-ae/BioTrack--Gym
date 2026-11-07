@@ -15,7 +15,11 @@ import {
   MAX_CONTENT_LENGTH,
   type MessageFormState,
 } from "../hooks/useMessages";
-import { PrivateRecipientFields, PublicTargetFields } from "./MessageRecipientFields";
+import {
+  PrivateRecipientFields,
+  PublicTargetFields,
+  type EmployeePickerProps,
+} from "./MessageRecipientFields";
 
 interface MessageComposeModalProps {
   open: boolean;
@@ -24,6 +28,7 @@ interface MessageComposeModalProps {
   onFormChange: (form: MessageFormState) => void;
   options?: MessageOptions;
   isLoadingOptions: boolean;
+  employeePicker: EmployeePickerProps;
   onSubmit: (e: React.FormEvent) => void;
   isLoading: boolean;
 }
@@ -40,6 +45,7 @@ export const MessageComposeModal: React.FC<MessageComposeModalProps> = ({
   onFormChange,
   options,
   isLoadingOptions,
+  employeePicker,
   onSubmit,
   isLoading,
 }) => {
@@ -49,6 +55,7 @@ export const MessageComposeModal: React.FC<MessageComposeModalProps> = ({
       ...form,
       kind,
       employeeId: "",
+      employeeLabel: "",
       branchFilter: "",
       departmentFilter: "",
       designationFilter: "",
@@ -100,7 +107,12 @@ export const MessageComposeModal: React.FC<MessageComposeModalProps> = ({
           {isLoadingOptions || !options ? (
             <Skeleton className="h-32 w-full" />
           ) : form.kind === "PRIVATE" ? (
-            <PrivateRecipientFields form={form} onChange={onFormChange} options={options} />
+            <PrivateRecipientFields
+              form={form}
+              onChange={onFormChange}
+              options={options}
+              employeePicker={employeePicker}
+            />
           ) : (
             <PublicTargetFields form={form} onChange={onFormChange} options={options} />
           )}

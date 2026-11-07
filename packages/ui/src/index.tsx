@@ -28,6 +28,11 @@ export { EmptyState, type EmptyStateProps } from "./components/empty-state";
 export { StatCard, type StatCardProps } from "./components/stat-card";
 export { PageHeader, type PageHeaderProps } from "./components/page-header";
 export {
+  Combobox,
+  type ComboboxProps,
+  type ComboboxOption,
+} from "./components/combobox";
+export {
   MultiSelect,
   type MultiSelectProps,
   type MultiSelectOption,

@@ -2,6 +2,8 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import {
   branches,
   departments,
+  designation_branches,
+  designation_departments,
   designations,
   devices,
   employees,
@@ -16,13 +18,23 @@ import {
   sql,
 } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
-import { CreateMessageDto } from "./dto";
+import {
+  CreateMessageDto,
+  DEFAULT_MESSAGES_PAGE_SIZE,
+  MAX_MESSAGES_PAGE_SIZE,
+  ListMessagesQueryDto,
+  SearchEmployeesQueryDto,
+} from "./dto";
 import { MessageAudienceService, type MessageAudience } from "./message-audience.service";
-import { getMessageEndsAt, getMessageStatus } from "./messages.utils";
+import {
+  getMessageEndsAt,
+  getMessageStatus,
+  normalizePage,
+  toLikePattern,
+} from "./messages.utils";
 
-/** The list is bounded; older messages are not returned. */
-const LIST_LIMIT = 100;
-const PICKER_LIMIT = 1000;
+/** Employee picker results per search; the UI asks the user to narrow the search beyond this. */
+const EMPLOYEE_SEARCH_LIMIT = 20;
 
 export type TargetType = "BRANCH" | "DEPARTMENT" | "DESIGNATION" | "EMPLOYEE";
 
@@ -33,6 +45,7 @@ export interface TargetItem {
 }
 
 type MessageRow = Awaited<ReturnType<MessagesService["findRows"]>>[number];
+type MessageConditions = ReturnType<MessagesService["conditions"]>;
 
 @Injectable()
 export class MessagesService {
@@ -45,13 +58,30 @@ export class MessagesService {
     return this.databaseService.db;
   }
 
-  async list(organizationId: string, branchScope: string | null = null) {
-    const rows = await this.findRows(organizationId, branchScope);
-    return this.toItems(organizationId, rows);
+  /** One page of messages, the total match count and tile totals for the whole scope. */
+  async list(organizationId: string, branchScope: string | null, query: ListMessagesQueryDto) {
+    const { page, pageSize, offset } = normalizePage(
+      query.page,
+      query.pageSize,
+      DEFAULT_MESSAGES_PAGE_SIZE,
+      MAX_MESSAGES_PAGE_SIZE
+    );
+    const conditions = this.conditions(organizationId, branchScope, undefined, query.search);
+
+    const [rows, total, summary] = await Promise.all([
+      this.findRows(conditions, { limit: pageSize, offset }),
+      this.countMessages(conditions),
+      this.getSummary(organizationId, branchScope),
+    ]);
+    const items = await this.toItems(organizationId, rows);
+    return { items, total, page, pageSize, summary };
   }
 
   async getOne(organizationId: string, id: string, branchScope: string | null = null) {
-    const [row] = await this.findRows(organizationId, branchScope, id);
+    const [row] = await this.findRows(this.conditions(organizationId, branchScope, id), {
+      limit: 1,
+      offset: 0,
+    });
     if (!row) throw new NotFoundException("Message not found in this organization.");
     const [item] = await this.toItems(organizationId, [row]);
 
@@ -128,7 +158,10 @@ export class MessagesService {
   }
 
   async remove(organizationId: string, id: string, branchScope: string | null = null) {
-    const [row] = await this.findRows(organizationId, branchScope, id);
+    const [row] = await this.findRows(this.conditions(organizationId, branchScope, id), {
+      limit: 1,
+      offset: 0,
+    });
     if (!row) throw new NotFoundException("Message not found in this organization.");
 
     if (branchScope) {
@@ -154,9 +187,15 @@ export class MessagesService {
     return { message: "Message deleted.", id };
   }
 
-  /** Choices for the compose form, limited to the caller's branch for Branch Admins. */
+  /** Branch, department and designation choices for the compose form (Branch Admins see only their branch). */
   async getOptions(organizationId: string, branchScope: string | null = null) {
-    const [branchRows, departmentRows, designationRows, employeeRows] = await Promise.all([
+    const [
+      branchRows,
+      departmentRows,
+      designationRows,
+      designationBranchRows,
+      designationDepartmentRows,
+    ] = await Promise.all([
       this.db
         .select({ id: branches.id, name: branches.name })
         .from(branches)
@@ -188,34 +227,78 @@ export class MessagesService {
         .orderBy(asc(designations.name)),
       this.db
         .select({
-          id: employees.id,
-          employeeCode: employees.employee_code,
-          firstName: employees.first_name,
-          lastName: employees.last_name,
-          branchId: employees.branch_id,
-          departmentId: employees.department_id,
-          designationId: employees.designation_id,
+          designationId: designation_branches.designation_id,
+          branchId: designation_branches.branch_id,
         })
-        .from(employees)
-        .where(
-          and(
-            eq(employees.organization_id, organizationId),
-            eq(employees.status, "ACTIVE"),
-            branchScope ? eq(employees.branch_id, branchScope) : undefined
-          )
-        )
-        .orderBy(asc(employees.first_name))
-        .limit(PICKER_LIMIT),
+        .from(designation_branches)
+        .where(eq(designation_branches.organization_id, organizationId)),
+      this.db
+        .select({
+          designationId: designation_departments.designation_id,
+          departmentId: designation_departments.department_id,
+        })
+        .from(designation_departments)
+        .where(eq(designation_departments.organization_id, organizationId)),
     ]);
 
     return {
       branches: branchRows,
       departments: departmentRows,
-      designations: designationRows,
-      employees: employeeRows.map(({ firstName, lastName, ...rest }) => ({
+      designations: designationRows.map((d) => ({
+        ...d,
+        branchIds: designationBranchRows.filter((l) => l.designationId === d.id).map((l) => l.branchId),
+        departmentIds: designationDepartmentRows
+          .filter((l) => l.designationId === d.id)
+          .map((l) => l.departmentId),
+      })),
+    };
+  }
+
+  /**
+   * Active employees matching the picker's search and branch / department / designation
+   * filters. Returns one short page plus `hasMore`, so the picker never loads the whole directory.
+   */
+  async searchEmployees(
+    organizationId: string,
+    branchScope: string | null,
+    query: SearchEmployeesQueryDto
+  ) {
+    const pattern = query.search?.trim() ? toLikePattern(query.search) : null;
+    const branchId = branchScope ?? query.branchId;
+
+    const rows = await this.db
+      .select({
+        id: employees.id,
+        employeeCode: employees.employee_code,
+        firstName: employees.first_name,
+        lastName: employees.last_name,
+        branchName: branches.name,
+        departmentName: departments.name,
+      })
+      .from(employees)
+      .innerJoin(branches, eq(employees.branch_id, branches.id))
+      .innerJoin(departments, eq(employees.department_id, departments.id))
+      .where(
+        and(
+          eq(employees.organization_id, organizationId),
+          eq(employees.status, "ACTIVE"),
+          branchId ? eq(employees.branch_id, branchId) : undefined,
+          query.departmentId ? eq(employees.department_id, query.departmentId) : undefined,
+          query.designationId ? eq(employees.designation_id, query.designationId) : undefined,
+          pattern
+            ? sql`(concat_ws(' ', ${employees.first_name}, ${employees.last_name}) ILIKE ${pattern} OR ${employees.employee_code} ILIKE ${pattern})`
+            : undefined
+        )
+      )
+      .orderBy(asc(employees.first_name), asc(employees.id))
+      .limit(EMPLOYEE_SEARCH_LIMIT + 1);
+
+    return {
+      items: rows.slice(0, EMPLOYEE_SEARCH_LIMIT).map(({ firstName, lastName, ...rest }) => ({
         ...rest,
         name: [firstName, lastName].filter(Boolean).join(" "),
       })),
+      hasMore: rows.length > EMPLOYEE_SEARCH_LIMIT,
     };
   }
 
@@ -262,8 +345,26 @@ export class MessagesService {
     ];
   }
 
-  /** One grouped query: messages with their delivery counts. */
-  private findRows(organizationId: string, branchScope: string | null, id?: string) {
+  /**
+   * WHERE conditions shared by the page, count and summary queries. For a Branch Admin only
+   * messages delivered to a device in their branch match.
+   */
+  private conditions(
+    organizationId: string,
+    branchScope: string | null,
+    id?: string,
+    search?: string
+  ) {
+    return [
+      eq(messages.organization_id, organizationId),
+      id ? eq(messages.id, id) : undefined,
+      search?.trim() ? sql`${messages.content} ILIKE ${toLikePattern(search)}` : undefined,
+      branchScope ? eq(devices.branch_id, branchScope) : undefined,
+    ];
+  }
+
+  /** One grouped query: a page of messages with their delivery counts. */
+  private findRows(conditions: MessageConditions, window: { limit: number; offset: number }) {
     const countWhere = (status: string) =>
       sql<number>`(count(${message_deliveries.id}) filter (where ${message_deliveries.status} = ${status}))::int`;
 
@@ -283,16 +384,38 @@ export class MessagesService {
       .from(messages)
       .leftJoin(message_deliveries, eq(message_deliveries.message_id, messages.id))
       .leftJoin(devices, eq(message_deliveries.device_id, devices.id))
-      .where(
-        and(
-          eq(messages.organization_id, organizationId),
-          id ? eq(messages.id, id) : undefined,
-          branchScope ? eq(devices.branch_id, branchScope) : undefined
-        )
-      )
+      .where(and(...conditions))
       .groupBy(messages.id)
-      .orderBy(desc(messages.created_at))
-      .limit(LIST_LIMIT);
+      // id breaks ties so pages never overlap or skip rows
+      .orderBy(desc(messages.created_at), desc(messages.id))
+      .limit(window.limit)
+      .offset(window.offset);
+  }
+
+  private async countMessages(conditions: MessageConditions): Promise<number> {
+    const [row] = await this.db
+      .select({ total: sql<number>`count(distinct ${messages.id})::int` })
+      .from(messages)
+      .leftJoin(message_deliveries, eq(message_deliveries.message_id, messages.id))
+      .leftJoin(devices, eq(message_deliveries.device_id, devices.id))
+      .where(and(...conditions));
+    return row.total;
+  }
+
+  /** Totals for the summary tiles across every message in scope, not just the current page. */
+  private async getSummary(organizationId: string, branchScope: string | null) {
+    const [row] = await this.db
+      .select({
+        total: sql<number>`count(distinct ${messages.id})::int`,
+        active: sql<number>`(count(distinct ${messages.id}) filter (where ${messages.starts_at} <= now() and ${messages.starts_at} + ${messages.duration_minutes} * interval '1 minute' > now()))::int`,
+        pendingDeliveries: sql<number>`(count(${message_deliveries.id}) filter (where ${message_deliveries.status} = 'PENDING'))::int`,
+        failedDeliveries: sql<number>`(count(${message_deliveries.id}) filter (where ${message_deliveries.status} = 'FAILED'))::int`,
+      })
+      .from(messages)
+      .leftJoin(message_deliveries, eq(message_deliveries.message_id, messages.id))
+      .leftJoin(devices, eq(message_deliveries.device_id, devices.id))
+      .where(and(...this.conditions(organizationId, branchScope)));
+    return row;
   }
 
   /** Adds target names (one query for the whole page) and the derived lifecycle status. */
