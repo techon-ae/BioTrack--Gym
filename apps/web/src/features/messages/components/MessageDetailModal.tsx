@@ -25,6 +25,7 @@ interface MessageDetailModalProps {
   isLoading: boolean;
 }
 
+/** Read-only detail: the message, who it targets and the delivery status per device. */
 export const MessageDetailModal: React.FC<MessageDetailModalProps> = ({
   open,
   onOpenChange,

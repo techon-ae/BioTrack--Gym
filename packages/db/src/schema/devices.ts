@@ -135,11 +135,14 @@ export const message_deliveries = pgTable(
     device_id: uuid("device_id")
       .notNull()
       .references(() => devices.id, { onDelete: "cascade" }),
+    // Numeric id the device protocol addresses this delivery by (database-generated).
+    command_id: integer("command_id").generatedAlwaysAsIdentity(),
     status: deliveryStatusEnum("status").default("PENDING").notNull(),
     sent_at: timestamp("sent_at", { withTimezone: true }),
     error: text("error"),
   },
   (table) => [
+    uniqueIndex("message_deliveries_command_id_idx").on(table.command_id),
     // One delivery per message and device.
     uniqueIndex("message_deliveries_msg_device_idx").on(
       table.message_id,

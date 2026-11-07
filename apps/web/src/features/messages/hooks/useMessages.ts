@@ -11,10 +11,13 @@ import {
   type MessagePayload,
 } from "../services/messages.service";
 
+/** Rows per page in the Broadcasts table (the server caps it at 100). */
 export const MESSAGES_PAGE_SIZE = 20;
 export const DEFAULT_DURATION_MINUTES = "60";
+/** Terminals only fit short notices; keep in sync with MESSAGE_MAX_LENGTH in the API DTO. */
 export const MAX_CONTENT_LENGTH = 200;
 
+/** TanStack Query keys. Everything starts with `messages`, so one invalidation refreshes all of it. */
 export const messagesKeys = {
   all: ["messages"] as const,
   list: (page: number, search: string) => ["messages", "list", page, search] as const,
@@ -42,6 +45,7 @@ export interface MessageFormState {
   designationIds: string[];
 }
 
+/** Blank compose form. PUBLIC is the default kind. */
 export const EMPTY_MESSAGE_FORM: MessageFormState = {
   kind: "PUBLIC",
   content: "",
@@ -236,12 +240,14 @@ export function useMessages({ enabled, searchQuery }: UseMessagesOptions) {
     [employeesQuery.data]
   );
 
+  /** Opens a blank compose form. */
   const openCreate = () => {
     setForm(EMPTY_MESSAGE_FORM);
     setEmployeeSearchText("");
     setIsFormOpen(true);
   };
 
+  /** Validates the form on the client, then sends it; the server validates again. */
   const submitForm = (e: FormEvent) => {
     e.preventDefault();
     const payload = buildPayload(form);
@@ -252,6 +258,7 @@ export function useMessages({ enabled, searchQuery }: UseMessagesOptions) {
     createMutation.mutate(payload);
   };
 
+  /** Deletes the message the user confirmed in the dialog. */
   const confirmDelete = () => {
     if (deletingMessage) deleteMutation.mutate(deletingMessage.id);
   };

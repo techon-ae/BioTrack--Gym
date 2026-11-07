@@ -38,6 +38,10 @@ const KIND_OPTIONS: { value: MessageKind; label: string; hint: string }[] = [
   { value: "PRIVATE", label: "Private", hint: "Shown to one employee after they punch" },
 ];
 
+/**
+ * Form for sending a message. The kind switch decides which recipient fields show.
+ * All state lives in useMessages; this component only renders and reports changes.
+ */
 export const MessageComposeModal: React.FC<MessageComposeModalProps> = ({
   open,
   onOpenChange,

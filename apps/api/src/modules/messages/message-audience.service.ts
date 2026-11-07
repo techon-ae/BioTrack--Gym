@@ -72,18 +72,21 @@ export class MessageAudienceService {
     return rows.map((r) => r.id);
   }
 
+  /** Every requested id must exist, be active and belong to this organization. */
   private assertAllFound(label: string, requested: string[], found: number) {
     if (found !== requested.length) {
       throw new BadRequestException(`One or more selected ${label} do not exist or are inactive.`);
     }
   }
 
+  /** A Branch Admin may only target their own branch. */
   private assertBranchInScope(branchScope: string | null, branchId: string) {
     if (branchScope && branchId !== branchScope) {
       throw new ForbiddenException("Branch Admins can only message their own branch.");
     }
   }
 
+  /** Chosen branches map to themselves. */
   private async collectBranchTargets(
     organizationId: string,
     ids: string[],
@@ -108,6 +111,7 @@ export class MessageAudienceService {
     }
   }
 
+  /** A department maps to the branch it belongs to. */
   private async collectDepartmentTargets(
     organizationId: string,
     ids: string[],
@@ -132,6 +136,10 @@ export class MessageAudienceService {
     }
   }
 
+  /**
+   * A designation maps to every branch it is linked to.
+   * Branch Admin scope is applied later, when devices are selected.
+   */
   private async collectDesignationTargets(
     organizationId: string,
     ids: string[],
@@ -162,6 +170,7 @@ export class MessageAudienceService {
     for (const { branchId } of links) into.add(branchId);
   }
 
+  /** An employee maps to their own branch; they must be ACTIVE. */
   private async collectEmployeeTarget(
     organizationId: string,
     employeeId: string | undefined,

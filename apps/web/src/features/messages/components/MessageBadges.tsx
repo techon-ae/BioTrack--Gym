@@ -34,16 +34,19 @@ const DELIVERY_VARIANT: Record<DeliveryStatus, BadgeVariant> = {
   FAILED: "danger",
 };
 
+/** Private or Public chip. */
 export const MessageKindBadge: React.FC<{ kind: MessageKind }> = ({ kind }) => (
   <Badge variant={KIND_VARIANT[kind]} size="sm">
     {KIND_LABEL[kind]}
   </Badge>
 );
 
+/** Lifecycle of the message itself: scheduled, showing now, or expired. */
 export const MessageStatusBadge: React.FC<{ status: MessageStatus }> = ({ status }) => (
   <Badge variant={STATUS_VARIANT[status]}>{STATUS_LABEL[status]}</Badge>
 );
 
+/** State of the delivery to one device: pending, sent or failed. */
 export const DeliveryStatusBadge: React.FC<{ status: DeliveryStatus }> = ({ status }) => (
   <Badge variant={DELIVERY_VARIANT[status]}>{DELIVERY_LABEL[status]}</Badge>
 );
@@ -66,9 +69,11 @@ export const DeliverySummary: React.FC<{ delivery: DeliveryCounts }> = ({ delive
   </div>
 );
 
+/** Local date and time, or a dash when missing. */
 export const formatDateTime = (iso: string | null | undefined): string =>
   iso ? new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—";
 
+/** Minutes as the largest whole unit: days, hours, then minutes. */
 export const formatDuration = (minutes: number): string => {
   if (minutes % 1440 === 0) return `${minutes / 1440} day${minutes === 1440 ? "" : "s"}`;
   if (minutes % 60 === 0) return `${minutes / 60} hour${minutes === 60 ? "" : "s"}`;

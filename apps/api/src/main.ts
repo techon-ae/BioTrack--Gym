@@ -1,13 +1,14 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
-import { ValidationPipe } from "@nestjs/common";
+import { RequestMethod, ValidationPipe } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger: ["error", "warn"], // Suppress framework startup chatter for a clean developer terminal
   });
 
@@ -36,8 +37,18 @@ async function bootstrap() {
     }),
   );
 
-  // Global API route prefix
-  app.setGlobalPrefix("api");
+  // Terminals post plain text (command results); everything else is JSON.
+  app.useBodyParser("text", { type: ["text/*", "application/octet-stream"] });
+
+  // Global API route prefix. The ZKTeco push routes are called by the devices themselves at
+  // fixed root paths, so they stay outside the prefix.
+  app.setGlobalPrefix("api", {
+    exclude: [
+      { path: "iclock/cdata", method: RequestMethod.ALL },
+      { path: "iclock/getrequest", method: RequestMethod.ALL },
+      { path: "iclock/devicecmd", method: RequestMethod.ALL },
+    ],
+  });
 
   // Enable fast shutdown on Ctrl+C (SIGINT / SIGTERM)
   app.enableShutdownHooks();
@@ -61,6 +72,7 @@ async function bootstrap() {
     .addTag("Workforce Management (Area C)", "Employee directory, biometric device PINs, branch transfers, terminations, and employee groups")
     .addTag("Shifts & Scheduling (Area E)", "Breaks, time tables, shifts and shift assignments")
     .addTag("Super Admin Console", "Master company provisioning, tenant lifecycle, and global system administration")
+    .addTag("Device Push (ZKTeco)", "Endpoints called by ZKTeco terminals in push mode: handshake, command polling and result reports")
     .addTag("Health", "System and database health telemetry")
     .addCookieAuth("access_token", {
       type: "apiKey",

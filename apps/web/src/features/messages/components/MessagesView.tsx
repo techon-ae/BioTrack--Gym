@@ -32,6 +32,10 @@ interface MessagesViewProps {
   onDelete: (message: MessageItem) => void;
 }
 
+/**
+ * Broadcasts screen: summary tiles and the paginated message table.
+ * The page title and the New Message button are rendered by the dashboard shell.
+ */
 export const MessagesView: React.FC<MessagesViewProps> = ({
   messages,
   summary,

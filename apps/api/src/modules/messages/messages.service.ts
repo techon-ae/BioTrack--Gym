@@ -77,6 +77,10 @@ export class MessagesService {
     return { items, total, page, pageSize, summary };
   }
 
+  /**
+   * One message with its targets and per-device delivery status.
+   * A Branch Admin only sees the deliveries of their own branch.
+   */
   async getOne(organizationId: string, id: string, branchScope: string | null = null) {
     const [row] = await this.findRows(this.conditions(organizationId, branchScope, id), {
       limit: 1,
@@ -109,6 +113,11 @@ export class MessagesService {
     return { ...item, deliveries };
   }
 
+  /**
+   * Sends a message: validates the audience, resolves the devices (Rule A), then saves
+   * the message, its targets and one PENDING delivery per device in one transaction.
+   * Devices pick the deliveries up through the push endpoints (see device-push).
+   */
   async create(
     organizationId: string,
     userId: string,
@@ -157,6 +166,11 @@ export class MessagesService {
     };
   }
 
+  /**
+   * Deletes a message; its targets and deliveries cascade. A Branch Admin cannot delete a
+   * message that also reaches other branches. Devices that already received it keep
+   * showing it until it expires.
+   */
   async remove(organizationId: string, id: string, branchScope: string | null = null) {
     const [row] = await this.findRows(this.conditions(organizationId, branchScope, id), {
       limit: 1,
@@ -335,6 +349,10 @@ export class MessagesService {
     return audience;
   }
 
+  /**
+   * One `message_targets` row per chosen target; the table allows exactly one
+   * target column per row.
+   */
   private toTargetRows(organizationId: string, audience: MessageAudience) {
     const base = { organization_id: organizationId };
     return [
@@ -392,6 +410,7 @@ export class MessagesService {
       .offset(window.offset);
   }
 
+  /** Number of distinct messages matching the conditions, for the pager. */
   private async countMessages(conditions: MessageConditions): Promise<number> {
     const [row] = await this.db
       .select({ total: sql<number>`count(distinct ${messages.id})::int` })
@@ -435,6 +454,7 @@ export class MessagesService {
     }));
   }
 
+  /** Target names for a whole page of messages in one query (no N+1). */
   private async loadTargets(organizationId: string, messageIds: string[]) {
     const byMessage = new Map<string, TargetItem[]>();
     if (messageIds.length === 0) return byMessage;
@@ -474,6 +494,7 @@ export class MessagesService {
     return byMessage;
   }
 
+  /** Turns the single filled target column of a row into a labelled target. */
   private toTargetItem(row: {
     branchId: string | null;
     branchName: string | null;

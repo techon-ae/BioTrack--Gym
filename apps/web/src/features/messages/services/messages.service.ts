@@ -102,6 +102,7 @@ export interface EmployeeSearchParams {
   designationId?: string;
 }
 
+/** Builds a query string, skipping empty values. */
 const toQuery = (params: Record<string, string | number | undefined>) => {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
@@ -111,6 +112,7 @@ const toQuery = (params: Record<string, string | number | undefined>) => {
   return qs ? `?${qs}` : "";
 };
 
+/** HTTP calls for the Broadcasts feature (all go through the shared api client). */
 export const messagesApi = {
   getMessages(params: { page: number; pageSize: number; search?: string }) {
     return apiClient<MessagePage>(`/messages${toQuery(params)}`);
