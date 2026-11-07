@@ -7,6 +7,8 @@ import {
   timestamp,
   text,
   uniqueIndex,
+  index,
+  check,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { connectionModeEnum, deviceRoleEnum, messageKindEnum, deliveryStatusEnum } from "./enums";
@@ -48,41 +50,76 @@ export const devices = pgTable(
 );
 
 // 16. Message (`messages`)
-export const messages = pgTable("messages", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organization_id: uuid("organization_id")
-    .notNull()
-    .references(() => organizations.id, { onDelete: "cascade" }),
-  kind: messageKindEnum("kind").notNull(),
-  content: text("content").notNull(),
-  starts_at: timestamp("starts_at", { withTimezone: true }).defaultNow().notNull(),
-  duration_minutes: integer("duration_minutes").notNull(),
-  created_by_user_id: uuid("created_by_user_id").references(() => users.id, {
-    onDelete: "set null",
-  }),
-  created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-});
+export const messages = pgTable(
+  "messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    kind: messageKindEnum("kind").notNull(),
+    content: text("content").notNull(),
+    starts_at: timestamp("starts_at", { withTimezone: true }).defaultNow().notNull(),
+    duration_minutes: integer("duration_minutes").notNull(),
+    created_by_user_id: uuid("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    check("messages_duration_chk", sql`${table.duration_minutes} > 0`),
+    index("messages_org_created_idx").on(table.organization_id, table.created_at),
+  ]
+);
 
 // 17. MessageTarget (`message_targets`)
-export const message_targets = pgTable("message_targets", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organization_id: uuid("organization_id")
-    .notNull()
-    .references(() => organizations.id, { onDelete: "cascade" }),
-  message_id: uuid("message_id")
-    .notNull()
-    .references(() => messages.id, { onDelete: "cascade" }),
-  branch_id: uuid("branch_id").references(() => branches.id, { onDelete: "cascade" }),
-  department_id: uuid("department_id").references(() => departments.id, {
-    onDelete: "cascade",
-  }),
-  designation_id: uuid("designation_id").references(() => designations.id, {
-    onDelete: "cascade",
-  }),
-  employee_id: uuid("employee_id").references(() => employees.id, {
-    onDelete: "cascade",
-  }),
-});
+export const message_targets = pgTable(
+  "message_targets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    message_id: uuid("message_id")
+      .notNull()
+      .references(() => messages.id, { onDelete: "cascade" }),
+    branch_id: uuid("branch_id").references(() => branches.id, { onDelete: "cascade" }),
+    department_id: uuid("department_id").references(() => departments.id, {
+      onDelete: "cascade",
+    }),
+    designation_id: uuid("designation_id").references(() => designations.id, {
+      onDelete: "cascade",
+    }),
+    employee_id: uuid("employee_id").references(() => employees.id, {
+      onDelete: "cascade",
+    }),
+  },
+  (table) => [
+    // Exactly one target column is filled per row.
+    check(
+      "message_targets_one_target_chk",
+      sql`(
+        (${table.branch_id} IS NOT NULL)::int +
+        (${table.department_id} IS NOT NULL)::int +
+        (${table.designation_id} IS NOT NULL)::int +
+        (${table.employee_id} IS NOT NULL)::int
+      ) = 1`
+    ),
+    // The same target cannot be added to a message twice.
+    uniqueIndex("message_targets_branch_idx")
+      .on(table.message_id, table.branch_id)
+      .where(sql`${table.branch_id} IS NOT NULL`),
+    uniqueIndex("message_targets_department_idx")
+      .on(table.message_id, table.department_id)
+      .where(sql`${table.department_id} IS NOT NULL`),
+    uniqueIndex("message_targets_designation_idx")
+      .on(table.message_id, table.designation_id)
+      .where(sql`${table.designation_id} IS NOT NULL`),
+    uniqueIndex("message_targets_employee_idx")
+      .on(table.message_id, table.employee_id)
+      .where(sql`${table.employee_id} IS NOT NULL`),
+  ]
+);
 
 // 18. MessageDelivery (`message_deliveries`)
 export const message_deliveries = pgTable(
@@ -103,9 +140,17 @@ export const message_deliveries = pgTable(
     error: text("error"),
   },
   (table) => [
+    // One delivery per message and device.
     uniqueIndex("message_deliveries_msg_device_idx").on(
       table.message_id,
       table.device_id
+    ),
+    // Serves the "what is waiting for this device" poll.
+    index("message_deliveries_device_status_idx").on(table.device_id, table.status),
+    // A SENT delivery must record when it was sent.
+    check(
+      "message_deliveries_sent_chk",
+      sql`${table.status} <> 'SENT' OR ${table.sent_at} IS NOT NULL`
     ),
   ]
 );

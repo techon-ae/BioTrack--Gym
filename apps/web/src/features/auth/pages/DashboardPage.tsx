@@ -4,7 +4,7 @@ import { usePermissions } from "../hooks/usePermissions";
 import { authApi } from "../services/auth.service";
 import { useUiStore } from "../../../stores/useUiStore";
 import { Role } from "@biometric/shared";
-import { Button, toast } from "@biometric/ui";
+import { Button, ConfirmDialog, toast } from "@biometric/ui";
 import { Plus, UserPlus, Zap, Building, Search, Lock } from "lucide-react";
 
 // Modular Subcomponents
@@ -32,6 +32,10 @@ import { DevicesView } from "../../devices/components/DevicesView";
 import { DeviceFormModal } from "../../devices/components/DeviceFormModal";
 import { DeleteDeviceModal } from "../../devices/components/DeleteDeviceModal";
 import { useDevices } from "../../devices/hooks/useDevices";
+import { MessagesView } from "../../messages/components/MessagesView";
+import { MessageComposeModal } from "../../messages/components/MessageComposeModal";
+import { MessageDetailModal } from "../../messages/components/MessageDetailModal";
+import { useMessages } from "../../messages/hooks/useMessages";
 import { useOrganization } from "../../organization/hooks/useOrganization";
 import { useEmployees } from "../../employees/hooks/useEmployees";
 import { useUsers } from "../../users/hooks/useUsers";
@@ -127,6 +131,8 @@ export const DashboardPage: React.FC = () => {
     activeBranchId: activeBranchObj?.id ?? null,
     searchQuery,
   });
+
+  const messages = useMessages({ enabled: canManageDevices, searchQuery });
 
   // Live Simulated Punches
   const [punches, setPunches] = useState<LivePunchItem[]>([]);
@@ -563,10 +569,20 @@ export const DashboardPage: React.FC = () => {
                 />
               )}
 
+              {activeTab === "messages" && canManageDevices && (
+                <MessagesView
+                  messages={messages.messages}
+                  allMessages={messages.allMessages}
+                  isLoading={messages.isLoading}
+                  onOpenCreate={messages.openCreate}
+                  onView={messages.openDetail}
+                  onDelete={messages.requestDelete}
+                />
+              )}
+
               {/* 2. UPCOMING MODULES FALLBACK (AREA C, D, E, F) */}
               {([
                 "pins",
-                "messages",
                 "daily",
                 "breaks",
                 "leaves",
@@ -602,6 +618,20 @@ export const DashboardPage: React.FC = () => {
       <DeviceFormModal {...devices.formModal} />
 
       <DeleteDeviceModal {...devices.deleteModal} />
+
+      <MessageComposeModal {...messages.composeModal} />
+
+      <MessageDetailModal {...messages.detailModal} />
+
+      <ConfirmDialog
+        open={messages.deleteModal.open}
+        onOpenChange={messages.deleteModal.onOpenChange}
+        title="Delete Message"
+        description="This removes the message and its delivery records. Devices that already received it may keep showing it until it expires."
+        confirmLabel="Delete"
+        isLoading={messages.deleteModal.isLoading}
+        onConfirm={messages.deleteModal.onConfirm}
+      />
 
       <CreateUserModal {...users.createModal} />
     </div>
