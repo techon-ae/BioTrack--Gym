@@ -129,63 +129,7 @@ export const DashboardPage: React.FC = () => {
   });
 
   // Live Simulated Punches
-  const [punches, setPunches] = useState<LivePunchItem[]>([
-    {
-      id: "p1",
-      employeeName: "Tariq Al-Mansoor",
-      employeeCode: "EMP-2001",
-      department: "Regional Operations",
-      branchName: "Abu Dhabi Hub",
-      device: "Abu Dhabi Hub - Terminal 01",
-      mode: "FACE",
-      type: "IN",
-      time: "09:02:14 AM",
-    },
-    {
-      id: "p2",
-      employeeName: "Aditya Verma",
-      employeeCode: "EMP-1042",
-      department: "Technology & Operations",
-      branchName: "Global Tech Center",
-      device: "Tech Center - Main Turnstile 01",
-      mode: "FINGERPRINT",
-      type: "IN",
-      time: "09:05:40 AM",
-    },
-    {
-      id: "p3",
-      employeeName: "Fatima Zahra",
-      employeeCode: "EMP-2004",
-      department: "Finance & Accounts",
-      branchName: "Abu Dhabi Hub",
-      device: "Abu Dhabi Hub - Face Terminal",
-      mode: "FACE",
-      type: "IN",
-      time: "09:08:12 AM",
-    },
-    {
-      id: "p4",
-      employeeName: "Rahul Mehrotra",
-      employeeCode: "EMP-1044",
-      department: "Human Resources",
-      branchName: "Global Tech Center",
-      device: "Tech Center - Main Turnstile 02",
-      mode: "CARD",
-      type: "IN",
-      time: "09:12:03 AM",
-    },
-    {
-      id: "p5",
-      employeeName: "Omar Khalid",
-      employeeCode: "EMP-2008",
-      department: "Regional Operations",
-      branchName: "Abu Dhabi Hub",
-      device: "Abu Dhabi Hub - Terminal 01",
-      mode: "FINGERPRINT",
-      type: "IN",
-      time: "11:18:45 AM",
-    },
-  ]);
+  const [punches, setPunches] = useState<LivePunchItem[]>([]);
 
   useEffect(() => {
     authApi.checkHealth().catch(() => {});
@@ -228,32 +172,28 @@ export const DashboardPage: React.FC = () => {
     });
   }, [punches, selectedBranch, activeBranchObj, searchQuery, role, user]);
 
-  // Dynamic stats
+  // Dashboard stats come from real data only (employee counts, the punch feed).
   const stats = useMemo(() => {
-    if (selectedBranch !== "ALL") {
-      const branchObj = branchesList.find(
-        (b) => b.name.toLowerCase() === selectedBranch.toLowerCase() || b.id === selectedBranch
-      );
-      const staff = branchObj?.employeeCount || 32;
-      return {
-        totalEmployees: staff,
-        present: Math.round(staff * 0.9),
-        presentRate: "90.0%",
-        late: 2,
-        terminals: "2 / 2",
-        branchLabel: branchObj?.name || selectedBranch,
-      };
-    }
-    const totalStaff = branchesList.reduce((acc, b) => acc + (b.employeeCount || 0), 0);
+    const branchObj =
+      selectedBranch !== "ALL"
+        ? branchesList.find(
+            (b) => b.name.toLowerCase() === selectedBranch.toLowerCase() || b.id === selectedBranch
+          )
+        : undefined;
+    const totalEmployees = branchObj
+      ? branchObj.employeeCount || 0
+      : branchesList.reduce((acc, b) => acc + (b.employeeCount || 0), 0) ||
+        employees.employees.length;
+    const present = new Set(
+      filteredPunches.filter((p) => p.type === "IN").map((p) => p.employeeCode)
+    ).size;
     return {
-      totalEmployees: totalStaff > 0 ? totalStaff : employees.employees.length || 128,
-      present: 114,
-      presentRate: "89.1%",
-      late: 6,
-      terminals: "4 / 4",
-      branchLabel: "All Global Branches",
+      totalEmployees,
+      present,
+      punchCount: filteredPunches.length,
+      branchLabel: branchObj?.name || (selectedBranch !== "ALL" ? selectedBranch : "all branches"),
     };
-  }, [selectedBranch, branchesList, employees.employees.length]);
+  }, [selectedBranch, branchesList, employees.employees.length, filteredPunches]);
 
   // =========================================================================
   // HANDLERS
@@ -332,24 +272,24 @@ export const DashboardPage: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
                     {activeTab === "punches"
-                      ? "Real-time Biometric Punch Log"
+                      ? "Live Punches"
                       : activeTab === "branches"
-                      ? "Branch Management (Area A)"
+                      ? "Branches"
                       : activeTab === "departments"
-                      ? "Department Hierarchy (Area A)"
+                      ? "Departments"
                       : activeTab === "designations"
-                      ? "Designations & Job Titles (Area A)"
+                      ? "Designations"
                       : activeTab === "employees"
-                      ? "Workforce Directory & Biometric Profiles (Area C)"
+                      ? "Employees"
                       : activeTab === "groups"
-                      ? "Employee Groups & Rosters (Area C)"
+                      ? "Employee Groups"
                       : activeTab === "devices"
-                      ? "Biometric Devices (Area D)"
+                      ? "Devices"
                       : activeTab === "shifts" && role !== Role.EMPLOYEE
                       ? "Shifts & Working Hours"
                       : role === Role.EMPLOYEE
-                      ? "My Attendance & Self-Service"
-                      : "Attendance & Workforce Dashboard"}
+                      ? "My Dashboard"
+                      : "Dashboard"}
                   </h1>
                   {selectedBranch !== "ALL" && (
                     <div className="flex items-center gap-1.5 bg-blue-50 text-blue-700 border border-blue-200/90 text-xs px-2.5 py-0.5 rounded-full font-semibold">
@@ -397,7 +337,7 @@ export const DashboardPage: React.FC = () => {
                     ? "Continuous streaming feed of biometric clock-ins across all company terminal readers."
                     : role === Role.EMPLOYEE
                     ? "Personal attendance summary, shift timetables and biometric punch activity."
-                    : `Active Context: ${stats.branchLabel} • Live attendance rate ${stats.presentRate}.`}
+                    : `Overview for ${stats.branchLabel}.`}
                 </p>
               </div>
 
@@ -532,6 +472,9 @@ export const DashboardPage: React.FC = () => {
                 ) : (
                   <OverviewView
                     stats={stats}
+                    userName={user?.name || user?.username}
+                    devices={devices.devices}
+                    onViewDevices={() => setActiveTab("devices")}
                     punches={filteredPunches}
                     canManageStructure={isMaster || perms.canManageStructure}
                     canManageDevices={isMaster || perms.canManageDevices}
