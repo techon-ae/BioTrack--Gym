@@ -1,0 +1,24 @@
+import "dotenv/config";
+import { createDbConnection } from "@biometric/db";
+import { PullScheduler } from "./pull-scheduler";
+import { ZktecoPullDriver } from "./zkteco-pull.driver";
+
+/**
+ * Entry point of the pull worker (`node dist/index.js`). Same database as the API, but it
+ * serves no HTTP: it only polls PULL devices of every company. Run as many copies as needed.
+ */
+const appUrl = process.env.APP_DATABASE_URL;
+const ownerUrl = process.env.DATABASE_URL ?? "postgresql://postgres:password123@127.0.0.1:5432/biometric?schema=public";
+if (!appUrl) console.warn("[worker] APP_DATABASE_URL is not set: row-level security is bypassed");
+const db = createDbConnection(appUrl || ownerUrl, { tenantAware: Boolean(appUrl) });
+
+const scheduler = new PullScheduler(db);
+scheduler.registerDriver(new ZktecoPullDriver());
+scheduler.start();
+
+const stop = () => {
+  scheduler.stop();
+  process.exit(0);
+};
+process.on("SIGTERM", stop);
+process.on("SIGINT", stop);

@@ -9,6 +9,7 @@ import { OrganizationModule } from "./modules/organization/organization.module";
 import { EmployeesModule } from "./modules/employees/employees.module";
 import { UsersModule } from "./modules/users/users.module";
 import { DevicesModule } from "./modules/devices/devices.module";
+import { PunchesModule } from "./modules/punches/punches.module";
 import { ShiftsModule } from "./modules/shifts/shifts.module";
 import { MessagesModule } from "./modules/messages/messages.module";
 import { DevicePushModule } from "./modules/device-push/device-push.module";
@@ -35,6 +36,7 @@ import { TenantContextInterceptor } from "./common/interceptors/tenant-context.i
     EmployeesModule,
     UsersModule,
     DevicesModule,
+    PunchesModule,
     ShiftsModule,
     MessagesModule,
     DevicePushModule,

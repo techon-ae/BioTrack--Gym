@@ -30,8 +30,8 @@ export const DeleteDeviceModal: React.FC<DeleteDeviceModalProps> = ({
         <DialogTitle>Delete Device</DialogTitle>
         <DialogDescription>
           Permanently remove <strong className="text-slate-800">{device?.name}</strong> (S/N{" "}
-          {device?.serialNumber}) from your organization. Past attendance punches are kept, but will
-          no longer reference this device.
+          {device?.serialNumber}) from your organization. A device that has already collected
+          punches cannot be deleted, because punches are never erased.
         </DialogDescription>
       </DialogHeader>
       <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">

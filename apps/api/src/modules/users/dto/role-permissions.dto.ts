@@ -59,5 +59,13 @@ export class UpdateRolePermissionsDto {
   @IsOptional()
   @IsBoolean()
   canExportReports?: boolean;
+
+  @ApiPropertyOptional({
+    description: "Read the raw punches collected from biometric devices",
+    example: true,
+  })
+  @IsOptional()
+  @IsBoolean()
+  canViewPunches?: boolean;
 }
 

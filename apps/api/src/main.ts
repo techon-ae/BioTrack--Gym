@@ -12,6 +12,12 @@ async function bootstrap() {
     logger: ["error", "warn"], // Suppress framework startup chatter for a clean developer terminal
   });
 
+  // Behind nginx every request would otherwise appear to come from the proxy's IP, so the rate
+  // limiter would be shared by all devices and users. TRUST_PROXY = number of proxies in front
+  // (default 1 in production, 0 in local dev where clients connect directly).
+  const proxyHops = Number(process.env.TRUST_PROXY ?? (process.env.NODE_ENV === "production" ? 1 : 0));
+  if (proxyHops > 0) app.getHttpAdapter().getInstance().set("trust proxy", proxyHops);
+
   // Security headers. CSP is off because this server returns JSON and the Swagger UI
   // needs inline scripts; cross-origin resource loading stays allowed for the SPA.
   app.use(

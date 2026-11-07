@@ -1,6 +1,7 @@
 import { apiClient } from "@/lib/api-client";
 
 export type DeviceType = "REGISTRATION" | "ATTENDANCE" | "BOTH";
+export type ConnectionMode = "PUSH" | "PULL";
 
 export interface DeviceItem {
   id: string;
@@ -11,6 +12,10 @@ export interface DeviceItem {
   branchName: string;
   deviceType: DeviceType;
   lastSeenAt?: string | null;
+  connectionMode: ConnectionMode;
+  port: number;
+  lastSyncAt?: string | null;
+  lastSyncError?: string | null;
   isActive: boolean;
 }
 
@@ -20,6 +25,8 @@ export interface DevicePayload {
   ipAddress: string;
   branchId: string;
   deviceType: DeviceType;
+  connectionMode: ConnectionMode;
+  port: number;
 }
 
 export const devicesApi = {
@@ -27,7 +34,7 @@ export const devicesApi = {
     return apiClient<DeviceItem[]>("/devices");
   },
   createDevice(data: DevicePayload) {
-    return apiClient<{ message: string; device: DeviceItem }>("/devices", {
+    return apiClient<{ message: string; device: DeviceItem; secret: string }>("/devices", {
       method: "POST",
       body: JSON.stringify(data),
     });
@@ -36,6 +43,11 @@ export const devicesApi = {
     return apiClient<{ message: string; device: DeviceItem }>(`/devices/${id}`, {
       method: "PATCH",
       body: JSON.stringify(data),
+    });
+  },
+  rotateSecret(id: string) {
+    return apiClient<{ message: string; secret: string }>(`/devices/${id}/rotate-secret`, {
+      method: "POST",
     });
   },
   deleteDevice(id: string) {

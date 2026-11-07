@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@biometric/db": "workspace:*",
+    "@biometric/punch-core": "workspace:*",
     "@biometric/shared": "workspace:*",
     "@nestjs/common": "^11",
     "@nestjs/config": "^4",

@@ -34,11 +34,15 @@ export const devices = pgTable(
     ip_address: varchar("ip_address", { length: 45 }),
     port: integer("port").default(4370).notNull(),
     connection_mode: connectionModeEnum("connection_mode").default("PUSH").notNull(),
+    // Which driver understands this device (GENERIC_JSON today; brand protocols later).
+    protocol: varchar("protocol", { length: 30 }).default("GENERIC_JSON").notNull(),
     roles: deviceRoleEnum("roles").array().default(sql`'{}'::device_role[]`),
     firmware_version: varchar("firmware_version", { length: 50 }),
     last_seen_at: timestamp("last_seen_at", { withTimezone: true }),
     last_sync_at: timestamp("last_sync_at", { withTimezone: true }),
     last_sync_error: text("last_sync_error"),
+    // Worker lease: while in the future, another worker copy owns this device (pull mode).
+    pull_lease_until: timestamp("pull_lease_until", { withTimezone: true }),
     is_active: boolean("is_active").default(true).notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

@@ -8,7 +8,7 @@ import {
   Input,
   Button,
 } from "@biometric/ui";
-import type { DevicePayload, DeviceType } from "../services/devices.service";
+import type { ConnectionMode, DevicePayload, DeviceType } from "../services/devices.service";
 import type { BranchItem } from "../../organization/services/organization.service";
 
 interface DeviceFormModalProps {
@@ -21,6 +21,11 @@ interface DeviceFormModalProps {
   onSubmit: (e: React.FormEvent) => void;
   isLoading: boolean;
 }
+
+const MODE_OPTIONS: { value: ConnectionMode; label: string; hint: string }[] = [
+  { value: "PUSH", label: "Device sends to server", hint: "Recommended. Works behind any router" },
+  { value: "PULL", label: "Server reads the device", hint: "Needs a reachable IP and port" },
+];
 
 const TYPE_OPTIONS: { value: DeviceType; label: string; hint: string }[] = [
   { value: "REGISTRATION", label: "Registration", hint: "Enroll employee biometrics" },
@@ -144,6 +149,50 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
                 );
               })}
             </div>
+          </div>
+
+          <div>
+            <label className="text-xs font-semibold text-slate-700 block mb-1">
+              How are punches collected? *
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              {MODE_OPTIONS.map((opt) => {
+                const selected = deviceData.connectionMode === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => onDataChange({ ...deviceData, connectionMode: opt.value })}
+                    className={`text-left rounded-lg border px-2.5 py-2 transition-colors ${
+                      selected
+                        ? "border-blue-500 bg-blue-50 ring-1 ring-blue-500/30"
+                        : "border-slate-200 bg-white hover:bg-slate-50"
+                    }`}
+                  >
+                    <span className={`block text-xs font-bold ${selected ? "text-blue-700" : "text-slate-800"}`}>
+                      {opt.label}
+                    </span>
+                    <span className="block text-[10px] text-slate-500 leading-tight mt-0.5">{opt.hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {deviceData.connectionMode === "PULL" && (
+              <div className="mt-2">
+                <label className="text-xs font-semibold text-slate-700 block mb-1">Device port</label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={65535}
+                  value={deviceData.port}
+                  onChange={(e) => onDataChange({ ...deviceData, port: Number(e.target.value) || 4370 })}
+                  className="font-mono"
+                />
+                <p className="text-[10px] text-slate-500 mt-1">
+                  The server must be able to reach this IP and port (VPN or public IP).
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">

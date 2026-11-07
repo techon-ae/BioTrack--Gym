@@ -93,6 +93,7 @@ export interface RolePermissionsConfig {
   canManageShifts: boolean;    // Shifts, Rosters & Timetables (Area D)
   canApproveRequests: boolean; // Leaves, Overtime & Missing Punches (Area G)
   canExportReports: boolean;   // Export attendance logs to CSV/Excel (Area F)
+  canViewPunches: boolean;     // Read raw punches collected from devices (Punch Collection)
 }
 
 export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Omit<RolePermissionsConfig, "role">> = {
@@ -103,6 +104,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Omit<RolePermissionsConfig, 
     canManageShifts: true,
     canApproveRequests: true,
     canExportReports: true,
+    canViewPunches: true,
   },
   HR_ADMIN: {
     canManageStructure: false,
@@ -111,6 +113,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Omit<RolePermissionsConfig, 
     canManageShifts: true,
     canApproveRequests: true,
     canExportReports: true,
+    canViewPunches: true,
   },
   BRANCH_ADMIN: {
     canManageStructure: false,
@@ -119,6 +122,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Omit<RolePermissionsConfig, 
     canManageShifts: false,
     canApproveRequests: true,
     canExportReports: true,
+    canViewPunches: true,
   },
   MANAGER: {
     canManageStructure: false,
@@ -127,6 +131,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Omit<RolePermissionsConfig, 
     canManageShifts: false,
     canApproveRequests: true,
     canExportReports: false,
+    canViewPunches: false,
   },
   EMPLOYEE: {
     canManageStructure: false,
@@ -135,6 +140,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Omit<RolePermissionsConfig, 
     canManageShifts: false,
     canApproveRequests: false,
     canExportReports: false,
+    canViewPunches: false,
   },
 };
 

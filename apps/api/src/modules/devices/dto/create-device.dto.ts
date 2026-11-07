@@ -1,16 +1,23 @@
 import {
   IsIn,
+  IsInt,
   IsIP,
+  IsOptional,
+  Max,
+  Min,
   IsNotEmpty,
   IsString,
   IsUUID,
   MaxLength,
   MinLength,
 } from "class-validator";
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 export const DEVICE_TYPES = ["REGISTRATION", "ATTENDANCE", "BOTH"] as const;
 export type DeviceType = (typeof DEVICE_TYPES)[number];
+
+export const CONNECTION_MODES = ["PUSH", "PULL"] as const;
+export type ConnectionMode = (typeof CONNECTION_MODES)[number];
 
 export class CreateDeviceDto {
   @ApiProperty({ example: "Main Entrance Terminal", description: "Device display name" })
@@ -39,4 +46,20 @@ export class CreateDeviceDto {
   @ApiProperty({ enum: DEVICE_TYPES, example: "BOTH" })
   @IsIn(DEVICE_TYPES, { message: "Device type must be REGISTRATION, ATTENDANCE or BOTH" })
   deviceType: DeviceType;
+
+  @ApiPropertyOptional({
+    enum: CONNECTION_MODES,
+    example: "PUSH",
+    description: "PUSH: the device sends punches to us. PULL: our worker connects to the device IP and port.",
+  })
+  @IsOptional()
+  @IsIn(CONNECTION_MODES, { message: "Connection mode must be PUSH or PULL" })
+  connectionMode?: ConnectionMode;
+
+  @ApiPropertyOptional({ example: 4370, description: "Device TCP port (used in PULL mode)" })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  port?: number;
 }

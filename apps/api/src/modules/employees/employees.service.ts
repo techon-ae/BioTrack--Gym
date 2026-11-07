@@ -249,6 +249,17 @@ export class EmployeesService {
           );
       }
 
+      // Days that just received punches must be recalculated (local date in the device's branch zone).
+      await tx.execute(sql`
+        INSERT INTO attendance_recalc_queue (organization_id, employee_id, work_date)
+        SELECT DISTINCT ${organizationId}::uuid, ${newEmployee.id}::uuid, (p.punched_at AT TIME ZONE b.timezone)::date
+        FROM punches p
+        JOIN devices d ON d.id = p.device_id
+        JOIN branches b ON b.id = d.branch_id
+        WHERE p.employee_id = ${newEmployee.id}::uuid
+        ON CONFLICT DO NOTHING
+      `);
+
       return newEmployee;
     });
   }

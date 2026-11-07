@@ -337,6 +337,7 @@ export class UsersService {
           canManageShifts: custom.can_manage_shifts,
           canApproveRequests: custom.can_approve_requests,
           canExportReports: custom.can_export_reports,
+          canViewPunches: custom.can_view_punches,
         };
       }
 
@@ -347,6 +348,7 @@ export class UsersService {
         canManageShifts: false,
         canApproveRequests: false,
         canExportReports: false,
+        canViewPunches: false,
       };
 
       return {
@@ -381,6 +383,7 @@ export class UsersService {
       canManageShifts: false,
       canApproveRequests: false,
       canExportReports: false,
+      canViewPunches: false,
     };
 
     if (existing) {
@@ -399,6 +402,8 @@ export class UsersService {
             dto.canApproveRequests !== undefined ? dto.canApproveRequests : existing.can_approve_requests,
           can_export_reports:
             dto.canExportReports !== undefined ? dto.canExportReports : existing.can_export_reports,
+          can_view_punches:
+            dto.canViewPunches !== undefined ? dto.canViewPunches : existing.can_view_punches,
           updated_at: new Date(),
         })
         .where(eq(rolePermissions.id, existing.id))
@@ -412,6 +417,7 @@ export class UsersService {
         canManageShifts: updated.can_manage_shifts,
         canApproveRequests: updated.can_approve_requests,
         canExportReports: updated.can_export_reports,
+        canViewPunches: updated.can_view_punches,
       };
 
       await this.logAuditEvent({
@@ -441,6 +447,8 @@ export class UsersService {
             dto.canApproveRequests !== undefined ? dto.canApproveRequests : defaults.canApproveRequests,
           can_export_reports:
             dto.canExportReports !== undefined ? dto.canExportReports : defaults.canExportReports,
+          can_view_punches:
+            dto.canViewPunches !== undefined ? dto.canViewPunches : defaults.canViewPunches,
         })
         .returning();
 
@@ -452,6 +460,7 @@ export class UsersService {
         canManageShifts: created.can_manage_shifts,
         canApproveRequests: created.can_approve_requests,
         canExportReports: created.can_export_reports,
+        canViewPunches: created.can_view_punches,
       };
 
       await this.logAuditEvent({
@@ -499,6 +508,7 @@ export class UsersService {
       canManageShifts: false,
       canApproveRequests: false,
       canExportReports: false,
+      canViewPunches: false,
     };
 
     return {
