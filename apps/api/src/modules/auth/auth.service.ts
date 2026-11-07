@@ -3,6 +3,7 @@ import {
   UnauthorizedException,
   Logger,
 } from "@nestjs/common";
+import { randomUUID } from "crypto";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcryptjs";
 import {
@@ -243,6 +244,8 @@ export class AuthService {
     };
     return this.jwtService.sign(payload, {
       expiresIn: rememberMe ? "30d" : "7d",
+      // Unique per login: two logins in the same second must not produce the same token (sessions.token_hash is unique).
+      jwtid: randomUUID(),
     });
   }
 }
