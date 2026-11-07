@@ -29,7 +29,7 @@ const TYPE_BADGE: Record<DeviceType, "info" | "success" | "purple"> = {
 // A device counts as online if it has been seen within this window.
 const ONLINE_WINDOW_MS = 5 * 60 * 1000;
 
-function getConnectionStatus(lastSeenAt?: string | null): {
+export function getConnectionStatus(lastSeenAt?: string | null): {
   label: string;
   variant: "success" | "danger" | "neutral";
   dot: string;
