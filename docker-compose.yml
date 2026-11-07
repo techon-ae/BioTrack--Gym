@@ -65,18 +65,17 @@ services:
       - "4370:4370/udp"
 
   # =========================================================================
-  # 3b. WORKER: pulls punches from PULL devices of every company (same image as the API)
+  # 3b. WORKER: pulls punches from PULL devices of every company (apps/worker)
   #     Needs network access to the devices (VPN / public IP). Scale with: docker compose up --scale worker=2
   # =========================================================================
   worker:
     build:
       context: .
-      dockerfile: apps/api/Dockerfile
+      dockerfile: apps/worker/Dockerfile
     restart: always
     depends_on:
       db-init:
         condition: service_completed_successfully
-    command: ["node", "apps/api/dist/worker.js"]
     healthcheck:
       disable: true
     environment:

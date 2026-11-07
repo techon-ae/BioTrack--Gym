@@ -14,6 +14,8 @@ COPY packages/db/package.json ./packages/db/
 COPY packages/ui/package.json ./packages/ui/
 COPY apps/api/package.json ./apps/api/
 COPY apps/web/package.json ./apps/web/
+COPY packages/punch-core/package.json ./packages/punch-core/
+COPY apps/worker/package.json ./apps/worker/
 
 # Install dependencies with lockfile
 RUN pnpm install --frozen-lockfile
@@ -21,11 +23,13 @@ RUN pnpm install --frozen-lockfile
 # Copy source code for backend and internal packages
 COPY packages/shared ./packages/shared
 COPY packages/db ./packages/db
+COPY packages/punch-core ./packages/punch-core
 COPY apps/api ./apps/api
 
 # Build shared library, database client and NestJS API
 RUN pnpm --filter @biometric/shared build
 RUN pnpm --filter @biometric/db build
+RUN pnpm --filter @biometric/punch-core build
 RUN pnpm --filter @biometric/api build
 
 # Production Runner Stage
@@ -46,6 +50,7 @@ COPY --from=builder /app/node_modules ./node_modules
 # Copy full built packages so both NestJS and db-init (drizzle-kit push & seed) have schema & configs
 COPY --from=builder /app/packages/shared ./packages/shared
 COPY --from=builder /app/packages/db ./packages/db
+COPY --from=builder /app/packages/punch-core ./packages/punch-core
 COPY --from=builder /app/apps/api ./apps/api
 
 # Expose HTTP API (4000) and Biometric Terminal hardware socket (4370 TCP/UDP)

@@ -1,7 +1,5 @@
-import { Injectable } from "@nestjs/common";
 import ZKLib from "node-zklib";
-import type { DevicePunchDto } from "../dto/push-punches.dto";
-import type { PullDriver, PullTarget } from "./pull-driver.interface";
+import type { DevicePunch, PullDriver, PullTarget } from "@biometric/punch-core";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -27,11 +25,10 @@ function describeError(err: unknown): string {
 }
 
 /** ZKTeco-family terminals reachable over TCP (default port 4370). */
-@Injectable()
 export class ZktecoPullDriver implements PullDriver {
   readonly protocol = "ZKTECO_PULL";
 
-  async fetch({ ip, port }: PullTarget): Promise<DevicePunchDto[]> {
+  async fetch({ ip, port }: PullTarget): Promise<DevicePunch[]> {
     const timeoutMs = Number(process.env.PULL_TIMEOUT_MS) || 15000;
     const zk = new ZKLib(ip, port, timeoutMs, 4000);
     try {

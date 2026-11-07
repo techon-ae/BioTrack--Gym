@@ -14,6 +14,8 @@ COPY packages/db/package.json ./packages/db/
 COPY packages/ui/package.json ./packages/ui/
 COPY apps/api/package.json ./apps/api/
 COPY apps/web/package.json ./apps/web/
+COPY packages/punch-core/package.json ./packages/punch-core/
+COPY apps/worker/package.json ./apps/worker/
 
 # Install dependencies with lockfile
 RUN pnpm install --frozen-lockfile

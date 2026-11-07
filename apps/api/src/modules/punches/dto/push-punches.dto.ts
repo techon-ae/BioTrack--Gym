@@ -12,13 +12,11 @@ import {
   ValidateNested,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { PUNCH_STATES, VERIFY_MODES } from "@biometric/punch-core";
+import type { DevicePunch, PunchStateValue, VerifyModeValue } from "@biometric/punch-core";
 
-export const PUNCH_STATES = ["CHECK_IN", "CHECK_OUT", "BREAK_OUT", "BREAK_IN", "OT_IN", "OT_OUT", "UNKNOWN"] as const;
-export const VERIFY_MODES = ["FINGERPRINT", "FACE", "CARD", "PASSWORD", "OTHER"] as const;
-export type PunchStateValue = (typeof PUNCH_STATES)[number];
-export type VerifyModeValue = (typeof VERIFY_MODES)[number];
 
-export class DevicePunchDto {
+export class DevicePunchDto implements DevicePunch {
   @ApiProperty({ example: "1001", description: "Employee PIN as stored on the device" })
   @IsString()
   @IsNotEmpty()
