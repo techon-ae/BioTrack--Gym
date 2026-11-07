@@ -1,0 +1,198 @@
+import { apiClient } from "@/lib/api-client";
+
+export type PeriodType = "WEEKLY" | "DAILY";
+
+export interface BreakItem {
+  id: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+}
+export interface BreakPayload {
+  name: string;
+  startTime: string;
+  endTime: string;
+}
+
+export interface TimeTableItem {
+  id: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  crossesMidnight: boolean;
+  breaks: BreakItem[];
+}
+export interface TimeTablePayload extends BreakPayload {
+  crossesMidnight: boolean;
+  breakIds: string[];
+}
+
+export interface ShiftItem {
+  id: string;
+  name: string;
+  periodType: PeriodType;
+  timeTableId: string;
+  timeTableName: string;
+  startTime: string;
+  endTime: string;
+  crossesMidnight: boolean;
+  weeks: number[];
+  weekdays: number[];
+}
+export interface ShiftPayload {
+  name: string;
+  timeTableId: string;
+  periodType: PeriodType;
+  weeks?: number[];
+  weekdays?: number[];
+}
+
+export type AssignTarget = "DEPARTMENT" | "GROUP" | "EMPLOYEE";
+
+export interface AssignmentItem {
+  id: string;
+  shiftId: string;
+  shiftName: string;
+  timeTableName: string;
+  periodType: PeriodType;
+  targetType: AssignTarget;
+  targetId: string;
+  targetName: string;
+  startDate: string;
+  endDate: string | null;
+}
+export interface AssignmentPayload {
+  shiftId: string;
+  targetType: AssignTarget;
+  targetIds: string[];
+  startDate: string;
+  endDate?: string | null;
+}
+export interface AssignmentTargets {
+  departments: { id: string; name: string }[];
+  groups: { id: string; name: string }[];
+}
+export interface EmployeeOption {
+  id: string;
+  name: string;
+}
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+export interface ResolvedShift {
+  date: string;
+  weekday: number;
+  weekOfMonth: number;
+  timeZone: string;
+  shift: null | {
+    id: string;
+    name: string;
+    timeTableName: string;
+    startTime: string;
+    endTime: string;
+    crossesMidnight: boolean;
+    assignedVia: AssignTarget;
+    startsAt: string;
+    endsAt: string;
+  };
+}
+
+export type DayType = "WORKING" | "WEEKEND" | "HOLIDAY";
+
+export interface PreviewParams {
+  from: string;
+  to: string;
+  page: number;
+  pageSize: number;
+  branchId?: string;
+  departmentId?: string;
+  employeeId?: string;
+}
+export interface PreviewDay {
+  date: string;
+  weekday: number;
+  dayType: DayType;
+  holidayName: string | null;
+}
+export interface PreviewResult {
+  from: string;
+  to: string;
+  page: number;
+  pageSize: number;
+  total: number;
+  days: PreviewDay[];
+  shifts: {
+    id: string;
+    name: string;
+    startTime: string;
+    endTime: string;
+    crossesMidnight: boolean;
+  }[];
+  employees: {
+    employeeId: string;
+    name: string;
+    code: string;
+    cells: ({ shiftId: string; via: AssignTarget } | null)[];
+  }[];
+}
+
+type Msg = { message: string };
+const json = (data: unknown) => JSON.stringify(data);
+
+export const shiftsApi = {
+  getBreaks: () => apiClient<BreakItem[]>("/shifts/breaks"),
+  createBreak: (d: BreakPayload) =>
+    apiClient<Msg>("/shifts/breaks", { method: "POST", body: json(d) }),
+  updateBreak: (id: string, d: BreakPayload) =>
+    apiClient<Msg>(`/shifts/breaks/${id}`, { method: "PATCH", body: json(d) }),
+  deleteBreak: (id: string) => apiClient<Msg>(`/shifts/breaks/${id}`, { method: "DELETE" }),
+
+  getTimeTables: () => apiClient<TimeTableItem[]>("/shifts/time-tables"),
+  createTimeTable: (d: TimeTablePayload) =>
+    apiClient<Msg>("/shifts/time-tables", { method: "POST", body: json(d) }),
+  updateTimeTable: (id: string, d: TimeTablePayload) =>
+    apiClient<Msg>(`/shifts/time-tables/${id}`, { method: "PATCH", body: json(d) }),
+  deleteTimeTable: (id: string) =>
+    apiClient<Msg>(`/shifts/time-tables/${id}`, { method: "DELETE" }),
+
+  getAssignments: (p: { page: number; pageSize: number; search?: string }) => {
+    const qs = new URLSearchParams({ page: String(p.page), pageSize: String(p.pageSize) });
+    if (p.search) qs.set("search", p.search);
+    return apiClient<Page<AssignmentItem>>(`/shifts/assignments?${qs.toString()}`);
+  },
+  searchEmployees: (q: string) =>
+    apiClient<EmployeeOption[]>(
+      `/shifts/assignments/employee-options?q=${encodeURIComponent(q)}`
+    ),
+  getAssignmentTargets: () => apiClient<AssignmentTargets>("/shifts/assignments/targets"),
+  createAssignment: (d: AssignmentPayload) =>
+    apiClient<Msg>("/shifts/assignments", { method: "POST", body: json(d) }),
+  deleteAssignment: (id: string) =>
+    apiClient<Msg>(`/shifts/assignments/${id}`, { method: "DELETE" }),
+  resolveShift: (employeeId: string, date: string) =>
+    apiClient<ResolvedShift>(
+      `/shifts/assignments/resolve?employeeId=${encodeURIComponent(employeeId)}&date=${date}`
+    ),
+
+  getPreview: (p: PreviewParams) => {
+    const qs = new URLSearchParams({
+      from: p.from,
+      to: p.to,
+      page: String(p.page),
+      pageSize: String(p.pageSize),
+    });
+    if (p.branchId) qs.set("branchId", p.branchId);
+    if (p.departmentId) qs.set("departmentId", p.departmentId);
+    if (p.employeeId) qs.set("employeeId", p.employeeId);
+    return apiClient<PreviewResult>(`/shifts/preview?${qs.toString()}`);
+  },
+
+  getShifts: () => apiClient<ShiftItem[]>("/shifts"),
+  createShift: (d: ShiftPayload) => apiClient<Msg>("/shifts", { method: "POST", body: json(d) }),
+  updateShift: (id: string, d: ShiftPayload) =>
+    apiClient<Msg>(`/shifts/${id}`, { method: "PATCH", body: json(d) }),
+  deleteShift: (id: string) => apiClient<Msg>(`/shifts/${id}`, { method: "DELETE" }),
+};

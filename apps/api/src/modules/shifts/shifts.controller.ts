@@ -1,0 +1,249 @@
+import {
+  Controller,
+  Post,
+  Get,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  HttpCode,
+  HttpStatus,
+  UnauthorizedException,
+  ForbiddenException,
+  BadRequestException,
+  ParseUUIDPipe,
+} from "@nestjs/common";
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiCookieAuth } from "@nestjs/swagger";
+import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
+import { PermissionsGuard } from "../../common/guards/permissions.guard";
+import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { RequirePermission } from "../../common/decorators/access.decorator";
+import type { UserResponseDto } from "../auth/dto/user-response.dto";
+import { ShiftsService } from "./shifts.service";
+import { AssignmentsService } from "./assignments.service";
+import { PreviewService } from "./preview.service";
+import {
+  PreviewQueryDto,
+  ListAssignmentsQueryDto,
+  EmployeeOptionsQueryDto,
+  CreateAssignmentDto,
+  CreateBreakDto,
+  UpdateBreakDto,
+  CreateTimeTableDto,
+  UpdateTimeTableDto,
+  CreateShiftDto,
+  UpdateShiftDto,
+} from "./dto";
+
+/** A malformed id is a client mistake: answer 400 instead of letting the database fail with a 500. */
+const idPipe = new ParseUUIDPipe({ exceptionFactory: () => new BadRequestException("Invalid id.") });
+const employeeIdPipe = new ParseUUIDPipe({
+  exceptionFactory: () => new BadRequestException("Select a valid employee."),
+});
+
+@ApiTags("Shifts & Scheduling (Area E)")
+@ApiBearerAuth()
+@ApiCookieAuth()
+@UseGuards(JwtAuthGuard, PermissionsGuard)
+@RequirePermission("canManageShifts")
+@Controller("shifts")
+export class ShiftsController {
+  constructor(
+    private readonly shiftsService: ShiftsService,
+    private readonly assignmentsService: AssignmentsService,
+    private readonly previewService: PreviewService
+  ) {}
+
+  /** Tenant of the caller. The canManageShifts permission is enforced by PermissionsGuard. */
+  private orgId(user: UserResponseDto): string {
+    if (!user.organizationId) {
+      throw new UnauthorizedException("User does not belong to an active company context.");
+    }
+    return user.organizationId;
+  }
+
+  /** Branch Admins only see their own branch; everyone else sees all (null). */
+  private branchScope(user: UserResponseDto): string | null {
+    if (user.role !== "BRANCH_ADMIN") return null;
+    if (!user.branchId) {
+      throw new ForbiddenException("Branch Admin account is not assigned to a branch.");
+    }
+    return user.branchId;
+  }
+
+  // Breaks
+  @Get("breaks")
+  @ApiOperation({ summary: "List break times" })
+  listBreaks(@CurrentUser() user: UserResponseDto) {
+    return this.shiftsService.listBreaks(this.orgId(user));
+  }
+
+  @Post("breaks")
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: "Create a break (end must be after start)" })
+  createBreak(@CurrentUser() user: UserResponseDto, @Body() dto: CreateBreakDto) {
+    return this.shiftsService.createBreak(this.orgId(user), dto);
+  }
+
+  @Patch("breaks/:id")
+  @ApiOperation({ summary: "Edit a break" })
+  updateBreak(
+    @CurrentUser() user: UserResponseDto,
+    @Param("id", idPipe) id: string,
+    @Body() dto: UpdateBreakDto
+  ) {
+    return this.shiftsService.updateBreak(this.orgId(user), id, dto);
+  }
+
+  @Delete("breaks/:id")
+  @ApiOperation({ summary: "Delete a break (also detaches it from time tables)" })
+  removeBreak(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
+    return this.shiftsService.removeBreak(this.orgId(user), id);
+  }
+
+  // Time tables
+  @Get("time-tables")
+  @ApiOperation({ summary: "List time tables with their breaks" })
+  listTimeTables(@CurrentUser() user: UserResponseDto) {
+    return this.shiftsService.listTimeTables(this.orgId(user));
+  }
+
+  @Post("time-tables")
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: "Create a time table and attach breaks" })
+  createTimeTable(@CurrentUser() user: UserResponseDto, @Body() dto: CreateTimeTableDto) {
+    return this.shiftsService.createTimeTable(this.orgId(user), dto);
+  }
+
+  @Patch("time-tables/:id")
+  @ApiOperation({ summary: "Edit a time table" })
+  updateTimeTable(
+    @CurrentUser() user: UserResponseDto,
+    @Param("id", idPipe) id: string,
+    @Body() dto: UpdateTimeTableDto
+  ) {
+    return this.shiftsService.updateTimeTable(this.orgId(user), id, dto);
+  }
+
+  @Delete("time-tables/:id")
+  @ApiOperation({ summary: "Delete a time table (blocked while a shift uses it)" })
+  removeTimeTable(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
+    return this.shiftsService.removeTimeTable(this.orgId(user), id);
+  }
+
+  // Preview (declared before ":id" routes)
+  @Get("preview")
+  @ApiOperation({
+    summary: "Calculated schedule for a date range",
+    description:
+      "Not stored. Built from assignments, shifts, time tables, holidays and weekends. Branch Admins only see their own branch.",
+  })
+  preview(@CurrentUser() user: UserResponseDto, @Query() query: PreviewQueryDto) {
+    return this.previewService.preview(this.orgId(user), this.branchScope(user), query);
+  }
+
+  // Assignments (declared before ":id" routes)
+  @Get("assignments")
+  @ApiOperation({
+    summary: "List shift assignments (paged)",
+    description: "Returns { items, total, page, pageSize }, newest start date first.",
+  })
+  listAssignments(@CurrentUser() user: UserResponseDto, @Query() query: ListAssignmentsQueryDto) {
+    return this.assignmentsService.list(this.orgId(user), query, this.branchScope(user));
+  }
+
+  @Get("assignments/targets")
+  @ApiOperation({ summary: "Departments and groups that can be assigned a shift" })
+  assignmentTargets(@CurrentUser() user: UserResponseDto) {
+    return this.assignmentsService.targets(this.orgId(user), this.branchScope(user));
+  }
+
+  @Get("assignments/employee-options")
+  @ApiOperation({
+    summary: "Search employees by name or code (at most 20)",
+    description: "Type-ahead for the employee pickers. Branch Admins only see their own branch.",
+  })
+  employeeOptions(@CurrentUser() user: UserResponseDto, @Query() query: EmployeeOptionsQueryDto) {
+    return this.assignmentsService.employeeOptions(
+      this.orgId(user),
+      this.branchScope(user),
+      query.q
+    );
+  }
+
+  @Get("assignments/resolve")
+  @ApiOperation({
+    summary: "Which shift does an employee work on a date?",
+    description: "Employee assignment beats group, group beats department. Weekly shifts cover every day of their weeks.",
+  })
+  resolveAssignment(
+    @CurrentUser() user: UserResponseDto,
+    @Query("employeeId", employeeIdPipe) employeeId: string,
+    @Query("date") date: string
+  ) {
+    return this.assignmentsService.resolve(
+      this.orgId(user),
+      employeeId,
+      date,
+      this.branchScope(user)
+    );
+  }
+
+  @Post("assignments")
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: "Assign a shift to one or more departments, groups or employees",
+    description:
+      "One row is saved per target, all or nothing. Rejected when a target already has a shift that would fall on the same days in an overlapping period.",
+  })
+  createAssignment(@CurrentUser() user: UserResponseDto, @Body() dto: CreateAssignmentDto) {
+    return this.assignmentsService.create(
+      this.orgId(user),
+      user.id ?? null,
+      dto,
+      this.branchScope(user)
+    );
+  }
+
+  @Delete("assignments/:id")
+  @ApiOperation({ summary: "Remove a shift assignment" })
+  removeAssignment(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
+    return this.assignmentsService.remove(this.orgId(user), id, this.branchScope(user));
+  }
+
+  // Shifts
+  @Get()
+  @ApiOperation({ summary: "List shifts with their weeks / weekdays" })
+  listShifts(@CurrentUser() user: UserResponseDto) {
+    return this.shiftsService.listShifts(this.orgId(user));
+  }
+
+  @Post()
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: "Create a shift",
+    description:
+      "WEEKLY holds week numbers 1-5 only; DAILY holds weekdays 0 (Sun) to 6 (Sat) only. A night shift counts for the day it starts.",
+  })
+  createShift(@CurrentUser() user: UserResponseDto, @Body() dto: CreateShiftDto) {
+    return this.shiftsService.createShift(this.orgId(user), dto);
+  }
+
+  @Patch(":id")
+  @ApiOperation({ summary: "Edit a shift" })
+  updateShift(
+    @CurrentUser() user: UserResponseDto,
+    @Param("id", idPipe) id: string,
+    @Body() dto: UpdateShiftDto
+  ) {
+    return this.shiftsService.updateShift(this.orgId(user), id, dto);
+  }
+
+  @Delete(":id")
+  @ApiOperation({ summary: "Delete a shift" })
+  removeShift(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
+    return this.shiftsService.removeShift(this.orgId(user), id);
+  }
+}

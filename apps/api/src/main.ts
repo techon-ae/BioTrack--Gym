@@ -65,6 +65,7 @@ async function bootstrap() {
     .addTag("Organization Structure (Area A)", "Multi-branch management, branch-tied department hierarchy, and employee designations")
     .addTag("User & Role Management (Area B)", "Portal user account provisioning, RBAC role feature permission toggles & matrix, and audit logs")
     .addTag("Workforce Management (Area C)", "Employee directory, biometric device PINs, branch transfers, terminations, and employee groups")
+    .addTag("Shifts & Scheduling (Area E)", "Breaks, time tables, shifts and shift assignments")
     .addTag("Super Admin Console", "Master company provisioning, tenant lifecycle, and global system administration")
     .addTag("Health", "System and database health telemetry")
     .addCookieAuth("access_token", {

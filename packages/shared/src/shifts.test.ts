@@ -1,0 +1,168 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  weekOfMonth,
+  weekdayOf,
+  addDays,
+  shiftAppliesOn,
+  shiftsCollide,
+  dateRangesOverlap,
+  resolveAssignment,
+  zonedTimeToUtc,
+  shiftWindow,
+  findShiftOccurrence,
+  type AssignmentRule,
+  type ShiftRule,
+  type TimeTableRule,
+} from "./shifts.ts";
+
+const DUBAI = "Asia/Dubai";
+const NIGHT: TimeTableRule = { startTime: "22:00", endTime: "06:00", crossesMidnight: true };
+const DAY: TimeTableRule = { startTime: "09:00", endTime: "18:00", crossesMidnight: false };
+
+test("weekOfMonth: December 2026 starts on a Tuesday", () => {
+  assert.equal(weekdayOf("2026-12-01"), 2);
+  assert.equal(weekOfMonth("2026-12-01"), 1);
+  assert.equal(weekOfMonth("2026-12-05"), 1); // partial first week ends Saturday
+  assert.equal(weekOfMonth("2026-12-06"), 2); // Sunday starts week 2
+  assert.equal(weekOfMonth("2026-12-13"), 3);
+  assert.equal(weekOfMonth("2026-12-20"), 4);
+  assert.equal(weekOfMonth("2026-12-27"), 5);
+  assert.equal(weekOfMonth("2026-12-31"), 5);
+});
+
+test("weekOfMonth: a sixth calendar row is folded into week 5", () => {
+  assert.equal(weekOfMonth("2026-08-01"), 1); // Saturday, alone in week 1
+  assert.equal(weekOfMonth("2026-08-23"), 5);
+  assert.equal(weekOfMonth("2026-08-30"), 5); // would be week 6
+  assert.equal(weekOfMonth("2026-08-31"), 5);
+});
+
+test("weekOfMonth: February in a common and a leap year", () => {
+  assert.equal(weekOfMonth("2026-02-28"), 4); // 28 days starting on Sunday = exactly 4 weeks
+  assert.equal(weekOfMonth("2027-02-28"), 5); // starts Monday, last Sunday is alone in week 5
+  assert.equal(weekOfMonth("2028-02-29"), 5); // leap day
+});
+
+test("weekOfMonth: Monday week start changes the boundaries", () => {
+  assert.equal(weekOfMonth("2026-12-06", 1), 1); // Sunday still belongs to week 1
+  assert.equal(weekOfMonth("2026-12-07", 1), 2); // Monday starts week 2
+});
+
+test("addDays crosses month and year ends", () => {
+  assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+  assert.equal(addDays("2028-02-28", 1), "2028-02-29");
+  assert.equal(addDays("2027-03-01", -1), "2027-02-28");
+});
+
+test("shiftAppliesOn: weekly covers every day of its weeks, daily covers its weekdays", () => {
+  const night: ShiftRule = { periodType: "WEEKLY", weeks: [1, 3, 5], weekdays: [] };
+  const office: ShiftRule = { periodType: "DAILY", weeks: [], weekdays: [1, 2, 3, 4, 5] };
+  assert.equal(shiftAppliesOn(night, "2026-12-31"), true); // week 5
+  assert.equal(shiftAppliesOn(night, "2026-12-08"), false); // week 2
+  assert.equal(shiftAppliesOn(office, "2026-12-07"), true); // Monday
+  assert.equal(shiftAppliesOn(office, "2026-12-06"), false); // Sunday
+});
+
+test("shiftsCollide / dateRangesOverlap", () => {
+  const w13: ShiftRule = { periodType: "WEEKLY", weeks: [1, 3], weekdays: [] };
+  const w24: ShiftRule = { periodType: "WEEKLY", weeks: [2, 4], weekdays: [] };
+  const w3: ShiftRule = { periodType: "WEEKLY", weeks: [3], weekdays: [] };
+  const mon: ShiftRule = { periodType: "DAILY", weeks: [], weekdays: [1] };
+  const tue: ShiftRule = { periodType: "DAILY", weeks: [], weekdays: [2] };
+  assert.equal(shiftsCollide(w13, w24), false);
+  assert.equal(shiftsCollide(w13, w3), true);
+  assert.equal(shiftsCollide(mon, tue), false);
+  assert.equal(shiftsCollide(w13, mon), true);
+
+  assert.equal(dateRangesOverlap("2026-01-01", "2026-01-31", "2026-02-01", null), false);
+  assert.equal(dateRangesOverlap("2026-01-01", null, "2026-02-01", null), true);
+  assert.equal(dateRangesOverlap("2026-01-01", "2026-02-01", "2026-02-01", "2026-03-01"), true);
+});
+
+const A = (over: Partial<AssignmentRule> & Pick<AssignmentRule, "id" | "targetType" | "targetId">): AssignmentRule => ({
+  shiftId: "s",
+  startDate: "2026-01-01",
+  endDate: null,
+  ...over,
+});
+
+test("resolveAssignment: employee beats group beats department", () => {
+  const ctx = { employeeId: "e1", departmentId: "d1", groupIds: ["g1"] };
+  const list = [
+    A({ id: "a1", targetType: "DEPARTMENT", targetId: "d1", shiftId: "dept" }),
+    A({ id: "a2", targetType: "GROUP", targetId: "g1", shiftId: "group" }),
+  ];
+  assert.equal(resolveAssignment(list, ctx, "2026-12-10")?.shiftId, "group");
+  list.push(A({ id: "a3", targetType: "EMPLOYEE", targetId: "e1", shiftId: "emp" }));
+  assert.equal(resolveAssignment(list, ctx, "2026-12-10")?.shiftId, "emp");
+});
+
+test("resolveAssignment: respects dates, other employees and weekly applicability", () => {
+  const ctx = { employeeId: "e1", departmentId: "d1", groupIds: [] };
+  const shifts: Record<string, ShiftRule> = {
+    day: { periodType: "WEEKLY", weeks: [2, 4], weekdays: [] },
+    night: { periodType: "WEEKLY", weeks: [1, 3, 5], weekdays: [] },
+  };
+  const list = [
+    A({ id: "a1", targetType: "DEPARTMENT", targetId: "d1", shiftId: "day" }),
+    A({ id: "a2", targetType: "DEPARTMENT", targetId: "d1", shiftId: "night" }),
+    A({ id: "a3", targetType: "EMPLOYEE", targetId: "someone-else", shiftId: "night" }),
+    A({ id: "a4", targetType: "DEPARTMENT", targetId: "d1", shiftId: "future", startDate: "2027-06-01" }),
+  ];
+  const applies = (a: AssignmentRule, date: string) =>
+    !shifts[a.shiftId] || shiftAppliesOn(shifts[a.shiftId], date);
+  assert.equal(resolveAssignment(list, ctx, "2026-12-31", applies)?.shiftId, "night"); // week 5
+  assert.equal(resolveAssignment(list, ctx, "2026-12-08", applies)?.shiftId, "day"); // week 2
+  assert.equal(resolveAssignment([], ctx, "2026-12-08"), null);
+  // a shift that does not apply on the date must not shadow a department shift that does
+  const emp = A({ id: "a5", targetType: "EMPLOYEE", targetId: "e1", shiftId: "night" });
+  assert.equal(resolveAssignment([...list, emp], ctx, "2026-12-08", applies)?.shiftId, "day");
+});
+
+test("zonedTimeToUtc: Dubai has no daylight saving (UTC+4)", () => {
+  assert.equal(zonedTimeToUtc("2026-12-31", "22:00", DUBAI).toISOString(), "2026-12-31T18:00:00.000Z");
+});
+
+test("shiftWindow: a night shift ends on the next day", () => {
+  const w = shiftWindow("2026-12-31", NIGHT, DUBAI);
+  assert.equal(w.start.toISOString(), "2026-12-31T18:00:00.000Z");
+  assert.equal(w.end.toISOString(), "2027-01-01T02:00:00.000Z");
+});
+
+test("shiftWindow: daylight saving makes a night shift 7 hours (spring) or 9 hours (autumn)", () => {
+  const NY = "America/New_York";
+  const spring = shiftWindow("2026-03-07", NIGHT, NY); // clocks jump 02:00 -> 03:00 on Mar 8
+  assert.equal((spring.end.getTime() - spring.start.getTime()) / 3_600_000, 7);
+  const autumn = shiftWindow("2026-10-31", NIGHT, NY); // clocks fall back on Nov 1
+  assert.equal((autumn.end.getTime() - autumn.start.getTime()) / 3_600_000, 9);
+});
+
+// Production Night = weekly, weeks 1, 3, 5, night time table. Others have no shift.
+const nightShift: ShiftRule = { periodType: "WEEKLY", weeks: [1, 3, 5], weekdays: [] };
+const lookupNight = (date: string) =>
+  shiftAppliesOn(nightShift, date) ? { timeTable: NIGHT, shiftName: "Production Night" } : null;
+
+test("findShiftOccurrence: check-in and check-out of a year-end night shift both belong to Dec 31", () => {
+  const checkIn = new Date("2026-12-31T17:50:00Z"); // 21:50 Dubai
+  const checkOut = new Date("2027-01-01T02:05:00Z"); // 06:05 Jan 1 Dubai
+  assert.equal(findShiftOccurrence(checkIn, DUBAI, lookupNight)?.window.shiftDate, "2026-12-31");
+  assert.equal(findShiftOccurrence(checkOut, DUBAI, lookupNight)?.window.shiftDate, "2026-12-31");
+});
+
+test("findShiftOccurrence: a punch far from any shift matches nothing", () => {
+  const noon = new Date("2026-12-31T08:00:00Z"); // 12:00 Dubai
+  assert.equal(findShiftOccurrence(noon, DUBAI, lookupNight), null);
+});
+
+test("findShiftOccurrence: a day off the previous evening does not capture a morning punch", () => {
+  // Week 2 (Dec 6-12) has no night shift, so a 06:05 punch on Dec 7 matches nothing.
+  const punch = new Date("2026-12-07T02:05:00Z");
+  assert.equal(findShiftOccurrence(punch, DUBAI, lookupNight), null);
+});
+
+test("findShiftOccurrence: day shift punches stay on their own date", () => {
+  const lookupDay = () => ({ timeTable: DAY });
+  const punch = new Date("2026-12-10T05:05:00Z"); // 09:05 Dubai
+  assert.equal(findShiftOccurrence(punch, DUBAI, lookupDay)?.window.shiftDate, "2026-12-10");
+});
