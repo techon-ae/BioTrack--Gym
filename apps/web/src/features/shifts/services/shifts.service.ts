@@ -100,6 +100,11 @@ export interface ResolvedShift {
   };
   /** Other assignments at the same level that also apply (an ambiguous setup). */
   conflicts: { shiftName: string; targetType: AssignTarget; targetName: string }[];
+  /** RECORDED = the locked record of a finished day; LIVE = worked out from today's settings. */
+  source: "LIVE" | "RECORDED";
+  recordedAt?: string;
+  /** For a recorded day: two shifts at the same level applied when it was locked. */
+  ambiguous?: boolean;
 }
 
 export type DayType = "WORKING" | "WEEKEND" | "HOLIDAY";
@@ -137,8 +142,27 @@ export interface PreviewResult {
     employeeId: string;
     name: string;
     code: string;
-    cells: ({ shiftId: string; via: AssignTarget; conflict: boolean } | null)[];
+    cells: ({ shiftId: string; via: AssignTarget; conflict: boolean; recorded: boolean } | null)[];
   }[];
+}
+
+export interface RosterDayRecord {
+  date: string;
+  shiftName: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  crossesMidnight: boolean | null;
+  assignedVia: AssignTarget | null;
+  dayType: "WORKING" | "WEEKEND" | "HOLIDAY";
+  holidayName: string | null;
+  conflict: boolean;
+  lockedAt: string;
+}
+export interface RosterHistory {
+  from: string;
+  to: string;
+  lockedThrough: string | null;
+  days: RosterDayRecord[];
 }
 
 type Msg = { message: string };
@@ -172,6 +196,14 @@ export const shiftsApi = {
   getAssignmentTargets: () => apiClient<AssignmentTargets>("/shifts/assignments/targets"),
   createAssignment: (d: AssignmentPayload) =>
     apiClient<Msg>("/shifts/assignments", { method: "POST", body: json(d) }),
+  endAssignment: (id: string, endDate: string | null) =>
+    apiClient<Msg>(`/shifts/assignments/${id}`, { method: "PATCH", body: json({ endDate }) }),
+  changeAssignment: (d: { assignmentId: string; shiftId: string; effectiveDate: string }) =>
+    apiClient<Msg>("/shifts/assignments/change", { method: "POST", body: json(d) }),
+  getRoster: (employeeId: string, from: string, to: string) =>
+    apiClient<RosterHistory>(
+      `/shifts/roster?employeeId=${encodeURIComponent(employeeId)}&from=${from}&to=${to}`
+    ),
   deleteAssignment: (id: string) =>
     apiClient<Msg>(`/shifts/assignments/${id}`, { method: "DELETE" }),
   resolveShift: (employeeId: string, date: string) =>

@@ -23,8 +23,10 @@ import {
   inArray,
 } from "@biometric/db";
 import {
+  addDays,
   dateRangesOverlap,
   findCompetingAssignments,
+  localDateOf,
   resolveAssignment,
   shiftAppliesOn,
   shiftsCollide,
@@ -36,7 +38,15 @@ import {
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { ShiftsService } from "./shifts.service";
-import { CreateAssignmentDto, ListAssignmentsQueryDto, UpdateShiftDto } from "./dto";
+import { RosterService } from "./roster.service";
+import { ShiftAuditService } from "./shift-audit.service";
+import {
+  ChangeAssignmentDto,
+  CreateAssignmentDto,
+  EndAssignmentDto,
+  ListAssignmentsQueryDto,
+  UpdateShiftDto,
+} from "./dto";
 
 const OPTIONS_LIMIT = 20;
 
@@ -63,7 +73,9 @@ const ruleOf = (s: ShiftRow): ShiftRule => ({
 export class AssignmentsService {
   constructor(
     private readonly databaseService: DatabaseService,
-    private readonly shiftsService: ShiftsService
+    private readonly shiftsService: ShiftsService,
+    private readonly roster: RosterService,
+    private readonly audit: ShiftAuditService
   ) {}
 
   private get db() {
@@ -260,50 +272,24 @@ export class AssignmentsService {
     if (!shift) throw new BadRequestException("Selected shift does not exist.");
     const names = await this.loadTargets(organizationId, dto.targetType, dto.targetIds, branchScope);
 
-    // Same target, overlapping dates, and shifts that can fall on the same day = conflict.
-    const column =
-      dto.targetType === "DEPARTMENT"
-        ? schedule_assignments.department_id
-        : dto.targetType === "GROUP"
-        ? schedule_assignments.employee_group_id
-        : schedule_assignments.employee_id;
-    const existing = await this.db
-      .select()
-      .from(schedule_assignments)
-      .where(
-        and(
-          eq(schedule_assignments.organization_id, organizationId),
-          eq(schedule_assignments.target_type, dto.targetType),
-          inArray(column, dto.targetIds)
-        )
+    // Finished days are locked for payroll, so nothing can start before today.
+    const today = await this.roster.today(organizationId);
+    if (dto.startDate < today) {
+      throw new BadRequestException(
+        `The start date cannot be before today (${today}): finished days are locked for payroll.`
       );
-    const shiftById = new Map(allShifts.map((s) => [s.id, s]));
-    for (const e of existing) {
-      const other = shiftById.get(e.shift_id);
-      if (!other) continue;
-      if (
-        dateRangesOverlap(dto.startDate, endDate, e.start_date, e.end_date) &&
-        shiftsCollide(ruleOf(shift), ruleOf(other))
-      ) {
-        throw new ConflictException(
-          `${names.get(this.targetIdOf(e))} conflicts with "${other.name}" (${e.start_date} to ${e.end_date ?? "open ended"}): both would apply on the same days. ` +
-            `Nothing was saved. Change the dates, or remove the existing assignment first.`
-        );
-      }
     }
 
-    if (dto.targetType === "GROUP") {
-      const clash = await this.findSharedMemberClash({
-        organizationId,
-        groupIds: dto.targetIds,
-        startDate: dto.startDate,
-        endDate,
-        rule: ruleOf(shift),
-        shiftId: dto.shiftId,
-        allShifts,
-      });
-      if (clash) throw new ConflictException(clash);
-    }
+    await this.assertNoTargetClash({
+      organizationId,
+      shift,
+      allShifts,
+      targetType: dto.targetType,
+      targetIds: dto.targetIds,
+      startDate: dto.startDate,
+      endDate,
+      names,
+    });
 
     try {
       await this.db.insert(schedule_assignments).values(
@@ -329,8 +315,265 @@ export class AssignmentsService {
       throw err;
     }
     const n = dto.targetIds.length;
+    await this.audit.record({
+      organizationId,
+      userId,
+      action: "ASSIGNMENT_CREATE",
+      entity: "schedule_assignment",
+      details: {
+        shift: shift.name,
+        shiftId: shift.id,
+        targetType: dto.targetType,
+        targets: dto.targetIds.map((id) => ({ id, name: names.get(id) ?? "" })),
+        startDate: dto.startDate,
+        endDate,
+      },
+    });
     return {
       message: `Shift "${shift.name}" assigned to ${n} ${dto.targetType.toLowerCase()}${n === 1 ? "" : "s"}.`,
+    };
+  }
+
+  /**
+   * One target cannot have two shifts that can fall on the same days in overlapping dates, and a
+   * member of two groups cannot end up with two clashing group shifts. Shared by assigning,
+   * changing and extending, so the rule is identical everywhere.
+   */
+  private async assertNoTargetClash(args: {
+    organizationId: string;
+    shift: ShiftRow;
+    allShifts: ShiftRow[];
+    targetType: CreateAssignmentDto["targetType"];
+    targetIds: string[];
+    startDate: string;
+    endDate: string | null;
+    names: Map<string, string>;
+    excludeAssignmentId?: string;
+  }) {
+    const { organizationId, shift, allShifts, targetType, targetIds, startDate, endDate, names } = args;
+    const column =
+      targetType === "DEPARTMENT"
+        ? schedule_assignments.department_id
+        : targetType === "GROUP"
+        ? schedule_assignments.employee_group_id
+        : schedule_assignments.employee_id;
+    const existing = await this.db
+      .select()
+      .from(schedule_assignments)
+      .where(
+        and(
+          eq(schedule_assignments.organization_id, organizationId),
+          eq(schedule_assignments.target_type, targetType),
+          inArray(column, targetIds)
+        )
+      );
+    const shiftById = new Map(allShifts.map((s) => [s.id, s]));
+    for (const e of existing) {
+      if (e.id === args.excludeAssignmentId) continue;
+      const other = shiftById.get(e.shift_id);
+      if (!other) continue;
+      if (
+        dateRangesOverlap(startDate, endDate, e.start_date, e.end_date) &&
+        shiftsCollide(ruleOf(shift), ruleOf(other))
+      ) {
+        throw new ConflictException(
+          `${names.get(this.targetIdOf(e))} conflicts with "${other.name}" (${e.start_date} to ${e.end_date ?? "open ended"}): both would apply on the same days. ` +
+            `Nothing was saved. Change the dates, or end the existing assignment first.`
+        );
+      }
+    }
+
+    if (targetType === "GROUP") {
+      const clash = await this.findSharedMemberClash({
+        organizationId,
+        groupIds: targetIds,
+        startDate,
+        endDate,
+        rule: ruleOf(shift),
+        shiftId: shift.id,
+        allShifts,
+      });
+      if (clash) throw new ConflictException(clash);
+    }
+  }
+
+  /** Loads an assignment the caller may see (Branch Admins: own branch only). */
+  private async loadInScope(organizationId: string, id: string, branchScope: string | null) {
+    if (branchScope) {
+      const [inScope] = await this.db
+        .select({ id: schedule_assignments.id })
+        .from(schedule_assignments)
+        .leftJoin(departments, eq(departments.id, schedule_assignments.department_id))
+        .leftJoin(employees, eq(employees.id, schedule_assignments.employee_id))
+        .where(
+          and(
+            eq(schedule_assignments.id, id),
+            eq(schedule_assignments.organization_id, organizationId),
+            or(eq(departments.branch_id, branchScope), eq(employees.branch_id, branchScope))
+          )
+        )
+        .limit(1);
+      if (!inScope) throw new NotFoundException("Assignment not found in this organization.");
+    }
+    const [row] = await this.db
+      .select()
+      .from(schedule_assignments)
+      .where(and(eq(schedule_assignments.id, id), eq(schedule_assignments.organization_id, organizationId)))
+      .limit(1);
+    if (!row) throw new NotFoundException("Assignment not found in this organization.");
+    return row;
+  }
+
+  /**
+   * Sets the last day an assignment applies (or reopens it). The end can be moved to yesterday at
+   * the earliest: days that are over are locked for payroll and cannot be taken away.
+   */
+  async end(
+    organizationId: string,
+    id: string,
+    dto: EndAssignmentDto,
+    userId: string | null,
+    branchScope: string | null
+  ) {
+    const row = await this.loadInScope(organizationId, id, branchScope);
+    const endDate = dto.endDate || null;
+    if (endDate && !isRealDate(endDate)) throw new BadRequestException("Enter a valid date.");
+    if (endDate && endDate < row.start_date) {
+      throw new BadRequestException("End date cannot be before the start date.");
+    }
+    const yesterday = await this.roster.yesterday(organizationId);
+    if (endDate && endDate < yesterday) {
+      throw new BadRequestException(
+        `Finished days are locked for payroll, so an assignment cannot end before ${yesterday}. ` +
+          `To stop it from today, set its end date to ${yesterday}.`
+      );
+    }
+    if (endDate === row.end_date) return { message: "The end date is unchanged.", id };
+
+    // Extending (or reopening) adds days, so those days must not clash with the target's other shifts.
+    const extending = row.end_date !== null && (endDate === null || endDate > row.end_date);
+    if (extending) {
+      const allShifts = await this.shiftsService.listShifts(organizationId);
+      const shift = allShifts.find((s) => s.id === row.shift_id);
+      if (shift) {
+        const targetId = this.targetIdOf(row);
+        const names = await this.targetNames(organizationId, [{ type: row.target_type, id: targetId }]);
+        await this.assertNoTargetClash({
+          organizationId,
+          shift,
+          allShifts,
+          targetType: row.target_type,
+          targetIds: [targetId],
+          startDate: addDays(row.end_date as string, 1),
+          endDate,
+          names: new Map([[targetId, names.get(`${row.target_type}:${targetId}`) ?? ""]]),
+          excludeAssignmentId: row.id,
+        });
+      }
+    }
+
+    await this.db
+      .update(schedule_assignments)
+      .set({ end_date: endDate, updated_at: new Date() })
+      .where(and(eq(schedule_assignments.id, id), eq(schedule_assignments.organization_id, organizationId)));
+    await this.audit.record({
+      organizationId,
+      userId,
+      action: "ASSIGNMENT_END",
+      entity: "schedule_assignment",
+      entityId: id,
+      details: { shiftId: row.shift_id, before: { endDate: row.end_date }, after: { endDate } },
+    });
+    return {
+      message: endDate ? `Assignment now ends on ${endDate}.` : "Assignment is now open ended.",
+      id,
+    };
+  }
+
+  /**
+   * Moves a target to another shift from a date: the current assignment ends the day before and a
+   * new one starts, in one step. The old assignment is kept, so the past stays on record.
+   */
+  async change(
+    organizationId: string,
+    dto: ChangeAssignmentDto,
+    userId: string | null,
+    branchScope: string | null
+  ) {
+    if (!isRealDate(dto.effectiveDate)) throw new BadRequestException("Enter a valid date.");
+    const old = await this.loadInScope(organizationId, dto.assignmentId, branchScope);
+    const today = await this.roster.today(organizationId);
+    if (dto.effectiveDate < today) {
+      throw new BadRequestException(
+        `The new shift can only start today (${today}) or later: finished days are locked for payroll.`
+      );
+    }
+    if (dto.effectiveDate <= old.start_date) {
+      throw new BadRequestException(
+        `The new shift must start after the current one began (${old.start_date}). ` +
+          `If the current assignment has not started yet, remove it and assign the new shift instead.`
+      );
+    }
+    if (old.end_date && dto.effectiveDate > old.end_date) {
+      throw new BadRequestException(
+        `The current assignment already ends on ${old.end_date}. Assign the new shift directly.`
+      );
+    }
+    if (dto.shiftId === old.shift_id) throw new BadRequestException("This target is already on that shift.");
+
+    const allShifts = await this.shiftsService.listShifts(organizationId);
+    const shift = allShifts.find((s) => s.id === dto.shiftId);
+    if (!shift) throw new BadRequestException("Selected shift does not exist.");
+    const oldShift = allShifts.find((s) => s.id === old.shift_id);
+    const targetId = this.targetIdOf(old);
+    const names = await this.loadTargets(organizationId, old.target_type, [targetId], branchScope);
+
+    await this.assertNoTargetClash({
+      organizationId,
+      shift,
+      allShifts,
+      targetType: old.target_type,
+      targetIds: [targetId],
+      startDate: dto.effectiveDate,
+      endDate: old.end_date,
+      names,
+      excludeAssignmentId: old.id,
+    });
+
+    const lastDayOfOld = addDays(dto.effectiveDate, -1);
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(schedule_assignments)
+        .set({ end_date: lastDayOfOld, updated_at: new Date() })
+        .where(and(eq(schedule_assignments.id, old.id), eq(schedule_assignments.organization_id, organizationId)));
+      await tx.insert(schedule_assignments).values({
+        organization_id: organizationId,
+        shift_id: dto.shiftId,
+        target_type: old.target_type,
+        department_id: old.department_id,
+        employee_group_id: old.employee_group_id,
+        employee_id: old.employee_id,
+        start_date: dto.effectiveDate,
+        end_date: old.end_date,
+        created_by_user_id: userId,
+      });
+    });
+    await this.audit.record({
+      organizationId,
+      userId,
+      action: "ASSIGNMENT_CHANGE",
+      entity: "schedule_assignment",
+      entityId: old.id,
+      details: {
+        target: { type: old.target_type, id: targetId, name: names.get(targetId) ?? "" },
+        from: { shift: oldShift?.name ?? "", shiftId: old.shift_id, endsOn: lastDayOfOld },
+        to: { shift: shift.name, shiftId: shift.id, startsOn: dto.effectiveDate },
+      },
+    });
+    return {
+      message:
+        `${names.get(targetId) ?? "Target"} moves from "${oldShift?.name ?? "the old shift"}" to "${shift.name}" ` +
+        `on ${dto.effectiveDate}. The old shift ends on ${lastDayOfOld} and stays on record.`,
     };
   }
 
@@ -537,31 +780,32 @@ export class AssignmentsService {
     }
   }
 
-  async remove(organizationId: string, id: string, branchScope: string | null) {
-    if (branchScope) {
-      const [inScope] = await this.db
-        .select({ id: schedule_assignments.id })
-        .from(schedule_assignments)
-        .leftJoin(departments, eq(departments.id, schedule_assignments.department_id))
-        .leftJoin(employees, eq(employees.id, schedule_assignments.employee_id))
-        .where(
-          and(
-            eq(schedule_assignments.id, id),
-            eq(schedule_assignments.organization_id, organizationId),
-            or(eq(departments.branch_id, branchScope), eq(employees.branch_id, branchScope))
-          )
-        )
-        .limit(1);
-      if (!inScope) throw new NotFoundException("Assignment not found in this organization.");
+  async remove(
+    organizationId: string,
+    id: string,
+    userId: string | null,
+    branchScope: string | null
+  ) {
+    const row = await this.loadInScope(organizationId, id, branchScope);
+    const yesterday = await this.roster.yesterday(organizationId);
+    if (row.start_date <= yesterday) {
+      throw new ConflictException(
+        `This assignment has already been in effect since ${row.start_date}. Past days are kept for payroll, ` +
+          `so it cannot be removed. End it instead (set its end date), or change the shift from a date.`
+      );
     }
-    const [deleted] = await this.db
+    await this.db
       .delete(schedule_assignments)
-      .where(
-        and(eq(schedule_assignments.id, id), eq(schedule_assignments.organization_id, organizationId))
-      )
-      .returning({ id: schedule_assignments.id });
-    if (!deleted) throw new NotFoundException("Assignment not found in this organization.");
-    return { message: "Assignment removed.", id: deleted.id };
+      .where(and(eq(schedule_assignments.id, id), eq(schedule_assignments.organization_id, organizationId)));
+    await this.audit.record({
+      organizationId,
+      userId,
+      action: "ASSIGNMENT_DELETE",
+      entity: "schedule_assignment",
+      entityId: id,
+      details: { shiftId: row.shift_id, targetType: row.target_type, startDate: row.start_date },
+    });
+    return { message: "Assignment removed.", id };
   }
 
   /**
@@ -595,6 +839,43 @@ export class AssignmentsService {
       .where(eq(organizations.id, organizationId))
       .limit(1);
     const timeZone = org?.tz || "Asia/Dubai";
+
+    // A finished day is answered from the locked record, so it never changes with later edits.
+    if (date < localDateOf(new Date(), timeZone)) {
+      const rec = await this.roster.recordedDay(organizationId, employeeId, date);
+      if (rec) {
+        const recordedBase = {
+          date,
+          weekday: weekdayOf(date),
+          weekOfMonth: weekOfMonth(date),
+          timeZone,
+          source: "RECORDED" as const,
+          recordedAt: rec.locked_at.toISOString(),
+          dayType: rec.day_type,
+          ambiguous: rec.conflict,
+          conflicts: [] as { shiftName: string; targetType: string; targetName: string }[],
+        };
+        if (!rec.shift_name || !rec.start_time || !rec.end_time) return { ...recordedBase, shift: null };
+        const startTime = rec.start_time.slice(0, 5);
+        const endTime = rec.end_time.slice(0, 5);
+        const crossesMidnight = rec.crosses_midnight ?? false;
+        const w = shiftWindow(date, { startTime, endTime, crossesMidnight }, timeZone);
+        return {
+          ...recordedBase,
+          shift: {
+            id: rec.shift_id ?? "",
+            name: rec.shift_name,
+            timeTableName: "",
+            startTime,
+            endTime,
+            crossesMidnight,
+            assignedVia: rec.assigned_via ?? "EMPLOYEE",
+            startsAt: w.start.toISOString(),
+            endsAt: w.end.toISOString(),
+          },
+        };
+      }
+    }
 
     const memberships = await this.db
       .select({ groupId: employee_group_members.employee_group_id })
@@ -636,7 +917,13 @@ export class AssignmentsService {
     };
     const match = resolveAssignment(rules, ctx, date, applies);
 
-    const base = { date, weekday: weekdayOf(date), weekOfMonth: weekOfMonth(date), timeZone };
+    const base = {
+      date,
+      weekday: weekdayOf(date),
+      weekOfMonth: weekOfMonth(date),
+      timeZone,
+      source: "LIVE" as const,
+    };
     const shift = match ? shiftById.get(match.shiftId) : undefined;
     if (!match || !shift) return { ...base, shift: null, conflicts: [] };
 

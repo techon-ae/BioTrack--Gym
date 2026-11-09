@@ -107,6 +107,26 @@ async function setupRoles() {
       FOR EACH ROW EXECUTE FUNCTION punches_append_only()
     `);
 
+    // 5. roster_days is the locked record of finished days (what payroll reads): it can never be
+    //    changed or deleted. Only the `purge` role may delete (company purge).
+    await client.query(`
+      CREATE OR REPLACE FUNCTION roster_days_locked() RETURNS trigger AS $fn$
+      BEGIN
+        IF current_user = 'purge' THEN
+          IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+          RETURN NEW;
+        END IF;
+        RAISE EXCEPTION 'roster_days is a locked record: % is not allowed', TG_OP;
+      END
+      $fn$ LANGUAGE plpgsql
+    `);
+    await client.query(`DROP TRIGGER IF EXISTS roster_days_locked_trg ON roster_days`);
+    await client.query(`
+      CREATE TRIGGER roster_days_locked_trg
+      BEFORE UPDATE OR DELETE ON roster_days
+      FOR EACH ROW EXECUTE FUNCTION roster_days_locked()
+    `);
+
     console.log(`Roles configured; row-level security applied to ${rows.length} tables.`);
   } finally {
     await client.end();

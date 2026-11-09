@@ -217,7 +217,7 @@ export const PreviewSection: React.FC = () => {
                         >
                           {cell && shift ? (
                             <span
-                              title={`${shift.name} ${shift.startTime}-${shift.endTime} (${VIA_LABEL[cell.via]} level)${
+                              title={`${cell.recorded ? "Recorded: " : ""}${shift.name} ${shift.startTime}-${shift.endTime} (${VIA_LABEL[cell.via]} level)${
                                 cell.conflict
                                   ? ". Unclear: another shift at the same level also applies. Use Check a date to see it."
                                   : ""
@@ -266,6 +266,9 @@ export const PreviewSection: React.FC = () => {
               {s.crossesMidnight ? " (next day)" : ""}
             </span>
           ))}
+          <span className="inline-flex items-center gap-1.5 text-slate-500">
+            Finished days show the saved record, today and later show the current settings.
+          </span>
           {data.employees.some((e) => e.cells.some((c) => c?.conflict)) && (
             <span className="inline-flex items-center gap-1.5 text-amber-700">
               <span className="rounded px-1 py-0.5 font-bold bg-white ring-2 ring-amber-400">ab</span>

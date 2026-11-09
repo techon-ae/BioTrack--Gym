@@ -19,6 +19,7 @@ import {
 } from "@biometric/db";
 import { findBreakProblems, type NamedBreakWindow, type WorkingHours } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { ShiftAuditService } from "./shift-audit.service";
 import {
   CreateBreakDto,
   UpdateBreakDto,
@@ -34,7 +35,10 @@ const hhmm = (t: string) => t.slice(0, 5);
 
 @Injectable()
 export class ShiftsService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly audit: ShiftAuditService
+  ) {}
 
   private get db() {
     return this.databaseService.db;
@@ -158,7 +162,7 @@ export class ShiftsService {
     return rows.map((r) => this.toBreak(r));
   }
 
-  async createBreak(organizationId: string, dto: CreateBreakDto) {
+  async createBreak(organizationId: string, dto: CreateBreakDto, actor: string | null = null) {
     const name = dto.name.trim();
     this.assertBreakRange(dto.startTime, dto.endTime);
     await this.assertUniqueName(break_times, "break", organizationId, name);
@@ -171,6 +175,14 @@ export class ShiftsService {
         end_time: dto.endTime,
       })
       .returning();
+    await this.audit.record({
+      organizationId,
+      userId: actor,
+      action: "BREAK_CREATE",
+      entity: "break_time",
+      entityId: created.id,
+      details: this.toBreak(created),
+    });
     return { message: `Break "${name}" created.`, break: this.toBreak(created) };
   }
 
@@ -191,7 +203,12 @@ export class ShiftsService {
     }
   }
 
-  async updateBreak(organizationId: string, id: string, dto: UpdateBreakDto) {
+  async updateBreak(
+    organizationId: string,
+    id: string,
+    dto: UpdateBreakDto,
+    actor: string | null = null
+  ) {
     const [existing] = await this.db
       .select()
       .from(break_times)
@@ -213,15 +230,31 @@ export class ShiftsService {
       .set({ name, start_time: startTime, end_time: endTime, updated_at: new Date() })
       .where(and(eq(break_times.id, id), eq(break_times.organization_id, organizationId)))
       .returning();
+    await this.audit.record({
+      organizationId,
+      userId: actor,
+      action: "BREAK_UPDATE",
+      entity: "break_time",
+      entityId: id,
+      details: { before: this.toBreak(existing), after: this.toBreak(updated) },
+    });
     return { message: `Break "${name}" updated.`, break: this.toBreak(updated) };
   }
 
-  async removeBreak(organizationId: string, id: string) {
+  async removeBreak(organizationId: string, id: string, actor: string | null = null) {
     const [deleted] = await this.db
       .delete(break_times)
       .where(and(eq(break_times.id, id), eq(break_times.organization_id, organizationId)))
       .returning({ id: break_times.id, name: break_times.name });
     if (!deleted) throw new NotFoundException("Break not found in this organization.");
+    await this.audit.record({
+      organizationId,
+      userId: actor,
+      action: "BREAK_DELETE",
+      entity: "break_time",
+      entityId: deleted.id,
+      details: { name: deleted.name },
+    });
     return { message: `Break "${deleted.name}" deleted.`, id: deleted.id };
   }
 
@@ -277,7 +310,11 @@ export class ShiftsService {
     return this.loadTimeTables(organizationId);
   }
 
-  async createTimeTable(organizationId: string, dto: CreateTimeTableDto) {
+  async createTimeTable(
+    organizationId: string,
+    dto: CreateTimeTableDto,
+    actor: string | null = null
+  ) {
     const name = dto.name.trim();
     const crosses = dto.crossesMidnight ?? false;
     this.assertTimeTableRange(dto.startTime, dto.endTime, crosses);
@@ -312,10 +349,23 @@ export class ShiftsService {
     });
 
     const [item] = await this.loadTimeTables(organizationId, createdId);
+    await this.audit.record({
+      organizationId,
+      userId: actor,
+      action: "TIMETABLE_CREATE",
+      entity: "time_table",
+      entityId: item.id,
+      details: item,
+    });
     return { message: `Time table "${name}" created.`, timeTable: item };
   }
 
-  async updateTimeTable(organizationId: string, id: string, dto: UpdateTimeTableDto) {
+  async updateTimeTable(
+    organizationId: string,
+    id: string,
+    dto: UpdateTimeTableDto,
+    actor: string | null = null
+  ) {
     const [existing] = await this.loadTimeTables(organizationId, id);
     if (!existing) throw new NotFoundException("Time table not found in this organization.");
 
@@ -357,10 +407,18 @@ export class ShiftsService {
     });
 
     const [item] = await this.loadTimeTables(organizationId, id);
+    await this.audit.record({
+      organizationId,
+      userId: actor,
+      action: "TIMETABLE_UPDATE",
+      entity: "time_table",
+      entityId: id,
+      details: { before: existing, after: item },
+    });
     return { message: `Time table "${name}" updated.`, timeTable: item };
   }
 
-  async removeTimeTable(organizationId: string, id: string) {
+  async removeTimeTable(organizationId: string, id: string, actor: string | null = null) {
     const [inUse] = await this.db
       .select({ id: shifts.id })
       .from(shifts)
@@ -374,6 +432,14 @@ export class ShiftsService {
       .where(and(eq(time_tables.id, id), eq(time_tables.organization_id, organizationId)))
       .returning({ id: time_tables.id, name: time_tables.name });
     if (!deleted) throw new NotFoundException("Time table not found in this organization.");
+    await this.audit.record({
+      organizationId,
+      userId: actor,
+      action: "TIMETABLE_DELETE",
+      entity: "time_table",
+      entityId: deleted.id,
+      details: { name: deleted.name },
+    });
     return { message: `Time table "${deleted.name}" deleted.`, id: deleted.id };
   }
 
@@ -437,7 +503,7 @@ export class ShiftsService {
     return this.loadShifts(organizationId);
   }
 
-  async createShift(organizationId: string, dto: CreateShiftDto) {
+  async createShift(organizationId: string, dto: CreateShiftDto, actor: string | null = null) {
     const name = dto.name.trim();
     const items = this.normalizePeriodItems(dto.periodType, dto.weeks, dto.weekdays);
     await this.assertUniqueName(shifts, "shift", organizationId, name);
@@ -460,10 +526,23 @@ export class ShiftsService {
     });
 
     const [item] = await this.loadShifts(organizationId, createdId);
+    await this.audit.record({
+      organizationId,
+      userId: actor,
+      action: "SHIFT_CREATE",
+      entity: "shift",
+      entityId: item.id,
+      details: item,
+    });
     return { message: `Shift "${name}" created.`, shift: item };
   }
 
-  async updateShift(organizationId: string, id: string, dto: UpdateShiftDto) {
+  async updateShift(
+    organizationId: string,
+    id: string,
+    dto: UpdateShiftDto,
+    actor: string | null = null
+  ) {
     const [existing] = await this.loadShifts(organizationId, id);
     if (!existing) throw new NotFoundException("Shift not found in this organization.");
 
@@ -502,10 +581,18 @@ export class ShiftsService {
     });
 
     const [item] = await this.loadShifts(organizationId, id);
+    await this.audit.record({
+      organizationId,
+      userId: actor,
+      action: "SHIFT_UPDATE",
+      entity: "shift",
+      entityId: id,
+      details: { before: existing, after: item },
+    });
     return { message: `Shift "${name}" updated.`, shift: item };
   }
 
-  async removeShift(organizationId: string, id: string) {
+  async removeShift(organizationId: string, id: string, actor: string | null = null) {
     // Deleting a shift would silently delete every assignment that uses it.
     const [assigned] = await this.db
       .select({ id: schedule_assignments.id })
@@ -527,6 +614,14 @@ export class ShiftsService {
       .where(and(eq(shifts.id, id), eq(shifts.organization_id, organizationId)))
       .returning({ id: shifts.id, name: shifts.name });
     if (!deleted) throw new NotFoundException("Shift not found in this organization.");
+    await this.audit.record({
+      organizationId,
+      userId: actor,
+      action: "SHIFT_DELETE",
+      entity: "shift",
+      entityId: deleted.id,
+      details: { name: deleted.name },
+    });
     return { message: `Shift "${deleted.name}" deleted.`, id: deleted.id };
   }
 }

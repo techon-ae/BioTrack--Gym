@@ -8,6 +8,7 @@ import {
   Param,
   Query,
   UseGuards,
+  UseInterceptors,
   HttpCode,
   HttpStatus,
   UnauthorizedException,
@@ -24,10 +25,15 @@ import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { ShiftsService } from "./shifts.service";
 import { AssignmentsService } from "./assignments.service";
 import { PreviewService } from "./preview.service";
+import { RosterService } from "./roster.service";
+import { RosterLockInterceptor } from "./roster-lock.interceptor";
 import {
   PreviewQueryDto,
   ListAssignmentsQueryDto,
   EmployeeOptionsQueryDto,
+  ChangeAssignmentDto,
+  EndAssignmentDto,
+  RosterHistoryQueryDto,
   CreateAssignmentDto,
   CreateBreakDto,
   UpdateBreakDto,
@@ -47,11 +53,13 @@ const employeeIdPipe = new ParseUUIDPipe({
 @ApiBearerAuth()
 @ApiCookieAuth()
 @UseGuards(JwtAuthGuard, PermissionsGuard)
+@UseInterceptors(RosterLockInterceptor)
 @Controller("shifts")
 export class ShiftsController {
   constructor(
     private readonly shiftsService: ShiftsService,
     private readonly assignmentsService: AssignmentsService,
+    private readonly roster: RosterService,
     private readonly previewService: PreviewService
   ) {}
 
@@ -85,7 +93,7 @@ export class ShiftsController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: "Create a break (end must be after start)" })
   createBreak(@CurrentUser() user: UserResponseDto, @Body() dto: CreateBreakDto) {
-    return this.shiftsService.createBreak(this.orgId(user), dto);
+    return this.shiftsService.createBreak(this.orgId(user), dto, user.id ?? null);
   }
 
   @RequirePermission(["break_policies", "update"])
@@ -96,14 +104,14 @@ export class ShiftsController {
     @Param("id", idPipe) id: string,
     @Body() dto: UpdateBreakDto
   ) {
-    return this.shiftsService.updateBreak(this.orgId(user), id, dto);
+    return this.shiftsService.updateBreak(this.orgId(user), id, dto, user.id ?? null);
   }
 
   @RequirePermission(["break_policies", "delete"])
   @Delete("breaks/:id")
   @ApiOperation({ summary: "Delete a break (also detaches it from time tables)" })
   removeBreak(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
-    return this.shiftsService.removeBreak(this.orgId(user), id);
+    return this.shiftsService.removeBreak(this.orgId(user), id, user.id ?? null);
   }
 
   // Time tables
@@ -119,7 +127,7 @@ export class ShiftsController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: "Create a time table and attach breaks" })
   createTimeTable(@CurrentUser() user: UserResponseDto, @Body() dto: CreateTimeTableDto) {
-    return this.shiftsService.createTimeTable(this.orgId(user), dto);
+    return this.shiftsService.createTimeTable(this.orgId(user), dto, user.id ?? null);
   }
 
   @RequirePermission(["timetables", "update"])
@@ -130,14 +138,14 @@ export class ShiftsController {
     @Param("id", idPipe) id: string,
     @Body() dto: UpdateTimeTableDto
   ) {
-    return this.shiftsService.updateTimeTable(this.orgId(user), id, dto);
+    return this.shiftsService.updateTimeTable(this.orgId(user), id, dto, user.id ?? null);
   }
 
   @RequirePermission(["timetables", "delete"])
   @Delete("time-tables/:id")
   @ApiOperation({ summary: "Delete a time table (blocked while a shift uses it)" })
   removeTimeTable(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
-    return this.shiftsService.removeTimeTable(this.orgId(user), id);
+    return this.shiftsService.removeTimeTable(this.orgId(user), id, user.id ?? null);
   }
 
   // Preview (declared before ":id" routes)
@@ -220,11 +228,72 @@ export class ShiftsController {
     );
   }
 
+  @RequirePermission(["shift_assignments", "update"])
+  @Patch("assignments/:id")
+  @ApiOperation({
+    summary: "End an assignment (or reopen it)",
+    description: "Sets the last day it applies. It can end yesterday at the earliest, because finished days are locked.",
+  })
+  endAssignment(
+    @CurrentUser() user: UserResponseDto,
+    @Param("id", idPipe) id: string,
+    @Body() dto: EndAssignmentDto
+  ) {
+    return this.assignmentsService.end(this.orgId(user), id, dto, user.id ?? null, this.branchScope(user));
+  }
+
+  @RequirePermission(["shift_assignments", "update"])
+  @Post("assignments/change")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Change a target's shift from a date",
+    description:
+      "The current assignment ends the day before and a new one starts, in one step. The old assignment is kept, so the past stays on record.",
+  })
+  changeAssignment(@CurrentUser() user: UserResponseDto, @Body() dto: ChangeAssignmentDto) {
+    return this.assignmentsService.change(this.orgId(user), dto, user.id ?? null, this.branchScope(user));
+  }
+
+  @RequirePermission(["shift_assignments", "read"])
+  @Get("roster")
+  @ApiOperation({
+    summary: "Locked day-by-day record of an employee's shifts",
+    description:
+      "What applied on each finished day (shift, hours, breaks, weekend/holiday), exactly as recorded. It never changes after the day is locked.",
+  })
+  rosterHistory(@CurrentUser() user: UserResponseDto, @Query() query: RosterHistoryQueryDto) {
+    return this.roster.history(
+      this.orgId(user),
+      query.employeeId,
+      query.from,
+      query.to,
+      this.branchScope(user)
+    );
+  }
+
+  @RequirePermission(["shift_assignments", "update"])
+  @Post("roster/lock")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Lock every finished day now",
+    description: "Normally done nightly and before any edit. Safe to repeat: days already locked are skipped.",
+  })
+  async lockRoster(@CurrentUser() user: UserResponseDto) {
+    const orgId = this.orgId(user);
+    const through = await this.roster.yesterday(orgId);
+    const result = await this.roster.lockThrough(orgId, through);
+    return { lockedThrough: through, ...result };
+  }
+
   @RequirePermission(["shift_assignments", "delete"])
   @Delete("assignments/:id")
-  @ApiOperation({ summary: "Remove a shift assignment" })
+  @ApiOperation({
+    summary: "Remove a shift assignment that has not started yet",
+    description:
+      "An assignment that has already been in effect is kept for payroll history and cannot be removed: end it or change the shift from a date instead.",
+  })
   removeAssignment(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
-    return this.assignmentsService.remove(this.orgId(user), id, this.branchScope(user));
+    return this.assignmentsService.remove(this.orgId(user), id, user.id ?? null, this.branchScope(user));
   }
 
   // Shifts
@@ -244,7 +313,7 @@ export class ShiftsController {
       "WEEKLY holds week numbers 1-5 only; DAILY holds weekdays 0 (Sun) to 6 (Sat) only. A night shift counts for the day it starts.",
   })
   createShift(@CurrentUser() user: UserResponseDto, @Body() dto: CreateShiftDto) {
-    return this.shiftsService.createShift(this.orgId(user), dto);
+    return this.shiftsService.createShift(this.orgId(user), dto, user.id ?? null);
   }
 
   @RequirePermission(["shifts", "update"])
@@ -258,13 +327,13 @@ export class ShiftsController {
     const orgId = this.orgId(user);
     // Changing weeks/days must not create a clash with the shifts already assigned to the same people.
     await this.assignmentsService.assertShiftEditAllowed(orgId, id, dto);
-    return this.shiftsService.updateShift(orgId, id, dto);
+    return this.shiftsService.updateShift(orgId, id, dto, user.id ?? null);
   }
 
   @RequirePermission(["shifts", "delete"])
   @Delete(":id")
   @ApiOperation({ summary: "Delete a shift" })
   removeShift(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
-    return this.shiftsService.removeShift(this.orgId(user), id);
+    return this.shiftsService.removeShift(this.orgId(user), id, user.id ?? null);
   }
 }
