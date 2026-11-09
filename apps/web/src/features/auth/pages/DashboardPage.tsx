@@ -4,7 +4,7 @@ import { usePermissions } from "../hooks/usePermissions";
 import { authApi } from "../services/auth.service";
 import { useUiStore } from "../../../stores/useUiStore";
 import { Role } from "@biometric/shared";
-import { Button, toast } from "@biometric/ui";
+import { Button, ConfirmDialog, toast } from "@biometric/ui";
 import { Plus, UserPlus, Zap, Building, Search, Lock } from "lucide-react";
 
 // Modular Subcomponents
@@ -34,6 +34,10 @@ import { DeviceFormModal } from "../../devices/components/DeviceFormModal";
 import { DeviceSecretModal } from "../../devices/components/DeviceSecretModal";
 import { DeleteDeviceModal } from "../../devices/components/DeleteDeviceModal";
 import { useDevices } from "../../devices/hooks/useDevices";
+import { MessagesView } from "../../messages/components/MessagesView";
+import { MessageComposeModal } from "../../messages/components/MessageComposeModal";
+import { MessageDetailModal } from "../../messages/components/MessageDetailModal";
+import { useMessages } from "../../messages/hooks/useMessages";
 import { useOrganization } from "../../organization/hooks/useOrganization";
 import { useEmployees } from "../../employees/hooks/useEmployees";
 import { useUsers } from "../../users/hooks/useUsers";
@@ -136,6 +140,10 @@ export const DashboardPage: React.FC = () => {
     activeBranchId: activeBranchObj?.id ?? null,
     searchQuery,
   });
+
+  const canViewMessages = can("broadcasts", "read");
+  const canSendMessages = can("broadcasts", "create");
+  const messages = useMessages({ enabled: canViewMessages, searchQuery });
 
   const canViewAllPunches = can("punches", "read");
   const punchLog = usePunches({
@@ -301,6 +309,8 @@ export const DashboardPage: React.FC = () => {
                       ? "Employee Groups"
                       : activeTab === "devices"
                       ? "Devices"
+                      : activeTab === "messages"
+                      ? "Broadcasts"
                       : activeTab === "shifts" && role !== Role.EMPLOYEE
                       ? "Shifts & Working Hours"
                       : UPCOMING_PAGE_TITLES[activeTab]
@@ -349,6 +359,8 @@ export const DashboardPage: React.FC = () => {
                     ? "Free lists of employees used in rules, schedules and reports. Filtered and linked across departments."
                     : activeTab === "devices"
                     ? "Biometric terminals registered under this organization. Each device serves Registration, Attendance, or both."
+                    : activeTab === "messages"
+                    ? "Show a text on device screens, to one person or to many."
                     : activeTab === "shifts" && role !== Role.EMPLOYEE
                     ? "Define working hours in three steps: breaks, then time tables, then shifts."
                     : activeTab === "punches"
@@ -421,6 +433,16 @@ export const DashboardPage: React.FC = () => {
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Add Device
+                  </Button>
+                ) : activeTab === "messages" && canSendMessages ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={messages.openCreate}
+                    className="text-xs shadow-xs flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    New Message
                   </Button>
                 ) : activeTab === "dashboard" && role !== Role.EMPLOYEE ? (
                   <>
@@ -571,10 +593,20 @@ export const DashboardPage: React.FC = () => {
                 />
               )}
 
+              {activeTab === "messages" && canViewMessages && (
+                <MessagesView
+                  messages={messages.messages}
+                  summary={messages.summary}
+                  pagination={messages.pagination}
+                  isLoading={messages.isLoading}
+                  onView={messages.openDetail}
+                  onDelete={messages.requestDelete}
+                />
+              )}
+
               {/* 2. UPCOMING MODULES FALLBACK (AREA C, D, E, F) */}
               {([
                 "pins",
-                "messages",
                 "daily",
                 "breaks",
                 "leaves",
@@ -611,6 +643,20 @@ export const DashboardPage: React.FC = () => {
 
       <DeleteDeviceModal {...devices.deleteModal} />
       <DeviceSecretModal {...devices.secretModal} />
+
+      <MessageComposeModal {...messages.composeModal} />
+
+      <MessageDetailModal {...messages.detailModal} />
+
+      <ConfirmDialog
+        open={messages.deleteModal.open}
+        onOpenChange={messages.deleteModal.onOpenChange}
+        title="Delete Message"
+        description="This removes the message and its delivery records. Devices that already received it may keep showing it until it expires."
+        confirmLabel="Delete"
+        isLoading={messages.deleteModal.isLoading}
+        onConfirm={messages.deleteModal.onConfirm}
+      />
 
       <CreateUserModal {...users.createModal} />
     </div>

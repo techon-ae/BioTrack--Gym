@@ -11,6 +11,8 @@ import { UsersModule } from "./modules/users/users.module";
 import { DevicesModule } from "./modules/devices/devices.module";
 import { PunchesModule } from "./modules/punches/punches.module";
 import { ShiftsModule } from "./modules/shifts/shifts.module";
+import { MessagesModule } from "./modules/messages/messages.module";
+import { DevicePushModule } from "./modules/device-push/device-push.module";
 import { AppController } from "./app.controller";
 import { DatabaseExceptionFilter } from "./common/filters/database-exception.filter";
 import { TenantContextInterceptor } from "./common/interceptors/tenant-context.interceptor";
@@ -36,6 +38,8 @@ import { TenantContextInterceptor } from "./common/interceptors/tenant-context.i
     DevicesModule,
     PunchesModule,
     ShiftsModule,
+    MessagesModule,
+    DevicePushModule,
   ],
   controllers: [AppController],
   providers: [
