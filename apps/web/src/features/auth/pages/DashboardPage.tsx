@@ -143,6 +143,7 @@ export const DashboardPage: React.FC = () => {
 
   const canViewMessages = can("broadcasts", "read");
   const canSendMessages = can("broadcasts", "create");
+  const canDeleteMessages = can("broadcasts", "delete");
   const messages = useMessages({ enabled: canViewMessages, searchQuery });
 
   const canViewAllPunches = can("punches", "read");
@@ -599,6 +600,7 @@ export const DashboardPage: React.FC = () => {
                   summary={messages.summary}
                   pagination={messages.pagination}
                   isLoading={messages.isLoading}
+                  canDelete={canDeleteMessages}
                   onView={messages.openDetail}
                   onDelete={messages.requestDelete}
                 />
@@ -646,7 +648,7 @@ export const DashboardPage: React.FC = () => {
 
       <MessageComposeModal {...messages.composeModal} />
 
-      <MessageDetailModal {...messages.detailModal} />
+      <MessageDetailModal {...messages.detailModal} canRetry={canSendMessages} />
 
       <ConfirmDialog
         open={messages.deleteModal.open}

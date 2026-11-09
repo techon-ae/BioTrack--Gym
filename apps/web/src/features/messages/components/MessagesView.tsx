@@ -28,6 +28,8 @@ interface MessagesViewProps {
   summary?: MessageSummary;
   pagination: { page: number; pageSize: number; total: number; onPageChange: (page: number) => void };
   isLoading?: boolean;
+  /** May delete messages (broadcasts delete right); hides the Delete button otherwise. */
+  canDelete: boolean;
   onView: (message: MessageItem) => void;
   onDelete: (message: MessageItem) => void;
 }
@@ -41,6 +43,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
   summary,
   pagination,
   isLoading,
+  canDelete,
   onView,
   onDelete,
 }) => {
@@ -97,21 +100,23 @@ export const MessagesView: React.FC<MessagesViewProps> = ({
             >
               <Eye className="w-3.5 h-3.5" />
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              title="Delete message"
-              aria-label="Delete message"
-              className="text-rose-600 hover:bg-rose-50"
-              onClick={() => onDelete(row.original)}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </Button>
+            {canDelete && (
+              <Button
+                variant="outline"
+                size="sm"
+                title="Delete message"
+                aria-label="Delete message"
+                className="text-rose-600 hover:bg-rose-50"
+                onClick={() => onDelete(row.original)}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </Button>
+            )}
           </div>
         ),
       },
     ],
-    [onView, onDelete]
+    [canDelete, onView, onDelete]
   );
 
   return (

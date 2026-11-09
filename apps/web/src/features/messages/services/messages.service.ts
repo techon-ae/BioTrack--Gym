@@ -132,6 +132,12 @@ export const messagesApi = {
       body: JSON.stringify(data),
     });
   },
+  retryDelivery(messageId: string, deviceId: string) {
+    return apiClient<{ message: string; item: MessageDetail }>(
+      `/messages/${messageId}/deliveries/${deviceId}/retry`,
+      { method: "POST" }
+    );
+  },
   deleteMessage(id: string) {
     return apiClient<{ message: string; id: string }>(`/messages/${id}`, {
       method: "DELETE",
