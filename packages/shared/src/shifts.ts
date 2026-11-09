@@ -188,6 +188,29 @@ export function resolveAssignment<T extends AssignmentRule>(
   return best;
 }
 
+/**
+ * Assignments the system skipped when it picked `winner`: same level (for example two groups), a
+ * different shift, targeting the employee and applying on that date. More than one of these means
+ * the setup is ambiguous (someone in two groups with overlapping shifts), so callers should warn.
+ */
+export function findCompetingAssignments<T extends AssignmentRule>(
+  assignments: T[],
+  ctx: EmployeeContext,
+  date: string,
+  winner: T,
+  appliesOn: (assignment: T, date: string) => boolean = () => true
+): T[] {
+  return assignments.filter(
+    (a) =>
+      a.id !== winner.id &&
+      a.targetType === winner.targetType &&
+      a.shiftId !== winner.shiftId &&
+      targets(a, ctx) &&
+      assignmentActiveOn(a, date) &&
+      appliesOn(a, date)
+  );
+}
+
 // ── Time zones ──────────────────────────────────────────────────────
 
 /** Local calendar date ("YYYY-MM-DD") of an instant in a time zone. */

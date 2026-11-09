@@ -5,6 +5,7 @@ import {
   employee_group_members,
   rule_sets,
   holidays,
+  roster_days,
   eq,
   and,
   asc,
@@ -14,6 +15,7 @@ import {
 } from "@biometric/db";
 import {
   addDays,
+  findCompetingAssignments,
   resolveAssignment,
   shiftAppliesOn,
   weekdayOf,
@@ -50,7 +52,8 @@ export class PreviewService {
     return this.databaseService.db;
   }
 
-  private async calendar(organizationId: string, dates: string[]) {
+  /** Weekend / holiday type of each date (also used when days are locked). */
+  async calendar(organizationId: string, dates: string[]) {
     const [globalRule] = await this.db
       .select({ id: rule_sets.id, weekendDays: rule_sets.weekend_days })
       .from(rule_sets)
@@ -143,6 +146,26 @@ export class PreviewService {
       groups: [...new Set(groupRows.map((m) => m.groupId))],
     };
 
+    // Finished days are shown from the locked record, not from today's settings.
+    const recordedRows = emps.length
+      ? await this.db
+          .select()
+          .from(roster_days)
+          .where(
+            and(
+              eq(roster_days.organization_id, organizationId),
+              inArray(roster_days.employee_id, emps.map((e) => e.id)),
+              sql`${roster_days.work_date} >= ${q.from}`,
+              sql`${roster_days.work_date} <= ${q.to}`
+            )
+          )
+      : [];
+    const recorded = new Map(recordedRows.map((r) => [`${r.employee_id}|${r.work_date}`, r]));
+    const recordedShifts = new Map<
+      string,
+      { id: string; name: string; startTime: string; endTime: string; crossesMidnight: boolean }
+    >();
+
     const [days, assignmentRows, shifts] = await Promise.all([
       this.calendar(organizationId, dates),
       emps.length
@@ -189,13 +212,40 @@ export class PreviewService {
         groupIds: groupsByEmployee.get(e.id) ?? [],
       };
       const cells = dates.map((date) => {
-        const match = resolveAssignment(rules, ctx, date, (a, d) => {
+        const rec = recorded.get(`${e.id}|${date}`);
+        if (rec) {
+          if (!rec.shift_name || !rec.start_time || !rec.end_time) return null;
+          const start = rec.start_time.slice(0, 5);
+          const end = rec.end_time.slice(0, 5);
+          const key = `rec:${rec.shift_name}|${start}|${end}`;
+          recordedShifts.set(key, {
+            id: key,
+            name: rec.shift_name,
+            startTime: start,
+            endTime: end,
+            crossesMidnight: rec.crosses_midnight ?? false,
+          });
+          return {
+            shiftId: key,
+            via: (rec.assigned_via ?? "EMPLOYEE") as AssignmentTargetType,
+            conflict: rec.conflict,
+            recorded: true,
+          };
+        }
+        const applies = (a: AssignmentRule, d: string) => {
           const s = shiftById.get(a.shiftId);
           return !!s && shiftAppliesOn(s, d);
-        });
+        };
+        const match = resolveAssignment(rules, ctx, date, applies);
         if (!match) return null;
         usedShiftIds.add(match.shiftId);
-        return { shiftId: match.shiftId, via: match.targetType as AssignmentTargetType };
+        return {
+          shiftId: match.shiftId,
+          via: match.targetType as AssignmentTargetType,
+          // Another assignment at the same level also applies: the setup is ambiguous.
+          conflict: findCompetingAssignments(rules, ctx, date, match, applies).length > 0,
+          recorded: false,
+        };
       });
       return {
         employeeId: e.id,
@@ -212,16 +262,19 @@ export class PreviewService {
       pageSize: q.pageSize,
       total,
       days,
-      shifts: [...usedShiftIds].map((id) => {
-        const s = shiftById.get(id)!;
-        return {
-          id,
-          name: s.name,
-          startTime: s.startTime,
-          endTime: s.endTime,
-          crossesMidnight: s.crossesMidnight,
-        };
-      }),
+      shifts: [
+        ...[...usedShiftIds].map((id) => {
+          const s = shiftById.get(id)!;
+          return {
+            id,
+            name: s.name,
+            startTime: s.startTime,
+            endTime: s.endTime,
+            crossesMidnight: s.crossesMidnight,
+          };
+        }),
+        ...recordedShifts.values(),
+      ],
       employees: rows,
     };
   }

@@ -8,6 +8,7 @@ import {
   shiftsCollide,
   dateRangesOverlap,
   resolveAssignment,
+  findCompetingAssignments,
   zonedTimeToUtc,
   shiftWindow,
   findShiftOccurrence,
@@ -165,4 +166,26 @@ test("findShiftOccurrence: day shift punches stay on their own date", () => {
   const lookupDay = () => ({ timeTable: DAY });
   const punch = new Date("2026-12-10T05:05:00Z"); // 09:05 Dubai
   assert.equal(findShiftOccurrence(punch, DUBAI, lookupDay)?.window.shiftDate, "2026-12-10");
+});
+
+test("findCompetingAssignments: two groups with different shifts are reported", () => {
+  const ctx = { employeeId: "e1", departmentId: "d1", groupIds: ["g1", "g2"] };
+  const gx = A({ id: "a1", targetType: "GROUP", targetId: "g1", shiftId: "gx", startDate: "2027-05-01" });
+  const gy = A({ id: "a2", targetType: "GROUP", targetId: "g2", shiftId: "gy", startDate: "2027-05-10" });
+  const winner = resolveAssignment([gx, gy], ctx, "2027-05-17");
+  assert.equal(winner?.id, "a2"); // the one that started latest wins
+  const rest = findCompetingAssignments([gx, gy], ctx, "2027-05-17", winner!);
+  assert.deepEqual(rest.map((a) => a.id), ["a1"]);
+});
+
+test("findCompetingAssignments: ignores other levels, the same shift, inactive dates and shifts that do not apply", () => {
+  const ctx = { employeeId: "e1", departmentId: "d1", groupIds: ["g1", "g2"] };
+  const win = A({ id: "w", targetType: "GROUP", targetId: "g1", shiftId: "s1", startDate: "2027-05-10" });
+  const dept = A({ id: "d", targetType: "DEPARTMENT", targetId: "d1", shiftId: "s2" });
+  const sameShift = A({ id: "same", targetType: "GROUP", targetId: "g2", shiftId: "s1" });
+  const ended = A({ id: "old", targetType: "GROUP", targetId: "g2", shiftId: "s3", endDate: "2027-04-30" });
+  const notApplying = A({ id: "na", targetType: "GROUP", targetId: "g2", shiftId: "s4" });
+  const list = [win, dept, sameShift, ended, notApplying];
+  const rest = findCompetingAssignments(list, ctx, "2027-05-17", win, (a) => a.shiftId !== "s4");
+  assert.deepEqual(rest, []);
 });

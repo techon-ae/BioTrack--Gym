@@ -3,6 +3,8 @@ import {
   uuid,
   varchar,
   boolean,
+  jsonb,
+  index,
   timestamp,
   time,
   date,
@@ -170,6 +172,50 @@ export const schedule_assignments = pgTable(
   ]
 );
 
+
+// 25. RosterDay (`roster_days`)
+// The locked record of what applied to an employee on a FINISHED day: which shift, its hours and
+// breaks, and the department/groups at that time. Payroll and history read this, never today's live
+// settings, so later edits cannot change the past. Append-only (see db:rls). The ids of the shift,
+// assignment, branch and department are plain columns on purpose: the record must survive them
+// being renamed, edited or deleted later.
+export const roster_days = pgTable(
+  "roster_days",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    employee_id: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "restrict" }),
+    work_date: date("work_date").notNull(),
+    assignment_id: uuid("assignment_id"),
+    shift_id: uuid("shift_id"),
+    shift_name: varchar("shift_name", { length: 150 }),
+    assigned_via: assignTargetEnum("assigned_via"),
+    period_type: periodTypeEnum("period_type"),
+    start_time: time("start_time", { precision: 0 }),
+    end_time: time("end_time", { precision: 0 }),
+    crosses_midnight: boolean("crosses_midnight"),
+    breaks: jsonb("breaks")
+      .$type<{ name: string; startTime: string; endTime: string }[]>()
+      .default(sql`'[]'::jsonb`)
+      .notNull(),
+    day_type: varchar("day_type", { length: 10 }).default("WORKING").notNull(),
+    holiday_name: varchar("holiday_name", { length: 150 }),
+    branch_id: uuid("branch_id"),
+    department_id: uuid("department_id"),
+    group_ids: jsonb("group_ids").$type<string[]>().default(sql`'[]'::jsonb`).notNull(),
+    conflict: boolean("conflict").default(false).notNull(),
+    locked_at: timestamp("locked_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("roster_days_emp_date_idx").on(table.employee_id, table.work_date),
+    index("roster_days_org_date_idx").on(table.organization_id, table.work_date),
+  ]
+);
+
 export type BreakTime = typeof break_times.$inferSelect;
 export type NewBreakTime = typeof break_times.$inferInsert;
 export type TimeTable = typeof time_tables.$inferSelect;
@@ -182,4 +228,5 @@ export type ShiftPeriodItem = typeof shift_period_items.$inferSelect;
 export type NewShiftPeriodItem = typeof shift_period_items.$inferInsert;
 export type ScheduleAssignment = typeof schedule_assignments.$inferSelect;
 export type NewScheduleAssignment = typeof schedule_assignments.$inferInsert;
-
+export type RosterDay = typeof roster_days.$inferSelect;
+export type NewRosterDay = typeof roster_days.$inferInsert;
