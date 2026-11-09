@@ -80,12 +80,18 @@ export const Chip: React.FC<{
   selected: boolean;
   onClick: () => void;
   children: React.ReactNode;
-}> = ({ selected, onClick, children }) => (
+  disabled?: boolean;
+  title?: string;
+}> = ({ selected, onClick, children, disabled = false, title }) => (
   <button
     type="button"
     onClick={onClick}
+    disabled={disabled}
+    title={title}
     className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
-      selected
+      disabled
+        ? "border-slate-200 bg-slate-50 text-slate-300 cursor-not-allowed"
+        : selected
         ? "border-blue-500 bg-blue-50 text-blue-700 ring-1 ring-blue-500/30"
         : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
     }`}

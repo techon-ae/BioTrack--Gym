@@ -17,6 +17,7 @@ import {
   asc,
   inArray,
 } from "@biometric/db";
+import { findBreakProblems, type NamedBreakWindow, type WorkingHours } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import {
   CreateBreakDto,
@@ -98,15 +99,23 @@ export class ShiftsService {
       .map((d) => ({ period_type: "DAILY" as const, week_no: null, weekday: d }));
   }
 
-  private async assertBreaksExist(organizationId: string, ids: string[]) {
-    if (ids.length === 0) return;
+  /** Loads the selected breaks (and checks they all exist in this company). */
+  private async loadBreaks(organizationId: string, ids: string[]): Promise<NamedBreakWindow[]> {
+    if (ids.length === 0) return [];
     const rows = await this.db
-      .select({ id: break_times.id })
+      .select()
       .from(break_times)
       .where(and(eq(break_times.organization_id, organizationId), inArray(break_times.id, ids)));
     if (rows.length !== new Set(ids).size) {
       throw new BadRequestException("One or more selected breaks do not exist.");
     }
+    return rows.map((r) => ({ name: r.name, startTime: hhmm(r.start_time), endTime: hhmm(r.end_time) }));
+  }
+
+  /** Every attached break must lie inside the working hours and not overlap another break. */
+  private assertBreaksFit(hours: WorkingHours, breaks: NamedBreakWindow[]) {
+    const problems = findBreakProblems(hours, breaks);
+    if (problems.length > 0) throw new BadRequestException(problems.join(" "));
   }
 
   private async assertTimeTableExists(organizationId: string, id: string) {
@@ -165,6 +174,23 @@ export class ShiftsService {
     return { message: `Break "${name}" created.`, break: this.toBreak(created) };
   }
 
+  /** A break that is already attached to time tables must keep fitting all of them. */
+  private async assertBreakStillFits(organizationId: string, id: string, changed: NamedBreakWindow) {
+    const tables = (await this.loadTimeTables(organizationId)).filter((t) =>
+      t.breaks.some((b) => b.id === id)
+    );
+    for (const t of tables) {
+      const breaks = t.breaks.map((b) => (b.id === id ? changed : b));
+      const problems = findBreakProblems(t, breaks);
+      if (problems.length > 0) {
+        throw new BadRequestException(
+          `Cannot change this break: it is used by time table "${t.name}" (${t.startTime}-${t.endTime}). ` +
+            `${problems.join(" ")} Edit the time table first, or detach the break from it.`
+        );
+      }
+    }
+  }
+
   async updateBreak(organizationId: string, id: string, dto: UpdateBreakDto) {
     const [existing] = await this.db
       .select()
@@ -180,6 +206,7 @@ export class ShiftsService {
     if (dto.name !== undefined) {
       await this.assertUniqueName(break_times, "break", organizationId, name, id);
     }
+    await this.assertBreakStillFits(organizationId, id, { name, startTime, endTime });
 
     const [updated] = await this.db
       .update(break_times)
@@ -255,7 +282,11 @@ export class ShiftsService {
     const crosses = dto.crossesMidnight ?? false;
     this.assertTimeTableRange(dto.startTime, dto.endTime, crosses);
     await this.assertUniqueName(time_tables, "time table", organizationId, name);
-    await this.assertBreaksExist(organizationId, dto.breakIds);
+    const attached = await this.loadBreaks(organizationId, dto.breakIds);
+    this.assertBreaksFit(
+      { startTime: dto.startTime, endTime: dto.endTime, crossesMidnight: crosses },
+      attached
+    );
 
     const createdId = await this.db.transaction(async (tx) => {
       const [created] = await tx
@@ -296,7 +327,9 @@ export class ShiftsService {
     if (dto.name !== undefined) {
       await this.assertUniqueName(time_tables, "time table", organizationId, name, id);
     }
-    if (dto.breakIds) await this.assertBreaksExist(organizationId, dto.breakIds);
+    // Changing the hours alone can strand an attached break, so always check the effective set.
+    const effective = dto.breakIds ? await this.loadBreaks(organizationId, dto.breakIds) : existing.breaks;
+    this.assertBreaksFit({ startTime, endTime, crossesMidnight: crosses }, effective);
 
     await this.db.transaction(async (tx) => {
       await tx

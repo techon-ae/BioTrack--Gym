@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { errorMessage } from "@/lib/error-message";
 import { Clock } from "lucide-react";
+import { breakFitsTimeTable, breaksOverlap } from "@biometric/shared";
 import {
   Dialog,
   DialogContent,
@@ -76,6 +77,41 @@ export const TimeTablesSection: React.FC<Props> = ({
       breakIds: t.breaks.map((b) => b.id),
     });
     setOpen(true);
+  };
+
+  const hours = {
+    startTime: form.startTime,
+    endTime: form.endTime,
+    crossesMidnight: form.crossesMidnight,
+  };
+  const hoursReady = Boolean(form.startTime && form.endTime);
+
+  /** Changing the hours drops attached breaks that no longer fit (the server checks too). */
+  const updateHours = (patch: Partial<Pick<TimeTablePayload, "startTime" | "endTime" | "crossesMidnight">>) => {
+    const next = { ...form, ...patch };
+    if (next.startTime && next.endTime) {
+      const kept = form.breakIds.filter((id) => {
+        const b = breaks.find((x) => x.id === id);
+        return !b || breakFitsTimeTable(b, next);
+      });
+      if (kept.length !== form.breakIds.length) {
+        toast.info(`Removed ${form.breakIds.length - kept.length} break(s) that fall outside the new hours.`);
+        next.breakIds = kept;
+      }
+    }
+    setForm(next);
+  };
+
+  /** Why a break cannot be picked right now (null = it can). */
+  const blockedReason = (b: BreakItem): string | null => {
+    if (!hoursReady) return null;
+    if (!breakFitsTimeTable(b, hours)) {
+      return `Outside the working hours ${form.startTime}-${form.endTime}`;
+    }
+    const clash = breaks.find(
+      (o) => o.id !== b.id && form.breakIds.includes(o.id) && breaksOverlap(b, o, hours)
+    );
+    return clash ? `Overlaps "${clash.name}"` : null;
   };
 
   const rangeError = (): string | null => {
@@ -198,7 +234,7 @@ export const TimeTablesSection: React.FC<Props> = ({
                   type="time"
                   className={timeClass}
                   value={form.startTime}
-                  onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                  onChange={(e) => updateHours({ startTime: e.target.value })}
                   required
                 />
               </div>
@@ -208,7 +244,7 @@ export const TimeTablesSection: React.FC<Props> = ({
                   type="time"
                   className={timeClass}
                   value={form.endTime}
-                  onChange={(e) => setForm({ ...form, endTime: e.target.value })}
+                  onChange={(e) => updateHours({ endTime: e.target.value })}
                   required
                 />
               </div>
@@ -217,7 +253,7 @@ export const TimeTablesSection: React.FC<Props> = ({
               <input
                 type="checkbox"
                 checked={form.crossesMidnight}
-                onChange={(e) => setForm({ ...form, crossesMidnight: e.target.checked })}
+                onChange={(e) => updateHours({ crossesMidnight: e.target.checked })}
                 className="rounded border-slate-300"
               />
               Crosses midnight (night work, ends the next day)
@@ -229,17 +265,31 @@ export const TimeTablesSection: React.FC<Props> = ({
                   No breaks available. Create breaks first (step 1).
                 </p>
               ) : (
-                <div className="flex flex-wrap gap-2">
-                  {breaks.map((b) => (
-                    <Chip
-                      key={b.id}
-                      selected={form.breakIds.includes(b.id)}
-                      onClick={() => setForm({ ...form, breakIds: toggleValue(form.breakIds, b.id) })}
-                    >
-                      {b.name} <span className="font-mono">{b.startTime}-{b.endTime}</span>
-                    </Chip>
-                  ))}
-                </div>
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    {breaks.map((b) => {
+                      const selected = form.breakIds.includes(b.id);
+                      const reason = selected ? null : blockedReason(b);
+                      return (
+                        <Chip
+                          key={b.id}
+                          selected={selected}
+                          disabled={reason !== null}
+                          title={reason ?? undefined}
+                          onClick={() => setForm({ ...form, breakIds: toggleValue(form.breakIds, b.id) })}
+                        >
+                          {b.name} <span className="font-mono">{b.startTime}-{b.endTime}</span>
+                        </Chip>
+                      );
+                    })}
+                  </div>
+                  {breaks.some((b) => !form.breakIds.includes(b.id) && blockedReason(b)) && (
+                    <p className="text-[11px] text-slate-500 mt-2">
+                      Greyed breaks cannot be attached: they fall outside the working hours or overlap
+                      a selected break. Hover a break to see why.
+                    </p>
+                  )}
+                </>
               )}
             </div>
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
