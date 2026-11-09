@@ -13,6 +13,10 @@ interface UiState {
   toggleSidebar: () => void;
   setSidebarCollapsed: (collapsed: boolean) => void;
 
+  // Sidebar sections the user has closed; every other section stays open
+  closedNavSections: string[];
+  setNavSectionOpen: (category: string, open: boolean) => void;
+
   // Navigation tab state
   activeTab: string;
   setActiveTab: (tab: string) => void;
@@ -37,6 +41,17 @@ export const useUiStore = create<UiState>()(
         set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
       setSidebarCollapsed: (collapsed) => set({ isSidebarCollapsed: collapsed }),
 
+      closedNavSections: [],
+      setNavSectionOpen: (category, open) =>
+        set((state) => {
+          if (state.closedNavSections.includes(category) !== open) return state;
+          return {
+            closedNavSections: open
+              ? state.closedNavSections.filter((name) => name !== category)
+              : [...state.closedNavSections, category],
+          };
+        }),
+
       activeTab: "dashboard",
       setActiveTab: (tab) => set({ activeTab: tab }),
 
@@ -51,6 +66,7 @@ export const useUiStore = create<UiState>()(
       partialize: (state) => ({
         selectedBranch: state.selectedBranch,
         isSidebarCollapsed: state.isSidebarCollapsed,
+        closedNavSections: state.closedNavSections,
         soundEnabled: state.soundEnabled,
       }),
     }

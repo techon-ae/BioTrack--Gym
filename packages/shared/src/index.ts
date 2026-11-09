@@ -4,3 +4,4 @@ export * from "./validation.js";
 export * from "./timezone.js";
 export * from "./shifts.js";
 
+export * from "./permissions.js";

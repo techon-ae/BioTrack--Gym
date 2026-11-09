@@ -156,6 +156,12 @@ export const rolePermissions = pgTable(
     can_approve_requests: boolean("can_approve_requests").default(false).notNull(),
     can_export_reports: boolean("can_export_reports").default(false).notNull(),
     can_view_punches: boolean("can_view_punches").default(false).notNull(),
+    // Per-module Create / Read / Update / Delete: {"departments":{"create":true,...}}.
+    // Empty means the row still only has the old can_* flags above (converted on read).
+    permissions: jsonb("permissions")
+      .$type<Record<string, Record<string, boolean>>>()
+      .default({})
+      .notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

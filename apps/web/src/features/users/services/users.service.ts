@@ -1,5 +1,11 @@
 import { apiClient } from "@/lib/api-client";
-import { Role, RolePermissionsConfig, AuditLogItem, PolicyRuleSetConfig } from "@biometric/shared";
+import {
+  Role,
+  RolePermissionsConfig,
+  AuditLogItem,
+  PolicyRuleSetConfig,
+  type ModulePermissions,
+} from "@biometric/shared";
 
 export interface UserAccountItem {
   id: string;
@@ -50,20 +56,11 @@ export const usersApi = {
 
   async updateRolePermissions(
     role: Role,
-    permissions: Partial<RolePermissionsConfig>
+    modules: ModulePermissions
   ): Promise<RolePermissionsConfig> {
-    const cleanBody = {
-      canManageStructure: permissions.canManageStructure,
-      canManageWorkforce: permissions.canManageWorkforce,
-      canManageDevices: permissions.canManageDevices,
-      canManageShifts: permissions.canManageShifts,
-      canApproveRequests: permissions.canApproveRequests,
-      canExportReports: permissions.canExportReports,
-      canViewPunches: permissions.canViewPunches,
-    };
     return apiClient<RolePermissionsConfig>(`/users/roles/${role}/permissions`, {
       method: "PATCH",
-      body: JSON.stringify(cleanBody),
+      body: JSON.stringify({ modules }),
     });
   },
 

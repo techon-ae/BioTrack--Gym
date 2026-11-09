@@ -17,7 +17,6 @@ import type { UserAccountItem } from "../services/users.service";
 
 interface UsersViewProps {
   users: UserAccountItem[];
-  onOpenCreateUser: () => void;
   onToggleStatus: (userId: string, currentStatus: boolean) => void;
 }
 

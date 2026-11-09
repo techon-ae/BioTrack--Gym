@@ -1,5 +1,6 @@
 import * as React from "react";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
+import { Check } from "lucide-react";
 import { cn } from "../utils";
 
 export const DropdownMenu = DropdownMenuPrimitive.Root;
@@ -52,11 +53,11 @@ DropdownMenuItem.displayName = DropdownMenuPrimitive.Item.displayName;
 
 export const DropdownMenuSeparator = React.forwardRef<
   React.ComponentRef<typeof DropdownMenuPrimitive.Separator>,
-  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Separator>
->(({ className, ...props }, ref) => (
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Separator> & { dark?: boolean }
+>(({ className, dark = false, ...props }, ref) => (
   <DropdownMenuPrimitive.Separator
     ref={ref}
-    className={cn("-mx-1 my-1 h-px bg-slate-200 dark:bg-slate-800", className)}
+    className={cn("-mx-1 my-1 h-px", dark ? "bg-slate-800" : "bg-slate-200", className)}
     {...props}
   />
 ));
@@ -80,3 +81,35 @@ export const DropdownMenuLabel = React.forwardRef<
 ));
 DropdownMenuLabel.displayName = DropdownMenuPrimitive.Label.displayName;
 
+
+export const DropdownMenuCheckboxItem = React.forwardRef<
+  React.ComponentRef<typeof DropdownMenuPrimitive.CheckboxItem>,
+  React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.CheckboxItem> & { dark?: boolean }
+>(({ className, children, dark = false, ...props }, ref) => (
+  <DropdownMenuPrimitive.CheckboxItem
+    ref={ref}
+    className={cn(
+      "relative flex cursor-pointer select-none items-start gap-2.5 rounded-lg px-2.5 py-2 outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      dark
+        ? "focus:bg-slate-800 focus:text-white"
+        : "focus:bg-slate-100 focus:text-slate-900",
+      className
+    )}
+    {...props}
+  >
+    <span
+      className={cn(
+        "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
+        "border-slate-300 bg-white data-[state=checked]:border-blue-600 data-[state=checked]:bg-blue-600",
+        dark && "border-slate-600 bg-slate-800"
+      )}
+      data-state={props.checked ? "checked" : "unchecked"}
+    >
+      <DropdownMenuPrimitive.ItemIndicator>
+        <Check className="h-3 w-3 text-white" strokeWidth={3} />
+      </DropdownMenuPrimitive.ItemIndicator>
+    </span>
+    <span className="flex-1">{children}</span>
+  </DropdownMenuPrimitive.CheckboxItem>
+));
+DropdownMenuCheckboxItem.displayName = DropdownMenuPrimitive.CheckboxItem.displayName;

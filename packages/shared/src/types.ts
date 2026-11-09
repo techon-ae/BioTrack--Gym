@@ -1,4 +1,5 @@
 import type { Role } from "./enums.js";
+import type { ModulePermissions } from "./permissions.js";
 
 /**
  * User entity representation (all fields from the database row, minus password).
@@ -85,64 +86,11 @@ export interface EmployeeGroupRecord {
   updatedAt: string | Date;
 }
 
+/** Effective or saved permissions of one role: Create / Read / Update / Delete per module. */
 export interface RolePermissionsConfig {
   role: Role;
-  canManageStructure: boolean; // Branches & Departments (Area A)
-  canManageWorkforce: boolean; // Employees, Transfers & Terminations (Area A/C)
-  canManageDevices: boolean;   // Biometric Terminals Port 4370 (Area C)
-  canManageShifts: boolean;    // Shifts, Rosters & Timetables (Area D)
-  canApproveRequests: boolean; // Leaves, Overtime & Missing Punches (Area G)
-  canExportReports: boolean;   // Export attendance logs to CSV/Excel (Area F)
-  canViewPunches: boolean;     // Read raw punches collected from devices (Punch Collection)
+  modules: ModulePermissions;
 }
-
-export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Omit<RolePermissionsConfig, "role">> = {
-  COMPANY_ADMIN: {
-    canManageStructure: true,
-    canManageWorkforce: true,
-    canManageDevices: true,
-    canManageShifts: true,
-    canApproveRequests: true,
-    canExportReports: true,
-    canViewPunches: true,
-  },
-  HR_ADMIN: {
-    canManageStructure: false,
-    canManageWorkforce: true,
-    canManageDevices: false,
-    canManageShifts: true,
-    canApproveRequests: true,
-    canExportReports: true,
-    canViewPunches: true,
-  },
-  BRANCH_ADMIN: {
-    canManageStructure: false,
-    canManageWorkforce: true,
-    canManageDevices: true,
-    canManageShifts: false,
-    canApproveRequests: true,
-    canExportReports: true,
-    canViewPunches: true,
-  },
-  MANAGER: {
-    canManageStructure: false,
-    canManageWorkforce: false,
-    canManageDevices: false,
-    canManageShifts: false,
-    canApproveRequests: true,
-    canExportReports: false,
-    canViewPunches: false,
-  },
-  EMPLOYEE: {
-    canManageStructure: false,
-    canManageWorkforce: false,
-    canManageDevices: false,
-    canManageShifts: false,
-    canApproveRequests: false,
-    canExportReports: false,
-    canViewPunches: false,
-  },
-};
 
 export interface AuditLogItem {
   id: number;

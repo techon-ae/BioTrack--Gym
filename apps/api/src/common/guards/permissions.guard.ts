@@ -6,7 +6,7 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
-import { Role } from "@biometric/shared";
+import { Role, hasPermission } from "@biometric/shared";
 import {
   PERMISSIONS_KEY,
   ROLES_KEY,
@@ -40,7 +40,7 @@ export class PermissionsGuard implements CanActivate {
     if (
       permissions?.length &&
       user.role !== Role.COMPANY_ADMIN &&
-      !permissions.some((p) => user.permissions?.[p] === true)
+      !permissions.some(([module, action]) => hasPermission(user.permissions?.modules, module, action))
     ) {
       throw new ForbiddenException("You do not have permission to perform this action.");
     }

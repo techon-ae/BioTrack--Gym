@@ -12,7 +12,6 @@ import {
   Database,
   Lock,
   Activity,
-  ChevronRight,
   Sparkles,
 } from "lucide-react";
 import {
@@ -26,6 +25,7 @@ import { AuditLogsView } from "./AuditLogsView";
 import { PolicyRulesView } from "./PolicyRulesView";
 import type { UserAccountItem } from "../services/users.service";
 import { Role } from "@biometric/shared";
+import type { CanFn } from "../../auth/lib/permissions";
 
 export type SettingsSubTab =
   | "overview"
@@ -37,6 +37,7 @@ export type SettingsSubTab =
 
 interface SettingsHubViewProps {
   userRole?: Role | string;
+  can: CanFn;
   activeSubTab: SettingsSubTab;
   onSubTabChange: (tab: SettingsSubTab) => void;
   users: UserAccountItem[];
@@ -46,6 +47,7 @@ interface SettingsHubViewProps {
 
 export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
   userRole,
+  can,
   activeSubTab,
   onSubTabChange,
   users,
@@ -53,7 +55,9 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
   onToggleUserStatus,
 }) => {
   const isMaster = userRole === Role.COMPANY_ADMIN;
-  const isHrAdmin = userRole === Role.HR_ADMIN;
+  const canSeeUsers = can("users", "read");
+  const canSeeAudit = can("audit_logs", "read");
+  const canSeeRules = can("policy_rules", "read");
 
   const sections = React.useMemo(() => {
     const list: Array<{
@@ -61,7 +65,7 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
       label: string;
       shortLabel: string;
       icon: any;
-      badge: string;
+      badge?: string;
       color: string;
       desc: string;
       tag?: string;
@@ -71,19 +75,18 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
         label: "Directory & Overview",
         shortLabel: "Overview",
         icon: LayoutGrid,
-        badge: "Hub",
         color: "text-blue-600 bg-blue-50 border-blue-100",
         desc: "Administrative settings index and system architecture",
       },
     ];
 
-    if (isMaster || isHrAdmin) {
+    if (canSeeUsers) {
       list.push({
         id: "users" as SettingsSubTab,
         label: "Portal User Accounts",
         shortLabel: "Users",
         icon: Users,
-        badge: `${users.length} Logins`,
+        badge: `${users.length}`,
         color: "text-emerald-600 bg-emerald-50 border-emerald-100",
         desc: "Provision logins, assign roles & multi-branch scoping",
         tag: "Area B",
@@ -96,31 +99,31 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
         label: "Role Permissions (RBAC)",
         shortLabel: "Permissions",
         icon: Shield,
-        badge: "5 Roles",
+        badge: "5",
         color: "text-purple-600 bg-purple-50 border-purple-100",
-        desc: "Granular module toggles & comparative matrix",
+        desc: "Create, read, update and delete per module",
         tag: "Industry Standard",
       });
     }
 
-    list.push({
-      id: "rules" as SettingsSubTab,
-      label: "Attendance Policy Rules",
-      shortLabel: "Policies",
-      icon: Sliders,
-      badge: "Area G",
-      color: "text-amber-600 bg-amber-50 border-amber-100",
-      desc: "Grace periods, late rules, deductions & overtime modes",
-      tag: "Area G",
-    });
+    if (canSeeRules) {
+      list.push({
+        id: "rules" as SettingsSubTab,
+        label: "Attendance Policy Rules",
+        shortLabel: "Policies",
+        icon: Sliders,
+        color: "text-amber-600 bg-amber-50 border-amber-100",
+        desc: "Grace periods, late rules, deductions & overtime modes",
+        tag: "Area G",
+      });
+    }
 
-    if (isMaster) {
+    if (canSeeAudit) {
       list.push({
         id: "audit" as SettingsSubTab,
         label: "Security & Audit Logs",
         shortLabel: "Audit Logs",
         icon: ShieldCheck,
-        badge: "Immutable",
         color: "text-indigo-600 bg-indigo-50 border-indigo-100",
         desc: "System event history, login attempts & JSON inspector",
         tag: "Compliance",
@@ -132,14 +135,13 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
       label: "Workspace Profile",
       shortLabel: "Profile",
       icon: Building2,
-      badge: "Tenant",
       color: "text-slate-600 bg-slate-100 border-slate-200",
       desc: "Tenant identity, headquarters & multi-branch license",
       tag: "System",
     });
 
     return list;
-  }, [isMaster, isHrAdmin, users.length]);
+  }, [isMaster, canSeeUsers, canSeeAudit, canSeeRules, users.length]);
 
   // If currently active section is not available for this role, fallback to overview
   const activeSection = sections.find((s) => s.id === activeSubTab) || sections[0];
@@ -147,98 +149,79 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* 1. Sleek Header & Breadcrumbs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-            <span
-              onClick={() => onSubTabChange("overview")}
-              className="hover:text-blue-600 cursor-pointer transition-colors"
-            >
-              Settings Hub
-            </span>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-            <span className="text-slate-900 font-semibold">{activeSection.label}</span>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-4">
+          <div
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border shadow-2xs ${activeSection.color}`}
+            aria-hidden="true"
+          >
+            <ActiveIcon className="h-6 w-6" />
           </div>
-
-          <div className="flex items-center gap-2.5">
-            <div
-              className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold shadow-2xs border ${activeSection.color}`}
-            >
-              <ActiveIcon className="w-4.5 h-4.5" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                {activeSection.label}
-                <Badge variant="info" className="text-xs font-semibold">
-                  {activeSection.tag || activeSection.badge}
-                </Badge>
-              </h2>
-            </div>
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{activeSection.label}</h1>
+            <p className="mt-1 max-w-prose text-sm leading-relaxed text-slate-500">{activeSection.desc}</p>
           </div>
-          <p className="text-xs text-slate-500 leading-relaxed max-w-3xl">
-            {activeSection.desc}
-          </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
+        <div className="flex shrink-0 items-center gap-2.5">
           {activeSubTab !== "overview" && (
             <Button
               variant="outline"
               size="sm"
               onClick={() => onSubTabChange("overview")}
-              className="text-xs gap-1.5 text-slate-600 border-slate-300"
+              className="gap-1.5 border-slate-300 bg-white text-xs text-slate-600"
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              All Settings Directory
+              <LayoutGrid className="h-3.5 w-3.5" />
+              All settings
             </Button>
           )}
-
-          {activeSubTab === "users" && (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={onOpenCreateUser}
-              className="text-xs gap-1.5 shadow-xs"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Create User Account
+          {activeSubTab === "users" && can("users", "create") && (
+            <Button variant="primary" size="sm" onClick={onOpenCreateUser} className="gap-1.5 text-xs shadow-xs">
+              <Plus className="h-3.5 w-3.5" />
+              Create user account
             </Button>
           )}
         </div>
       </div>
 
-      {/* 2. Sleek Secondary Navigation Tabs (Modern SaaS Underline/Pill Style) */}
-      <div className="flex items-center gap-1.5 border-b border-slate-200/90 pb-2 overflow-x-auto no-scrollbar">
-        {sections.map((sec) => {
-          const isCurrent = activeSubTab === sec.id;
-          const SecIcon = sec.icon;
-
-          return (
-            <button
-              key={sec.id}
-              type="button"
-              onClick={() => onSubTabChange(sec.id)}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all shrink-0 ${
-                isCurrent
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/80"
-              }`}
-            >
-              <SecIcon className="w-3.5 h-3.5" />
-              <span>{sec.label}</span>
-              <span
-                className={`text-[10px] px-1.5 py-0.2 rounded font-bold ${
+      {/* Only the tab strip stays pinned while the page scrolls */}
+      <div className="sticky -top-6 z-20 -mx-6 h-12 border-b border-slate-200 bg-white px-6 lg:-top-8 lg:-mx-8 lg:px-8">
+        <div
+          role="tablist"
+          aria-label="Settings sections"
+          className="flex h-full items-stretch gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {sections.map((sec) => {
+            const isCurrent = activeSubTab === sec.id;
+            const SecIcon = sec.icon;
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                role="tab"
+                aria-selected={isCurrent}
+                onClick={() => onSubTabChange(sec.id)}
+                className={`flex shrink-0 items-center gap-2 border-b-2 px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${
                   isCurrent
-                    ? "bg-blue-500 text-white"
-                    : "bg-slate-100 text-slate-600"
+                    ? "border-blue-600 text-blue-700"
+                    : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900"
                 }`}
               >
-                {sec.badge}
-              </span>
-            </button>
-          );
-        })}
+                <SecIcon className="h-4 w-4" aria-hidden="true" />
+                <span>{sec.shortLabel ?? sec.label}</span>
+                {sec.badge && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
+                      isCurrent ? "bg-blue-100 text-blue-700" : "bg-slate-200/70 text-slate-600"
+                    }`}
+                  >
+                    {sec.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* 3. SUB-VIEW: OVERVIEW DIRECTORY (When user clicks Settings or Overview) */}
@@ -247,7 +230,7 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
           {/* Section Directory Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {/* Card 1: User Accounts */}
-            {(isMaster || isHrAdmin) && (
+            {canSeeUsers && (
               <Card className="p-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between group">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -299,7 +282,7 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
                       <Shield className="w-5 h-5 text-purple-600" />
                     </div>
                     <Badge variant="info" className="text-xs font-semibold">
-                      5 Roles • 6 Modules
+                      5 Roles • 20 Modules
                     </Badge>
                   </div>
                   <div>
@@ -307,27 +290,27 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
                       Role Permissions (RBAC)
                     </h3>
                     <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                      Granular feature toggles for Company Admin, Branch Admin, HR, Manager, and Employee. Includes Comparative Matrix and BioCloud presets.
+                      Choose create, read, update and delete for every module, separately for each role. Includes a side-by-side comparison and presets.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     <span className="text-[10px] font-medium bg-purple-50 text-purple-700 px-2 py-0.5 rounded border border-purple-100">
-                      Radix Switches
+                      Per-module dropdowns
                     </span>
                     <span className="text-[10px] font-medium bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
-                      Comparative Matrix
+                      Role comparison
                     </span>
                   </div>
                 </div>
 
                 <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-xs text-slate-400 font-medium">Matrix & toggles</span>
+                  <span className="text-xs text-slate-400 font-medium">Per-module access</span>
                   <button
                     type="button"
                     onClick={() => onSubTabChange("permissions")}
                     className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
                   >
-                    Configure Matrix
+                    Configure access
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -335,6 +318,7 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
             )}
 
             {/* Card 3: Attendance Policies */}
+            {canSeeRules && (
             <Card className="p-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between group">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -375,9 +359,10 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
                 </button>
               </div>
             </Card>
+            )}
 
             {/* Card 4: Security Audit Logs (Company Admin Exclusive) */}
-            {isMaster && (
+            {canSeeAudit && (
               <Card className="p-5 bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between group">
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -577,7 +562,6 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
       {activeSubTab === "users" && (
         <UsersView
           users={users}
-          onOpenCreateUser={onOpenCreateUser}
           onToggleStatus={onToggleUserStatus}
         />
       )}
@@ -597,13 +581,13 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
 
       {/* 7. SUB-VIEW: SECURITY AUDIT LOGS */}
       {activeSubTab === "audit" && (
-        isMaster ? (
+        canSeeAudit ? (
           <AuditLogsView />
         ) : (
           <Card className="p-8 text-center text-slate-500 bg-white border border-slate-200">
             <Lock className="w-8 h-8 mx-auto text-amber-500 mb-2" />
             <p className="font-semibold text-slate-800">Access Restricted</p>
-            <p className="text-xs mt-1">Compliance Audit Logs can only be inspected by Company Administrators.</p>
+            <p className="text-xs mt-1">Your role does not have access to audit logs. A Company Admin can change this in Role Permissions.</p>
           </Card>
         )
       )}

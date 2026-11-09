@@ -1,12 +1,16 @@
 import { SetMetadata } from "@nestjs/common";
-import type { Role, RolePermissionsConfig } from "@biometric/shared";
+import type { CrudAction, ModuleKey, Role } from "@biometric/shared";
 
-export type PermissionKey = Exclude<keyof RolePermissionsConfig, "role">;
+/** One right on one module, for example ["departments", "create"]. */
+export type PermissionKey = readonly [ModuleKey, CrudAction];
 
 export const PERMISSIONS_KEY = "access:permissions";
 export const ROLES_KEY = "access:roles";
 
-/** Caller needs ANY of the listed feature permissions (COMPANY_ADMIN always passes). */
+/**
+ * Caller needs ANY of the listed module rights (COMPANY_ADMIN always passes).
+ * Each right is one module and one action, never a shared flag.
+ */
 export const RequirePermission = (...permissions: PermissionKey[]) =>
   SetMetadata(PERMISSIONS_KEY, permissions);
 

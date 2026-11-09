@@ -77,7 +77,7 @@ export class OrganizationController {
   // ==========================================
   // BRANCHES
   // ==========================================
-  @RequirePermission("canManageStructure")
+  @RequirePermission(["branches", "create"])
   @Post("branches")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
@@ -98,13 +98,14 @@ export class OrganizationController {
     return this.branchesService.createBranch(this.getOrgId(user), dto);
   }
 
+  @RequirePermission(["branches", "read"])
   @Get("branches")
   @ApiOperation({ summary: "List all branches for authenticated organization" })
   async getBranches(@CurrentUser() user: UserResponseDto) {
     return this.branchesService.getBranches(this.getOrgId(user));
   }
 
-  @RequirePermission("canManageStructure")
+  @RequirePermission(["branches", "update"])
   @Patch("branches/:id/deactivate")
   @ApiOperation({ summary: "Soft delete branch (sets is_active = false)" })
   async deactivateBranch(
@@ -118,7 +119,7 @@ export class OrganizationController {
   // ==========================================
   // DEPARTMENTS
   // ==========================================
-  @RequirePermission("canManageStructure")
+  @RequirePermission(["departments", "create"])
   @Post("departments")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
@@ -133,13 +134,14 @@ export class OrganizationController {
     return this.departmentsService.createDepartment(this.getOrgId(user), dto);
   }
 
+  @RequirePermission(["departments", "read"])
   @Get("departments")
   @ApiOperation({ summary: "List all departments with branch names" })
   async getDepartments(@CurrentUser() user: UserResponseDto) {
     return this.departmentsService.getDepartments(this.getOrgId(user));
   }
 
-  @RequirePermission("canManageStructure")
+  @RequirePermission(["departments", "update"])
   @Patch("departments/:id")
   @ApiOperation({
     summary: "Update department or assign HOD (Area A Safety Rule enforced)",
@@ -155,7 +157,7 @@ export class OrganizationController {
     return this.departmentsService.updateDepartment(orgId, deptId, dto);
   }
 
-  @RequirePermission("canManageStructure")
+  @RequirePermission(["departments", "update"])
   @Patch("departments/:id/deactivate")
   @ApiOperation({ summary: "Soft delete department (sets is_active = false)" })
   async deactivateDepartment(
@@ -170,7 +172,7 @@ export class OrganizationController {
   // ==========================================
   // DESIGNATIONS
   // ==========================================
-  @RequirePermission("canManageStructure")
+  @RequirePermission(["designations", "create"])
   @Post("designations")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
@@ -186,13 +188,14 @@ export class OrganizationController {
     return this.designationsService.createDesignation(this.getOrgId(user), dto);
   }
 
+  @RequirePermission(["designations", "read"])
   @Get("designations")
   @ApiOperation({ summary: "List designations with linked department/branch counts" })
   async getDesignations(@CurrentUser() user: UserResponseDto) {
     return this.designationsService.getDesignations(this.getOrgId(user));
   }
 
-  @RequirePermission("canManageStructure")
+  @RequirePermission(["designations", "update"])
   @Patch("designations/:id/deactivate")
   @ApiOperation({ summary: "Soft delete designation (sets is_active = false)" })
   async deactivateDesignation(

@@ -12,7 +12,7 @@ import {
   Wifi,
   KeyRound,
 } from "lucide-react";
-import { DataTable, type ColumnDef, Badge, Button, Card } from "@biometric/ui";
+import { DataTable, type ColumnDef, Badge, Card } from "@biometric/ui";
 import type { DeviceItem, DeviceType } from "../services/devices.service";
 
 export const DEVICE_TYPE_LABEL: Record<DeviceType, string> = {
@@ -44,9 +44,9 @@ export function getConnectionStatus(lastSeenAt?: string | null): {
 
 interface DevicesViewProps {
   devices: DeviceItem[];
-  canManage: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
   isLoading?: boolean;
-  onOpenCreate: () => void;
   onEdit: (device: DeviceItem) => void;
   onDelete: (device: DeviceItem) => void;
   onRotateSecret: (device: DeviceItem) => void;
@@ -54,9 +54,9 @@ interface DevicesViewProps {
 
 export const DevicesView: React.FC<DevicesViewProps> = ({
   devices,
-  canManage,
+  canUpdate,
+  canDelete,
   isLoading,
-  onOpenCreate,
   onEdit,
   onDelete,
   onRotateSecret,
@@ -132,13 +132,14 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
           );
         },
       },
-      ...(canManage
+      ...(canUpdate || canDelete
         ? ([
             {
               id: "actions",
               header: "Actions",
               cell: ({ row }) => (
                 <div className="flex items-center gap-2">
+                  {canUpdate && (<>
                   <button
                     type="button"
                     onClick={() => onEdit(row.original)}
@@ -155,21 +156,22 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
                   >
                     <KeyRound className="w-3.5 h-3.5" />
                   </button>
-                  <button
+                  </>)}
+                  {canDelete && (<button
                     type="button"
                     onClick={() => onDelete(row.original)}
                     title="Delete device"
                     className="p-1.5 bg-white hover:bg-rose-50 text-rose-600 rounded-md border border-rose-200 transition-colors shadow-2xs"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  </button>)}
                 </div>
               ),
             },
           ] as ColumnDef<DeviceItem>[])
         : []),
     ],
-    [canManage, onEdit, onDelete, onRotateSecret]
+    [canUpdate, canDelete, onEdit, onDelete, onRotateSecret]
   );
 
   const registrationCount = devices.filter(
@@ -226,17 +228,6 @@ export const DevicesView: React.FC<DevicesViewProps> = ({
             <span className="text-xs text-slate-400 font-semibold uppercase">Quick Action</span>
             <span className="text-xs text-slate-500 block mt-1">Register a biometric terminal</span>
           </div>
-          {canManage && (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={onOpenCreate}
-              className="text-xs shadow-xs flex items-center gap-1"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Add Device
-            </Button>
-          )}
         </Card>
       </div>
 

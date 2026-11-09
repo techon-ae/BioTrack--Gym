@@ -21,16 +21,13 @@ import {
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { RequireRoles } from "../../common/decorators/access.decorator";
+import { RequirePermission, RequireRoles } from "../../common/decorators/access.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { UsersService } from "./users.service";
 import { CreateUserDto, UpdateUserStatusDto } from "./dto/create-user.dto";
 import { UpdateRolePermissionsDto } from "./dto/role-permissions.dto";
 import { UpdatePolicyRulesDto } from "./dto/policy-rules.dto";
 import { Role } from "@biometric/shared";
-
-/** Roles allowed to manage portal accounts and read policy rules (mirrors the web Settings Hub). */
-const ACCOUNT_MANAGERS = [Role.COMPANY_ADMIN, Role.HR_ADMIN, Role.BRANCH_ADMIN];
 
 /** Roles a Branch Admin may create (always inside their own branch). */
 const BRANCH_ADMIN_CREATABLE_ROLES: Role[] = [Role.HR_ADMIN, Role.MANAGER, Role.EMPLOYEE];
@@ -63,7 +60,7 @@ export class UsersController {
   // GET ALL USERS FOR COMPANY
   // ==========================================
   @Get()
-  @RequireRoles(...ACCOUNT_MANAGERS)
+  @RequirePermission(["users", "read"])
   @ApiOperation({
     summary: "List all portal user accounts (Area B)",
     description: "Returns all company users with their assigned role, status, branch, and linked employee record.",
@@ -78,7 +75,7 @@ export class UsersController {
   // CREATE NEW USER ACCOUNT
   // ==========================================
   @Post()
-  @RequireRoles(...ACCOUNT_MANAGERS)
+  @RequirePermission(["users", "create"])
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: "Create portal user with role assignment (Area B)",
@@ -107,7 +104,7 @@ export class UsersController {
   // TOGGLE STATUS
   // ==========================================
   @Patch(":id/status")
-  @RequireRoles(...ACCOUNT_MANAGERS)
+  @RequirePermission(["users", "update"])
   @ApiOperation({
     summary: "Toggle user login status (Active / Suspended) (Area B)",
   })
@@ -189,7 +186,7 @@ export class UsersController {
   // GET AUDIT LOGS (AREA B & G)
   // ==========================================
   @Get("audit-logs")
-  @RequireRoles(Role.COMPANY_ADMIN)
+  @RequirePermission(["audit_logs", "read"])
   @ApiOperation({
     summary: "Get security and administrative audit logs (Area B & G)",
     description: "Returns company-scoped event history including user logins, provisioning, and permission adjustments.",
@@ -204,7 +201,7 @@ export class UsersController {
   // GET POLICY RULES (AREA G)
   // ==========================================
   @Get("policy-rules")
-  @RequireRoles(...ACCOUNT_MANAGERS)
+  @RequirePermission(["policy_rules", "read"])
   @ApiOperation({
     summary: "Get global company attendance policy rules (Area G)",
   })
@@ -218,18 +215,16 @@ export class UsersController {
   // UPDATE POLICY RULES (AREA G)
   // ==========================================
   @Patch("policy-rules")
+  @RequirePermission(["policy_rules", "update"])
   @ApiOperation({
     summary: "Update global company attendance policy rules (Area G)",
   })
   @ApiResponse({ status: 200, description: "Updated attendance policy rule set" })
-  @ApiResponse({ status: 403, description: "Forbidden - only COMPANY_ADMIN can modify policies" })
+  @ApiResponse({ status: 403, description: "Forbidden - needs update access on attendance policy rules" })
   async updatePolicyRules(
     @CurrentUser() user: UserResponseDto,
     @Body() dto: UpdatePolicyRulesDto
   ) {
-    if (user.role !== Role.COMPANY_ADMIN) {
-      throw new ForbiddenException("Only Company Administrators can modify global company policy rules.");
-    }
     const orgId = this.getOrgId(user);
     return this.usersService.updatePolicyRules(orgId, dto, user.id);
   }

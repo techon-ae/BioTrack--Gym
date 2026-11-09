@@ -1,16 +1,14 @@
 import React, { useMemo } from "react";
-import { Tag, Building, Users2, ShieldAlert, CheckCircle2, Plus } from "lucide-react";
-import { DataTable, type ColumnDef, Badge, Button, Card } from "@biometric/ui";
+import { Tag, Building, Users2, ShieldAlert, CheckCircle2 } from "lucide-react";
+import { DataTable, type ColumnDef, Badge, Card } from "@biometric/ui";
 import type { DesignationItem } from "../services/organization.service";
 
 interface DesignationsViewProps {
   designations: DesignationItem[];
-  onOpenCreateDesig: () => void;
 }
 
 export const DesignationsView: React.FC<DesignationsViewProps> = ({
   designations,
-  onOpenCreateDesig,
 }) => {
   const designationColumns = useMemo<ColumnDef<DesignationItem>[]>(
     () => [
@@ -110,15 +108,6 @@ export const DesignationsView: React.FC<DesignationsViewProps> = ({
             <span className="text-xs text-slate-400 font-semibold uppercase">Quick Action</span>
             <span className="text-xs text-slate-500 block mt-1">Map to branch & dept</span>
           </div>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={onOpenCreateDesig}
-            className="text-xs shadow-xs flex items-center gap-1"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Add Designation
-          </Button>
         </Card>
       </div>
 

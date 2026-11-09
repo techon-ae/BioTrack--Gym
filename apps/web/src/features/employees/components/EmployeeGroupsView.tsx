@@ -1,18 +1,16 @@
 import React, { useMemo } from "react";
-import { FolderKanban, UserCheck, Trash2, Edit3, Users, Plus, CheckCircle2 } from "lucide-react";
-import { DataTable, type ColumnDef, Button, Card } from "@biometric/ui";
+import { FolderKanban, UserCheck, Trash2, Edit3, Users, CheckCircle2 } from "lucide-react";
+import { DataTable, type ColumnDef, Card } from "@biometric/ui";
 import type { EmployeeGroupRecord } from "@biometric/shared";
 
 interface EmployeeGroupsViewProps {
   groups: EmployeeGroupRecord[];
-  onOpenCreateGroup: () => void;
   onEditGroup: (grp: EmployeeGroupRecord) => void;
   onDeleteGroup: (id: string, name: string) => void;
 }
 
 export const EmployeeGroupsView: React.FC<EmployeeGroupsViewProps> = ({
   groups,
-  onOpenCreateGroup,
   onEditGroup,
   onDeleteGroup,
 }) => {
@@ -144,15 +142,6 @@ export const EmployeeGroupsView: React.FC<EmployeeGroupsViewProps> = ({
             <span className="text-xs text-slate-400 font-semibold uppercase">Quick Action</span>
             <span className="text-xs text-slate-500 block mt-1">Free lists for schedules</span>
           </div>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={onOpenCreateGroup}
-            className="text-xs shadow-xs flex items-center gap-1"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Create Group
-          </Button>
         </Card>
       </div>
 

@@ -47,7 +47,6 @@ const employeeIdPipe = new ParseUUIDPipe({
 @ApiBearerAuth()
 @ApiCookieAuth()
 @UseGuards(JwtAuthGuard, PermissionsGuard)
-@RequirePermission("canManageShifts")
 @Controller("shifts")
 export class ShiftsController {
   constructor(
@@ -56,7 +55,7 @@ export class ShiftsController {
     private readonly previewService: PreviewService
   ) {}
 
-  /** Tenant of the caller. The canManageShifts permission is enforced by PermissionsGuard. */
+  /** Tenant of the caller. Each route right (shifts, break_policies, timetables, shift_assignments) is enforced by PermissionsGuard. */
   private orgId(user: UserResponseDto): string {
     if (!user.organizationId) {
       throw new UnauthorizedException("User does not belong to an active company context.");
@@ -74,12 +73,14 @@ export class ShiftsController {
   }
 
   // Breaks
+  @RequirePermission(["break_policies", "read"])
   @Get("breaks")
   @ApiOperation({ summary: "List break times" })
   listBreaks(@CurrentUser() user: UserResponseDto) {
     return this.shiftsService.listBreaks(this.orgId(user));
   }
 
+  @RequirePermission(["break_policies", "create"])
   @Post("breaks")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: "Create a break (end must be after start)" })
@@ -87,6 +88,7 @@ export class ShiftsController {
     return this.shiftsService.createBreak(this.orgId(user), dto);
   }
 
+  @RequirePermission(["break_policies", "update"])
   @Patch("breaks/:id")
   @ApiOperation({ summary: "Edit a break" })
   updateBreak(
@@ -97,6 +99,7 @@ export class ShiftsController {
     return this.shiftsService.updateBreak(this.orgId(user), id, dto);
   }
 
+  @RequirePermission(["break_policies", "delete"])
   @Delete("breaks/:id")
   @ApiOperation({ summary: "Delete a break (also detaches it from time tables)" })
   removeBreak(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
@@ -104,12 +107,14 @@ export class ShiftsController {
   }
 
   // Time tables
+  @RequirePermission(["timetables", "read"])
   @Get("time-tables")
   @ApiOperation({ summary: "List time tables with their breaks" })
   listTimeTables(@CurrentUser() user: UserResponseDto) {
     return this.shiftsService.listTimeTables(this.orgId(user));
   }
 
+  @RequirePermission(["timetables", "create"])
   @Post("time-tables")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: "Create a time table and attach breaks" })
@@ -117,6 +122,7 @@ export class ShiftsController {
     return this.shiftsService.createTimeTable(this.orgId(user), dto);
   }
 
+  @RequirePermission(["timetables", "update"])
   @Patch("time-tables/:id")
   @ApiOperation({ summary: "Edit a time table" })
   updateTimeTable(
@@ -127,6 +133,7 @@ export class ShiftsController {
     return this.shiftsService.updateTimeTable(this.orgId(user), id, dto);
   }
 
+  @RequirePermission(["timetables", "delete"])
   @Delete("time-tables/:id")
   @ApiOperation({ summary: "Delete a time table (blocked while a shift uses it)" })
   removeTimeTable(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
@@ -134,6 +141,7 @@ export class ShiftsController {
   }
 
   // Preview (declared before ":id" routes)
+  @RequirePermission(["shift_assignments", "read"])
   @Get("preview")
   @ApiOperation({
     summary: "Calculated schedule for a date range",
@@ -145,6 +153,7 @@ export class ShiftsController {
   }
 
   // Assignments (declared before ":id" routes)
+  @RequirePermission(["shift_assignments", "read"])
   @Get("assignments")
   @ApiOperation({
     summary: "List shift assignments (paged)",
@@ -154,12 +163,14 @@ export class ShiftsController {
     return this.assignmentsService.list(this.orgId(user), query, this.branchScope(user));
   }
 
+  @RequirePermission(["shift_assignments", "read"])
   @Get("assignments/targets")
   @ApiOperation({ summary: "Departments and groups that can be assigned a shift" })
   assignmentTargets(@CurrentUser() user: UserResponseDto) {
     return this.assignmentsService.targets(this.orgId(user), this.branchScope(user));
   }
 
+  @RequirePermission(["shift_assignments", "read"])
   @Get("assignments/employee-options")
   @ApiOperation({
     summary: "Search employees by name or code (at most 20)",
@@ -173,6 +184,7 @@ export class ShiftsController {
     );
   }
 
+  @RequirePermission(["shift_assignments", "read"])
   @Get("assignments/resolve")
   @ApiOperation({
     summary: "Which shift does an employee work on a date?",
@@ -191,6 +203,7 @@ export class ShiftsController {
     );
   }
 
+  @RequirePermission(["shift_assignments", "create"])
   @Post("assignments")
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
@@ -207,6 +220,7 @@ export class ShiftsController {
     );
   }
 
+  @RequirePermission(["shift_assignments", "delete"])
   @Delete("assignments/:id")
   @ApiOperation({ summary: "Remove a shift assignment" })
   removeAssignment(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
@@ -214,12 +228,14 @@ export class ShiftsController {
   }
 
   // Shifts
+  @RequirePermission(["shifts", "read"])
   @Get()
   @ApiOperation({ summary: "List shifts with their weeks / weekdays" })
   listShifts(@CurrentUser() user: UserResponseDto) {
     return this.shiftsService.listShifts(this.orgId(user));
   }
 
+  @RequirePermission(["shifts", "create"])
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
@@ -231,6 +247,7 @@ export class ShiftsController {
     return this.shiftsService.createShift(this.orgId(user), dto);
   }
 
+  @RequirePermission(["shifts", "update"])
   @Patch(":id")
   @ApiOperation({ summary: "Edit a shift" })
   updateShift(
@@ -241,6 +258,7 @@ export class ShiftsController {
     return this.shiftsService.updateShift(this.orgId(user), id, dto);
   }
 
+  @RequirePermission(["shifts", "delete"])
   @Delete(":id")
   @ApiOperation({ summary: "Delete a shift" })
   removeShift(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {

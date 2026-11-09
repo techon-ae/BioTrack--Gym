@@ -1,16 +1,14 @@
 import React, { useMemo } from "react";
-import { Users2, Building, Shield, Plus, CheckCircle2 } from "lucide-react";
-import { DataTable, type ColumnDef, Badge, Button, Card } from "@biometric/ui";
+import { Users2, Building, Shield, CheckCircle2 } from "lucide-react";
+import { DataTable, type ColumnDef, Badge, Card } from "@biometric/ui";
 import type { DepartmentItem } from "../services/organization.service";
 
 interface DepartmentsViewProps {
   departments: DepartmentItem[];
-  onOpenCreateDept: () => void;
 }
 
 export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
   departments,
-  onOpenCreateDept,
 }) => {
   const departmentColumns = useMemo<ColumnDef<DepartmentItem>[]>(
     () => [
@@ -97,15 +95,6 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
             <span className="text-xs text-slate-400 font-semibold uppercase">Quick Action</span>
             <span className="text-xs text-slate-500 block mt-1">Unique names per branch</span>
           </div>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={onOpenCreateDept}
-            className="text-xs shadow-xs flex items-center gap-1"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Add Department
-          </Button>
         </Card>
       </div>
 

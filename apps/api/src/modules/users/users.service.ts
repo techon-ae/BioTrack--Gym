@@ -20,12 +20,20 @@ import {
 import {
   Role,
   RolePermissionsConfig,
-  DEFAULT_ROLE_PERMISSIONS,
+  MODULE_KEYS,
+  normalizeModulePermissions,
+  type ActionFlags,
+  type ModuleKey,
   AuditLogItem,
   PolicyRuleSetConfig,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { CreateUserDto } from "./dto/create-user.dto";
+import { UpdateRolePermissionsDto } from "./dto/role-permissions.dto";
+import { resolveRoleModules } from "../../common/permissions/role-permissions.mapper";
+
+const sameFlags = (a: ActionFlags, b: ActionFlags) =>
+  a.create === b.create && a.read === b.read && a.update === b.update && a.delete === b.delete;
 
 export interface UserListItem {
   id: string;
@@ -300,16 +308,15 @@ export class UsersService {
   }
 
   // =========================================================================
-  // 4. GET ROLE PERMISSIONS MATRIX (Area B & Industry Standard RBAC)
+  // 4. GET ROLE PERMISSIONS (per-module Create / Read / Update / Delete)
   // =========================================================================
   async getRolePermissions(organizationId: string): Promise<RolePermissionsConfig[]> {
-    const customRows = await this.databaseService.db
+    const rows = await this.databaseService.db
       .select()
       .from(rolePermissions)
       .where(eq(rolePermissions.organization_id, organizationId));
 
-    const customByRole = new Map(customRows.map((r) => [r.role, r]));
-
+    const rowByRole = new Map(rows.map((r) => [r.role, r]));
     const allRoles: Role[] = [
       Role.COMPANY_ADMIN,
       Role.BRANCH_ADMIN,
@@ -318,53 +325,19 @@ export class UsersService {
       Role.EMPLOYEE,
     ];
 
-    return allRoles.map((role) => {
-      // Company Admin always has 100% permissions
-      if (role === Role.COMPANY_ADMIN) {
-        return {
-          role,
-          ...DEFAULT_ROLE_PERMISSIONS[Role.COMPANY_ADMIN],
-        };
-      }
-
-      const custom = customByRole.get(role);
-      if (custom) {
-        return {
-          role,
-          canManageStructure: custom.can_manage_structure,
-          canManageWorkforce: custom.can_manage_workforce,
-          canManageDevices: custom.can_manage_devices,
-          canManageShifts: custom.can_manage_shifts,
-          canApproveRequests: custom.can_approve_requests,
-          canExportReports: custom.can_export_reports,
-          canViewPunches: custom.can_view_punches,
-        };
-      }
-
-      const defaults = DEFAULT_ROLE_PERMISSIONS[role] || {
-        canManageStructure: false,
-        canManageWorkforce: false,
-        canManageDevices: false,
-        canManageShifts: false,
-        canApproveRequests: false,
-        canExportReports: false,
-        canViewPunches: false,
-      };
-
-      return {
-        role,
-        ...defaults,
-      };
-    });
+    return allRoles.map((role) => ({
+      role,
+      modules: resolveRoleModules(role, rowByRole.get(role)),
+    }));
   }
 
   // =========================================================================
-  // 5. UPDATE ROLE PERMISSIONS (Area B & Industry Standard RBAC)
+  // 5. UPDATE ROLE PERMISSIONS
   // =========================================================================
   async updateRolePermissions(
     organizationId: string,
     role: Role,
-    dto: Partial<RolePermissionsConfig>
+    dto: UpdateRolePermissionsDto
   ): Promise<RolePermissionsConfig> {
     if (role === Role.COMPANY_ADMIN) {
       throw new BadRequestException("Company Admin master permissions cannot be altered or restricted.");
@@ -376,103 +349,33 @@ export class UsersService {
       .where(and(eq(rolePermissions.organization_id, organizationId), eq(rolePermissions.role, role)))
       .limit(1);
 
-    const defaults = DEFAULT_ROLE_PERMISSIONS[role] || {
-      canManageStructure: false,
-      canManageWorkforce: false,
-      canManageDevices: false,
-      canManageShifts: false,
-      canApproveRequests: false,
-      canExportReports: false,
-      canViewPunches: false,
-    };
+    const before = resolveRoleModules(role, existing);
+    const merged: Record<string, Partial<ActionFlags>> = { ...before };
+    for (const [key, flags] of Object.entries(dto.modules ?? {})) {
+      if (key in before) merged[key] = { ...before[key as ModuleKey], ...flags };
+    }
+    const after = normalizeModulePermissions(merged, before);
 
     if (existing) {
-      const [updated] = await this.databaseService.db
+      await this.databaseService.db
         .update(rolePermissions)
-        .set({
-          can_manage_structure:
-            dto.canManageStructure !== undefined ? dto.canManageStructure : existing.can_manage_structure,
-          can_manage_workforce:
-            dto.canManageWorkforce !== undefined ? dto.canManageWorkforce : existing.can_manage_workforce,
-          can_manage_devices:
-            dto.canManageDevices !== undefined ? dto.canManageDevices : existing.can_manage_devices,
-          can_manage_shifts:
-            dto.canManageShifts !== undefined ? dto.canManageShifts : existing.can_manage_shifts,
-          can_approve_requests:
-            dto.canApproveRequests !== undefined ? dto.canApproveRequests : existing.can_approve_requests,
-          can_export_reports:
-            dto.canExportReports !== undefined ? dto.canExportReports : existing.can_export_reports,
-          can_view_punches:
-            dto.canViewPunches !== undefined ? dto.canViewPunches : existing.can_view_punches,
-          updated_at: new Date(),
-        })
-        .where(eq(rolePermissions.id, existing.id))
-        .returning();
-
-      const result = {
-        role: updated.role as Role,
-        canManageStructure: updated.can_manage_structure,
-        canManageWorkforce: updated.can_manage_workforce,
-        canManageDevices: updated.can_manage_devices,
-        canManageShifts: updated.can_manage_shifts,
-        canApproveRequests: updated.can_approve_requests,
-        canExportReports: updated.can_export_reports,
-        canViewPunches: updated.can_view_punches,
-      };
-
-      await this.logAuditEvent({
-        organizationId,
-        action: "ROLE_PERMISSIONS_UPDATED",
-        entity: "role_permissions",
-        entityId: role,
-        details: { role, updatedFlags: dto },
-      });
-
-      return result;
+        .set({ permissions: after, updated_at: new Date() })
+        .where(eq(rolePermissions.id, existing.id));
     } else {
-      const [created] = await this.databaseService.db
+      await this.databaseService.db
         .insert(rolePermissions)
-        .values({
-          organization_id: organizationId,
-          role,
-          can_manage_structure:
-            dto.canManageStructure !== undefined ? dto.canManageStructure : defaults.canManageStructure,
-          can_manage_workforce:
-            dto.canManageWorkforce !== undefined ? dto.canManageWorkforce : defaults.canManageWorkforce,
-          can_manage_devices:
-            dto.canManageDevices !== undefined ? dto.canManageDevices : defaults.canManageDevices,
-          can_manage_shifts:
-            dto.canManageShifts !== undefined ? dto.canManageShifts : defaults.canManageShifts,
-          can_approve_requests:
-            dto.canApproveRequests !== undefined ? dto.canApproveRequests : defaults.canApproveRequests,
-          can_export_reports:
-            dto.canExportReports !== undefined ? dto.canExportReports : defaults.canExportReports,
-          can_view_punches:
-            dto.canViewPunches !== undefined ? dto.canViewPunches : defaults.canViewPunches,
-        })
-        .returning();
-
-      const result = {
-        role: created.role as Role,
-        canManageStructure: created.can_manage_structure,
-        canManageWorkforce: created.can_manage_workforce,
-        canManageDevices: created.can_manage_devices,
-        canManageShifts: created.can_manage_shifts,
-        canApproveRequests: created.can_approve_requests,
-        canExportReports: created.can_export_reports,
-        canViewPunches: created.can_view_punches,
-      };
-
-      await this.logAuditEvent({
-        organizationId,
-        action: "ROLE_PERMISSIONS_UPDATED",
-        entity: "role_permissions",
-        entityId: role,
-        details: { role, updatedFlags: dto },
-      });
-
-      return result;
+        .values({ organization_id: organizationId, role, permissions: after });
     }
+
+    await this.logAuditEvent({
+      organizationId,
+      action: "ROLE_PERMISSIONS_UPDATED",
+      entity: "role_permissions",
+      entityId: role,
+      details: { role, changedModules: MODULE_KEYS.filter((k) => !sameFlags(before[k], after[k])) },
+    });
+
+    return { role, modules: after };
   }
 
   // =========================================================================
@@ -480,10 +383,7 @@ export class UsersService {
   // =========================================================================
   async resetRolePermissions(organizationId: string, role: Role): Promise<RolePermissionsConfig> {
     if (role === Role.COMPANY_ADMIN) {
-      return {
-        role,
-        ...DEFAULT_ROLE_PERMISSIONS[Role.COMPANY_ADMIN],
-      };
+      return { role, modules: resolveRoleModules(role) };
     }
 
     await this.databaseService.db
@@ -495,26 +395,10 @@ export class UsersService {
       action: "ROLE_PERMISSIONS_RESET",
       entity: "role_permissions",
       entityId: role,
-      details: {
-        role,
-        restoredTo: "BIOSTAR_STANDARD_DEFAULTS",
-      },
+      details: { role, restoredTo: "BIOSTAR_STANDARD_DEFAULTS" },
     });
 
-    const defaults = DEFAULT_ROLE_PERMISSIONS[role] || {
-      canManageStructure: false,
-      canManageWorkforce: false,
-      canManageDevices: false,
-      canManageShifts: false,
-      canApproveRequests: false,
-      canExportReports: false,
-      canViewPunches: false,
-    };
-
-    return {
-      role,
-      ...defaults,
-    };
+    return { role, modules: resolveRoleModules(role) };
   }
 
   // =========================================================================

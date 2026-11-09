@@ -69,7 +69,7 @@ export class EmployeesController {
   // EMPLOYEES CRUD & LIFECYCLE
   // =========================================================================
   @Post()
-  @RequirePermission("canManageWorkforce")
+  @RequirePermission(["employees", "create"])
   @ApiOperation({
     summary: "Register new Employee (Area C)",
     description:
@@ -88,7 +88,7 @@ export class EmployeesController {
   }
 
   @Get()
-  @RequirePermission("canManageWorkforce", "canApproveRequests")
+  @RequirePermission(["employees", "read"])
   @ApiOperation({
     summary: "List Employees (paged) with filter parameters",
     description:
@@ -123,7 +123,7 @@ export class EmployeesController {
   }
 
   @Get("options")
-  @RequirePermission("canManageWorkforce", "canApproveRequests")
+  @RequirePermission(["employees", "read"])
   @ApiOperation({
     summary: "All employees for pickers (capped at 1000)",
     description: "Unpaged list used by the group-member and user-link pickers.",
@@ -136,14 +136,14 @@ export class EmployeesController {
   }
 
   @Get("groups")
-  @RequirePermission("canManageWorkforce", "canApproveRequests")
+  @RequirePermission(["employee_groups", "read"])
   @ApiOperation({ summary: "List Employee Groups (Area C)" })
   async getGroups(@CurrentUser() user: UserResponseDto) {
     return this.groupsService.getGroups(this.getOrgId(user));
   }
 
   @Post("groups")
-  @RequirePermission("canManageWorkforce")
+  @RequirePermission(["employee_groups", "create"])
   @ApiOperation({ summary: "Create Employee Group (Area C)" })
   async createGroup(
     @CurrentUser() user: UserResponseDto,
@@ -153,7 +153,7 @@ export class EmployeesController {
   }
 
   @Patch("groups/:id")
-  @RequirePermission("canManageWorkforce")
+  @RequirePermission(["employee_groups", "update"])
   @ApiOperation({ summary: "Update Employee Group & Membership (Area C)" })
   async updateGroup(
     @CurrentUser() user: UserResponseDto,
@@ -164,7 +164,7 @@ export class EmployeesController {
   }
 
   @Delete("groups/:id")
-  @RequirePermission("canManageWorkforce")
+  @RequirePermission(["employee_groups", "delete"])
   @ApiOperation({ summary: "Delete Employee Group (Area C)" })
   async deleteGroup(
     @CurrentUser() user: UserResponseDto,
@@ -174,7 +174,7 @@ export class EmployeesController {
   }
 
   @Get(":id")
-  @RequirePermission("canManageWorkforce", "canApproveRequests")
+  @RequirePermission(["employees", "read"])
   @ApiOperation({ summary: "Get Employee Details by ID" })
   async getEmployeeById(
     @CurrentUser() user: UserResponseDto,
@@ -186,7 +186,7 @@ export class EmployeesController {
   }
 
   @Patch(":id")
-  @RequirePermission("canManageWorkforce")
+  @RequirePermission(["employees", "update"])
   @ApiOperation({
     summary: "Update, Transfer, Terminate, or Reactivate Employee (Area C)",
     description:

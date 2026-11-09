@@ -1,0 +1,447 @@
+import { Role } from "./enums.js";
+
+/** The four independent rights a role can hold on every module. */
+export const CRUD_ACTIONS = ["create", "read", "update", "delete"] as const;
+export type CrudAction = (typeof CRUD_ACTIONS)[number];
+export type ActionFlags = Record<CrudAction, boolean>;
+
+export interface PermissionModuleDef {
+  key: string;
+  label: string;
+  description: string;
+  /** Visual grouping only. An area never carries a permission of its own. */
+  area: string;
+  /** false = stored and shown in the UI, but no API route checks it yet. */
+  enforced: boolean;
+  /** Plain-language hint per action, shown in the permissions dropdown. */
+  hints: Record<CrudAction, string>;
+}
+
+/**
+ * Every module is independent: branches, departments and designations are three
+ * modules, each with its own Create / Read / Update / Delete.
+ */
+export const PERMISSION_MODULES = [
+  {
+    key: "branches",
+    label: "Branches",
+    description: "Company branch sites and their time zones.",
+    area: "Organization",
+    enforced: true,
+    hints: {
+      read: "See the branch list",
+      create: "Add new branches",
+      update: "Edit or deactivate branches",
+      delete: "Remove branches",
+    },
+  },
+  {
+    key: "departments",
+    label: "Departments",
+    description: "Departments inside each branch.",
+    area: "Organization",
+    enforced: true,
+    hints: {
+      read: "See the department list",
+      create: "Add new departments",
+      update: "Edit or deactivate departments",
+      delete: "Remove departments",
+    },
+  },
+  {
+    key: "designations",
+    label: "Designations",
+    description: "Job titles linked to branches and departments.",
+    area: "Organization",
+    enforced: true,
+    hints: {
+      read: "See the designation list",
+      create: "Add new job titles",
+      update: "Edit or deactivate job titles",
+      delete: "Remove job titles",
+    },
+  },
+  {
+    key: "employees",
+    label: "Employee Directory",
+    description: "Staff records, transfers and terminations.",
+    area: "Workforce",
+    enforced: true,
+    hints: {
+      read: "See employee profiles",
+      create: "Register new employees",
+      update: "Edit, transfer or terminate employees",
+      delete: "Delete employee records",
+    },
+  },
+  {
+    key: "employee_groups",
+    label: "Employee Groups",
+    description: "Reusable employee lists used for schedules.",
+    area: "Workforce",
+    enforced: true,
+    hints: {
+      read: "See groups and members",
+      create: "Create groups",
+      update: "Rename groups and change members",
+      delete: "Delete groups",
+    },
+  },
+  {
+    key: "biometric_pins",
+    label: "Biometric PINs",
+    description: "Device PINs linked to employees.",
+    area: "Workforce",
+    enforced: false,
+    hints: {
+      read: "See PIN assignments",
+      create: "Assign new PINs",
+      update: "Change PIN assignments",
+      delete: "Remove PIN assignments",
+    },
+  },
+  {
+    key: "devices",
+    label: "Devices",
+    description: "Biometric terminals and their connection secrets.",
+    area: "Devices",
+    enforced: true,
+    hints: {
+      read: "See devices and their status",
+      create: "Register new devices",
+      update: "Edit devices and rotate secrets",
+      delete: "Delete devices without punches",
+    },
+  },
+  {
+    key: "broadcasts",
+    label: "Terminal Broadcasts",
+    description: "Messages shown on terminal screens.",
+    area: "Devices",
+    enforced: false,
+    hints: {
+      read: "See sent broadcasts",
+      create: "Send new broadcasts",
+      update: "Edit broadcasts",
+      delete: "Delete broadcasts",
+    },
+  },
+  {
+    key: "shifts",
+    label: "Shifts",
+    description: "Work shifts and their grace rules.",
+    area: "Time & Attendance",
+    enforced: true,
+    hints: {
+      read: "See shifts",
+      create: "Create shifts",
+      update: "Edit shifts",
+      delete: "Delete shifts",
+    },
+  },
+  {
+    key: "break_policies",
+    label: "Break Policies",
+    description: "Break intervals that shifts can use.",
+    area: "Time & Attendance",
+    enforced: true,
+    hints: {
+      read: "See break policies",
+      create: "Create break policies",
+      update: "Edit break policies",
+      delete: "Delete break policies",
+    },
+  },
+  {
+    key: "timetables",
+    label: "Timetables",
+    description: "Weekly and monthly shift timetables.",
+    area: "Time & Attendance",
+    enforced: true,
+    hints: {
+      read: "See timetables",
+      create: "Create timetables",
+      update: "Edit timetables",
+      delete: "Delete timetables",
+    },
+  },
+  {
+    key: "shift_assignments",
+    label: "Shift Assignments",
+    description: "Who works which shift, and the schedule preview.",
+    area: "Time & Attendance",
+    enforced: true,
+    hints: {
+      read: "See assignments and the preview",
+      create: "Assign shifts to people or groups",
+      update: "Change assignments",
+      delete: "Remove assignments",
+    },
+  },
+  {
+    key: "daily_attendance",
+    label: "Daily Attendance",
+    description: "Calculated attendance records per day.",
+    area: "Time & Attendance",
+    enforced: false,
+    hints: {
+      read: "See attendance records",
+      create: "Add manual attendance",
+      update: "Correct attendance",
+      delete: "Delete attendance records",
+    },
+  },
+  {
+    key: "punches",
+    label: "Punch Log",
+    description: "Raw punches collected from devices.",
+    area: "Time & Attendance",
+    enforced: true,
+    hints: {
+      read: "See the punch log",
+      create: "Add manual punches",
+      update: "Correct punches",
+      delete: "Delete punches",
+    },
+  },
+  {
+    key: "leave_requests",
+    label: "Leave Requests",
+    description: "Employee leave requests and approvals.",
+    area: "Requests",
+    enforced: false,
+    hints: {
+      read: "See leave requests",
+      create: "File leave requests",
+      update: "Approve or reject leave",
+      delete: "Cancel leave requests",
+    },
+  },
+  {
+    key: "overtime_requests",
+    label: "Overtime Requests",
+    description: "Overtime claims and approvals.",
+    area: "Requests",
+    enforced: false,
+    hints: {
+      read: "See overtime claims",
+      create: "File overtime claims",
+      update: "Approve or reject overtime",
+      delete: "Cancel overtime claims",
+    },
+  },
+  {
+    key: "reports",
+    label: "Reports & Export",
+    description: "Attendance reports and CSV or Excel export.",
+    area: "Requests",
+    enforced: false,
+    hints: {
+      read: "View and export reports",
+      create: "Create saved reports",
+      update: "Edit saved reports",
+      delete: "Delete saved reports",
+    },
+  },
+  {
+    key: "users",
+    label: "User Accounts",
+    description: "Portal logins. Role rules for who may create which role still apply.",
+    area: "Settings",
+    enforced: true,
+    hints: {
+      read: "See portal accounts",
+      create: "Create portal accounts",
+      update: "Activate or deactivate accounts",
+      delete: "Delete accounts",
+    },
+  },
+  {
+    key: "policy_rules",
+    label: "Attendance Policy Rules",
+    description: "Company-wide late, overtime and checkout rules.",
+    area: "Settings",
+    enforced: true,
+    hints: {
+      read: "See policy rules",
+      create: "Add policy rules",
+      update: "Change policy rules",
+      delete: "Remove policy rules",
+    },
+  },
+  {
+    key: "audit_logs",
+    label: "Security Audit Logs",
+    description: "Login and administrative activity history.",
+    area: "Settings",
+    enforced: true,
+    hints: {
+      read: "See audit logs",
+      create: "Write audit entries",
+      update: "Edit audit entries",
+      delete: "Delete audit entries",
+    },
+  },
+] as const satisfies readonly PermissionModuleDef[];
+
+export type ModuleKey = (typeof PERMISSION_MODULES)[number]["key"];
+export type ModulePermissions = Record<ModuleKey, ActionFlags>;
+
+export const MODULE_KEYS: readonly ModuleKey[] = PERMISSION_MODULES.map((m) => m.key);
+
+export const noAccess = (): ActionFlags => ({ create: false, read: false, update: false, delete: false });
+export const readOnly = (): ActionFlags => ({ create: false, read: true, update: false, delete: false });
+export const fullAccess = (): ActionFlags => ({ create: true, read: true, update: true, delete: true });
+
+/** Create, update and delete all need read, so ticking any of them turns read on. */
+export function normalizeActionFlags(flags?: Partial<ActionFlags> | null): ActionFlags {
+  const create = flags?.create === true;
+  const update = flags?.update === true;
+  const del = flags?.delete === true;
+  return { create, update, delete: del, read: flags?.read === true || create || update || del };
+}
+
+/**
+ * Builds a full permission map. Unknown modules are ignored, missing modules take
+ * the fallback (or no access).
+ */
+export function normalizeModulePermissions(
+  input?: Partial<Record<string, Partial<ActionFlags>>> | null,
+  fallback?: ModulePermissions,
+): ModulePermissions {
+  const result = {} as ModulePermissions;
+  for (const key of MODULE_KEYS) {
+    const given = input?.[key];
+    result[key] = given ? normalizeActionFlags(given) : fallback ? { ...fallback[key] } : noAccess();
+  }
+  return result;
+}
+
+export function hasPermission(
+  modules: Partial<ModulePermissions> | undefined | null,
+  module: ModuleKey,
+  action: CrudAction,
+): boolean {
+  return modules?.[module]?.[action] === true;
+}
+
+/** Short label for a dropdown trigger, for example "View only" or "Read, Create". */
+export function summarizeAccess(flags: ActionFlags): string {
+  const { create, read, update, delete: del } = flags;
+  if (create && read && update && del) return "Full access";
+  if (!read) return "No access";
+  if (!create && !update && !del) return "View only";
+  const parts = ["Read"];
+  if (create) parts.push("Create");
+  if (update) parts.push("Update");
+  if (del) parts.push("Delete");
+  return parts.join(", ");
+}
+
+type Overrides = Partial<Record<ModuleKey, ActionFlags>>;
+
+function buildRole(overrides: Overrides, base: () => ActionFlags = noAccess): ModulePermissions {
+  const result = {} as ModulePermissions;
+  for (const key of MODULE_KEYS) result[key] = overrides[key] ?? base();
+  return result;
+}
+
+const STRUCTURE_READ: Overrides = {
+  branches: readOnly(),
+  departments: readOnly(),
+  designations: readOnly(),
+};
+
+/** Defaults keep today's access: what each role could already see or do. */
+export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
+  COMPANY_ADMIN: buildRole({}, fullAccess),
+  HR_ADMIN: buildRole({
+    ...STRUCTURE_READ,
+    employees: fullAccess(),
+    employee_groups: fullAccess(),
+    biometric_pins: fullAccess(),
+    shifts: fullAccess(),
+    break_policies: fullAccess(),
+    timetables: fullAccess(),
+    shift_assignments: fullAccess(),
+    daily_attendance: fullAccess(),
+    punches: readOnly(),
+    leave_requests: fullAccess(),
+    overtime_requests: fullAccess(),
+    reports: readOnly(),
+    users: fullAccess(),
+    policy_rules: readOnly(),
+  }),
+  BRANCH_ADMIN: buildRole({
+    ...STRUCTURE_READ,
+    employees: fullAccess(),
+    employee_groups: fullAccess(),
+    biometric_pins: fullAccess(),
+    devices: fullAccess(),
+    broadcasts: fullAccess(),
+    daily_attendance: readOnly(),
+    punches: readOnly(),
+    leave_requests: fullAccess(),
+    overtime_requests: fullAccess(),
+    reports: readOnly(),
+    users: fullAccess(),
+    policy_rules: readOnly(),
+  }),
+  MANAGER: buildRole({
+    ...STRUCTURE_READ,
+    employees: readOnly(),
+    employee_groups: readOnly(),
+    leave_requests: fullAccess(),
+    overtime_requests: fullAccess(),
+  }),
+  EMPLOYEE: buildRole({ ...STRUCTURE_READ }),
+};
+
+/** The seven combined flags used before per-module permissions existed. */
+export interface LegacyPermissionFlags {
+  canManageStructure: boolean;
+  canManageWorkforce: boolean;
+  canManageDevices: boolean;
+  canManageShifts: boolean;
+  canApproveRequests: boolean;
+  canExportReports: boolean;
+  canViewPunches: boolean;
+}
+
+/**
+ * One-time conversion of a stored role row that still only has the old flags.
+ * Each old flag is copied into every module it used to cover, as separate entries,
+ * so admins can then change each module on its own.
+ */
+export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role): ModulePermissions {
+  const defaults = DEFAULT_ROLE_PERMISSIONS[role] ?? DEFAULT_ROLE_PERMISSIONS.EMPLOYEE;
+  const pick = (on: boolean, whenOn: ActionFlags, whenOff: ActionFlags = noAccess()) =>
+    on ? whenOn : whenOff;
+  const manager = ["COMPANY_ADMIN", "HR_ADMIN", "BRANCH_ADMIN"].includes(role);
+
+  return {
+    branches: pick(flags.canManageStructure, fullAccess(), readOnly()),
+    departments: pick(flags.canManageStructure, fullAccess(), readOnly()),
+    designations: pick(flags.canManageStructure, fullAccess(), readOnly()),
+    employees: pick(flags.canManageWorkforce, fullAccess(), pick(flags.canApproveRequests, readOnly())),
+    employee_groups: pick(flags.canManageWorkforce, fullAccess(), pick(flags.canApproveRequests, readOnly())),
+    biometric_pins: pick(flags.canManageWorkforce, fullAccess()),
+    devices: pick(flags.canManageDevices, fullAccess()),
+    broadcasts: pick(flags.canManageDevices, fullAccess()),
+    shifts: pick(flags.canManageShifts, fullAccess()),
+    break_policies: pick(flags.canManageShifts, fullAccess()),
+    timetables: pick(flags.canManageShifts, fullAccess()),
+    shift_assignments: pick(flags.canManageShifts, fullAccess()),
+    daily_attendance: pick(flags.canManageShifts, fullAccess(), pick(flags.canExportReports, readOnly())),
+    punches: pick(
+      flags.canManageWorkforce || flags.canManageDevices || flags.canViewPunches,
+      readOnly(),
+    ),
+    leave_requests: pick(flags.canApproveRequests, fullAccess()),
+    overtime_requests: pick(flags.canApproveRequests, fullAccess()),
+    reports: pick(flags.canExportReports, readOnly()),
+    users: manager ? defaults.users : noAccess(),
+    policy_rules: manager ? defaults.policy_rules : noAccess(),
+    audit_logs: defaults.audit_logs,
+  };
+}

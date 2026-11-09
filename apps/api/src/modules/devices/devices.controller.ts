@@ -14,6 +14,8 @@ import {
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiCookieAuth } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
+import { PermissionsGuard } from "../../common/guards/permissions.guard";
+import { RequirePermission } from "../../common/decorators/access.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { DevicesService } from "./devices.service";
@@ -22,23 +24,19 @@ import { CreateDeviceDto, UpdateDeviceDto } from "./dto";
 @ApiTags("Devices & Hardware (Area D)")
 @ApiBearerAuth()
 @ApiCookieAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller("devices")
 export class DevicesController {
   constructor(private readonly devicesService: DevicesService) {}
 
   /**
-   * Resolves tenant + branch scope and enforces the canManageDevices permission.
-   * BRANCH_ADMIN users are pinned to their own branch (branchScope); everyone
-   * else with device permission sees the whole organization (branchScope = null).
+   * Resolves tenant + branch scope. The module right (devices read/create/update/delete)
+   * is enforced per route by PermissionsGuard. BRANCH_ADMIN users are pinned to their
+   * own branch (branchScope); everyone else sees the whole organization (branchScope = null).
    */
   private getScope(user: UserResponseDto): { orgId: string; branchScope: string | null } {
     if (!user.organizationId) {
       throw new UnauthorizedException("User does not belong to an active company context.");
-    }
-    const allowed = user.role === "COMPANY_ADMIN" || user.permissions?.canManageDevices === true;
-    if (!allowed) {
-      throw new ForbiddenException("Your role is not permitted to manage devices.");
     }
     if (user.role === "BRANCH_ADMIN") {
       if (!user.branchId) {
@@ -50,6 +48,7 @@ export class DevicesController {
   }
 
   @Get()
+  @RequirePermission(["devices", "read"])
   @ApiOperation({
     summary: "List biometric devices registered under this organization",
     description: "Branch Admins only see devices in their own branch.",
@@ -60,6 +59,7 @@ export class DevicesController {
   }
 
   @Post()
+  @RequirePermission(["devices", "create"])
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: "Register a biometric device",
@@ -72,6 +72,7 @@ export class DevicesController {
   }
 
   @Patch(":id")
+  @RequirePermission(["devices", "update"])
   @ApiOperation({ summary: "Edit a biometric device" })
   async update(
     @CurrentUser() user: UserResponseDto,
@@ -83,6 +84,7 @@ export class DevicesController {
   }
 
   @Post(":id/rotate-secret")
+  @RequirePermission(["devices", "update"])
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: "Issue a new device secret",
@@ -94,6 +96,7 @@ export class DevicesController {
   }
 
   @Delete(":id")
+  @RequirePermission(["devices", "delete"])
   @ApiOperation({
     summary: "Delete a biometric device",
     description: "Hard delete, refused when the device has collected punches (deactivate it instead).",

@@ -39,7 +39,7 @@ export class PunchesController {
   }
 
   @Get()
-  @RequirePermission("canViewPunches", "canManageWorkforce", "canManageDevices")
+  @RequirePermission(["punches", "read"])
   @ApiOperation({ summary: "List collected punches (paged, newest first)" })
   list(
     @CurrentUser() user: UserResponseDto,

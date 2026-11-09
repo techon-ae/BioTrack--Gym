@@ -3,6 +3,7 @@ import { cn } from "./utils";
 export { cn };
 
 // Radix-based primitives
+export * from "./components/collapsible";
 export * from "./components/dialog";
 export * from "./components/dropdown-menu";
 export * from "./components/tabs";

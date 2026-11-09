@@ -353,7 +353,6 @@ export function useEmployees({
     /** Props for <EmployeeGroupsView />. */
     groupsView: {
       groups: filteredGroups,
-      onOpenCreateGroup: openCreateGroup,
       onEditGroup: openEditGroup,
       onDeleteGroup: (id: string, name: string) => deleteGroupMutation.mutate({ id, name }),
     },

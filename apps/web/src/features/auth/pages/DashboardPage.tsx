@@ -39,6 +39,16 @@ import { useEmployees } from "../../employees/hooks/useEmployees";
 import { useUsers } from "../../users/hooks/useUsers";
 import { CreateUserModal } from "../../users/components/CreateUserModal";
 
+/** Page titles for modules that only show the "planned" placeholder so far. */
+const UPCOMING_PAGE_TITLES: Record<string, string> = {
+  pins: "Biometric PINs",
+  messages: "Broadcasts",
+  daily: "Daily Attendance",
+  breaks: "Break Policy",
+  leaves: "Leave Requests",
+  overtime: "Overtime Requests",
+};
+
 export const DashboardPage: React.FC = () => {
   const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState<string>("dashboard");
@@ -82,11 +92,8 @@ export const DashboardPage: React.FC = () => {
   const {
     role,
     isMaster,
-    perms,
+    can,
     isTabPermitted,
-    canViewWorkforce,
-    canManageAccounts,
-    canManageDevices,
     deviceBranchLock,
   } = usePermissions(user, activeTab);
 
@@ -100,7 +107,7 @@ export const DashboardPage: React.FC = () => {
   } = org;
 
   const employees = useEmployees({
-    enabled: canViewWorkforce,
+    enabled: can("employees", "read"),
     branches: branchesList,
     departments: departmentsList,
     designations: designationsList,
@@ -111,7 +118,7 @@ export const DashboardPage: React.FC = () => {
   });
 
   const users = useUsers({
-    enabled: canManageAccounts,
+    enabled: can("users", "read"),
     actorRole: role,
     actorBranchId: user?.branchId ?? null,
     branches: branchesList,
@@ -122,7 +129,7 @@ export const DashboardPage: React.FC = () => {
   });
 
   const devices = useDevices({
-    enabled: canManageDevices,
+    enabled: can("devices", "read"),
     branchLock: deviceBranchLock,
     branches: branchesList,
     selectedBranch,
@@ -130,8 +137,7 @@ export const DashboardPage: React.FC = () => {
     searchQuery,
   });
 
-  const canViewAllPunches =
-    isMaster || perms.canViewPunches || perms.canManageWorkforce || perms.canManageDevices;
+  const canViewAllPunches = can("punches", "read");
   const punchLog = usePunches({
     enabled: activeTab === "punches",
     mine: !canViewAllPunches,
@@ -240,7 +246,7 @@ export const DashboardPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100/60 flex flex-col font-sans">
+    <div className="h-dvh overflow-hidden bg-slate-100/60 flex flex-col font-sans">
       {/* 1. TOP HEADER */}
       <DashboardHeader
         isSidebarCollapsed={isSidebarCollapsed}
@@ -257,7 +263,7 @@ export const DashboardPage: React.FC = () => {
       />
 
       {/* 2. BODY CONTAINER: SIDEBAR + CONTENT */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 min-h-0 flex overflow-hidden">
         <DashboardSidebar
           user={user}
           isSidebarCollapsed={isSidebarCollapsed}
@@ -275,7 +281,7 @@ export const DashboardPage: React.FC = () => {
         />
 
         {/* 3. MAIN CONTENT VIEW */}
-        <main className="flex-1 overflow-y-auto p-6 lg:p-8 space-y-6">
+        <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain p-6 lg:p-8 space-y-6">
           {!isSettingsTab && (
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div>
@@ -297,6 +303,8 @@ export const DashboardPage: React.FC = () => {
                       ? "Devices"
                       : activeTab === "shifts" && role !== Role.EMPLOYEE
                       ? "Shifts & Working Hours"
+                      : UPCOMING_PAGE_TITLES[activeTab]
+                      ? UPCOMING_PAGE_TITLES[activeTab]
                       : role === Role.EMPLOYEE
                       ? "My Dashboard"
                       : "Dashboard"}
@@ -345,6 +353,8 @@ export const DashboardPage: React.FC = () => {
                     ? "Define working hours in three steps: breaks, then time tables, then shifts."
                     : activeTab === "punches"
                     ? "Continuous streaming feed of biometric clock-ins across all company terminal readers."
+                    : UPCOMING_PAGE_TITLES[activeTab]
+                    ? "This module is planned and not available yet."
                     : role === Role.EMPLOYEE
                     ? "Personal attendance summary, shift timetables and biometric punch activity."
                     : `Overview for ${stats.branchLabel}.`}
@@ -352,7 +362,7 @@ export const DashboardPage: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2.5">
-                {activeTab === "branches" && isMaster ? (
+                {activeTab === "branches" && can("branches", "create") ? (
                   <Button
                     variant="primary"
                     size="sm"
@@ -362,7 +372,7 @@ export const DashboardPage: React.FC = () => {
                     <Plus className="w-3.5 h-3.5" />
                     Create Branch
                   </Button>
-                ) : activeTab === "departments" && (isMaster || perms.canManageStructure) ? (
+                ) : activeTab === "departments" && can("departments", "create") ? (
                   <Button
                     variant="primary"
                     size="sm"
@@ -372,7 +382,7 @@ export const DashboardPage: React.FC = () => {
                     <Plus className="w-3.5 h-3.5" />
                     Create Department
                   </Button>
-                ) : activeTab === "designations" && (isMaster || perms.canManageStructure) ? (
+                ) : activeTab === "designations" && can("designations", "create") ? (
                   <Button
                     variant="primary"
                     size="sm"
@@ -382,7 +392,7 @@ export const DashboardPage: React.FC = () => {
                     <Plus className="w-3.5 h-3.5" />
                     Create Designation
                   </Button>
-                ) : activeTab === "employees" && (isMaster || perms.canManageWorkforce) ? (
+                ) : activeTab === "employees" && can("employees", "create") ? (
                   <Button
                     variant="primary"
                     size="sm"
@@ -392,7 +402,7 @@ export const DashboardPage: React.FC = () => {
                     <UserPlus className="w-3.5 h-3.5" />
                     Register Employee
                   </Button>
-                ) : activeTab === "groups" && (isMaster || perms.canManageWorkforce) ? (
+                ) : activeTab === "groups" && can("employee_groups", "create") ? (
                   <Button
                     variant="primary"
                     size="sm"
@@ -402,7 +412,7 @@ export const DashboardPage: React.FC = () => {
                     <Plus className="w-3.5 h-3.5" />
                     Create Group
                   </Button>
-                ) : activeTab === "devices" && canManageDevices ? (
+                ) : activeTab === "devices" && can("devices", "create") ? (
                   <Button
                     variant="primary"
                     size="sm"
@@ -423,7 +433,7 @@ export const DashboardPage: React.FC = () => {
                       <Zap className="w-3.5 h-3.5 text-blue-600 fill-blue-600" />
                       Simulate Punch
                     </Button>
-                    {(isMaster || perms.canManageWorkforce) && (
+                    {can("employees", "create") && (
                       <Button
                         variant="primary"
                         size="sm"
@@ -476,8 +486,10 @@ export const DashboardPage: React.FC = () => {
                     devices={devices.devices}
                     onViewDevices={() => setActiveTab("devices")}
                     punches={filteredPunches}
-                    canManageStructure={isMaster || perms.canManageStructure}
-                    canManageDevices={isMaster || perms.canManageDevices}
+                    canViewDevices={can("devices", "read")}
+                    canCreateBranch={can("branches", "create")}
+                    canCreateDept={can("departments", "create")}
+                    canCreateDesig={can("designations", "create")}
                     onOpenCreateBranch={() => org.openCreateBranch()}
                     onOpenCreateDept={() => org.openCreateDept()}
                     onOpenCreateDesig={() => org.openCreateDesig()}
@@ -506,14 +518,12 @@ export const DashboardPage: React.FC = () => {
               {activeTab === "departments" && (
                 <DepartmentsView
                   departments={org.filteredDepartments}
-                  onOpenCreateDept={() => org.openCreateDept()}
                 />
               )}
 
               {activeTab === "designations" && (
                 <DesignationsView
                   designations={org.filteredDesignations}
-                  onOpenCreateDesig={() => org.openCreateDesig()}
                 />
               )}
 
@@ -528,9 +538,9 @@ export const DashboardPage: React.FC = () => {
               {activeTab === "devices" && (
                 <DevicesView
                   devices={devices.devices}
-                  canManage={canManageDevices}
+                  canUpdate={can("devices", "update")}
+                  canDelete={can("devices", "delete")}
                   isLoading={devices.isLoading}
-                  onOpenCreate={devices.openCreate}
                   onEdit={devices.openEdit}
                   onDelete={devices.requestDelete}
                   onRotateSecret={devices.rotateSecret}
@@ -548,15 +558,13 @@ export const DashboardPage: React.FC = () => {
                 activeTab === "profile") && (
                 <SettingsHubView
                   userRole={role}
+                  can={can}
                   activeSubTab={
                     activeTab === "settings"
                       ? settingsSubTab
                       : (activeTab as SettingsSubTab)
                   }
-                  onSubTabChange={(t) => {
-                    setSettingsSubTab(t);
-                    setActiveTab(t);
-                  }}
+                  onSubTabChange={(t) => handleTabChange(t === "overview" ? "settings" : t)}
                   users={users.filteredUsers}
                   onOpenCreateUser={() => users.openCreate()}
                   onToggleUserStatus={users.toggleStatus}

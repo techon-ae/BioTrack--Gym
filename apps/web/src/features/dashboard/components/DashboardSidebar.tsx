@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   LayoutDashboard,
   Zap,
@@ -24,15 +24,16 @@ import {
   Fingerprint,
   X,
 } from "lucide-react";
-import {
-  Role,
-  DEFAULT_ROLE_PERMISSIONS,
-  type AuthUser,
-  type RolePermissionsConfig,
-} from "@biometric/shared";
+import { Role, type AuthUser } from "@biometric/shared";
+import { createCan } from "../../auth/lib/permissions";
+import { useUiStore } from "../../../stores/useUiStore";
+import { SidebarNavGroup } from "./SidebarNavGroup";
+
+const SETTINGS_CATEGORY = "Settings";
 
 export interface NavSection {
   category: string;
+  icon: React.ComponentType<{ className?: string }>;
   items: {
     id: string;
     label: string;
@@ -74,20 +75,15 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   devicesCount = 0,
 }) => {
   const [navSearch, setNavSearch] = useState<string>("");
+  const closedNavSections = useUiStore((state) => state.closedNavSections);
+  const setNavSectionOpen = useUiStore((state) => state.setNavSectionOpen);
 
   const role = (user?.role as Role) || Role.EMPLOYEE;
   const isMaster = role === Role.COMPANY_ADMIN;
-  const perms: RolePermissionsConfig =
-    (user as any)?.permissions ||
-    ({
-      role,
-      ...(DEFAULT_ROLE_PERMISSIONS[role] || DEFAULT_ROLE_PERMISSIONS[Role.EMPLOYEE]),
-    } as RolePermissionsConfig);
+  const can = useMemo(() => createCan(user), [user]);
 
   const canAccessSettings =
-    role === Role.COMPANY_ADMIN ||
-    role === Role.HR_ADMIN ||
-    role === Role.BRANCH_ADMIN;
+    isMaster || can("users", "read") || can("audit_logs", "read") || can("policy_rules", "read");
 
   const isSettingsActive =
     activeTab === "settings" ||
@@ -104,167 +100,144 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     // 1. OVERVIEW (Available to all, customized for employee self-service)
     sections.push({
       category: "Overview",
+      icon: LayoutDashboard,
       items: [
         {
           id: "dashboard",
           label: role === Role.EMPLOYEE ? "My Dashboard" : "Dashboard",
           icon: LayoutDashboard,
         },
-        {
-          id: "punches",
-          label:
-            role === Role.EMPLOYEE
-              ? "My Punches"
-              : role === Role.MANAGER
-              ? "Team Punches"
-              : "Live Punches",
-          icon: Zap,
-        },
+        ...(role === Role.EMPLOYEE || can("punches", "read")
+          ? [
+              {
+                id: "punches",
+                label:
+                  role === Role.EMPLOYEE
+                    ? "My Punches"
+                    : role === Role.MANAGER
+                    ? "Team Punches"
+                    : "Live Punches",
+                icon: Zap,
+              },
+            ]
+          : []),
       ],
     });
 
-    // 2. ORGANIZATION (AREA A) - Controlled by canManageStructure
-    if (perms.canManageStructure || isMaster) {
-      sections.push({
-        category: "Organization",
-        items: [
-          {
-            id: "branches",
-            label: "Branches",
-            icon: Building2,
-            count: `${branchesCount}`,
-          },
-          {
-            id: "departments",
-            label: "Departments",
-            icon: Users2,
-            count: `${departmentsCount}`,
-          },
-          {
-            id: "designations",
-            label: "Designations",
-            icon: Tag,
-            count: `${designationsCount}`,
-          },
-        ],
-      });
+    // 2. ORGANIZATION (AREA A): every item follows its own module
+    const organizationItems: NavSection["items"] = [];
+    if (can("branches", "read")) {
+      organizationItems.push({ id: "branches", label: "Branches", icon: Building2, count: `${branchesCount}` });
+    }
+    if (can("departments", "read")) {
+      organizationItems.push({ id: "departments", label: "Departments", icon: Users2, count: `${departmentsCount}` });
+    }
+    if (can("designations", "read")) {
+      organizationItems.push({ id: "designations", label: "Designations", icon: Tag, count: `${designationsCount}` });
+    }
+    if (organizationItems.length > 0) {
+      sections.push({ category: "Organization", icon: Building2, items: organizationItems });
     }
 
-    // 3. WORKFORCE (AREA C) - Controlled by canManageWorkforce & Role
-    if (role === Role.MANAGER) {
-      sections.push({
-        category: "My Department",
-        items: [
-          {
-            id: "employees",
-            label: "Department Staff",
-            icon: UserCheck,
-            count: `${employeesCount}`,
-          },
-        ],
-      });
-    } else if ((perms.canManageWorkforce || isMaster) && role !== Role.EMPLOYEE) {
-      sections.push({
-        category: "Workforce",
-        items: [
-          {
-            id: "employees",
-            label: "Employee Directory",
-            icon: UserCheck,
-            count: `${employeesCount}`,
-          },
-          {
-            id: "groups",
-            label: "Employee Groups",
-            icon: FolderKanban,
-            count: `${groupsCount}`,
-          },
-          { id: "pins", label: "Biometric PINs", icon: Binary },
-        ],
-      });
+    // 3. WORKFORCE (AREA C): every item follows its own module
+    if (role !== Role.EMPLOYEE) {
+      const workforceItems: NavSection["items"] = [];
+      if (can("employees", "read")) {
+        workforceItems.push({
+          id: "employees",
+          label: role === Role.MANAGER ? "Department Staff" : "Employee Directory",
+          icon: UserCheck,
+          count: `${employeesCount}`,
+        });
+      }
+      if (can("employee_groups", "read")) {
+        workforceItems.push({ id: "groups", label: "Employee Groups", icon: FolderKanban, count: `${groupsCount}` });
+      }
+      if (can("biometric_pins", "read")) {
+        workforceItems.push({ id: "pins", label: "Biometric PINs", icon: Binary });
+      }
+      if (workforceItems.length > 0) {
+        sections.push({ category: role === Role.MANAGER ? "My Department" : "Workforce", icon: Users, items: workforceItems });
+      }
     }
 
-    // 4. DEVICES & HARDWARE (AREA D) - Controlled by canManageDevices
-    if (perms.canManageDevices || isMaster) {
-      sections.push({
-        category: "Devices",
-        items: [
-          {
-            id: "devices",
-            label: "Devices",
-            icon: Cpu,
-            count: `${devicesCount}`,
-          },
-          { id: "messages", label: "Broadcasts", icon: MessageSquare },
-        ],
-      });
+    // 4. DEVICES & HARDWARE (AREA D): every item follows its own module
+    const deviceItems: NavSection["items"] = [];
+    if (can("devices", "read")) {
+      deviceItems.push({ id: "devices", label: "Devices", icon: Cpu, count: `${devicesCount}` });
+    }
+    if (can("broadcasts", "read")) {
+      deviceItems.push({ id: "messages", label: "Broadcasts", icon: MessageSquare });
+    }
+    if (deviceItems.length > 0) {
+      sections.push({ category: "Devices", icon: Cpu, items: deviceItems });
     }
 
-    // 5. TIME & ATTENDANCE (AREA E) - Customized by permissions
+    // 5. TIME & ATTENDANCE (AREA E): every item follows its own module
     if (role === Role.EMPLOYEE) {
       sections.push({
         category: "Attendance",
+        icon: CalendarCheck,
         items: [
           { id: "daily", label: "My Attendance", icon: CalendarCheck },
           { id: "shifts", label: "My Shifts", icon: Clock },
           { id: "breaks", label: "Break Policy", icon: Coffee },
         ],
       });
-    } else if (perms.canManageShifts || isMaster) {
-      sections.push({
-        category: "Attendance",
-        items: [
-          { id: "shifts", label: "Shifts", icon: Clock },
-          { id: "daily", label: "Daily Attendance", icon: CalendarCheck },
-        ],
-      });
-    } else if (perms.canExportReports) {
-      sections.push({
-        category: "Attendance",
-        items: [
-          { id: "daily", label: "Attendance Records", icon: CalendarCheck },
-        ],
-      });
+    } else {
+      const attendanceItems: NavSection["items"] = [];
+      if (can("shifts", "read")) {
+        attendanceItems.push({ id: "shifts", label: "Shifts", icon: Clock });
+      }
+      if (can("break_policies", "read")) {
+        attendanceItems.push({ id: "breaks", label: "Break Policy", icon: Coffee });
+      }
+      if (can("daily_attendance", "read")) {
+        attendanceItems.push({ id: "daily", label: "Daily Attendance", icon: CalendarCheck });
+      }
+      if (attendanceItems.length > 0) {
+        sections.push({ category: "Attendance", icon: CalendarCheck, items: attendanceItems });
+      }
     }
 
-    // 6. LEAVES & APPROVALS (AREA F)
+    // 6. LEAVES & APPROVALS (AREA F): every item follows its own module
     if (role === Role.EMPLOYEE) {
       sections.push({
         category: "My Requests",
+        icon: FileText,
         items: [
           { id: "leaves", label: "My Leave Requests", icon: FileText },
           { id: "overtime", label: "My Overtime Claims", icon: Timer },
         ],
       });
-    } else if (perms.canApproveRequests || isMaster) {
-      sections.push({
-        category: "Approvals",
-        items: [
-          {
-            id: "leaves",
-            label: "Leave Approvals",
-            icon: FileText,
-          },
-          { id: "overtime", label: "Overtime Approvals", icon: Timer },
-        ],
-      });
+    } else {
+      const approvalItems: NavSection["items"] = [];
+      if (can("leave_requests", "read")) {
+        approvalItems.push({ id: "leaves", label: "Leave Approvals", icon: FileText });
+      }
+      if (can("overtime_requests", "read")) {
+        approvalItems.push({ id: "overtime", label: "Overtime Approvals", icon: Timer });
+      }
+      if (approvalItems.length > 0) {
+        sections.push({ category: "Approvals", icon: FileText, items: approvalItems });
+      }
     }
 
-    // 7. SETTINGS & SECURITY (AREA B & G) - Strictly filtered
+    // 7. SETTINGS & SECURITY (AREA B & G) - Strictly filtered.
+    // The sidebar shows one pinned Settings link; these pages only list when searching.
     if (canAccessSettings) {
       const settingsItems: NavSection["items"] = [
         {
           id: "settings",
-          label: "Settings",
+          label: "All settings",
           icon: Settings,
         },
       ];
 
-      // Users management: Company Admin and HR Admin
-      if (isMaster || role === Role.HR_ADMIN) {
+      if (can("users", "read")) {
         settingsItems.push({
           id: "users",
-          label: "Users & Accounts",
+          label: "Users & accounts",
           icon: Users,
           count: usersCount ? `${usersCount}` : undefined,
         });
@@ -274,25 +247,32 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       if (isMaster) {
         settingsItems.push({
           id: "permissions",
-          label: "Role Permissions",
+          label: "Role permissions",
           icon: Shield,
         });
+      }
+
+      if (can("audit_logs", "read")) {
         settingsItems.push({
           id: "audit",
-          label: "Security Audit Logs",
+          label: "Security audit logs",
           icon: ShieldCheck,
         });
       }
 
-      // Policy rules
-      settingsItems.push({
-        id: "rules",
-        label: isMaster ? "Policy Rules" : "Attendance Policies",
-        icon: Sliders,
-      });
+      if (can("policy_rules", "read")) {
+        settingsItems.push({
+          id: "rules",
+          label: "Attendance policy rules",
+          icon: Sliders,
+        });
+      }
+
+      settingsItems.push({ id: "profile", label: "Workspace profile", icon: Building2 });
 
       sections.push({
-        category: "Settings",
+        category: SETTINGS_CATEGORY,
+        icon: Settings,
         items: settingsItems,
       });
     }
@@ -300,7 +280,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     return sections;
   }, [
     role,
-    perms,
+    can,
     isMaster,
     canAccessSettings,
     branchesCount,
@@ -312,9 +292,21 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     devicesCount,
   ]);
 
+  const activeCategory = useMemo(
+    () => allNavSections.find((sec) => sec.items.some((item) => item.id === activeTab))?.category ?? null,
+    [allNavSections, activeTab],
+  );
+
+  // Going to a page from elsewhere (header, overview cards) reveals its section
+  useEffect(() => {
+    if (activeCategory) setNavSectionOpen(activeCategory, true);
+  }, [activeTab, activeCategory, setNavSectionOpen]);
+
+  const isFiltering = navSearch.trim().length > 0;
+
   // Quick filter inside sidebar navigation
   const filteredNavSections = useMemo(() => {
-    if (!navSearch.trim()) return allNavSections;
+    if (!navSearch.trim()) return allNavSections.filter((sec) => sec.category !== SETTINGS_CATEGORY);
     const q = navSearch.toLowerCase();
     return allNavSections
       .map((sec) => ({
@@ -359,7 +351,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     <aside
       className={`${
         isSidebarCollapsed ? "w-[68px]" : "w-60"
-      } bg-white border-r border-slate-200 flex flex-col shrink-0 transition-[width] duration-200 ease-in-out select-none`}
+      } bg-white border-r border-slate-200 flex flex-col shrink-0 min-h-0 h-full overflow-hidden transition-[width] duration-200 ease-in-out select-none`}
     >
       {/* Brand */}
       <div
@@ -409,66 +401,47 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       )}
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-4">
+      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3 [scrollbar-width:thin]">
         {filteredNavSections.map((sec) => (
-          <div key={sec.category} className="space-y-0.5">
-            {!isSidebarCollapsed ? (
-              <p className="px-2.5 pb-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wide">
-                {sec.category}
-              </p>
-            ) : (
-              <div className="my-1 border-t border-slate-100" />
-            )}
-
-            {sec.items.map((item) => {
-              const isActive = activeTab === item.id;
-              const Icon = item.icon;
-
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onTabChange(item.id)}
-                  title={item.label}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`relative w-full flex items-center gap-3 py-2 rounded-lg text-[13px] font-medium transition-colors group focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
-                    isSidebarCollapsed ? "justify-center px-0" : "px-2.5"
-                  } ${
-                    isActive
-                      ? "bg-blue-50 text-blue-700"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-                  }`}
-                >
-                  {isActive && !isSidebarCollapsed && (
-                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r bg-blue-600" />
-                  )}
-                  <Icon
-                    className={`w-[18px] h-[18px] shrink-0 ${
-                      isActive ? "text-blue-600" : "text-slate-400 group-hover:text-slate-600"
-                    }`}
-                  />
-                  {!isSidebarCollapsed && (
-                    <span className="truncate flex-1 text-left">{item.label}</span>
-                  )}
-                  {!isSidebarCollapsed && item.count && (
-                    <span
-                      className={`text-[11px] px-1.5 rounded-md font-medium tabular-nums ${
-                        isActive ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-500"
-                      }`}
-                    >
-                      {item.count}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <SidebarNavGroup
+            key={sec.category}
+            section={sec}
+            activeTab={activeTab}
+            isOpen={isFiltering || !closedNavSections.includes(sec.category)}
+            isSidebarCollapsed={isSidebarCollapsed}
+            onOpenChange={(open) => setNavSectionOpen(sec.category, open)}
+            onTabChange={onTabChange}
+          />
         ))}
 
         {filteredNavSections.length === 0 && (
           <div className="p-4 text-center text-xs text-slate-400">No matching pages</div>
         )}
       </nav>
+
+      {canAccessSettings && (
+        <div className="shrink-0 border-t border-slate-100 px-3 py-2">
+          <button
+            type="button"
+            onClick={() => onTabChange("settings")}
+            title="Settings"
+            aria-label={isSidebarCollapsed ? "Settings" : undefined}
+            aria-current={isSettingsActive ? "page" : undefined}
+            className={`group flex w-full items-center gap-3 rounded-lg py-2 text-[13px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
+              isSidebarCollapsed ? "justify-center px-0" : "px-2.5"
+            } ${
+              isSettingsActive ? "bg-blue-50 text-blue-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+            }`}
+          >
+            <Settings
+              className={`h-[18px] w-[18px] shrink-0 ${
+                isSettingsActive ? "text-blue-600" : "text-slate-400 group-hover:text-slate-600"
+              }`}
+            />
+            {!isSidebarCollapsed && <span className="flex-1 truncate text-left">Settings</span>}
+          </button>
+        </div>
+      )}
 
       {/* Account */}
       <div className="p-3 border-t border-slate-100 shrink-0">
@@ -485,21 +458,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                 {roleDisplay.label}
               </span>
             </div>
-            {canAccessSettings && (
-              <button
-                type="button"
-                onClick={() => onTabChange("settings")}
-                title="Settings"
-                aria-label="Settings"
-                className={`p-1.5 rounded-lg transition-colors ${
-                  isSettingsActive
-                    ? "bg-blue-50 text-blue-700"
-                    : "text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-                }`}
-              >
-                <Settings className="w-4 h-4" />
-              </button>
-            )}
           </div>
         ) : (
           <div className="flex justify-center">

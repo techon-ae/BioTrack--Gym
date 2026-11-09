@@ -19,11 +19,11 @@ import {
 } from "@biometric/db";
 import {
   Role,
-  DEFAULT_ROLE_PERMISSIONS,
   type RolePermissionsConfig,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { hashToken } from "../../common/utils/extract-token";
+import { resolveRoleModules } from "../../common/permissions/role-permissions.mapper";
 import { LoginDto, UserResponseDto } from "./dto";
 
 export interface AuthResult {
@@ -171,17 +171,14 @@ export class AuthService {
       .where(eq(sessions.token_hash, hashToken(token)));
   }
 
-  /** Calculate effective role permissions with database override check */
+  /** Calculate effective per-module permissions, with the saved database row applied. */
   public async getEffectivePermissions(
     organizationId: string,
     role: Role | string
   ): Promise<RolePermissionsConfig> {
     const roleKey = role as Role;
     if (roleKey === Role.COMPANY_ADMIN) {
-      return {
-        role: Role.COMPANY_ADMIN,
-        ...DEFAULT_ROLE_PERMISSIONS[Role.COMPANY_ADMIN],
-      };
+      return { role: roleKey, modules: resolveRoleModules(roleKey) };
     }
 
     const [custom] = await this.databaseService.db
@@ -195,26 +192,7 @@ export class AuthService {
       )
       .limit(1);
 
-    if (custom) {
-      return {
-        role: roleKey,
-        canManageStructure: custom.can_manage_structure,
-        canManageWorkforce: custom.can_manage_workforce,
-        canManageDevices: custom.can_manage_devices,
-        canManageShifts: custom.can_manage_shifts,
-        canApproveRequests: custom.can_approve_requests,
-        canExportReports: custom.can_export_reports,
-        canViewPunches: custom.can_view_punches,
-      };
-    }
-
-    const defaults =
-      DEFAULT_ROLE_PERMISSIONS[roleKey] ||
-      DEFAULT_ROLE_PERMISSIONS[Role.EMPLOYEE];
-    return {
-      role: roleKey,
-      ...defaults,
-    };
+    return { role: roleKey, modules: resolveRoleModules(roleKey, custom) };
   }
 
   /** Strip sensitive fields from a database User row */

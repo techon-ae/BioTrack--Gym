@@ -48,8 +48,10 @@ interface OverviewViewProps {
   onOpenCreateDesig: () => void;
   onViewAllPunches: () => void;
   onViewDevices: () => void;
-  canManageStructure?: boolean;
-  canManageDevices?: boolean;
+  canViewDevices?: boolean;
+  canCreateBranch?: boolean;
+  canCreateDept?: boolean;
+  canCreateDesig?: boolean;
 }
 
 const MODE_META = {
@@ -79,8 +81,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onOpenCreateDesig,
   onViewAllPunches,
   onViewDevices,
-  canManageStructure = true,
-  canManageDevices = true,
+  canViewDevices = true,
+  canCreateBranch = true,
+  canCreateDept = true,
+  canCreateDesig = true,
 }) => {
   const onlineDevices = devices.filter(
     (d) => getConnectionStatus(d.lastSeenAt).label === "Online"
@@ -92,13 +96,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const total = stats.totalEmployees;
   const presentPct = total > 0 ? Math.min(100, Math.round((stats.present / total) * 100)) : 0;
-  const hasSidePanel = canManageDevices || canManageStructure;
-
   const quickActions = [
-    { label: "New branch", icon: Building2, onClick: onOpenCreateBranch },
-    { label: "New department", icon: Users2, onClick: onOpenCreateDept },
-    { label: "New designation", icon: Tag, onClick: onOpenCreateDesig },
-  ];
+    { label: "New branch", icon: Building2, onClick: onOpenCreateBranch, allowed: canCreateBranch },
+    { label: "New department", icon: Users2, onClick: onOpenCreateDept, allowed: canCreateDept },
+    { label: "New designation", icon: Tag, onClick: onOpenCreateDesig, allowed: canCreateDesig },
+  ].filter((action) => action.allowed);
+  const hasSidePanel = canViewDevices || quickActions.length > 0;
 
   return (
     <div className="space-y-6">
@@ -136,7 +139,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           icon={Activity}
           tone="bg-violet-50 text-violet-600"
         />
-        {canManageDevices ? (
+        {canViewDevices ? (
           <StatCard
             label="Devices online"
             value={
@@ -281,7 +284,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
         {hasSidePanel && (
           <div className="space-y-6">
-            {canManageDevices && (
+            {canViewDevices && (
               <Card className="bg-white border border-slate-200  overflow-hidden">
                 <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
                   <h3 className="font-semibold text-slate-900 text-sm">Device health</h3>
@@ -341,7 +344,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </Card>
             )}
 
-            {canManageStructure && (
+            {quickActions.length > 0 && (
               <Card className="bg-white border border-slate-200  p-5">
                 <h3 className="font-semibold text-slate-900 text-sm mb-3">Quick setup</h3>
                 <div className="space-y-1.5">
