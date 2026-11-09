@@ -24,6 +24,7 @@ import {
 } from "@biometric/db";
 import {
   dateRangesOverlap,
+  findCompetingAssignments,
   resolveAssignment,
   shiftAppliesOn,
   shiftsCollide,
@@ -35,7 +36,7 @@ import {
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { ShiftsService } from "./shifts.service";
-import { CreateAssignmentDto, ListAssignmentsQueryDto } from "./dto";
+import { CreateAssignmentDto, ListAssignmentsQueryDto, UpdateShiftDto } from "./dto";
 
 const OPTIONS_LIMIT = 20;
 
@@ -291,6 +292,19 @@ export class AssignmentsService {
       }
     }
 
+    if (dto.targetType === "GROUP") {
+      const clash = await this.findSharedMemberClash({
+        organizationId,
+        groupIds: dto.targetIds,
+        startDate: dto.startDate,
+        endDate,
+        rule: ruleOf(shift),
+        shiftId: dto.shiftId,
+        allShifts,
+      });
+      if (clash) throw new ConflictException(clash);
+    }
+
     try {
       await this.db.insert(schedule_assignments).values(
         dto.targetIds.map((id) => ({
@@ -318,6 +332,209 @@ export class AssignmentsService {
     return {
       message: `Shift "${shift.name}" assigned to ${n} ${dto.targetType.toLowerCase()}${n === 1 ? "" : "s"}.`,
     };
+  }
+
+  /** Names for targets, keyed "TYPE:id", used in conflict messages. */
+  private async targetNames(
+    organizationId: string,
+    pairs: { type: string; id: string }[]
+  ): Promise<Map<string, string>> {
+    const ids = (type: string) => [...new Set(pairs.filter((p) => p.type === type).map((p) => p.id))];
+    const dep = ids("DEPARTMENT");
+    const grp = ids("GROUP");
+    const emp = ids("EMPLOYEE");
+    const [d, g, e] = await Promise.all([
+      dep.length
+        ? this.db
+            .select({ id: departments.id, name: departments.name })
+            .from(departments)
+            .where(and(eq(departments.organization_id, organizationId), inArray(departments.id, dep)))
+        : [],
+      grp.length
+        ? this.db
+            .select({ id: employee_groups.id, name: employee_groups.name })
+            .from(employee_groups)
+            .where(and(eq(employee_groups.organization_id, organizationId), inArray(employee_groups.id, grp)))
+        : [],
+      emp.length
+        ? this.db
+            .select({
+              id: employees.id,
+              first: employees.first_name,
+              last: employees.last_name,
+              code: employees.employee_code,
+            })
+            .from(employees)
+            .where(and(eq(employees.organization_id, organizationId), inArray(employees.id, emp)))
+        : [],
+    ]);
+    const map = new Map<string, string>();
+    d.forEach((x) => map.set(`DEPARTMENT:${x.id}`, x.name));
+    g.forEach((x) => map.set(`GROUP:${x.id}`, x.name));
+    e.forEach((x) => map.set(`EMPLOYEE:${x.id}`, `${x.first}${x.last ? " " + x.last : ""} (${x.code})`));
+    return map;
+  }
+
+  /**
+   * Someone who belongs to two groups whose shifts fall on the same days has no clear shift.
+   * Returns a message when assigning `rule` to `groupIds` would create that, otherwise null.
+   * (Membership can change later, so the date check and the Preview also flag it.)
+   */
+  private async findSharedMemberClash(args: {
+    organizationId: string;
+    groupIds: string[];
+    startDate: string;
+    endDate: string | null;
+    rule: ShiftRule;
+    shiftId: string;
+    allShifts: ShiftRow[];
+  }): Promise<string | null> {
+    const { organizationId, groupIds, startDate, endDate, rule, shiftId, allShifts } = args;
+    const shiftById = new Map(allShifts.map((s) => [s.id, s]));
+
+    const overlapping = await this.db
+      .select()
+      .from(schedule_assignments)
+      .where(
+        and(
+          eq(schedule_assignments.organization_id, organizationId),
+          eq(schedule_assignments.target_type, "GROUP"),
+          sql`(${schedule_assignments.end_date} IS NULL OR ${schedule_assignments.end_date} >= ${startDate})`,
+          endDate ? sql`${schedule_assignments.start_date} <= ${endDate}` : undefined
+        )
+      );
+    const clashing = overlapping.filter((o) => {
+      const other = shiftById.get(o.shift_id);
+      return (
+        !!o.employee_group_id &&
+        !groupIds.includes(o.employee_group_id) &&
+        o.shift_id !== shiftId &&
+        !!other &&
+        shiftsCollide(rule, ruleOf(other))
+      );
+    });
+    if (clashing.length === 0) return null;
+
+    const otherGroupIds = [...new Set(clashing.map((o) => o.employee_group_id as string))];
+    const members = await this.db
+      .select({
+        employeeId: employee_group_members.employee_id,
+        groupId: employee_group_members.employee_group_id,
+      })
+      .from(employee_group_members)
+      .where(inArray(employee_group_members.employee_group_id, [...groupIds, ...otherGroupIds]));
+    const inTarget = new Map(
+      members.filter((m) => groupIds.includes(m.groupId)).map((m) => [m.employeeId, m.groupId])
+    );
+    const hits = members.filter((m) => otherGroupIds.includes(m.groupId) && inTarget.has(m.employeeId));
+    if (hits.length === 0) return null;
+
+    const first = hits[0];
+    const clashAssignment = clashing.find((o) => o.employee_group_id === first.groupId);
+    const names = await this.targetNames(organizationId, [
+      { type: "EMPLOYEE", id: first.employeeId },
+      { type: "GROUP", id: inTarget.get(first.employeeId) as string },
+      { type: "GROUP", id: first.groupId },
+    ]);
+    const who = names.get(`EMPLOYEE:${first.employeeId}`) ?? "An employee";
+    const g1 = names.get(`GROUP:${inTarget.get(first.employeeId)}`) ?? "a group";
+    const g2 = names.get(`GROUP:${first.groupId}`) ?? "another group";
+    const otherShift = clashAssignment ? shiftById.get(clashAssignment.shift_id)?.name : undefined;
+    const count = new Set(hits.map((h) => h.employeeId)).size;
+    return (
+      `${who} is in both "${g1}" and "${g2}", and their shifts (this one and "${otherShift ?? "another shift"}") ` +
+      `would apply on the same days, so their shift would be unclear${count > 1 ? ` (${count} employees are affected)` : ""}. ` +
+      `Nothing was saved. Remove them from one group, or change the dates.`
+    );
+  }
+
+  /**
+   * Editing the weeks or days of a shift can make it overlap another shift that the same target
+   * already has. The clash check normally runs only when assigning, so run it again here and
+   * refuse the edit if any existing assignment would end up with two shifts on the same days.
+   */
+  async assertShiftEditAllowed(organizationId: string, shiftId: string, dto: UpdateShiftDto) {
+    if (dto.periodType === undefined && dto.weeks === undefined && dto.weekdays === undefined) return;
+    const allShifts = await this.shiftsService.listShifts(organizationId);
+    const existing = allShifts.find((s) => s.id === shiftId);
+    if (!existing) return; // the update itself reports "not found"
+
+    const periodType = dto.periodType ?? existing.periodType;
+    const changed = periodType !== existing.periodType;
+    const next: ShiftRule = {
+      periodType,
+      weeks: periodType === "WEEKLY" ? dto.weeks ?? (changed ? [] : existing.weeks) : [],
+      weekdays: periodType === "DAILY" ? dto.weekdays ?? (changed ? [] : existing.weekdays) : [],
+    };
+
+    const mine = await this.db
+      .select()
+      .from(schedule_assignments)
+      .where(
+        and(
+          eq(schedule_assignments.organization_id, organizationId),
+          eq(schedule_assignments.shift_id, shiftId)
+        )
+      );
+    if (mine.length === 0) return;
+
+    const idsOf = (type: string, pick: (r: (typeof mine)[number]) => string | null) =>
+      [...new Set(mine.filter((m) => m.target_type === type).map(pick).filter((x): x is string => !!x))];
+    const dep = idsOf("DEPARTMENT", (r) => r.department_id);
+    const grp = idsOf("GROUP", (r) => r.employee_group_id);
+    const emp = idsOf("EMPLOYEE", (r) => r.employee_id);
+    const sameTargets = [
+      dep.length ? inArray(schedule_assignments.department_id, dep) : undefined,
+      grp.length ? inArray(schedule_assignments.employee_group_id, grp) : undefined,
+      emp.length ? inArray(schedule_assignments.employee_id, emp) : undefined,
+    ].filter((c): c is NonNullable<typeof c> => !!c);
+    const others = await this.db
+      .select()
+      .from(schedule_assignments)
+      .where(
+        and(
+          eq(schedule_assignments.organization_id, organizationId),
+          sql`${schedule_assignments.shift_id} <> ${shiftId}`,
+          or(...sameTargets)
+        )
+      );
+
+    const shiftById = new Map(allShifts.map((s) => [s.id, s]));
+    for (const m of mine) {
+      for (const o of others) {
+        const other = shiftById.get(o.shift_id);
+        if (
+          other &&
+          o.target_type === m.target_type &&
+          this.targetIdOf(o) === this.targetIdOf(m) &&
+          dateRangesOverlap(m.start_date, m.end_date, o.start_date, o.end_date) &&
+          shiftsCollide(next, ruleOf(other))
+        ) {
+          const names = await this.targetNames(organizationId, [
+            { type: m.target_type, id: this.targetIdOf(m) },
+          ]);
+          throw new ConflictException(
+            `Cannot change this shift: ${names.get(`${m.target_type}:${this.targetIdOf(m)}`) ?? "an assigned target"} ` +
+              `also has "${other.name}" (${o.start_date} to ${o.end_date ?? "open ended"}), and with these weeks/days ` +
+              `both would apply on the same days. Change or remove the assignments first, or pick different weeks/days.`
+          );
+        }
+      }
+    }
+
+    // Groups: members of two groups must not end up with clashing shifts either.
+    for (const m of mine.filter((r) => r.target_type === "GROUP" && r.employee_group_id)) {
+      const clash = await this.findSharedMemberClash({
+        organizationId,
+        groupIds: [m.employee_group_id as string],
+        startDate: m.start_date,
+        endDate: m.end_date,
+        rule: next,
+        shiftId,
+        allShifts,
+      });
+      if (clash) throw new ConflictException(`Cannot change this shift. ${clash}`);
+    }
   }
 
   async remove(organizationId: string, id: string, branchScope: string | null) {
@@ -412,23 +629,30 @@ export class AssignmentsService {
       endDate: r.end_date,
     }));
 
-    const match = resolveAssignment(
-      rules,
-      {
-        employeeId,
-        departmentId: emp.departmentId,
-        groupIds,
-      },
-      date,
-      (a, d) => {
-        const s = shiftById.get(a.shiftId);
-        return !!s && shiftAppliesOn(ruleOf(s), d);
-      }
-    );
+    const ctx = { employeeId, departmentId: emp.departmentId, groupIds };
+    const applies = (a: AssignmentRule, d: string) => {
+      const s = shiftById.get(a.shiftId);
+      return !!s && shiftAppliesOn(ruleOf(s), d);
+    };
+    const match = resolveAssignment(rules, ctx, date, applies);
 
     const base = { date, weekday: weekdayOf(date), weekOfMonth: weekOfMonth(date), timeZone };
     const shift = match ? shiftById.get(match.shiftId) : undefined;
-    if (!match || !shift) return { ...base, shift: null };
+    if (!match || !shift) return { ...base, shift: null, conflicts: [] };
+
+    // Other assignments at the same level that also apply: the setup is ambiguous.
+    const competing = findCompetingAssignments(rules, ctx, date, match, applies);
+    const competingNames = competing.length
+      ? await this.targetNames(
+          organizationId,
+          competing.map((c) => ({ type: c.targetType, id: c.targetId }))
+        )
+      : new Map<string, string>();
+    const conflicts = competing.map((c) => ({
+      shiftName: shiftById.get(c.shiftId)?.name ?? "",
+      targetType: c.targetType,
+      targetName: competingNames.get(`${c.targetType}:${c.targetId}`) ?? "",
+    }));
 
     const w = shiftWindow(date, shift, timeZone);
     return {
@@ -444,6 +668,7 @@ export class AssignmentsService {
         startsAt: w.start.toISOString(),
         endsAt: w.end.toISOString(),
       },
+      conflicts,
     };
   }
 }

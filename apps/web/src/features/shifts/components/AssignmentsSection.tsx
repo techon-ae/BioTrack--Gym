@@ -286,6 +286,16 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
             ) : (
               <span className="font-semibold text-amber-700">No shift on this day.</span>
             )}
+            {result.conflicts.length > 0 && (
+              <p className="mt-2 rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-amber-800">
+                <span className="font-semibold">Unclear setup:</span> these also apply at the same level:{" "}
+                {result.conflicts
+                  .map((c) => `"${c.shiftName}" (${TARGET_LABEL[c.targetType].toLowerCase()} ${c.targetName})`)
+                  .join(", ")}
+                . The one that started latest was used. Remove the person from a group or change the
+                dates to fix this.
+              </p>
+            )}
           </div>
         )}
       </div>

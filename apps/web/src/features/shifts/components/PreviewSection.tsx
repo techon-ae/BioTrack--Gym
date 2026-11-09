@@ -217,8 +217,14 @@ export const PreviewSection: React.FC = () => {
                         >
                           {cell && shift ? (
                             <span
-                              title={`${shift.name} ${shift.startTime}-${shift.endTime} (${VIA_LABEL[cell.via]} level)`}
+                              title={`${shift.name} ${shift.startTime}-${shift.endTime} (${VIA_LABEL[cell.via]} level)${
+                                cell.conflict
+                                  ? ". Unclear: another shift at the same level also applies. Use Check a date to see it."
+                                  : ""
+                              }`}
                               className={`inline-block rounded px-1 py-0.5 font-bold ${
+                                cell.conflict ? "ring-2 ring-amber-400 " : ""
+                              }${
                                 day.dayType === "WORKING"
                                   ? colorOf.get(cell.shiftId)
                                   : "bg-white/70 text-slate-400 line-through"
@@ -260,6 +266,12 @@ export const PreviewSection: React.FC = () => {
               {s.crossesMidnight ? " (next day)" : ""}
             </span>
           ))}
+          {data.employees.some((e) => e.cells.some((c) => c?.conflict)) && (
+            <span className="inline-flex items-center gap-1.5 text-amber-700">
+              <span className="rounded px-1 py-0.5 font-bold bg-white ring-2 ring-amber-400">ab</span>
+              Unclear: two shifts at the same level apply
+            </span>
+          )}
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3 h-3 rounded bg-slate-200" /> Weekend
           </span>

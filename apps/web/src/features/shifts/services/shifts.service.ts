@@ -98,6 +98,8 @@ export interface ResolvedShift {
     startsAt: string;
     endsAt: string;
   };
+  /** Other assignments at the same level that also apply (an ambiguous setup). */
+  conflicts: { shiftName: string; targetType: AssignTarget; targetName: string }[];
 }
 
 export type DayType = "WORKING" | "WEEKEND" | "HOLIDAY";
@@ -135,7 +137,7 @@ export interface PreviewResult {
     employeeId: string;
     name: string;
     code: string;
-    cells: ({ shiftId: string; via: AssignTarget } | null)[];
+    cells: ({ shiftId: string; via: AssignTarget; conflict: boolean } | null)[];
   }[];
 }
 

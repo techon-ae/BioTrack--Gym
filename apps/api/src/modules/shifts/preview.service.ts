@@ -14,6 +14,7 @@ import {
 } from "@biometric/db";
 import {
   addDays,
+  findCompetingAssignments,
   resolveAssignment,
   shiftAppliesOn,
   weekdayOf,
@@ -189,13 +190,19 @@ export class PreviewService {
         groupIds: groupsByEmployee.get(e.id) ?? [],
       };
       const cells = dates.map((date) => {
-        const match = resolveAssignment(rules, ctx, date, (a, d) => {
+        const applies = (a: AssignmentRule, d: string) => {
           const s = shiftById.get(a.shiftId);
           return !!s && shiftAppliesOn(s, d);
-        });
+        };
+        const match = resolveAssignment(rules, ctx, date, applies);
         if (!match) return null;
         usedShiftIds.add(match.shiftId);
-        return { shiftId: match.shiftId, via: match.targetType as AssignmentTargetType };
+        return {
+          shiftId: match.shiftId,
+          via: match.targetType as AssignmentTargetType,
+          // Another assignment at the same level also applies: the setup is ambiguous.
+          conflict: findCompetingAssignments(rules, ctx, date, match, applies).length > 0,
+        };
       });
       return {
         employeeId: e.id,

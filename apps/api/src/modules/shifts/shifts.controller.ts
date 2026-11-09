@@ -250,12 +250,15 @@ export class ShiftsController {
   @RequirePermission(["shifts", "update"])
   @Patch(":id")
   @ApiOperation({ summary: "Edit a shift" })
-  updateShift(
+  async updateShift(
     @CurrentUser() user: UserResponseDto,
     @Param("id", idPipe) id: string,
     @Body() dto: UpdateShiftDto
   ) {
-    return this.shiftsService.updateShift(this.orgId(user), id, dto);
+    const orgId = this.orgId(user);
+    // Changing weeks/days must not create a clash with the shifts already assigned to the same people.
+    await this.assignmentsService.assertShiftEditAllowed(orgId, id, dto);
+    return this.shiftsService.updateShift(orgId, id, dto);
   }
 
   @RequirePermission(["shifts", "delete"])
