@@ -220,6 +220,16 @@ export function useMessages({ enabled, searchQuery }: UseMessagesOptions) {
     onError: (err) => toast.error(errorMessage(err, "Failed to send message.")),
   });
 
+  const retryMutation = useMutation({
+    mutationFn: ({ messageId, deviceId }: { messageId: string; deviceId: string }) =>
+      messagesApi.retryDelivery(messageId, deviceId),
+    onSuccess: (res) => {
+      toast.success(res.message);
+      queryClient.invalidateQueries({ queryKey: messagesKeys.all });
+    },
+    onError: (err) => toast.error(errorMessage(err, "Failed to retry the delivery.")),
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id: string) => messagesApi.deleteMessage(id),
     onSuccess: (res) => {
@@ -305,6 +315,11 @@ export function useMessages({ enabled, searchQuery }: UseMessagesOptions) {
       },
       message: detailQuery.data ?? null,
       isLoading: detailQuery.isLoading,
+      /** Sends one failed delivery to its device again. */
+      onRetry: (deviceId: string) => {
+        if (viewingId) retryMutation.mutate({ messageId: viewingId, deviceId });
+      },
+      isRetrying: retryMutation.isPending,
     },
     /** Props for the delete <ConfirmDialog />. */
     deleteModal: {

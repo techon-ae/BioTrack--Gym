@@ -118,7 +118,7 @@ export const PERMISSION_MODULES = [
     label: "Terminal Broadcasts",
     description: "Messages shown on terminal screens.",
     area: "Devices",
-    enforced: false,
+    enforced: true,
     hints: {
       read: "See sent broadcasts",
       create: "Send new broadcasts",

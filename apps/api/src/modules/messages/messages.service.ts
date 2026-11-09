@@ -171,6 +171,59 @@ export class MessagesService {
    * message that also reaches other branches. Devices that already received it keep
    * showing it until it expires.
    */
+  /**
+   * Queues a FAILED delivery again (status back to PENDING, so the device picks it up on its
+   * next poll). Only failed deliveries of a message that is still inside its display window can
+   * be retried: resending an ended message would only fail as expired again.
+   */
+  async retryDelivery(
+    organizationId: string,
+    messageId: string,
+    deviceId: string,
+    branchScope: string | null = null
+  ) {
+    const [row] = await this.db
+      .select({
+        status: message_deliveries.status,
+        startsAt: messages.starts_at,
+        durationMinutes: messages.duration_minutes,
+      })
+      .from(message_deliveries)
+      .innerJoin(messages, eq(message_deliveries.message_id, messages.id))
+      .innerJoin(devices, eq(message_deliveries.device_id, devices.id))
+      .where(
+        and(
+          eq(message_deliveries.message_id, messageId),
+          eq(message_deliveries.device_id, deviceId),
+          eq(message_deliveries.organization_id, organizationId),
+          branchScope ? eq(devices.branch_id, branchScope) : undefined
+        )
+      )
+      .limit(1);
+    if (!row) throw new NotFoundException("Delivery not found for this message and device.");
+    if (row.status !== "FAILED") {
+      throw new BadRequestException("Only failed deliveries can be retried.");
+    }
+    if (getMessageStatus(row.startsAt, row.durationMinutes) === "EXPIRED") {
+      throw new BadRequestException("This message has already ended, so it cannot be resent.");
+    }
+
+    // The status guard keeps a double click from re-queueing a delivery that already moved on.
+    await this.db
+      .update(message_deliveries)
+      .set({ status: "PENDING", error: null, sent_at: null })
+      .where(
+        and(
+          eq(message_deliveries.message_id, messageId),
+          eq(message_deliveries.device_id, deviceId),
+          eq(message_deliveries.organization_id, organizationId),
+          eq(message_deliveries.status, "FAILED")
+        )
+      );
+
+    return { message: "Delivery queued again.", item: await this.getOne(organizationId, messageId, branchScope) };
+  }
+
   async remove(organizationId: string, id: string, branchScope: string | null = null) {
     const [row] = await this.findRows(this.conditions(organizationId, branchScope, id), {
       limit: 1,

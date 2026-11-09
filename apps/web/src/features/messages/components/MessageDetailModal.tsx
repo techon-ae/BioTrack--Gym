@@ -1,11 +1,13 @@
 import React from "react";
 import {
+  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
   EmptyState,
+  RefreshCw,
   Skeleton,
 } from "@biometric/ui";
 import type { MessageDetail } from "../services/messages.service";
@@ -23,6 +25,10 @@ interface MessageDetailModalProps {
   onOpenChange: (open: boolean) => void;
   message: MessageDetail | null;
   isLoading: boolean;
+  /** May resend failed deliveries (broadcasts create right). */
+  canRetry: boolean;
+  onRetry: (deviceId: string) => void;
+  isRetrying: boolean;
 }
 
 /** Read-only detail: the message, who it targets and the delivery status per device. */
@@ -31,6 +37,9 @@ export const MessageDetailModal: React.FC<MessageDetailModalProps> = ({
   onOpenChange,
   message,
   isLoading,
+  canRetry,
+  onRetry,
+  isRetrying,
 }) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent dark={false} className="max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -70,7 +79,21 @@ export const MessageDetailModal: React.FC<MessageDetailModalProps> = ({
                     </p>
                     {d.error && <p className="text-xs text-rose-600 mt-0.5">{d.error}</p>}
                   </div>
-                  <DeliveryStatusBadge status={d.status} />
+                  <div className="flex items-center gap-2 shrink-0">
+                    {canRetry && d.status === "FAILED" && message.status !== "EXPIRED" && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        isLoading={isRetrying}
+                        onClick={() => onRetry(d.deviceId)}
+                        className="flex items-center gap-1"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Retry
+                      </Button>
+                    )}
+                    <DeliveryStatusBadge status={d.status} />
+                  </div>
                 </div>
               ))}
             </div>
