@@ -209,3 +209,40 @@ export class PreviewQueryDto extends PageQueryDto {
   @IsUUID("all", { message: "Select a valid employee" })
   employeeId?: string;
 }
+
+/** End (or reopen) an assignment: set the last day it applies, or null for open ended. */
+export class EndAssignmentDto {
+  @ApiPropertyOptional({ example: "2026-12-31", description: "Last day the assignment applies. Empty = open ended." })
+  @IsOptional()
+  @Matches(DATE_RE, { message: DATE_MSG })
+  endDate?: string | null;
+}
+
+/** Move a target to another shift from a date: the old assignment ends the day before. */
+export class ChangeAssignmentDto {
+  @ApiProperty({ description: "The assignment that is ending" })
+  @IsUUID("all", { message: "Select a valid assignment" })
+  assignmentId: string;
+
+  @ApiProperty({ description: "The shift to switch to" })
+  @IsUUID("all", { message: "Select a valid shift" })
+  shiftId: string;
+
+  @ApiProperty({ example: "2026-12-01", description: "First day of the new shift (today or later)" })
+  @Matches(DATE_RE, { message: DATE_MSG })
+  effectiveDate: string;
+}
+
+export class RosterHistoryQueryDto {
+  @ApiProperty()
+  @IsUUID("all", { message: "Select a valid employee" })
+  employeeId: string;
+
+  @ApiProperty({ example: "2026-10-01" })
+  @Matches(DATE_RE, { message: DATE_MSG })
+  from: string;
+
+  @ApiProperty({ example: "2026-10-31" })
+  @Matches(DATE_RE, { message: DATE_MSG })
+  to: string;
+}

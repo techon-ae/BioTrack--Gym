@@ -6,6 +6,7 @@ import {
   rule_sets,
   rule_set_departments,
   holidays,
+  roster_days,
   eq,
   and,
   asc,
@@ -16,12 +17,15 @@ import {
 import {
   addDays,
   dayTypeFor,
+  findCompetingAssignments,
   resolveAssignment,
   resolveRuleSet,
   shiftAppliesOn,
   weekdayOf,
   type AssignmentRule,
   type AssignmentTargetType,
+  type DayType,
+  type EmployeeContext,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { ShiftsService } from "./shifts.service";
@@ -33,6 +37,13 @@ const isRealDate = (s: string) => {
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 };
+
+export interface CalendarDay {
+  date: string;
+  weekday: number;
+  dayType: DayType;
+  holidayName: string | null;
+}
 
 /**
  * Calculated schedule: who works which shift on which day, with weekends and holidays.
@@ -101,6 +112,36 @@ export class PreviewService {
     return { ruleSets, holidaysByRuleSet };
   }
 
+  /**
+   * Weekend / holiday type of every date for each person, from that person's own rule set
+   * (group, then department, then Global; holidays are not inherited). Used by the preview
+   * and when finished days are locked, so both agree.
+   */
+  async dayCalendar(organizationId: string, dates: string[]) {
+    const book = await this.ruleBook(organizationId, dates[0], dates[dates.length - 1]);
+    type RuleSet = (typeof book.ruleSets)[number];
+    // Day types depend only on the rule set, so work them out once per rule set.
+    const cache = new Map<string, CalendarDay[]>();
+    const daysFor = (ruleSet: RuleSet | null): CalendarDay[] => {
+      const key = ruleSet?.id ?? "";
+      let days = cache.get(key);
+      if (!days) {
+        const ruleHolidays = ruleSet ? (book.holidaysByRuleSet.get(ruleSet.id) ?? []) : [];
+        days = dates.map((date) => ({
+          date,
+          weekday: weekdayOf(date),
+          ...dayTypeFor(ruleSet?.weekendDays ?? [], ruleHolidays, date),
+        }));
+        cache.set(key, days);
+      }
+      return days;
+    };
+    return {
+      ruleSetFor: (ctx: EmployeeContext): RuleSet | null => resolveRuleSet(book.ruleSets, ctx),
+      daysFor,
+    };
+  }
+
   async preview(organizationId: string, branchScope: string | null, q: PreviewQueryDto) {
     if (!isRealDate(q.from) || !isRealDate(q.to)) throw new BadRequestException("Enter valid dates.");
     if (q.to < q.from) throw new BadRequestException("End date cannot be before the start date.");
@@ -158,8 +199,28 @@ export class PreviewService {
       groups: [...new Set(groupRows.map((m) => m.groupId))],
     };
 
-    const [book, assignmentRows, shifts] = await Promise.all([
-      this.ruleBook(organizationId, q.from, q.to),
+    // Finished days are shown from the locked record, not from today's settings.
+    const recordedRows = emps.length
+      ? await this.db
+          .select()
+          .from(roster_days)
+          .where(
+            and(
+              eq(roster_days.organization_id, organizationId),
+              inArray(roster_days.employee_id, emps.map((e) => e.id)),
+              sql`${roster_days.work_date} >= ${q.from}`,
+              sql`${roster_days.work_date} <= ${q.to}`
+            )
+          )
+      : [];
+    const recorded = new Map(recordedRows.map((r) => [`${r.employee_id}|${r.work_date}`, r]));
+    const recordedShifts = new Map<
+      string,
+      { id: string; name: string; startTime: string; endTime: string; crossesMidnight: boolean }
+    >();
+
+    const [calendar, assignmentRows, shifts] = await Promise.all([
+      this.dayCalendar(organizationId, dates),
       emps.length
         ? this.db
             .select()
@@ -196,19 +257,6 @@ export class PreviewService {
       groupsByEmployee.set(m.employeeId, [...(groupsByEmployee.get(m.employeeId) ?? []), m.groupId]);
     }
 
-    // Day types depend only on the rule set, so work them out once per rule set.
-    const dayTypesByRuleSet = new Map<string, ReturnType<typeof dayTypeFor>[]>();
-    const dayTypesFor = (ruleSet: (typeof book.ruleSets)[number] | null) => {
-      const key = ruleSet?.id ?? "";
-      let types = dayTypesByRuleSet.get(key);
-      if (!types) {
-        const ruleHolidays = ruleSet ? (book.holidaysByRuleSet.get(ruleSet.id) ?? []) : [];
-        types = dates.map((date) => dayTypeFor(ruleSet?.weekendDays ?? [], ruleHolidays, date));
-        dayTypesByRuleSet.set(key, types);
-      }
-      return types;
-    };
-
     const usedShiftIds = new Set<string>();
     const rows = emps.map((e) => {
       const ctx = {
@@ -216,15 +264,47 @@ export class PreviewService {
         departmentId: e.departmentId,
         groupIds: groupsByEmployee.get(e.id) ?? [],
       };
-      const ruleSet = resolveRuleSet(book.ruleSets, ctx);
+      const ruleSet = calendar.ruleSetFor(ctx);
+      // A locked day keeps the day type it was recorded with.
+      const days = calendar.daysFor(ruleSet).map((d) => {
+        const rec = recorded.get(`${e.id}|${d.date}`);
+        return rec ? { ...d, dayType: rec.day_type as DayType, holidayName: rec.holiday_name } : d;
+      });
       const cells = dates.map((date) => {
-        const match = resolveAssignment(rules, ctx, date, (a, d) => {
+        const rec = recorded.get(`${e.id}|${date}`);
+        if (rec) {
+          if (!rec.shift_name || !rec.start_time || !rec.end_time) return null;
+          const start = rec.start_time.slice(0, 5);
+          const end = rec.end_time.slice(0, 5);
+          const key = `rec:${rec.shift_name}|${start}|${end}`;
+          recordedShifts.set(key, {
+            id: key,
+            name: rec.shift_name,
+            startTime: start,
+            endTime: end,
+            crossesMidnight: rec.crosses_midnight ?? false,
+          });
+          return {
+            shiftId: key,
+            via: (rec.assigned_via ?? "EMPLOYEE") as AssignmentTargetType,
+            conflict: rec.conflict,
+            recorded: true,
+          };
+        }
+        const applies = (a: AssignmentRule, d: string) => {
           const s = shiftById.get(a.shiftId);
           return !!s && shiftAppliesOn(s, d);
-        });
+        };
+        const match = resolveAssignment(rules, ctx, date, applies);
         if (!match) return null;
         usedShiftIds.add(match.shiftId);
-        return { shiftId: match.shiftId, via: match.targetType as AssignmentTargetType };
+        return {
+          shiftId: match.shiftId,
+          via: match.targetType as AssignmentTargetType,
+          // Another assignment at the same level also applies: the setup is ambiguous.
+          conflict: findCompetingAssignments(rules, ctx, date, match, applies).length > 0,
+          recorded: false,
+        };
       });
       return {
         employeeId: e.id,
@@ -233,7 +313,7 @@ export class PreviewService {
         ruleSet: ruleSet
           ? { id: ruleSet.id, name: ruleSet.name, scope: ruleSet.scope, weekendColor: ruleSet.weekendColor }
           : null,
-        days: dayTypesFor(ruleSet),
+        days,
         cells,
       };
     });
@@ -246,16 +326,19 @@ export class PreviewService {
       total,
       // Plain dates for the header. Weekends and holidays differ per employee (see each row's days).
       days: dates.map((date) => ({ date, weekday: weekdayOf(date) })),
-      shifts: [...usedShiftIds].map((id) => {
-        const s = shiftById.get(id)!;
-        return {
-          id,
-          name: s.name,
-          startTime: s.startTime,
-          endTime: s.endTime,
-          crossesMidnight: s.crossesMidnight,
-        };
-      }),
+      shifts: [
+        ...[...usedShiftIds].map((id) => {
+          const s = shiftById.get(id)!;
+          return {
+            id,
+            name: s.name,
+            startTime: s.startTime,
+            endTime: s.endTime,
+            crossesMidnight: s.crossesMidnight,
+          };
+        }),
+        ...recordedShifts.values(),
+      ],
       employees: rows,
     };
   }

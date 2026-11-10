@@ -27,6 +27,8 @@ import {
   useDebounced,
 } from "../hooks/useAssignments";
 import { EmployeeMultiPicker, EmployeePicker } from "./EmployeePicker";
+import { ChangeShiftDialog, EndAssignmentDialog, addDaysIso } from "./AssignmentActionDialogs";
+import { ShiftHistoryPanel } from "./ShiftHistoryPanel";
 import {
   AlignedTable,
   Pager,
@@ -129,6 +131,16 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<AssignmentItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [changing, setChanging] = useState<AssignmentItem | null>(null);
+  const [ending, setEnding] = useState<AssignmentItem | null>(null);
+
+  // Finished days are locked for payroll: an assignment that has started can only be ended or
+  // changed from a date; only one that has not started yet can be removed.
+  const todayIso = today();
+  const yesterdayIso = addDaysIso(todayIso, -1);
+  const hasStarted = (a: AssignmentItem) => a.startDate <= yesterdayIso;
+  const isOver = (a: AssignmentItem) => a.endDate !== null && a.endDate < todayIso;
+  const onDeleteClick = (a: AssignmentItem) => (hasStarted(a) ? setEnding(a) : setDeleting(a));
 
   // "Check a date" tool
   const [checkEmployee, setCheckEmployee] = useState<EmployeeOption | null>(null);
@@ -235,11 +247,16 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
       key: "dates",
       header: "Period",
       cell: (r) => (
-        <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-2 py-1 font-mono text-xs font-semibold text-slate-700">
-          {r.startDate}
-          <span className="text-slate-400">to</span>
-          {r.endDate ?? "open"}
-        </span>
+        <>
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-2 py-1 font-mono text-xs font-semibold text-slate-700">
+            {r.startDate}
+            <span className="text-slate-400">to</span>
+            {r.endDate ?? "open"}
+          </span>
+          <span className="block mt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+            {isOver(r) ? "Ended (kept as history)" : r.startDate > todayIso ? "Upcoming" : "Active"}
+          </span>
+        </>
       ),
     },
   ];
@@ -276,6 +293,11 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
               {WEEKDAY_LABELS[result.weekday]} {result.date}
             </span>{" "}
             is in <span className="font-semibold">week {result.weekOfMonth}</span>.{" "}
+            {result.source === "RECORDED" && (
+              <span className="inline-block mr-1 rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
+                Recorded
+              </span>
+            )}
             {result.shift ? (
               <>
                 Works <span className="font-bold">{result.shift.name}</span> (
@@ -286,8 +308,27 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
             ) : (
               <span className="font-semibold text-amber-700">No shift on this day.</span>
             )}
+            {result.source === "RECORDED" && (
+              <p className="mt-2 text-slate-500">
+                This day is over, so this is the saved record
+                {result.recordedAt ? ` (locked ${new Date(result.recordedAt).toLocaleString()})` : ""}. It does
+                not change when shifts, hours or assignments are edited later.
+                {result.ambiguous ? " Two shifts at the same level applied when it was locked." : ""}
+              </p>
+            )}
+            {result.conflicts.length > 0 && (
+              <p className="mt-2 rounded-md bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-amber-800">
+                <span className="font-semibold">Unclear setup:</span> these also apply at the same level:{" "}
+                {result.conflicts
+                  .map((c) => `"${c.shiftName}" (${TARGET_LABEL[c.targetType].toLowerCase()} ${c.targetName})`)
+                  .join(", ")}
+                . The one that started latest was used. Remove the person from a group or change the
+                dates to fix this.
+              </p>
+            )}
           </div>
         )}
+        <ShiftHistoryPanel employee={checkEmployee} />
       </div>
 
       <div className="relative mb-3 max-w-sm">
@@ -308,7 +349,12 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
         icon={UsersRound}
         columns={columns}
         data={assignments}
-        onDelete={setDeleting}
+        onEdit={setChanging}
+        editTitle="Change shift from a date"
+        canEdit={(a) => hasStarted(a) && !isOver(a)}
+        onDelete={onDeleteClick}
+        deleteTitle={(a) => (hasStarted(a) ? "End assignment" : "Remove (not started yet)")}
+        canDelete={(a) => !isOver(a)}
         emptyMessage={
           isLoading
             ? "Loading assignments..."
@@ -389,9 +435,11 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
                   type="date"
                   className={selectClass}
                   value={form.startDate}
+                  min={todayIso}
                   onChange={(e) => setForm({ ...form, startDate: e.target.value })}
                   required
                 />
+                <p className="text-[11px] text-slate-500 mt-1">Today or later: finished days are locked.</p>
               </div>
               <div>
                 <FieldLabel>End date (optional)</FieldLabel>
@@ -415,6 +463,14 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
           </form>
         </DialogContent>
       </Dialog>
+
+      <ChangeShiftDialog
+        assignment={changing}
+        shifts={shifts}
+        onClose={() => setChanging(null)}
+        onDone={onChanged}
+      />
+      <EndAssignmentDialog assignment={ending} onClose={() => setEnding(null)} onDone={onChanged} />
 
       <ConfirmDeleteModal
         open={!!deleting}

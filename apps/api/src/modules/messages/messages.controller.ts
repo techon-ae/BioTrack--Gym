@@ -106,6 +106,23 @@ export class MessagesController {
     return this.messagesService.create(orgId, user.id, dto, branchScope);
   }
 
+  @Post(":id/deliveries/:deviceId/retry")
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(["broadcasts", "create"])
+  @ApiOperation({
+    summary: "Send a failed delivery to its device again",
+    description:
+      "Only FAILED deliveries of a message that has not ended yet. The device picks it up on its next poll.",
+  })
+  async retryDelivery(
+    @CurrentUser() user: UserResponseDto,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("deviceId", ParseUUIDPipe) deviceId: string
+  ) {
+    const { orgId, branchScope } = this.getScope(user);
+    return this.messagesService.retryDelivery(orgId, id, deviceId, branchScope);
+  }
+
   @Delete(":id")
   @RequirePermission(["broadcasts", "delete"])
   @ApiOperation({

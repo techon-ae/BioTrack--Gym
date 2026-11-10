@@ -49,6 +49,13 @@ export const PreviewLegend: React.FC<{
         <span className="inline-flex items-center gap-1.5">
           <span className="font-bold text-slate-300">-</span> No shift assigned
         </span>
+        {data.employees.some((e) => e.cells.some((c) => c?.conflict)) && (
+          <span className="inline-flex items-center gap-1.5 text-amber-700">
+            <span className="rounded px-1 py-0.5 font-bold bg-white ring-2 ring-amber-400">ab</span>
+            Unclear: two shifts at the same level apply
+          </span>
+        )}
+        <span className="text-slate-500">Finished days show the saved record; today and later show the current settings.</span>
       </div>
 
       {ruleSets.length > 0 && (

@@ -80,12 +80,18 @@ export const Chip: React.FC<{
   selected: boolean;
   onClick: () => void;
   children: React.ReactNode;
-}> = ({ selected, onClick, children }) => (
+  disabled?: boolean;
+  title?: string;
+}> = ({ selected, onClick, children, disabled = false, title }) => (
   <button
     type="button"
     onClick={onClick}
+    disabled={disabled}
+    title={title}
     className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
-      selected
+      disabled
+        ? "border-slate-200 bg-slate-50 text-slate-300 cursor-not-allowed"
+        : selected
         ? "border-blue-500 bg-blue-50 text-blue-700 ring-1 ring-blue-500/30"
         : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
     }`}
@@ -144,6 +150,10 @@ export function AlignedTable<T extends { id: string }>({
   emptyMessage,
   onEdit,
   onDelete,
+  editTitle = "Edit",
+  deleteTitle = "Delete",
+  canEdit,
+  canDelete,
 }: {
   columns: TableColumn<T>[];
   data: T[];
@@ -152,6 +162,12 @@ export function AlignedTable<T extends { id: string }>({
   /** Leave out for lists that cannot be edited (the edit button is then hidden). */
   onEdit?: (row: T) => void;
   onDelete: (row: T) => void;
+  /** Button tooltips; the delete one may depend on the row (for example "End" or "Remove"). */
+  editTitle?: string;
+  deleteTitle?: string | ((row: T) => string);
+  /** Hide a row's buttons (for example finished assignments are history and have no actions). */
+  canEdit?: (row: T) => boolean;
+  canDelete?: (row: T) => boolean;
 }) {
   const template = `repeat(${columns.length}, minmax(0, 1fr)) ${ACTIONS_WIDTH}`;
   return (
@@ -189,24 +205,26 @@ export function AlignedTable<T extends { id: string }>({
                     </div>
                   ))}
                   <div className="flex items-center justify-end gap-2">
-                    {onEdit && (
+                    {onEdit && (canEdit ? canEdit(row) : true) && (
                       <button
                         type="button"
                         onClick={() => onEdit(row)}
-                        title="Edit"
+                        title={editTitle}
                         className="w-8 h-8 flex items-center justify-center bg-white hover:bg-blue-50 text-blue-600 rounded-lg border border-blue-200 transition-colors"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => onDelete(row)}
-                      title="Delete"
-                      className="w-8 h-8 flex items-center justify-center bg-white hover:bg-rose-50 text-rose-600 rounded-lg border border-rose-200 transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    {(canDelete ? canDelete(row) : true) && (
+                      <button
+                        type="button"
+                        onClick={() => onDelete(row)}
+                        title={typeof deleteTitle === "function" ? deleteTitle(row) : deleteTitle}
+                        className="w-8 h-8 flex items-center justify-center bg-white hover:bg-rose-50 text-rose-600 rounded-lg border border-rose-200 transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}

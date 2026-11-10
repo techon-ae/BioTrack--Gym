@@ -232,8 +232,14 @@ export const PreviewSection: React.FC = () => {
                         >
                           {cell && shift ? (
                             <span
-                              title={`${shift.name} ${shift.startTime}-${shift.endTime} (${VIA_LABEL[cell.via]} level)`}
+                              title={`${cell.recorded ? "Recorded: " : ""}${shift.name} ${shift.startTime}-${shift.endTime} (${VIA_LABEL[cell.via]} level)${
+                                cell.conflict
+                                  ? ". Unclear: another shift at the same level also applies. Use Check a date to see it."
+                                  : ""
+                              }`}
                               className={`inline-block rounded px-1 py-0.5 font-bold ${
+                                cell.conflict ? "ring-2 ring-amber-400 " : ""
+                              }${
                                 day.dayType === "WORKING"
                                   ? colorOf.get(cell.shiftId)
                                   : "bg-white/70 text-slate-400 line-through"
