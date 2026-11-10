@@ -10,6 +10,7 @@ import {
   CreditCard,
   CheckCircle2,
   Coffee,
+  FileText,
   Building,
   Briefcase,
 } from "lucide-react";
@@ -317,14 +318,17 @@ export const EmployeeDashboardView: React.FC<EmployeeDashboardViewProps> = ({
                 <Clock className="w-4 h-4 text-indigo-600" />
                 <span>My Shift Timetable</span>
               </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab("breaks")}
-                className="p-2.5 bg-white hover:bg-blue-50/80 border border-blue-200/80 text-slate-800 rounded-lg text-left transition-all font-medium flex items-center gap-2.5 shadow-2xs hover:shadow-xs"
-              >
-                <Coffee className="w-4 h-4 text-amber-600" />
-                <span>Break & Meal Schedules</span>
-              </button>
+              {/* Breaks are not a portal page; own requests are, once the login is linked to an employee. */}
+              {user?.employeeId && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab("my-requests")}
+                  className="p-2.5 bg-white hover:bg-blue-50/80 border border-blue-200/80 text-slate-800 rounded-lg text-left transition-all font-medium flex items-center gap-2.5 shadow-2xs hover:shadow-xs"
+                >
+                  <FileText className="w-4 h-4 text-amber-600" />
+                  <span>My Requests</span>
+                </button>
+              )}
             </div>
           </Card>
         </div>

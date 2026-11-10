@@ -50,10 +50,9 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dark={false} className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{isEdit ? "Edit Device" : "Add Device (Area D)"}</DialogTitle>
+          <DialogTitle>{isEdit ? "Edit device" : "Add device"}</DialogTitle>
           <DialogDescription>
-            Serial number must be unique across the platform. Device name must be unique within your
-            organization.
+            The serial number is printed on the device. Give each device a name your team will recognise.
           </DialogDescription>
         </DialogHeader>
 
@@ -203,10 +202,10 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
               {isLoading
                 ? isEdit
                   ? "Saving..."
-                  : "Adding Device..."
+                  : "Adding..."
                 : isEdit
-                ? "Save Changes"
-                : "Add Device"}
+                ? "Save changes"
+                : "Add device"}
             </Button>
           </div>
         </form>

@@ -28,26 +28,31 @@ interface UseOrganizationOptions {
   /** Header branch filter: "ALL", or a branch name/id. */
   selectedBranch: string;
   searchQuery: string;
+  /** Only load the lists the person may read (a plain Employee reads none). */
+  canRead?: { branches: boolean; departments: boolean; designations: boolean };
 }
 
 /**
  * Branches, departments and designations: cached server state, header
  * branch/search filtering, and the three "create" dialogs.
  */
-export function useOrganization({ selectedBranch, searchQuery }: UseOrganizationOptions) {
+export function useOrganization({ selectedBranch, searchQuery, canRead }: UseOrganizationOptions) {
   const queryClient = useQueryClient();
 
   const branchesQuery = useQuery({
     queryKey: organizationKeys.branches,
     queryFn: organizationApi.getBranches,
+    enabled: canRead?.branches ?? true,
   });
   const departmentsQuery = useQuery({
     queryKey: organizationKeys.departments,
     queryFn: organizationApi.getDepartments,
+    enabled: canRead?.departments ?? true,
   });
   const designationsQuery = useQuery({
     queryKey: organizationKeys.designations,
     queryFn: organizationApi.getDesignations,
+    enabled: canRead?.designations ?? true,
   });
 
   const loadError =

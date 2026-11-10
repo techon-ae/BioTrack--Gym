@@ -24,6 +24,7 @@ import {
 } from "@biometric/ui";
 import type { BranchItem } from "../../organization/services/organization.service";
 import { LiveClock } from "./LiveClock";
+import { isEmployeePortal } from "../../auth/hooks/usePermissions";
 import type { AuthUser } from "@biometric/shared";
 
 interface DashboardHeaderProps {
@@ -67,7 +68,10 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const isBranchScoped = user?.role === "BRANCH_ADMIN" || user?.role === "EMPLOYEE";
+  // The employee portal shows neither the branch switcher nor the company-wide search.
+  const employeePortal = isEmployeePortal(user);
+  // Someone who can reach only one branch sees its name instead of a switcher.
+  const isBranchScoped = branchesList.length <= 1 && user?.role !== "COMPANY_ADMIN";
   const initials = (user?.username || "A").slice(0, 2).toUpperCase();
   const roleLabel = (user?.role || "").replace(/_/g, " ").toLowerCase();
   const branchLabel =
@@ -75,14 +79,14 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
       ? selectedBranch
       : isBranchScoped
       ? branchesList[0]?.name || "My branch"
-      : "All branches";
+      : user?.scope?.branchIds ? "All my branches" : "All branches";
 
   return (
     <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
       <div className="px-4 sm:px-6 flex items-center h-14 gap-3">
         <button
           onClick={onToggleSidebar}
-          className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+          className="hidden md:block p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           title={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-label={isSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
@@ -94,7 +98,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         </button>
 
         {/* Branch switcher */}
-        {isBranchScoped ? (
+        {employeePortal ? null : isBranchScoped ? (
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-sm text-slate-700">
             <MapPin className="w-4 h-4 text-slate-400" />
             <span className="font-medium truncate max-w-[180px]">{branchLabel}</span>
@@ -119,7 +123,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                 className="cursor-pointer flex items-center gap-2"
               >
                 <Globe className="w-4 h-4 text-slate-400" />
-                <span className="flex-1">All branches</span>
+                <span className="flex-1">{user?.scope && user.scope.branchIds ? "All my branches" : "All branches"}</span>
                 {selectedBranch === "ALL" && <Check className="w-4 h-4 text-blue-600" />}
               </DropdownMenuItem>
               {branchesList.length > 0 && <DropdownMenuSeparator />}
@@ -140,8 +144,8 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           </DropdownMenu>
         )}
 
-        {/* Search */}
-        <div className="hidden md:flex items-center relative flex-1 max-w-md ml-2">
+        {/* Search (company-wide, so not in the employee portal) */}
+        <div className={employeePortal ? "hidden" : "hidden md:flex items-center relative flex-1 max-w-md ml-2"}>
           <Search className="w-4 h-4 absolute left-3 text-slate-400 pointer-events-none" />
           <input
             ref={searchRef}

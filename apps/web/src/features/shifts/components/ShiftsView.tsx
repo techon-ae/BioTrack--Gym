@@ -13,44 +13,61 @@ import { TimeTablesSection } from "./TimeTablesSection";
 import { ShiftsSection } from "./ShiftsSection";
 import { AssignmentsSection } from "./AssignmentsSection";
 import { PreviewSection } from "./PreviewSection";
+import type { RowRights } from "./shared";
+import type { ModuleKey } from "@biometric/shared";
+import type { CanFn } from "../../auth/lib/permissions";
 
 type Step = "breaks" | "timeTables" | "shifts" | "assignments" | "preview";
 type CountedStep = "breaks" | "timeTables" | "shifts";
 
-const STEPS: { id: Step; no: number; label: string; hint: string; addLabel: string | null }[] = [
-  { id: "breaks", no: 1, label: "Breaks", hint: "e.g. Lunch 13:00 to 14:00", addLabel: "Add Break" },
+const STEPS: { id: Step; label: string; hint: string; addLabel: string | null }[] = [
+  { id: "breaks", label: "Breaks", hint: "e.g. Lunch 13:00 to 14:00", addLabel: "Add break" },
   {
     id: "timeTables",
-    no: 2,
     label: "Time Tables",
     hint: "Working hours with breaks attached",
-    addLabel: "Add Time Table",
+    addLabel: "Add time table",
   },
   {
     id: "shifts",
-    no: 3,
     label: "Shifts",
     hint: "Time table by week or weekday",
-    addLabel: "Add Shift",
+    addLabel: "Add shift",
   },
   {
     id: "assignments",
-    no: 4,
     label: "Assignments",
     hint: "Who works which shift",
-    addLabel: "Assign Shift",
+    addLabel: "Assign shift",
   },
   {
     id: "preview",
-    no: 5,
     label: "Preview",
     hint: "Calendar of the resulting schedule",
     addLabel: null,
   },
 ];
 
-export const ShiftsView: React.FC = () => {
-  const [step, setStep] = useState<Step>("breaks");
+/** Each step is its own permission module; Preview reads assignments. */
+const STEP_MODULE: Record<Step, ModuleKey> = {
+  breaks: "break_policies",
+  timeTables: "timetables",
+  shifts: "shifts",
+  assignments: "shift_assignments",
+  preview: "shift_assignments",
+};
+
+export const ShiftsView: React.FC<{ can: CanFn }> = ({ can }) => {
+  // Only the steps this person may read are shown; the page opens on the first of them.
+  const steps = STEPS.filter((s) => can(STEP_MODULE[s.id], "read"));
+  const [step, setStep] = useState<Step>(() => steps[0]?.id ?? "breaks");
+  const rightsFor = (s: Step): RowRights => ({
+    canUpdate: can(STEP_MODULE[s], "update"),
+    canDelete: can(STEP_MODULE[s], "delete"),
+  });
+  const canReadBreaks = can("break_policies", "read");
+  const canReadTimeTables = can("timetables", "read");
+  const canReadShifts = can("shifts", "read");
   const [breaks, setBreaks] = useState<BreakItem[]>([]);
   const [timeTables, setTimeTables] = useState<TimeTableItem[]>([]);
   const [shifts, setShifts] = useState<ShiftItem[]>([]);
@@ -65,12 +82,13 @@ export const ShiftsView: React.FC = () => {
     preview: () => {},
   });
 
+  // A list the person may not read is not requested, so a missing right never fails the whole page.
   const load = useCallback(async () => {
     try {
       const [b, t, s] = await Promise.all([
-        shiftsApi.getBreaks(),
-        shiftsApi.getTimeTables(),
-        shiftsApi.getShifts(),
+        canReadBreaks ? shiftsApi.getBreaks() : Promise.resolve([]),
+        canReadTimeTables ? shiftsApi.getTimeTables() : Promise.resolve([]),
+        canReadShifts ? shiftsApi.getShifts() : Promise.resolve([]),
       ]);
       setBreaks(b);
       setTimeTables(t);
@@ -80,7 +98,7 @@ export const ShiftsView: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [canReadBreaks, canReadTimeTables, canReadShifts]);
 
   useEffect(() => {
     load();
@@ -91,13 +109,15 @@ export const ShiftsView: React.FC = () => {
     timeTables: timeTables.length,
     shifts: shifts.length,
   };
-  const current = STEPS.find((s) => s.id === step)!;
+  const current = steps.find((s) => s.id === step);
+  if (!current) return null;
+  const canAdd = current.addLabel !== null && can(STEP_MODULE[current.id], "create");
 
   return (
     <div className="space-y-5">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2 flex-1">
-          {STEPS.map((s) => {
+          {steps.map((s, index) => {
             const active = s.id === step;
             return (
               <button
@@ -116,7 +136,7 @@ export const ShiftsView: React.FC = () => {
                       active ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-600"
                     }`}
                   >
-                    {s.no}
+                    {index + 1}
                   </span>
                   <span className={`text-sm font-bold ${active ? "text-blue-700" : "text-slate-800"}`}>
                     {s.label}
@@ -132,7 +152,7 @@ export const ShiftsView: React.FC = () => {
             );
           })}
         </div>
-        {current.addLabel && (
+        {canAdd && (
           <Button
             variant="primary"
             size="sm"
@@ -151,6 +171,7 @@ export const ShiftsView: React.FC = () => {
           isLoading={isLoading}
           onChanged={load}
           registerAdd={(fn) => (addRef.current.breaks = fn)}
+          rights={rightsFor("breaks")}
         />
       )}
       {step === "timeTables" && (
@@ -160,6 +181,7 @@ export const ShiftsView: React.FC = () => {
           isLoading={isLoading}
           onChanged={load}
           registerAdd={(fn) => (addRef.current.timeTables = fn)}
+          rights={rightsFor("timeTables")}
         />
       )}
       {step === "shifts" && (
@@ -169,12 +191,14 @@ export const ShiftsView: React.FC = () => {
           isLoading={isLoading}
           onChanged={load}
           registerAdd={(fn) => (addRef.current.shifts = fn)}
+          rights={rightsFor("shifts")}
         />
       )}
       {step === "assignments" && (
         <AssignmentsSection
           shifts={shifts}
           registerAdd={(fn) => (addRef.current.assignments = fn)}
+          rights={rightsFor("assignments")}
         />
       )}
       {step === "preview" && <PreviewSection />}

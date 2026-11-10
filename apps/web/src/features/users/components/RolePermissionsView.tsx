@@ -22,10 +22,8 @@ import {
 import {
   MODULE_KEYS,
   PERMISSION_MODULES,
-  ROLE_REACH,
   Role,
   type ActionFlags,
-  type CustomRoleBase,
   type ModuleKey,
   type ModulePermissions,
   type PermissionModuleDef,
@@ -35,7 +33,7 @@ import { useCustomRoleMutations } from "../hooks/useCustomRoles";
 import { AreaSection } from "./role-permissions/AreaSection";
 import { ComparisonMatrix } from "./role-permissions/ComparisonMatrix";
 import { CustomRoleDialog } from "./role-permissions/CustomRoleDialog";
-import { RoleTabs, type RoleTab } from "./role-permissions/RoleTabs";
+import { RoleList, type RoleTab } from "./role-permissions/RoleList";
 import { ROLE_META } from "./role-permissions/role-meta";
 
 type ViewMode = "edit" | "compare";
@@ -68,15 +66,21 @@ export const RolePermissionsView: React.FC = () => {
   const customRole = permissions.customRoles.find((r) => customKey(r.id) === role) ?? null;
   const tabs: RoleTab[] = [
     ...ROLE_META.map((r) => ({ key: r.id as RoleKey, label: r.label, locked: r.locked, custom: false })),
-    ...permissions.customRoles.map((r) => ({ key: customKey(r.id), label: r.name, locked: false, custom: true })),
+    ...permissions.customRoles.map((r) => ({
+      key: customKey(r.id),
+      label: r.name,
+      locked: false,
+      custom: true,
+      note: `${r.userCount} ${r.userCount === 1 ? "account" : "accounts"}`,
+    })),
   ];
   const builtIn = ROLE_META.find((r) => r.id === role);
   const meta = customRole
     ? {
         label: customRole.name,
-        summary: `${customRole.description ? `${customRole.description}. ` : ""}Sees: ${
-          ROLE_REACH[customRole.baseRole as CustomRoleBase].label.toLowerCase()
-        }. ${customRole.userCount} ${customRole.userCount === 1 ? "account has" : "accounts have"} this role.`,
+        summary: `${customRole.description ? `${customRole.description}. ` : ""}${customRole.userCount} ${
+          customRole.userCount === 1 ? "account has" : "accounts have"
+        } this role. Whose data each person sees is set on their account.`,
         locked: false,
       }
     : (builtIn ?? ROLE_META[0]);
@@ -143,12 +147,9 @@ export const RolePermissionsView: React.FC = () => {
       {mode === "compare" ? (
         <ComparisonMatrix roles={tabs} modulesFor={permissions.modulesFor} />
       ) : (
-        <>
-          {/* Stays under the section tabs, so the role being edited is always visible */}
-          <div className="sticky top-6 z-10 -mx-6 border-b border-slate-200 bg-slate-50 px-6 py-2 lg:top-4 lg:-mx-8 lg:px-8">
-            <RoleTabs tabs={tabs} selected={role} onSelect={setRole} onAdd={() => setDialog("add")} />
-          </div>
-
+        <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start">
+          <RoleList tabs={tabs} selected={role} onSelect={setRole} onAdd={() => setDialog("add")} />
+          <div className="min-w-0 space-y-6">
           <Card className="border border-slate-200 bg-white p-0">
             <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm leading-relaxed text-slate-600">
@@ -260,7 +261,8 @@ export const RolePermissionsView: React.FC = () => {
               </div>
             </div>
           )}
-        </>
+          </div>
+        </div>
       )}
 
       <CustomRoleDialog
@@ -276,7 +278,7 @@ export const RolePermissionsView: React.FC = () => {
             );
             return;
           }
-          roleMutations.create.mutate(data, {
+          roleMutations.create.mutate({ name: data.name, description: data.description }, {
             onSuccess: (created) => {
               setDialog(null);
               setMode("edit");

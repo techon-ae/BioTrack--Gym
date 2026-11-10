@@ -31,6 +31,8 @@ interface EmployeesViewProps {
   onOpenTransfer: (emp: EmployeeRecord) => void;
   onOpenTerminate: (emp: EmployeeRecord) => void;
   onReactivate: (emp: EmployeeRecord) => void;
+  /** Transfer, terminate and reactivate need the employees update right; without it there is no Actions column. */
+  canUpdate: boolean;
 }
 
 export const EmployeesView: React.FC<EmployeesViewProps> = ({
@@ -50,9 +52,11 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   onOpenTransfer,
   onOpenTerminate,
   onReactivate,
+  canUpdate,
 }) => {
   const employeeColumns = useMemo<ColumnDef<EmployeeRecord>[]>(
-    () => [
+    () => (
+      [
       {
         accessorKey: "employeeCode",
         header: "Employee ID",
@@ -131,11 +135,11 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         cell: ({ row }) => {
           const status = row.original.status;
           return status === "ACTIVE" ? (
-            <Badge variant="success">ACTIVE</Badge>
+            <Badge variant="success">Active</Badge>
           ) : status === "INACTIVE" ? (
-            <Badge variant="warning">INACTIVE</Badge>
+            <Badge variant="warning">Inactive</Badge>
           ) : (
-            <Badge variant="danger">TERMINATED</Badge>
+            <Badge variant="danger">Ended</Badge>
           );
         },
       },
@@ -148,7 +152,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => onOpenTransfer(emp)}
-                title="Transfer Department / Branch"
+                title="Transfer employee"
                 className="p-1.5 bg-white hover:bg-blue-50 text-blue-600 rounded-md border border-blue-200 transition-colors shadow-2xs"
               >
                 <ArrowRightLeft className="w-3.5 h-3.5" />
@@ -156,7 +160,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
               {emp.status !== "TERMINATED" ? (
                 <button
                   onClick={() => onOpenTerminate(emp)}
-                  title="Terminate Employee"
+                  title="End employment"
                   className="p-1.5 bg-white hover:bg-rose-50 text-rose-600 rounded-md border border-rose-200 transition-colors shadow-2xs"
                 >
                   <UserX className="w-3.5 h-3.5" />
@@ -164,7 +168,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
               ) : (
                 <button
                   onClick={() => onReactivate(emp)}
-                  title="Reactivate Employee to Active"
+                  title="Reactivate"
                   className="p-1.5 bg-white hover:bg-emerald-50 text-emerald-600 rounded-md border border-emerald-200 transition-colors shadow-2xs"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
@@ -174,8 +178,9 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
           );
         },
       },
-    ],
-    [onOpenTransfer, onOpenTerminate, onReactivate]
+      ] as ColumnDef<EmployeeRecord>[]
+    ).filter((col) => canUpdate || col.id !== "actions"),
+    [onOpenTransfer, onOpenTerminate, onReactivate, canUpdate]
   );
 
   return (
@@ -246,10 +251,10 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
               onChange={(e) => onStatusFilterChange(e.target.value)}
               className="bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
             >
-              <option value="ALL">All Statuses</option>
-              <option value="ACTIVE">ACTIVE</option>
-              <option value="INACTIVE">INACTIVE</option>
-              <option value="TERMINATED">TERMINATED</option>
+              <option value="ALL">All statuses</option>
+              <option value="ACTIVE">Active</option>
+              <option value="INACTIVE">Inactive</option>
+              <option value="TERMINATED">Ended</option>
             </select>
           </div>
 

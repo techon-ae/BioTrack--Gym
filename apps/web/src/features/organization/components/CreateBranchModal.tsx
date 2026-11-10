@@ -34,9 +34,9 @@ export const CreateBranchModal: React.FC<CreateBranchModalProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dark={false} className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Create New Branch (Area A)</DialogTitle>
+          <DialogTitle>Add branch</DialogTitle>
           <DialogDescription>
-            Timezone is copied from company. A Branch Admin user is created in the same atomic transaction. Plan limits are checked under lock.
+            The branch uses your company's time zone. A Branch Admin login for it is created at the same time.
           </DialogDescription>
         </DialogHeader>
 
@@ -95,7 +95,7 @@ export const CreateBranchModal: React.FC<CreateBranchModalProps> = ({
               Cancel
             </Button>
             <Button variant="primary" size="sm" type="submit" disabled={isLoading}>
-              {isLoading ? "Creating Branch..." : "Create Branch"}
+              {isLoading ? "Adding..." : "Add branch"}
             </Button>
           </div>
         </form>

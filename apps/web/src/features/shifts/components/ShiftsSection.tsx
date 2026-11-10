@@ -29,6 +29,7 @@ import {
   selectClass,
   toggleValue,
   type TableColumn,
+  type RowRights,
 } from "./shared";
 
 interface FormState {
@@ -53,6 +54,7 @@ interface Props {
   isLoading: boolean;
   onChanged: () => void;
   registerAdd: (open: () => void) => void;
+  rights: RowRights;
 }
 
 export const ShiftsSection: React.FC<Props> = ({
@@ -61,6 +63,7 @@ export const ShiftsSection: React.FC<Props> = ({
   isLoading,
   onChanged,
   registerAdd,
+  rights,
 }) => {
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -186,15 +189,17 @@ export const ShiftsSection: React.FC<Props> = ({
         icon={CalendarDays}
         columns={columns}
         data={shifts}
-        onEdit={openEdit}
+        onEdit={rights.canUpdate ? openEdit : undefined}
         onDelete={setDeleting}
+        canDelete={() => rights.canDelete}
+        showActions={rights.canUpdate || rights.canDelete}
         emptyMessage={isLoading ? "Loading shifts..." : "No shifts yet."}
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent dark={false} className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editingId ? "Edit Shift" : "Add Shift"}</DialogTitle>
+            <DialogTitle>{editingId ? "Edit shift" : "Add shift"}</DialogTitle>
             <DialogDescription>
               Pick a time table, then choose whether it applies on weeks of the month or days of the
               week. A night shift counts for the day it starts.

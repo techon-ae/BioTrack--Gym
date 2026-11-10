@@ -65,14 +65,8 @@ export function useRolePermissions() {
     return map;
   }, [query.data, customRoles.data]);
 
-  /** The built-in role a key behaves like (a custom role's base). */
-  const baseOf = useCallback(
-    (key: RoleKey): Role => {
-      const id = customIdOf(key);
-      return id ? (customRoles.data?.find((r) => r.id === id)?.baseRole ?? Role.EMPLOYEE) : (key as Role);
-    },
-    [customRoles.data],
-  );
+  /** Whose defaults the "Role defaults" preset uses: the built-in role itself; Employee's for a custom role. */
+  const baseOf = useCallback((key: RoleKey): Role => (customIdOf(key) ? Role.EMPLOYEE : (key as Role)), []);
 
   const modulesFor = useCallback(
     (key: RoleKey): ModulePermissions | undefined => drafts[key] ?? saved[key],

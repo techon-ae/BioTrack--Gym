@@ -11,17 +11,23 @@ import {
   FormField,
   Select,
 } from "@biometric/ui";
-import { ROLE_REACH, Role, type CustomRoleBase, type CustomRoleItem } from "@biometric/shared";
-import { organizationApi } from "../../organization/services/organization.service";
+import {
+  ACCESS_KINDS_WITH_ITEMS,
+  Role,
+  defaultAccessKind,
+  type AccessScopeInput,
+  type CustomRoleItem,
+} from "@biometric/shared";
 import { employeesApi } from "../../employees/services/employees.service";
 import type { ChangeRoleInput, UserAccountItem } from "../services/users.service";
+import { AccessField } from "./AccessField";
 
 const BUILT_IN: { role: Role; label: string }[] = [
   { role: Role.COMPANY_ADMIN, label: "Company Admin (full control)" },
-  { role: Role.HR_ADMIN, label: "HR Admin (whole company)" },
-  { role: Role.BRANCH_ADMIN, label: "Branch Admin (one branch)" },
-  { role: Role.MANAGER, label: "Department Manager (own department)" },
-  { role: Role.EMPLOYEE, label: "Employee (only themselves)" },
+  { role: Role.HR_ADMIN, label: "HR Admin (people and attendance)" },
+  { role: Role.BRANCH_ADMIN, label: "Branch Admin (runs branches)" },
+  { role: Role.MANAGER, label: "Department Manager (approves requests)" },
+  { role: Role.EMPLOYEE, label: "Employee (self-service only)" },
 ];
 
 interface ChangeRoleDialogProps {
@@ -32,36 +38,40 @@ interface ChangeRoleDialogProps {
   onSubmit: (data: ChangeRoleInput) => void;
 }
 
-/** Give an existing account another role. Asks for a branch or employee when the new reach needs one. */
+/** Give an existing account another role and/or other data access. */
 export const ChangeRoleDialog: React.FC<ChangeRoleDialogProps> = ({ user, customRoles, isSaving, onClose, onSubmit }) => {
   const [choice, setChoice] = useState<string>("");
-  const [branchId, setBranchId] = useState("");
   const [employeeId, setEmployeeId] = useState("");
+  const [access, setAccess] = useState<AccessScopeInput>({ kind: "SELF", ids: [] });
 
   useEffect(() => {
     if (!user) return;
     setChoice(user.customRoleId ? `custom:${user.customRoleId}` : user.role);
-    setBranchId(user.branchId ?? "");
     setEmployeeId(user.employeeId ?? "");
+    setAccess({ kind: user.access.kind, ids: user.access.items.map((i) => i.id) });
   }, [user]);
 
   const custom = customRoles.find((r) => `custom:${r.id}` === choice);
-  const base = custom ? custom.baseRole : (choice as Role);
-  const needsBranch = base === Role.BRANCH_ADMIN;
-  const needsEmployee = base === Role.EMPLOYEE;
-  const wantsEmployee = needsEmployee || base === Role.MANAGER;
+  const role = custom ? Role.EMPLOYEE : (choice as Role);
+  const isCompanyAdmin = !custom && role === Role.COMPANY_ADMIN;
+  const needsEmployee = (!custom && role === Role.EMPLOYEE) || access.kind === "SELF" || access.kind === "OWN_TEAM";
 
-  const branches = useQuery({ queryKey: ["organization", "branches"], queryFn: organizationApi.getBranches, enabled: Boolean(user) && needsBranch });
-  const employees = useQuery({ queryKey: ["employees", "options"], queryFn: employeesApi.getEmployeeOptions, enabled: Boolean(user) && wantsEmployee });
+  const employees = useQuery({
+    queryKey: ["employees", "options"],
+    queryFn: employeesApi.getEmployeeOptions,
+    enabled: Boolean(user) && !isCompanyAdmin,
+  });
 
-  const missing = (needsBranch && !branchId) || (needsEmployee && !employeeId);
+  const missing =
+    (needsEmployee && !employeeId) ||
+    (!isCompanyAdmin && ACCESS_KINDS_WITH_ITEMS.includes(access.kind) && !(access.ids ?? []).length);
 
   return (
     <Dialog open={user !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-lg max-h-[88vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Change role of {user?.username}</DialogTitle>
-          <DialogDescription>The new rights apply from the account's next request; no new sign-in needed.</DialogDescription>
+          <DialogTitle>Role and access of {user?.username}</DialogTitle>
+          <DialogDescription>Changes apply from the account's next request; no new sign-in needed.</DialogDescription>
         </DialogHeader>
 
         <form
@@ -70,51 +80,44 @@ export const ChangeRoleDialog: React.FC<ChangeRoleDialogProps> = ({ user, custom
             e.preventDefault();
             if (missing) return;
             onSubmit({
-              role: base,
+              role,
               customRoleId: custom?.id,
-              branchId: needsBranch ? branchId : undefined,
-              employeeId: wantsEmployee && employeeId ? employeeId : undefined,
+              access: isCompanyAdmin ? undefined : { kind: access.kind, ids: access.ids ?? [] },
+              employeeId: employeeId || undefined,
             });
           }}
         >
-          <FormField label="Role" htmlFor="change-role" required>
-            <Select id="change-role" value={choice} onChange={(e) => setChoice(e.target.value)}>
+          <FormField label="Role (what they can do)" htmlFor="change-role" required>
+            <Select
+              id="change-role"
+              value={choice}
+              onChange={(e) => {
+                setChoice(e.target.value);
+                const next = customRoles.some((r) => `custom:${r.id}` === e.target.value)
+                  ? access
+                  : { kind: defaultAccessKind(e.target.value), ids: [] };
+                setAccess(next);
+              }}
+            >
               {BUILT_IN.map((b) => (
                 <option key={b.role} value={b.role}>
                   {b.label}
                 </option>
               ))}
-              {customRoles.length > 0 && (
-                <optgroup label="Your company's roles">
-                  {customRoles.map((r) => (
+                                {customRoles.map((r) => (
                     <option key={r.id} value={`custom:${r.id}`}>
-                      {r.name} ({ROLE_REACH[r.baseRole as CustomRoleBase].label.toLowerCase()})
+                      {r.name}
                     </option>
                   ))}
-                </optgroup>
-              )}
             </Select>
           </FormField>
 
-          {needsBranch && (
-            <FormField label="Branch" htmlFor="change-role-branch" required hint="This role only sees this branch.">
-              <Select id="change-role-branch" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-                <option value="">Choose a branch</option>
-                {(branches.data ?? []).map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-          )}
-
-          {wantsEmployee && (
+          {!isCompanyAdmin && (
             <FormField
-              label="Employee record"
+              label="Linked employee record"
               htmlFor="change-role-employee"
               required={needsEmployee}
-              hint={needsEmployee ? "This role sees only this person's records." : "Sets the department this role looks after."}
+              hint="Needed for an Employee login, own team, or only themselves."
             >
               <Select id="change-role-employee" value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
                 <option value="">{needsEmployee ? "Choose an employee" : "Not linked"}</option>
@@ -127,12 +130,14 @@ export const ChangeRoleDialog: React.FC<ChangeRoleDialogProps> = ({ user, custom
             </FormField>
           )}
 
+          <AccessField value={access} onChange={setAccess} hasEmployee={Boolean(employeeId)} locked={isCompanyAdmin} />
+
           <DialogFooter>
             <Button type="button" variant="outline" size="sm" onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" size="sm" disabled={missing} isLoading={isSaving}>
-              Change role
+              Save role and access
             </Button>
           </DialogFooter>
         </form>

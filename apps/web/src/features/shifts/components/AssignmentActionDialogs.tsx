@@ -67,7 +67,7 @@ export const ChangeShiftDialog: React.FC<DialogProps & { shifts: ShiftItem[] }> 
     <Dialog open={!!assignment} onOpenChange={(o) => !o && onClose()}>
       <DialogContent dark={false} className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Change Shift</DialogTitle>
+          <DialogTitle>Change shift</DialogTitle>
           <DialogDescription>
             <strong className="text-slate-800">{assignment?.targetName}</strong> currently works{" "}
             <strong className="text-slate-800">{assignment?.shiftName}</strong> (since{" "}
@@ -152,7 +152,7 @@ export const EndAssignmentDialog: React.FC<DialogProps> = ({ assignment, onClose
     <Dialog open={!!assignment} onOpenChange={(o) => !o && onClose()}>
       <DialogContent dark={false} className="max-w-md">
         <DialogHeader>
-          <DialogTitle>End Assignment</DialogTitle>
+          <DialogTitle>End assignment</DialogTitle>
           <DialogDescription>
             <strong className="text-slate-800">{assignment?.shiftName}</strong> for{" "}
             <strong className="text-slate-800">{assignment?.targetName}</strong> has been in effect

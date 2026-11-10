@@ -12,7 +12,7 @@ import {
   User,
 } from "lucide-react";
 import { DataTable, type ColumnDef, Badge, Button, Card } from "@biometric/ui";
-import { ROLE_REACH, Role, type CustomRoleBase } from "@biometric/shared";
+import { ACCESS_SCOPE_LABEL, Role, describeAccess } from "@biometric/shared";
 import type { UserAccountItem } from "../services/users.service";
 import { useCustomRoleMutations, useCustomRoles } from "../hooks/useCustomRoles";
 import { ChangeRoleDialog } from "./ChangeRoleDialog";
@@ -22,19 +22,23 @@ interface UsersViewProps {
   onToggleStatus: (userId: string, currentStatus: boolean) => void;
   /** Company Admin: may give accounts another role (built-in or custom). */
   canChangeRole?: boolean;
+  /** Suspending or activating a login needs the users update right. */
+  canUpdate: boolean;
 }
 
 export const UsersView: React.FC<UsersViewProps> = ({
   users,
   onToggleStatus,
   canChangeRole = false,
+  canUpdate,
 }) => {
   const customRoles = useCustomRoles();
   const { changeUserRole } = useCustomRoleMutations();
   const [changing, setChanging] = useState<UserAccountItem | null>(null);
 
   const userColumns = useMemo<ColumnDef<UserAccountItem>[]>(
-    () => [
+    () => (
+      [
       {
         accessorKey: "username",
         header: "Portal Username",
@@ -71,15 +75,11 @@ export const UsersView: React.FC<UsersViewProps> = ({
         cell: ({ row }) => {
           const role = row.original.role;
           if (row.original.customRoleName) {
-            const reach = role !== Role.COMPANY_ADMIN ? ROLE_REACH[role as CustomRoleBase]?.label : null;
             return (
-              <div>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded">
-                  <Shield className="w-3 h-3 text-indigo-600" />
-                  {row.original.customRoleName}
-                </span>
-                {reach && <span className="mt-0.5 block text-[11px] text-slate-500">Sees: {reach.toLowerCase()}</span>}
-              </div>
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded">
+                <Shield className="w-3 h-3 text-indigo-600" />
+                {row.original.customRoleName}
+              </span>
             );
           }
           switch (role) {
@@ -123,38 +123,23 @@ export const UsersView: React.FC<UsersViewProps> = ({
         },
       },
       {
-        id: "assignmentScope",
-        header: "Operational Scope / Link",
+        id: "access",
+        header: "Sees (data access)",
         cell: ({ row }) => {
           const u = row.original;
-          if (u.role === Role.BRANCH_ADMIN) {
-            return (
-              <span className="inline-flex items-center gap-1 text-xs text-blue-800 font-semibold bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded">
-                <Building className="w-3 h-3 text-blue-600" />
-                {u.branchName || "Branch Bound"}
+          return (
+            <div className="max-w-56">
+              <span className="text-[11px] font-medium text-slate-500">
+                {ACCESS_SCOPE_LABEL[u.access.kind].label}
               </span>
-            );
-          }
-          if (u.role === Role.EMPLOYEE && u.employeeName) {
-            return (
-              <div>
-                <span className="text-xs font-semibold text-slate-900 block">
-                  {u.employeeName}
+              <span className="block text-xs font-medium text-slate-800">{describeAccess(u.access)}</span>
+              {u.employeeName && (
+                <span className="block text-[11px] text-slate-500">
+                  Linked: {u.employeeName} ({u.employeeCode})
                 </span>
-                <span className="text-[11px] text-slate-500 font-mono">
-                  {u.employeeCode}
-                </span>
-              </div>
-            );
-          }
-          if (u.role === Role.COMPANY_ADMIN) {
-            return (
-              <span className="text-xs text-slate-500 italic">
-                All Global Branches (Master)
-              </span>
-            );
-          }
-          return <span className="text-xs text-slate-400 italic">Company-Wide</span>;
+              )}
+            </div>
+          );
         },
       },
       {
@@ -187,6 +172,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
           const u = row.original;
           return (
             <div className="flex items-center gap-2">
+              {canUpdate && (
               <button
                 onClick={() => onToggleStatus(u.id, u.isActive)}
                 title={u.isActive ? "Suspend User Login" : "Activate User Login"}
@@ -202,6 +188,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                   <UserCheck className="w-3.5 h-3.5" />
                 )}
               </button>
+              )}
               {canChangeRole && (
                 <Button size="sm" variant="outline" className="whitespace-nowrap text-xs" onClick={() => setChanging(u)}>
                   Change role
@@ -211,8 +198,9 @@ export const UsersView: React.FC<UsersViewProps> = ({
           );
         },
       },
-    ],
-    [onToggleStatus, canChangeRole]
+      ] as ColumnDef<UserAccountItem>[]
+    ).filter((col) => canUpdate || canChangeRole || col.id !== "actions"),
+    [onToggleStatus, canChangeRole, canUpdate]
   );
 
   const activeCount = users.filter((u) => u.isActive).length;

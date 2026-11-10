@@ -3,7 +3,8 @@ import {
   Role,
   RolePermissionsConfig,
   AuditLogItem,
-  type CustomRoleBase,
+  type AccessScopeInput,
+  type AccessSummary,
   type CustomRoleItem,
   type ModulePermissions,
 } from "@biometric/shared";
@@ -13,9 +14,11 @@ export interface UserAccountItem {
   username: string;
   email: string | null;
   role: Role;
-  /** Company-made role, when set; `role` is then its base (reach). */
+  /** Company-made role, when set. */
   customRoleId: string | null;
   customRoleName: string | null;
+  /** Whose data the account sees, with names. */
+  access: AccessSummary;
   isActive: boolean;
   branchId: string | null;
   branchName: string | null;
@@ -34,17 +37,21 @@ export interface CreateUserInput {
   branchId?: string;
   employeeId?: string;
   customRoleId?: string;
+  /** Whose data the account sees; the role's usual reach when left out. */
+  access?: AccessScopeInput;
 }
 
 export interface CustomRoleInput {
   name: string;
-  baseRole: CustomRoleBase;
   description?: string;
+  /** Start with the permissions of a built-in role (e.g. "MANAGER") or a custom role id. */
+  copyFrom?: string;
 }
 
 export interface ChangeRoleInput {
   role: Role;
   customRoleId?: string;
+  access?: AccessScopeInput;
   branchId?: string;
   employeeId?: string;
 }
