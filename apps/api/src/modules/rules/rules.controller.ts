@@ -19,6 +19,7 @@ import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { RequirePermission } from "../../common/decorators/access.decorator";
+import { scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { RulesService, type RulesActor } from "./rules.service";
 import { HolidaysService } from "./holidays.service";
@@ -53,7 +54,7 @@ export class RulesController {
   }
 
   private actor(user: UserResponseDto): RulesActor {
-    return { id: user.id, role: user.role };
+    return { id: user.id, role: user.role, seesEveryone: scopeOf(user).kind === "ALL" };
   }
 
   @Get()

@@ -22,6 +22,7 @@ import {
 } from "@biometric/db";
 import { localToUtc } from "@biometric/punch-core";
 import {
+  FULL_SCOPE,
   RequestType,
   nextDay,
   requestWorkDates,
@@ -269,7 +270,7 @@ export class RequestsService {
     const errors = validateRequest(input);
     if (errors.length) throw new BadRequestException(errors.join(" "));
 
-    const scope = own ? { kind: "company" as const } : await scopeFor(this.db, actor);
+    const scope = own ? FULL_SCOPE : await scopeFor(this.db, actor);
     const [employee] = await this.db
       .select({ id: employees.id, status: employees.status, timezone: branches.timezone })
       .from(employees)

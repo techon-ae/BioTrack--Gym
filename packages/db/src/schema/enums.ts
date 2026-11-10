@@ -9,6 +9,16 @@ export const roleEnum = pgEnum("role", [
   "EMPLOYEE",
 ]);
 
+// Data access of an account: whose data it sees (see @biometric/shared access.ts).
+export const accessScopeEnum = pgEnum("access_scope", [
+  "ALL",
+  "BRANCHES",
+  "DEPARTMENTS",
+  "GROUPS",
+  "OWN_TEAM",
+  "SELF",
+]);
+
 // 2. OrganizationStatus
 export const organizationStatusEnum = pgEnum("organization_status", [
   "TRIAL",

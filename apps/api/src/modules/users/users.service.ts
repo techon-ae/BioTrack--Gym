@@ -9,27 +9,35 @@ import * as bcrypt from "bcryptjs";
 import {
   users,
   branches,
+  departments,
   employees,
   rolePermissions,
   custom_roles,
   audit_logs,
   eq,
   and,
+  or,
   desc,
 } from "@biometric/db";
 import {
+  FULL_SCOPE,
   Role,
   RolePermissionsConfig,
   MODULE_KEYS,
+  canWriteBranches,
   normalizeModulePermissions,
+  type AccessSummary,
   type ActionFlags,
   type ModuleKey,
+  type ResolvedScope,
   AuditLogItem,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { CreateUserDto } from "./dto/create-user.dto";
 import { UpdateRolePermissionsDto } from "./dto/role-permissions.dto";
 import { resolveRoleModules } from "../../common/permissions/role-permissions.mapper";
+import { employeeWhere, inIds } from "../../common/scope/scope-filter";
+import { UserAccessService, type CheckedAccess } from "./user-access.service";
 
 const sameFlags = (a: ActionFlags, b: ActionFlags) =>
   a.create === b.create && a.read === b.read && a.update === b.update && a.delete === b.delete;
@@ -41,6 +49,8 @@ export interface UserListItem {
   role: Role;
   customRoleId: string | null;
   customRoleName: string | null;
+  /** Whose data the account sees, with names. */
+  access: AccessSummary;
   isActive: boolean;
   branchId: string | null;
   branchName: string | null;
@@ -53,12 +63,24 @@ export interface UserListItem {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly userAccess: UserAccessService,
+  ) {}
 
   // =========================================================================
   // 1. GET ALL USERS FOR COMPANY
   // =========================================================================
-  async getUsers(organizationId: string, branchScope: string | null = null): Promise<UserListItem[]> {
+  /**
+   * Accounts the person may see: everyone's for whole-company access; for chosen branches the
+   * accounts of those branches; otherwise the accounts of the people they can see.
+   */
+  private userWhere(scope: ResolvedScope) {
+    if (scope.kind === "ALL") return undefined;
+    return or(scope.kind === "BRANCHES" ? inIds(users.branch_id, scope.branchIds) : undefined, employeeWhere(scope));
+  }
+
+  async getUsers(organizationId: string, scope: ResolvedScope = FULL_SCOPE): Promise<UserListItem[]> {
     const rows = await this.databaseService.db
       .select({
         id: users.id,
@@ -67,6 +89,7 @@ export class UsersService {
         role: users.role,
         customRoleId: users.custom_role_id,
         customRoleName: custom_roles.name,
+        accessScope: users.access_scope,
         isActive: users.is_active,
         branchId: users.branch_id,
         branchName: branches.name,
@@ -74,22 +97,34 @@ export class UsersService {
         employeeFirstName: employees.first_name,
         employeeLastName: employees.last_name,
         employeeCode: employees.employee_code,
+        employeeDepartmentId: employees.department_id,
+        employeeDepartmentName: departments.name,
         lastLoginAt: users.last_login_at,
         createdAt: users.created_at,
       })
       .from(users)
       .leftJoin(branches, eq(users.branch_id, branches.id))
       .leftJoin(employees, eq(users.employee_id, employees.id))
+      .leftJoin(departments, eq(employees.department_id, departments.id))
       .leftJoin(custom_roles, eq(users.custom_role_id, custom_roles.id))
-      .where(
-        and(
-          eq(users.organization_id, organizationId),
-          branchScope ? eq(users.branch_id, branchScope) : undefined,
-        ),
-      )
+      .where(and(eq(users.organization_id, organizationId), this.userWhere(scope)))
       .orderBy(desc(users.created_at));
 
+    const access = await this.userAccess.summaries(
+      organizationId,
+      rows.map((r) => ({
+        id: r.id,
+        role: r.role,
+        accessScope: r.accessScope,
+        branchId: r.branchId,
+        branchName: r.branchName,
+        employeeDepartmentId: r.employeeDepartmentId,
+        employeeDepartmentName: r.employeeDepartmentName,
+      }))
+    );
+
     return rows.map((r) => ({
+      access: access.get(r.id) ?? { kind: "SELF", items: [] },
       id: r.id,
       username: r.username,
       email: r.email,
@@ -112,29 +147,39 @@ export class UsersService {
   // =========================================================================
   // 2. CREATE NEW USER ACCOUNT
   // =========================================================================
+  /**
+   * Creates an account with an already checked data access (UserAccessService.check).
+   * A person limited to some branches can only create accounts in those branches and link
+   * employees they can see.
+   */
   async createUser(
     organizationId: string,
     input: CreateUserDto,
-    branchScope: string | null = null,
+    actor: ResolvedScope,
+    access: CheckedAccess,
   ) {
-    // A Branch Admin's accounts always belong to that branch, whatever the request says.
-    const dto: CreateUserDto = branchScope ? { ...input, branchId: branchScope } : input;
+    // A Branch Admin account's home branch is its first chosen branch unless one is given.
+    const dto: CreateUserDto = {
+      ...input,
+      branchId: input.branchId || (access.kind === "BRANCHES" ? access.ids[0] : undefined),
+    };
     const normalizedUsername = dto.username.toLowerCase().trim();
     const normalizedEmail = dto.email ? dto.email.toLowerCase().trim() : null;
 
-    // Safety Rule 0: a linked employee record must be in the Branch Admin's branch
-    if (branchScope && dto.employeeId) {
+    if (dto.branchId && !canWriteBranches(actor, [dto.branchId])) {
+      throw new ForbiddenException("You can only create accounts in branches within your access.");
+    }
+
+    // Safety Rule 0: a linked employee record must be someone the creator can see
+    if (dto.employeeId) {
       const [linked] = await this.databaseService.db
-        .select({ branchId: employees.branch_id })
+        .select({ id: employees.id })
         .from(employees)
-        .where(and(eq(employees.id, dto.employeeId), eq(employees.organization_id, organizationId)))
+        .where(and(eq(employees.id, dto.employeeId), eq(employees.organization_id, organizationId), employeeWhere(actor)))
         .limit(1);
 
       if (!linked) {
-        throw new NotFoundException("Selected employee record does not belong to this company.");
-      }
-      if (linked.branchId !== branchScope) {
-        throw new ForbiddenException("Branch Admins can only link employees from their own branch.");
+        throw new NotFoundException("Selected employee record does not belong to this company or is outside your access.");
       }
     }
 
@@ -207,27 +252,31 @@ export class UsersService {
     // Hash password securely
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
-    const [created] = await this.databaseService.db
-      .insert(users)
-      .values({
-        organization_id: organizationId,
-        username: normalizedUsername,
-        email: normalizedEmail,
-        password_hash: passwordHash,
-        role: dto.role,
-        custom_role_id: dto.customRoleId || null,
-        branch_id: dto.branchId || null,
-        employee_id: dto.employeeId || null,
-        is_active: true,
-      })
-      .returning({
-        id: users.id,
-        username: users.username,
-        email: users.email,
-        role: users.role,
-        isActive: users.is_active,
-        createdAt: users.created_at,
-      });
+    const created = await this.databaseService.db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(users)
+        .values({
+          organization_id: organizationId,
+          username: normalizedUsername,
+          email: normalizedEmail,
+          password_hash: passwordHash,
+          role: dto.role,
+          custom_role_id: dto.customRoleId || null,
+          branch_id: dto.branchId || null,
+          employee_id: dto.employeeId || null,
+          is_active: true,
+        })
+        .returning({
+          id: users.id,
+          username: users.username,
+          email: users.email,
+          role: users.role,
+          isActive: users.is_active,
+          createdAt: users.created_at,
+        });
+      await this.userAccess.save(tx, organizationId, row.id, access);
+      return row;
+    });
 
     await this.logAuditEvent({
       organizationId,
@@ -239,6 +288,7 @@ export class UsersService {
         role: created.role,
         branchId: dto.branchId || null,
         employeeId: dto.employeeId || null,
+        access: { kind: access.kind, ids: access.ids },
       },
     });
 
@@ -256,17 +306,18 @@ export class UsersService {
     userId: string,
     isActive: boolean,
     actorRole: Role,
-    branchScope: string | null = null,
+    actor: ResolvedScope = FULL_SCOPE,
   ) {
+    // Only accounts the person can see in the list can be switched on or off.
     const [existing] = await this.databaseService.db
       .select({
         id: users.id,
         username: users.username,
         role: users.role,
-        branchId: users.branch_id,
       })
       .from(users)
-      .where(and(eq(users.id, userId), eq(users.organization_id, organizationId)))
+      .leftJoin(employees, eq(users.employee_id, employees.id))
+      .where(and(eq(users.id, userId), eq(users.organization_id, organizationId), this.userWhere(actor)))
       .limit(1);
 
     if (!existing) {
@@ -277,14 +328,9 @@ export class UsersService {
       throw new ForbiddenException("Only Company Administrators can change a Company Administrator's status.");
     }
 
-    // Branch Admins manage only the accounts in their own branch, below their own level.
-    if (branchScope) {
-      if (existing.branchId !== branchScope) {
-        throw new ForbiddenException("Branch Admins can only manage users in their own branch.");
-      }
-      if (existing.role === Role.COMPANY_ADMIN || existing.role === Role.BRANCH_ADMIN) {
-        throw new ForbiddenException("Branch Admins cannot change administrator accounts.");
-      }
+    // People limited to part of the company manage accounts below administrator level only.
+    if (actor.kind !== "ALL" && (existing.role === Role.COMPANY_ADMIN || existing.role === Role.BRANCH_ADMIN)) {
+      throw new ForbiddenException("Only accounts that see the whole company can change administrator accounts.");
     }
 
     await this.databaseService.db

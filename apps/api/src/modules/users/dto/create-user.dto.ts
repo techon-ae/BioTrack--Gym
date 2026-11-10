@@ -10,8 +10,11 @@ import {
   IsBoolean,
   IsUUID,
   Matches,
+  ValidateNested,
 } from "class-validator";
+import { Type } from "class-transformer";
 import { Role } from "@biometric/shared";
+import { AccessDto } from "./custom-role.dto";
 
 export class CreateUserDto {
   @ApiProperty({
@@ -69,10 +72,16 @@ export class CreateUserDto {
   @IsString()
   employeeId?: string;
 
-  @ApiPropertyOptional({ description: "Custom role to assign; the account then takes that role's base as `role`" })
+  @ApiPropertyOptional({ description: "Custom role to assign (needs `access`)" })
   @IsOptional()
   @IsUUID("4")
   customRoleId?: string;
+
+  @ApiPropertyOptional({ type: AccessDto, description: "Whose data the account sees; defaults to the role's usual reach" })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AccessDto)
+  access?: AccessDto;
 }
 
 export class UpdateUserStatusDto {

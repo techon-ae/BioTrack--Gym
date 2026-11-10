@@ -5,30 +5,23 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { audit_logs, branches, custom_roles, employees, rolePermissions, users, and, asc, eq, sql } from "@biometric/db";
 import {
-  audit_logs,
-  branches,
-  custom_roles,
-  employees,
-  rolePermissions,
-  users,
-  and,
-  asc,
-  eq,
-  sql,
-} from "@biometric/db";
-import {
+  FULL_SCOPE,
   MODULE_KEYS,
   Role,
   normalizeModulePermissions,
+  roleForAccessKind,
   type ActionFlags,
   type CustomRoleItem,
   type ModuleKey,
+  type ModulePermissions,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { resolveCustomRoleModules, resolveRoleModules } from "../../common/permissions/role-permissions.mapper";
 import type { ChangeUserRoleDto, CreateCustomRoleDto, UpdateCustomRoleDto } from "./dto/custom-role.dto";
 import type { UpdateRolePermissionsDto } from "./dto/role-permissions.dto";
+import { UserAccessService } from "./user-access.service";
 
 const sameFlags = (a: ActionFlags, b: ActionFlags) =>
   a.create === b.create && a.read === b.read && a.update === b.update && a.delete === b.delete;
@@ -39,14 +32,20 @@ const pgCode = (err: unknown) => {
   return e.code ?? e.cause?.code;
 };
 
+const BUILT_IN_ROLES = Object.values(Role) as string[];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
- * Roles a company adds itself. Each has a base (its reach: whole company, one branch,
- * own department, only themselves) that never changes, and its own permissions.
- * Only the Company Admin manages them (checked in the controller).
+ * Roles a company adds itself. A role says only WHAT its holders may do (its permissions);
+ * WHOSE data they see is chosen per account. Only the Company Admin manages them
+ * (checked in the controller).
  */
 @Injectable()
 export class CustomRolesService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly userAccess: UserAccessService
+  ) {}
 
   private get db() {
     return this.databaseService.db;
@@ -58,7 +57,6 @@ export class CustomRolesService {
         id: custom_roles.id,
         name: custom_roles.name,
         description: custom_roles.description,
-        baseRole: custom_roles.base_role,
         permissions: custom_roles.permissions,
         // Written out in full: inside the subquery an unqualified "id" would mean users.id.
         userCount: sql<number>`(select count(*)::int from users u where u.custom_role_id = "custom_roles"."id")`,
@@ -66,25 +64,13 @@ export class CustomRolesService {
       .from(custom_roles)
       .where(eq(custom_roles.organization_id, organizationId))
       .orderBy(asc(custom_roles.name));
-    return rows.map((r) => this.toItem(r));
-  }
-
-  private toItem(r: {
-    id: string;
-    name: string;
-    description: string | null;
-    baseRole: string;
-    permissions: Record<string, Record<string, boolean>>;
-    userCount: number;
-  }): CustomRoleItem {
-    return {
+    return rows.map((r) => ({
       id: r.id,
       name: r.name,
       description: r.description,
-      baseRole: r.baseRole as Role,
-      modules: resolveCustomRoleModules(r.baseRole as Role, r.permissions),
+      modules: resolveCustomRoleModules(r.permissions),
       userCount: r.userCount,
-    };
+    }));
   }
 
   private async findOne(organizationId: string, id: string) {
@@ -93,14 +79,13 @@ export class CustomRolesService {
     return row;
   }
 
-  /** The base (reach) of a custom role in this company; 404 for another company's id. */
-  async baseOf(organizationId: string, id: string): Promise<Role> {
+  /** 404 unless the custom role belongs to this company. */
+  async assertExists(organizationId: string, id: string): Promise<void> {
     const [row] = await this.db
-      .select({ baseRole: custom_roles.base_role })
+      .select({ id: custom_roles.id })
       .from(custom_roles)
       .where(and(eq(custom_roles.id, id), eq(custom_roles.organization_id, organizationId)));
     if (!row) throw new NotFoundException("Selected role does not belong to this company.");
-    return row.baseRole as Role;
   }
 
   /** Name must be free among custom roles (case-insensitive). Built-in names are kept for the built-ins. */
@@ -122,27 +107,31 @@ export class CustomRolesService {
     if (clash) throw new ConflictException(`A role named "${name}" already exists.`);
   }
 
-  /** A new role starts with its base role's current permissions in this company. */
+  /** Starting permissions: a built-in role's (as set in this company), another custom role's, or none. */
+  private async startingRights(organizationId: string, copyFrom?: string): Promise<ModulePermissions> {
+    if (!copyFrom) return normalizeModulePermissions({});
+    if (BUILT_IN_ROLES.includes(copyFrom)) {
+      const role = copyFrom as Role;
+      const [row] = await this.db
+        .select()
+        .from(rolePermissions)
+        .where(and(eq(rolePermissions.organization_id, organizationId), eq(rolePermissions.role, role)));
+      return resolveRoleModules(role, row);
+    }
+    if (UUID.test(copyFrom)) return (await this.findOne(organizationId, copyFrom)).modules;
+    throw new BadRequestException("Copy permissions from a built-in role or one of your roles.");
+  }
+
   async create(organizationId: string, actorId: string, dto: CreateCustomRoleDto): Promise<CustomRoleItem> {
     const name = dto.name.trim();
     await this.assertNameFree(organizationId, name);
-    const [baseRow] = await this.db
-      .select()
-      .from(rolePermissions)
-      .where(and(eq(rolePermissions.organization_id, organizationId), eq(rolePermissions.role, dto.baseRole)));
-    const startingRights = resolveRoleModules(dto.baseRole, baseRow);
+    const permissions = await this.startingRights(organizationId, dto.copyFrom);
 
     try {
       const id = await this.db.transaction(async (tx) => {
         const [created] = await tx
           .insert(custom_roles)
-          .values({
-            organization_id: organizationId,
-            name,
-            description: dto.description?.trim() || null,
-            base_role: dto.baseRole,
-            permissions: startingRights,
-          })
+          .values({ organization_id: organizationId, name, description: dto.description?.trim() || null, permissions })
           .returning({ id: custom_roles.id });
         await tx.insert(audit_logs).values({
           organization_id: organizationId,
@@ -150,7 +139,7 @@ export class CustomRolesService {
           action: "CUSTOM_ROLE_CREATED",
           entity: "custom_roles",
           entity_id: created.id,
-          details: { name, baseRole: dto.baseRole },
+          details: { name, copyFrom: dto.copyFrom ?? null },
         });
         return created.id;
       });
@@ -245,8 +234,8 @@ export class CustomRolesService {
   }
 
   /**
-   * Give an existing account another role. One branch needs a branch, only-themselves needs
-   * an employee record. Nobody changes their own role, and the last active Company Admin stays.
+   * Give an existing account another role and/or other data access (Company Admin only).
+   * Nobody changes their own role, and the last active Company Admin stays.
    */
   async changeUserRole(organizationId: string, actorId: string, userId: string, dto: ChangeUserRoleDto) {
     if (userId === actorId) throw new ForbiddenException("You cannot change your own role.");
@@ -255,7 +244,6 @@ export class CustomRolesService {
         id: users.id,
         username: users.username,
         role: users.role,
-        isActive: users.is_active,
         branchId: users.branch_id,
         employeeId: users.employee_id,
       })
@@ -263,12 +251,31 @@ export class CustomRolesService {
       .where(and(eq(users.id, userId), eq(users.organization_id, organizationId)));
     if (!target) throw new NotFoundException("User not found.");
 
-    const role = dto.customRoleId ? await this.baseOf(organizationId, dto.customRoleId) : dto.role;
-    const branchId = dto.branchId ?? target.branchId;
+    if (dto.customRoleId) {
+      await this.assertExists(organizationId, dto.customRoleId);
+      if (!dto.access) throw new BadRequestException("Choose whose data this person can see.");
+    }
     const employeeId = dto.employeeId ?? target.employeeId;
+    if (dto.employeeId) {
+      const [e] = await this.db
+        .select({ id: employees.id })
+        .from(employees)
+        .where(and(eq(employees.id, dto.employeeId), eq(employees.organization_id, organizationId)));
+      if (!e) throw new NotFoundException("Selected employee record does not belong to this company.");
+    }
 
+    const builtIn = dto.customRoleId ? null : dto.role;
+    const requested =
+      builtIn === Role.COMPANY_ADMIN
+        ? { kind: "ALL" as const, ids: [] }
+        : (dto.access ?? this.userAccess.defaultFor(builtIn ?? Role.EMPLOYEE, dto.branchId ?? target.branchId));
+    // Only the Company Admin calls this, so any access in the company may be given.
+    const access = await this.userAccess.check(organizationId, FULL_SCOPE, requested, employeeId);
+    const role = builtIn ?? roleForAccessKind(access.kind);
+
+    const branchId = dto.branchId ?? (access.kind === "BRANCHES" ? access.ids[0] : target.branchId);
     if (role === Role.BRANCH_ADMIN) {
-      if (!branchId) throw new BadRequestException("This role works on one branch. Choose the branch.");
+      if (!branchId) throw new BadRequestException("A Branch Admin needs a home branch. Choose the branch.");
       const [b] = await this.db
         .select({ id: branches.id })
         .from(branches)
@@ -277,13 +284,6 @@ export class CustomRolesService {
     }
     if (role === Role.EMPLOYEE && !employeeId) {
       throw new BadRequestException("This role sees only the person's own records. Link an employee record.");
-    }
-    if (employeeId && dto.employeeId) {
-      const [e] = await this.db
-        .select({ id: employees.id })
-        .from(employees)
-        .where(and(eq(employees.id, employeeId), eq(employees.organization_id, organizationId)));
-      if (!e) throw new NotFoundException("Selected employee record does not belong to this company.");
     }
     if (target.role === Role.COMPANY_ADMIN && role !== Role.COMPANY_ADMIN) {
       const [{ n }] = await this.db
@@ -304,13 +304,20 @@ export class CustomRolesService {
           updated_at: new Date(),
         })
         .where(and(eq(users.id, userId), eq(users.organization_id, organizationId)));
+      await this.userAccess.save(tx, organizationId, userId, access);
       await tx.insert(audit_logs).values({
         organization_id: organizationId,
         user_id: actorId,
         action: "USER_ROLE_CHANGED",
         entity: "users",
         entity_id: userId,
-        details: { username: target.username, from: target.role, to: role, customRoleId: dto.customRoleId ?? null },
+        details: {
+          username: target.username,
+          from: target.role,
+          to: role,
+          customRoleId: dto.customRoleId ?? null,
+          access: { kind: access.kind, ids: access.ids },
+        },
       });
     });
     return { message: `Role of "${target.username}" changed.` };

@@ -43,6 +43,12 @@ export {
 } from "./components/multi-select";
 export { Skeleton } from "./components/skeleton";
 export { ConfirmDialog, type ConfirmDialogProps } from "./components/confirm-dialog";
+export {
+  BranchedMenu,
+  type BranchedMenuProps,
+  type BranchedMenuItem,
+  type BranchedMenuChild,
+} from "./components/branched-menu";
 
 // Re-export Lucide icons for convenience across the monorepo
 export * from "lucide-react";

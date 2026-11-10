@@ -38,6 +38,8 @@ import { pgError, settingsFromDto, settingsToColumns, toSettings } from "./rules
 export interface RulesActor {
   id: string;
   role: string;
+  /** Whole-company access is needed to change rules (a rule set can cover several branches). */
+  seesEveryone: boolean;
 }
 
 const OVERLAP_LIMIT = 200;
@@ -68,9 +70,9 @@ export class RulesService {
 
   /** A rule set can cover several branches, so Branch Admins may read rules but never change them. */
   assertCanWrite(actor: RulesActor): void {
-    if (actor.role === "BRANCH_ADMIN") {
+    if (!actor.seesEveryone) {
       throw new ForbiddenException(
-        "Branch Admins can view rules but not change them, because a rule set can cover several branches."
+        "You can view rules but not change them: a rule set can cover several branches, so changing it needs access to the whole company."
       );
     }
   }

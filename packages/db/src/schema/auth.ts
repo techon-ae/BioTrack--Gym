@@ -13,9 +13,9 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { roleEnum } from "./enums";
-import { organizations, branches } from "./organizations";
-import { employees } from "./employees";
+import { roleEnum, accessScopeEnum } from "./enums";
+import { organizations, branches, departments } from "./organizations";
+import { employees, employee_groups } from "./employees";
 
 // 10. SuperAdmin (`super_admins`)
 export const superAdmins = pgTable("super_admins", {
@@ -52,11 +52,14 @@ export const users = pgTable(
     branch_id: uuid("branch_id").references((): AnyPgColumn => branches.id, {
       onDelete: "set null",
     }),
-    // A company-made role. `role` then holds that role's base (its reach), which every
-    // existing role check keeps using; permissions come from the custom role.
+    // A company-made role: permissions come from it. `role` then holds the built-in role
+    // matching the account's data access (roleForAccessKind), for older role-based screens.
     custom_role_id: uuid("custom_role_id").references((): AnyPgColumn => custom_roles.id, {
       onDelete: "restrict",
     }),
+    // Whose data the account sees. Null = its role's default (defaultAccessKind), so older
+    // accounts keep working. Chosen branches/departments/groups live in user_access_items.
+    access_scope: accessScopeEnum("access_scope"),
     is_active: boolean("is_active").default(true).notNull(),
     failed_login_count: integer("failed_login_count").default(0).notNull(),
     locked_until: timestamp("locked_until", { withTimezone: true }),
@@ -72,9 +75,40 @@ export const users = pgTable(
   ]
 );
 
+// The branches, departments or groups an account with chosen data access covers.
+// Exactly one target per row; deleting the target removes the row.
+export const user_access_items = pgTable(
+  "user_access_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references((): AnyPgColumn => organizations.id, { onDelete: "cascade" }),
+    user_id: uuid("user_id")
+      .notNull()
+      .references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
+    branch_id: uuid("branch_id").references((): AnyPgColumn => branches.id, { onDelete: "cascade" }),
+    department_id: uuid("department_id").references((): AnyPgColumn => departments.id, { onDelete: "cascade" }),
+    employee_group_id: uuid("employee_group_id").references((): AnyPgColumn => employee_groups.id, {
+      onDelete: "cascade",
+    }),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("user_access_items_user_idx").on(table.user_id),
+    uniqueIndex("user_access_items_branch_idx").on(table.user_id, table.branch_id),
+    uniqueIndex("user_access_items_department_idx").on(table.user_id, table.department_id),
+    uniqueIndex("user_access_items_group_idx").on(table.user_id, table.employee_group_id),
+    check(
+      "user_access_items_one_target_chk",
+      sql`num_nonnulls(${table.branch_id}, ${table.department_id}, ${table.employee_group_id}) = 1`
+    ),
+  ]
+);
+
 // Custom role (`custom_roles`): a role a company adds on top of the five built-in ones.
-// `base_role` is its reach (whole company, one branch, one department, only themselves)
-// and never changes after creation; `permissions` is its own per-module CRUD map.
+// It says only WHAT its holders may do (`permissions`, a per-module CRUD map); WHOSE data
+// they see is set per account (users.access_scope).
 export const custom_roles = pgTable(
   "custom_roles",
   {
@@ -84,7 +118,6 @@ export const custom_roles = pgTable(
       .references((): AnyPgColumn => organizations.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 60 }).notNull(),
     description: varchar("description", { length: 200 }),
-    base_role: roleEnum("base_role").notNull(),
     permissions: jsonb("permissions")
       .$type<Record<string, Record<string, boolean>>>()
       .default({})
@@ -92,15 +125,12 @@ export const custom_roles = pgTable(
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [
-    uniqueIndex("custom_roles_org_name_idx").on(table.organization_id, table.name),
-    // Full company control stays with the built-in Company Admin only.
-    check("custom_roles_base_chk", sql`${table.base_role} <> 'COMPANY_ADMIN'`),
-  ]
+  (table) => [uniqueIndex("custom_roles_org_name_idx").on(table.organization_id, table.name)]
 );
 
 export type CustomRole = typeof custom_roles.$inferSelect;
 export type NewCustomRole = typeof custom_roles.$inferInsert;
+export type UserAccessItem = typeof user_access_items.$inferSelect;
 
 // 12. Session (`sessions`)
 export const sessions = pgTable("sessions", {

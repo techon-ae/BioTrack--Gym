@@ -21,6 +21,7 @@ import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { RequirePermission } from "../../common/decorators/access.decorator";
+import { scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { ShiftsService } from "./shifts.service";
 import { AssignmentsService } from "./assignments.service";
@@ -71,14 +72,6 @@ export class ShiftsController {
     return user.organizationId;
   }
 
-  /** Branch Admins only see their own branch; everyone else sees all (null). */
-  private branchScope(user: UserResponseDto): string | null {
-    if (user.role !== "BRANCH_ADMIN") return null;
-    if (!user.branchId) {
-      throw new ForbiddenException("Branch Admin account is not assigned to a branch.");
-    }
-    return user.branchId;
-  }
 
   // Breaks
   @RequirePermission(["break_policies", "read"])
@@ -157,7 +150,7 @@ export class ShiftsController {
       "Not stored. Built from assignments, shifts, time tables, holidays and weekends. Branch Admins only see their own branch.",
   })
   preview(@CurrentUser() user: UserResponseDto, @Query() query: PreviewQueryDto) {
-    return this.previewService.preview(this.orgId(user), this.branchScope(user), query);
+    return this.previewService.preview(this.orgId(user), scopeOf(user), query);
   }
 
   // Assignments (declared before ":id" routes)
@@ -168,14 +161,14 @@ export class ShiftsController {
     description: "Returns { items, total, page, pageSize }, newest start date first.",
   })
   listAssignments(@CurrentUser() user: UserResponseDto, @Query() query: ListAssignmentsQueryDto) {
-    return this.assignmentsService.list(this.orgId(user), query, this.branchScope(user));
+    return this.assignmentsService.list(this.orgId(user), query, scopeOf(user).branchIds);
   }
 
   @RequirePermission(["shift_assignments", "read"])
   @Get("assignments/targets")
   @ApiOperation({ summary: "Departments and groups that can be assigned a shift" })
   assignmentTargets(@CurrentUser() user: UserResponseDto) {
-    return this.assignmentsService.targets(this.orgId(user), this.branchScope(user));
+    return this.assignmentsService.targets(this.orgId(user), scopeOf(user).branchIds);
   }
 
   @RequirePermission(["shift_assignments", "read"])
@@ -187,7 +180,7 @@ export class ShiftsController {
   employeeOptions(@CurrentUser() user: UserResponseDto, @Query() query: EmployeeOptionsQueryDto) {
     return this.assignmentsService.employeeOptions(
       this.orgId(user),
-      this.branchScope(user),
+      scopeOf(user).branchIds,
       query.q
     );
   }
@@ -207,7 +200,7 @@ export class ShiftsController {
       this.orgId(user),
       employeeId,
       date,
-      this.branchScope(user)
+      scopeOf(user).branchIds
     );
   }
 
@@ -224,7 +217,7 @@ export class ShiftsController {
       this.orgId(user),
       user.id ?? null,
       dto,
-      this.branchScope(user)
+      scopeOf(user).writableBranchIds
     );
   }
 
@@ -239,7 +232,7 @@ export class ShiftsController {
     @Param("id", idPipe) id: string,
     @Body() dto: EndAssignmentDto
   ) {
-    return this.assignmentsService.end(this.orgId(user), id, dto, user.id ?? null, this.branchScope(user));
+    return this.assignmentsService.end(this.orgId(user), id, dto, user.id ?? null, scopeOf(user).writableBranchIds);
   }
 
   @RequirePermission(["shift_assignments", "update"])
@@ -251,7 +244,7 @@ export class ShiftsController {
       "The current assignment ends the day before and a new one starts, in one step. The old assignment is kept, so the past stays on record.",
   })
   changeAssignment(@CurrentUser() user: UserResponseDto, @Body() dto: ChangeAssignmentDto) {
-    return this.assignmentsService.change(this.orgId(user), dto, user.id ?? null, this.branchScope(user));
+    return this.assignmentsService.change(this.orgId(user), dto, user.id ?? null, scopeOf(user).writableBranchIds);
   }
 
   @RequirePermission(["shift_assignments", "read"])
@@ -267,7 +260,7 @@ export class ShiftsController {
       query.employeeId,
       query.from,
       query.to,
-      this.branchScope(user)
+      scopeOf(user).branchIds
     );
   }
 
@@ -293,7 +286,7 @@ export class ShiftsController {
       "An assignment that has already been in effect is kept for payroll history and cannot be removed: end it or change the shift from a date instead.",
   })
   removeAssignment(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
-    return this.assignmentsService.remove(this.orgId(user), id, user.id ?? null, this.branchScope(user));
+    return this.assignmentsService.remove(this.orgId(user), id, user.id ?? null, scopeOf(user).writableBranchIds);
   }
 
   // Shifts

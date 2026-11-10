@@ -20,6 +20,7 @@ import {
   type AssignmentRule,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { inIds } from "../../common/scope/scope-filter";
 import { ShiftsService } from "./shifts.service";
 import { PreviewService } from "./preview.service";
 
@@ -243,7 +244,7 @@ export class RosterService {
     employeeId: string,
     from: string,
     to: string,
-    branchScope: string | null
+    branchScope: string[] | null
   ) {
     if (!isRealDate(from) || !isRealDate(to)) throw new BadRequestException("Enter valid dates.");
     if (to < from) throw new BadRequestException("End date cannot be before the start date.");
@@ -257,7 +258,7 @@ export class RosterService {
         and(
           eq(employees.id, employeeId),
           eq(employees.organization_id, organizationId),
-          branchScope ? eq(employees.branch_id, branchScope) : undefined
+          inIds(employees.branch_id, branchScope)
         )
       )
       .limit(1);

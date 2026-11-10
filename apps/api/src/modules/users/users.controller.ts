@@ -31,12 +31,11 @@ import { CreateUserDto, UpdateUserStatusDto } from "./dto/create-user.dto";
 import { UpdateRolePermissionsDto } from "./dto/role-permissions.dto";
 import { ChangeUserRoleDto, CreateCustomRoleDto, UpdateCustomRoleDto } from "./dto/custom-role.dto";
 import { CustomRolesService } from "./custom-roles.service";
-import { Role } from "@biometric/shared";
+import { UserAccessService } from "./user-access.service";
+import { scopeOf } from "../../common/scope/scope-filter";
+import { Role, roleForAccessKind } from "@biometric/shared";
 
 const idPipe = new ParseUUIDPipe({ exceptionFactory: () => new BadRequestException("Invalid id.") });
-
-/** Roles a Branch Admin may create (always inside their own branch). */
-const BRANCH_ADMIN_CREATABLE_ROLES: Role[] = [Role.HR_ADMIN, Role.MANAGER, Role.EMPLOYEE];
 
 @ApiTags("User & Role Management (Area B)")
 @ApiBearerAuth()
@@ -46,7 +45,8 @@ const BRANCH_ADMIN_CREATABLE_ROLES: Role[] = [Role.HR_ADMIN, Role.MANAGER, Role.
 export class UsersController {
   constructor(
     private readonly usersService: UsersService,
-    private readonly customRolesService: CustomRolesService
+    private readonly customRolesService: CustomRolesService,
+    private readonly userAccess: UserAccessService
   ) {}
 
   private getOrgId(user: UserResponseDto): string {
@@ -54,15 +54,6 @@ export class UsersController {
       throw new UnauthorizedException("User does not belong to an active company context.");
     }
     return user.organizationId;
-  }
-
-  /** Branch Admins are pinned to their own branch; everyone else is unrestricted (null). */
-  private getBranchScope(user: UserResponseDto): string | null {
-    if (user.role !== Role.BRANCH_ADMIN) return null;
-    if (!user.branchId) {
-      throw new ForbiddenException("Branch Admin account is not assigned to a branch.");
-    }
-    return user.branchId;
   }
 
   // ==========================================
@@ -77,7 +68,7 @@ export class UsersController {
   @ApiResponse({ status: 200, description: "List of company portal users" })
   async getUsers(@CurrentUser() user: UserResponseDto) {
     const orgId = this.getOrgId(user);
-    return this.usersService.getUsers(orgId, this.getBranchScope(user));
+    return this.usersService.getUsers(orgId, scopeOf(user));
   }
 
   // ==========================================
@@ -98,19 +89,25 @@ export class UsersController {
     @CurrentUser() user: UserResponseDto,
     @Body() input: CreateUserDto
   ) {
-    // A custom role decides the account's base role (its reach); the usual rules then apply to that base.
-    const dto: CreateUserDto = input.customRoleId
-      ? { ...input, role: await this.customRolesService.baseOf(this.getOrgId(user), input.customRoleId) }
-      : input;
-    if (dto.role === Role.COMPANY_ADMIN && user.role !== Role.COMPANY_ADMIN) {
+    const orgId = this.getOrgId(user);
+    const actor = scopeOf(user);
+    if (input.customRoleId) {
+      await this.customRolesService.assertExists(orgId, input.customRoleId);
+      if (!input.access) throw new BadRequestException("Choose whose data this person can see.");
+    }
+    if (input.role === Role.COMPANY_ADMIN && !input.customRoleId && user.role !== Role.COMPANY_ADMIN) {
       throw new ForbiddenException("Only Company Administrators can create Company Administrator accounts.");
     }
-    const scope = this.getBranchScope(user);
-    if (scope && !BRANCH_ADMIN_CREATABLE_ROLES.includes(dto.role)) {
-      throw new ForbiddenException("Branch Admins can only create HR Admin, Manager or Employee accounts.");
-    }
-    const orgId = this.getOrgId(user);
-    return this.usersService.createUser(orgId, dto, scope);
+    // Company Admin always sees everyone; otherwise the chosen access, or the role's usual reach.
+    const requested =
+      input.role === Role.COMPANY_ADMIN && !input.customRoleId
+        ? { kind: "ALL" as const, ids: [] }
+        : (input.access ?? this.userAccess.defaultFor(input.role, input.branchId));
+    // Never wider than the creator's own access (a Branch Admin cannot create a whole-company HR Admin).
+    const access = await this.userAccess.check(orgId, actor, requested, input.employeeId ?? null);
+    // A custom-role account is stored as the built-in role matching its reach.
+    const role = input.customRoleId ? roleForAccessKind(access.kind) : input.role;
+    return this.usersService.createUser(orgId, { ...input, role }, actor, access);
   }
 
   // ==========================================
@@ -134,7 +131,7 @@ export class UsersController {
       userId,
       dto.isActive,
       user.role as Role,
-      this.getBranchScope(user),
+      scopeOf(user),
     );
   }
 

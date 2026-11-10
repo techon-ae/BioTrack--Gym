@@ -25,6 +25,7 @@ import {
 import { DatabaseService } from "../../database/database.service";
 import { hashToken } from "../../common/utils/extract-token";
 import { resolveCustomRoleModules, resolveRoleModules } from "../../common/permissions/role-permissions.mapper";
+import { resolveScope } from "../../common/scope/resolve-scope";
 import { LoginDto, UserResponseDto } from "./dto";
 
 export interface AuthResult {
@@ -136,6 +137,14 @@ export class AuthService {
         .limit(1);
       user.customRoleName = customRole?.name ?? null;
     }
+    user.scope = await resolveScope(this.databaseService.db, {
+      id: foundUser.id,
+      organizationId: orgId,
+      role: foundUser.role,
+      branchId: foundUser.branch_id,
+      employeeId: foundUser.employee_id,
+      accessScope: foundUser.access_scope,
+    });
     const rememberMe = Boolean(dto.rememberMe);
     const sessionDurationDays = rememberMe ? 30 : 7;
     const expiresAt = new Date(Date.now() + sessionDurationDays * 24 * 60 * 60 * 1000);
@@ -192,12 +201,12 @@ export class AuthService {
     const roleKey = role as Role;
     if (customRoleId) {
       const [customRole] = await this.databaseService.db
-        .select({ baseRole: custom_roles.base_role, permissions: custom_roles.permissions })
+        .select({ permissions: custom_roles.permissions })
         .from(custom_roles)
         .where(and(eq(custom_roles.id, customRoleId), eq(custom_roles.organization_id, organizationId)))
         .limit(1);
       if (customRole) {
-        return { role: roleKey, modules: resolveCustomRoleModules(customRole.baseRole as Role, customRole.permissions) };
+        return { role: roleKey, modules: resolveCustomRoleModules(customRole.permissions) };
       }
     }
     if (roleKey === Role.COMPANY_ADMIN) {

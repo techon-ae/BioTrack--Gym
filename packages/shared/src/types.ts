@@ -1,5 +1,6 @@
 import type { Role } from "./enums.js";
 import type { ModulePermissions } from "./permissions.js";
+import type { ResolvedScope } from "./access.js";
 
 /**
  * User entity representation (all fields from the database row, minus password).
@@ -17,9 +18,11 @@ export interface User {
   branchName?: string | null;
   isActive?: boolean;
   permissions?: RolePermissionsConfig;
-  /** Set when the user has a company-made role; `role` is then that role's base (reach). */
+  /** Set when the user has a company-made role. */
   customRoleId?: string | null;
   customRoleName?: string | null;
+  /** Whose data this person sees, worked out by the server for this session. */
+  scope?: ResolvedScope;
   createdAt: string | Date;
   updatedAt: string | Date;
 }
@@ -95,13 +98,11 @@ export interface RolePermissionsConfig {
   modules: ModulePermissions;
 }
 
-/** A role a company created itself, on top of the five built-in roles. */
+/** A role a company created itself, on top of the five built-in roles. It says WHAT, not whose data. */
 export interface CustomRoleItem {
   id: string;
   name: string;
   description: string | null;
-  /** Its reach: which built-in role it behaves like for whose data it sees. */
-  baseRole: Role;
   modules: ModulePermissions;
   /** User accounts that have this role (a role in use cannot be deleted). */
   userCount: number;

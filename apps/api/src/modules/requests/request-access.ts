@@ -1,14 +1,17 @@
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
-import { REQUEST_MODULE, Role, hasPermission, type CrudAction, type RequestType } from "@biometric/shared";
-import { employees, eq, and } from "@biometric/db";
+import {
+  FULL_SCOPE,
+  REQUEST_MODULE,
+  Role,
+  hasPermission,
+  type CrudAction,
+  type RequestType,
+  type ResolvedScope,
+} from "@biometric/shared";
+import type { eq } from "@biometric/db";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import type { DatabaseService } from "../../database/database.service";
-
-/** Whose requests a person may see and decide. */
-export type RequestScope =
-  | { kind: "company" }
-  | { kind: "branch"; branchId: string }
-  | { kind: "department"; departmentId: string };
+import { employeeWhere } from "../../common/scope/scope-filter";
 
 /** The signed-in person, as the requests service needs them. */
 export interface RequestActor {
@@ -45,31 +48,14 @@ export function assertCan(actor: RequestActor, type: RequestType, action: CrudAc
 }
 
 /**
- * Company and HR admins: the whole company. Branch admins: their branch. Managers:
- * the department of their own employee record (they are department heads).
+ * Whose requests a person may see and decide: the people within their data access
+ * (a Manager's default is their own department, a Branch Admin's their branch).
  */
-export async function scopeFor(db: DatabaseService["db"], actor: RequestActor): Promise<RequestScope> {
-  if (actor.role === Role.BRANCH_ADMIN) {
-    if (!actor.branchId) throw new ForbiddenException("Branch Admin account is not assigned to a branch.");
-    return { kind: "branch", branchId: actor.branchId };
-  }
-  if (actor.role === Role.MANAGER) {
-    if (!actor.employeeId) {
-      throw new ForbiddenException("Your manager account is not linked to an employee, so it has no department.");
-    }
-    const [me] = await db
-      .select({ departmentId: employees.department_id })
-      .from(employees)
-      .where(and(eq(employees.id, actor.employeeId), eq(employees.organization_id, actor.organizationId)));
-    if (!me) throw new ForbiddenException("Your linked employee record was not found.");
-    return { kind: "department", departmentId: me.departmentId };
-  }
-  return { kind: "company" };
+export async function scopeFor(_db: DatabaseService["db"], actor: RequestActor): Promise<ResolvedScope> {
+  return actor.user.scope ?? FULL_SCOPE;
 }
 
 /** WHERE condition on the employees table for a scope (undefined = no limit). */
-export function scopeCondition(scope: RequestScope): ReturnType<typeof eq> | undefined {
-  if (scope.kind === "branch") return eq(employees.branch_id, scope.branchId);
-  if (scope.kind === "department") return eq(employees.department_id, scope.departmentId);
-  return undefined;
+export function scopeCondition(scope: ResolvedScope): ReturnType<typeof eq> | undefined {
+  return employeeWhere(scope);
 }

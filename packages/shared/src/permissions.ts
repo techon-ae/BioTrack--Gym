@@ -425,27 +425,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
     employee_groups: readOnly(),
     ...ALL_REQUESTS,
   }),
-  EMPLOYEE: buildRole({ ...STRUCTURE_READ }),
+  // The employee portal is self-service only: no company lists (own punches and requests use /mine routes).
+  EMPLOYEE: buildRole({}),
 };
-
-/** Bases a custom role may have (full company control stays with Company Admin). */
-export type CustomRoleBase = Exclude<Role, "COMPANY_ADMIN">;
-
-/**
- * A custom role's reach in plain words. The base decides whose data the role sees;
- * its permissions decide what it may do there.
- */
-export const ROLE_REACH: Record<CustomRoleBase, { label: string; hint: string }> = {
-  HR_ADMIN: { label: "Whole company", hint: "Every branch and department, like HR Admin." },
-  BRANCH_ADMIN: { label: "One branch", hint: "Only the branch given to the account, like Branch Admin." },
-  MANAGER: {
-    label: "Own department",
-    hint: "Only the department of the account's linked employee, like Department Manager.",
-  },
-  EMPLOYEE: { label: "Only themselves", hint: "Only their own records, like Employee." },
-};
-
-export const CUSTOM_ROLE_BASES = Object.keys(ROLE_REACH) as CustomRoleBase[];
 
 /** The seven combined flags used before per-module permissions existed. */
 export interface LegacyPermissionFlags {
@@ -468,11 +450,13 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
   const pick = (on: boolean, whenOn: ActionFlags, whenOff: ActionFlags = noAccess()) =>
     on ? whenOn : whenOff;
   const manager = ["COMPANY_ADMIN", "HR_ADMIN", "BRANCH_ADMIN"].includes(role);
+  // The employee portal is self-service only, so employees do not read the company structure.
+  const structureRead = role === "EMPLOYEE" ? noAccess() : readOnly();
 
   return {
-    branches: pick(flags.canManageStructure, fullAccess(), readOnly()),
-    departments: pick(flags.canManageStructure, fullAccess(), readOnly()),
-    designations: pick(flags.canManageStructure, fullAccess(), readOnly()),
+    branches: pick(flags.canManageStructure, fullAccess(), structureRead),
+    departments: pick(flags.canManageStructure, fullAccess(), structureRead),
+    designations: pick(flags.canManageStructure, fullAccess(), structureRead),
     employees: pick(flags.canManageWorkforce, fullAccess(), pick(flags.canApproveRequests, readOnly())),
     employee_groups: pick(flags.canManageWorkforce, fullAccess(), pick(flags.canApproveRequests, readOnly())),
     biometric_pins: pick(flags.canManageWorkforce, fullAccess()),

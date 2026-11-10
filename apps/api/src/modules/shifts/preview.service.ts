@@ -26,8 +26,10 @@ import {
   type AssignmentTargetType,
   type DayType,
   type EmployeeContext,
+  type ResolvedScope,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { employeeWhere } from "../../common/scope/scope-filter";
 import { ShiftsService } from "./shifts.service";
 import { PreviewQueryDto } from "./dto";
 
@@ -142,7 +144,7 @@ export class PreviewService {
     };
   }
 
-  async preview(organizationId: string, branchScope: string | null, q: PreviewQueryDto) {
+  async preview(organizationId: string, scope: ResolvedScope, q: PreviewQueryDto) {
     if (!isRealDate(q.from) || !isRealDate(q.to)) throw new BadRequestException("Enter valid dates.");
     if (q.to < q.from) throw new BadRequestException("End date cannot be before the start date.");
 
@@ -152,11 +154,12 @@ export class PreviewService {
       throw new BadRequestException(`Choose a range of at most ${MAX_DAYS} days.`);
     }
 
-    const branchId = branchScope ?? q.branchId;
+    // Only people within the person's data access, narrowed by the chosen filters.
     const where = and(
       eq(employees.organization_id, organizationId),
       sql`${employees.status} != 'TERMINATED'`,
-      branchId ? eq(employees.branch_id, branchId) : undefined,
+      employeeWhere(scope),
+      q.branchId ? eq(employees.branch_id, q.branchId) : undefined,
       q.departmentId ? eq(employees.department_id, q.departmentId) : undefined,
       q.employeeId ? eq(employees.id, q.employeeId) : undefined
     );

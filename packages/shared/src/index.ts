@@ -6,5 +6,6 @@ export * from "./shifts.js";
 export * from "./rules.js";
 export * from "./requests.js";
 export * from "./breaks.js";
+export * from "./access.js";
 
 export * from "./permissions.js";

@@ -1,4 +1,4 @@
-import type { RolePermissionsConfig } from "@biometric/shared";
+import type { ResolvedScope, RolePermissionsConfig } from "@biometric/shared";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 export class UserResponseDto {
@@ -31,6 +31,9 @@ export class UserResponseDto {
 
   @ApiPropertyOptional({ example: "Shift Supervisor" })
   customRoleName?: string | null;
+
+  @ApiPropertyOptional({ description: "Whose data this person sees (worked out per session)" })
+  scope?: ResolvedScope;
 
   @ApiPropertyOptional({ description: "Effective role permissions matrix for this user" })
   permissions?: RolePermissionsConfig;

@@ -11,15 +11,13 @@ const cloneModules = (modules: ModulePermissions): ModulePermissions =>
   normalizeModulePermissions(modules);
 
 /**
- * Effective permissions of a custom role: its own saved map, with its base role's
- * defaults filling any module added after the role was saved.
+ * Effective permissions of a custom role: its own saved map. A module added after the
+ * role was saved starts with no access until the Company Admin grants it.
  */
 export function resolveCustomRoleModules(
-  baseRole: Role,
   saved: Record<string, Record<string, boolean>> | null | undefined,
 ): ModulePermissions {
-  const defaults = DEFAULT_ROLE_PERMISSIONS[baseRole] ?? DEFAULT_ROLE_PERMISSIONS[Role.EMPLOYEE];
-  return normalizeModulePermissions(saved ?? {}, defaults);
+  return normalizeModulePermissions(saved ?? {});
 }
 
 /**
