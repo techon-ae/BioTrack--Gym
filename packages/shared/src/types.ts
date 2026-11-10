@@ -122,3 +122,39 @@ export interface PolicyRuleSetConfig {
 
 
 
+
+/** When and how loudly the company alerts about late, early-leave and absence counts. */
+export interface AlertSettings {
+  lateLimit: number | null;
+  earlyLeaveLimit: number | null;
+  absenceLimit: number | null;
+  frequency: "DAILY" | "WEEKLY" | "MONTHLY" | "NONE";
+  /** 0 = Sunday to 6 = Saturday; used when weekly. */
+  weekday: number | null;
+  /** 1 to 31; used when monthly (31 in a short month sends on the last day). */
+  monthDay: number | null;
+}
+
+export interface AlertLogItem {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  employeeCode: string;
+  alertType: "LATE" | "EARLY_LEAVE" | "ABSENCE";
+  periodStart: string;
+  periodEnd: string;
+  countFound: number;
+  limitValue: number;
+  recipientEmails: string[];
+  status: "PENDING" | "SENT" | "FAILED";
+  sentAt: string | null;
+  error: string | null;
+  createdAt: string;
+}
+
+export interface AlertLogPage {
+  items: AlertLogItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}

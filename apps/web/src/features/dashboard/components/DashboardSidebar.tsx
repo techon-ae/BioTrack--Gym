@@ -20,6 +20,7 @@ import {
   Users,
   Shield,
   Sliders,
+  Bell,
   Search,
   Fingerprint,
   X,
@@ -91,6 +92,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     activeTab === "permissions" ||
     activeTab === "audit" ||
     activeTab === "rules" ||
+    activeTab === "alerts" ||
     activeTab === "profile";
 
   // Dynamic Navigation Sections strictly scoped to User Role & Active Feature Toggles
@@ -265,6 +267,14 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           id: "rules",
           label: "Attendance policy rules",
           icon: Sliders,
+        });
+      }
+
+      if (can("policy_rules", "read")) {
+        settingsItems.push({
+          id: "alerts",
+          label: "Alerts",
+          icon: Bell,
         });
       }
 

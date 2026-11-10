@@ -10,6 +10,8 @@ import {
   text,
   uniqueIndex,
   primaryKey,
+  check,
+  index,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import {
@@ -69,6 +71,13 @@ export const rule_sets = pgTable(
   },
   (table) => [
     uniqueIndex("rule_sets_org_name_idx").on(table.organization_id, table.name),
+    check(
+      "rule_sets_alert_schedule_chk",
+      sql`(${table.alert_weekday} IS NULL OR ${table.alert_weekday} BETWEEN 0 AND 6)
+        AND (${table.alert_month_day} IS NULL OR ${table.alert_month_day} BETWEEN 1 AND 31)
+        AND (${table.alert_frequency} <> 'WEEKLY' OR ${table.alert_weekday} IS NOT NULL)
+        AND (${table.alert_frequency} <> 'MONTHLY' OR ${table.alert_month_day} IS NOT NULL)`
+    ),
   ]
 );
 
@@ -143,6 +152,13 @@ export const alert_logs = pgTable(
       table.alert_type,
       table.period_start,
       table.period_end
+    ),
+    index("alert_logs_org_created_idx").on(table.organization_id, table.created_at),
+    check("alert_logs_period_chk", sql`${table.period_end} >= ${table.period_start}`),
+    check("alert_logs_count_chk", sql`${table.count_found} > ${table.limit_value}`),
+    check(
+      "alert_logs_sent_at_chk",
+      sql`${table.status} <> 'SENT' OR ${table.sent_at} IS NOT NULL`
     ),
   ]
 );

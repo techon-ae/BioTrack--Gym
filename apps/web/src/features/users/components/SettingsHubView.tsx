@@ -4,6 +4,7 @@ import {
   Shield,
   ShieldCheck,
   Sliders,
+  Bell,
   Building2,
   LayoutGrid,
   ArrowRight,
@@ -23,6 +24,7 @@ import { UsersView } from "./UsersView";
 import { RolePermissionsView } from "./RolePermissionsView";
 import { AuditLogsView } from "./AuditLogsView";
 import { PolicyRulesView } from "./PolicyRulesView";
+import { AlertsView } from "../../alerts/components/AlertsView";
 import type { UserAccountItem } from "../services/users.service";
 import { Role } from "@biometric/shared";
 import type { CanFn } from "../../auth/lib/permissions";
@@ -32,6 +34,7 @@ export type SettingsSubTab =
   | "users"
   | "permissions"
   | "rules"
+  | "alerts"
   | "audit"
   | "profile";
 
@@ -115,6 +118,18 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
         color: "text-amber-600 bg-amber-50 border-amber-100",
         desc: "Grace periods, late rules, deductions & overtime modes",
         tag: "Area G",
+      });
+    }
+
+    if (canSeeRules) {
+      list.push({
+        id: "alerts" as SettingsSubTab,
+        label: "Alerts",
+        shortLabel: "Alerts",
+        icon: Bell,
+        color: "text-rose-600 bg-rose-50 border-rose-100",
+        desc: "Email the head of department and HR when late, early leave or absences pass a limit",
+        tag: "Area E",
       });
     }
 
@@ -594,6 +609,11 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
 
       {/* 8. SUB-VIEW: POLICY RULES */}
       {activeSubTab === "rules" && <PolicyRulesView />}
+
+      {/* 9. SUB-VIEW: ALERTS */}
+      {activeSubTab === "alerts" && canSeeRules && (
+        <AlertsView canEdit={can("policy_rules", "update")} />
+      )}
     </div>
   );
 };

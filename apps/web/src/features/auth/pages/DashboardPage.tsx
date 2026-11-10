@@ -67,6 +67,7 @@ export const DashboardPage: React.FC = () => {
       tab === "permissions" ||
       tab === "audit" ||
       tab === "rules" ||
+      tab === "alerts" ||
       tab === "profile"
     ) {
       setSettingsSubTab(tab as SettingsSubTab);
@@ -79,6 +80,7 @@ export const DashboardPage: React.FC = () => {
     activeTab === "permissions" ||
     activeTab === "audit" ||
     activeTab === "rules" ||
+    activeTab === "alerts" ||
     activeTab === "profile";
 
   // Global UI Store
@@ -578,6 +580,7 @@ export const DashboardPage: React.FC = () => {
                 activeTab === "permissions" ||
                 activeTab === "audit" ||
                 activeTab === "rules" ||
+                activeTab === "alerts" ||
                 activeTab === "profile") && (
                 <SettingsHubView
                   userRole={role}

@@ -77,6 +77,7 @@ async function bootstrap() {
     .addTag("User & Role Management (Area B)", "Portal user account provisioning, RBAC role feature permission toggles & matrix, and audit logs")
     .addTag("Workforce Management (Area C)", "Employee directory, biometric device PINs, branch transfers, terminations, and employee groups")
     .addTag("Shifts & Scheduling (Area E)", "Breaks, time tables, shifts and shift assignments")
+    .addTag("Alerts (Area E)", "Late, early-leave and absence alert limits, schedule and the log of alerts sent")
     .addTag("Super Admin Console", "Master company provisioning, tenant lifecycle, and global system administration")
     .addTag("Device Push (ZKTeco)", "Endpoints called by ZKTeco terminals in push mode: handshake, command polling and result reports")
     .addTag("Health", "System and database health telemetry")
