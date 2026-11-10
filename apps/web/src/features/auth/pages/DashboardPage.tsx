@@ -29,11 +29,15 @@ import { CreateGroupModal } from "../../employees/components/CreateGroupModal";
 import { SettingsHubView, type SettingsSubTab } from "../../users/components/SettingsHubView";
 import { UpcomingModulePlaceholder } from "../../dashboard/components/UpcomingModulePlaceholder";
 import { ShiftsView } from "../../shifts/components/ShiftsView";
+import { RulesView } from "../../rules/components/RulesView";
+import { RequestsView } from "../../requests/components/RequestsView";
+import { usePendingCounts } from "../../requests/hooks/useRequests";
 import { DevicesView } from "../../devices/components/DevicesView";
 import { DeviceFormModal } from "../../devices/components/DeviceFormModal";
 import { DeviceSecretModal } from "../../devices/components/DeviceSecretModal";
 import { DeleteDeviceModal } from "../../devices/components/DeleteDeviceModal";
 import { useDevices } from "../../devices/hooks/useDevices";
+import { useSidebarCounts } from "../../dashboard/hooks/useSidebarCounts";
 import { MessagesView } from "../../messages/components/MessagesView";
 import { MessageComposeModal } from "../../messages/components/MessageComposeModal";
 import { MessageDetailModal } from "../../messages/components/MessageDetailModal";
@@ -49,8 +53,6 @@ const UPCOMING_PAGE_TITLES: Record<string, string> = {
   messages: "Broadcasts",
   daily: "Daily Attendance",
   breaks: "Break Policy",
-  leaves: "Leave Requests",
-  overtime: "Overtime Requests",
 };
 
 export const DashboardPage: React.FC = () => {
@@ -66,7 +68,6 @@ export const DashboardPage: React.FC = () => {
       tab === "users" ||
       tab === "permissions" ||
       tab === "audit" ||
-      tab === "rules" ||
       tab === "profile"
     ) {
       setSettingsSubTab(tab as SettingsSubTab);
@@ -78,7 +79,6 @@ export const DashboardPage: React.FC = () => {
     activeTab === "users" ||
     activeTab === "permissions" ||
     activeTab === "audit" ||
-    activeTab === "rules" ||
     activeTab === "profile";
 
   // Global UI Store
@@ -95,7 +95,6 @@ export const DashboardPage: React.FC = () => {
 
   const {
     role,
-    isMaster,
     can,
     isTabPermitted,
     deviceBranchLock,
@@ -140,6 +139,23 @@ export const DashboardPage: React.FC = () => {
     activeBranchId: activeBranchObj?.id ?? null,
     searchQuery,
   });
+
+  const navCounts = useSidebarCounts({
+    activeBranchId: activeBranchObj?.id ?? null,
+    branches: branchesList,
+    departments: departmentsList,
+    designations: designationsList,
+    employees: employees.employees,
+    groups: employees.groups,
+    users: users.users,
+    devices: devices.allDevices,
+  });
+
+  const canHandleRequests =
+    role !== Role.EMPLOYEE &&
+    (["manual_logs", "leave_requests", "overtime_requests", "training_requests"] as const).some((m) => can(m, "read"));
+  const pendingRequestCounts = usePendingCounts(canHandleRequests);
+  const pendingRequests = Object.values(pendingRequestCounts.data ?? {}).reduce((a, b) => a + b, 0);
 
   const canViewMessages = can("broadcasts", "read");
   const canSendMessages = can("broadcasts", "create");
@@ -277,15 +293,16 @@ export const DashboardPage: React.FC = () => {
           isSidebarCollapsed={isSidebarCollapsed}
           onToggleSidebar={toggleSidebar}
           selectedBranch={selectedBranch}
-          branchesCount={branchesList.length}
+          branchesCount={navCounts.branches}
           activeTab={activeTab}
           onTabChange={handleTabChange}
-          departmentsCount={departmentsList.length}
-          designationsCount={designationsList.length}
-          employeesCount={employees.employees.length}
-          groupsCount={employees.groups.length}
-          usersCount={users.users.length}
-          devicesCount={devices.totalCount}
+          departmentsCount={navCounts.departments}
+          designationsCount={navCounts.designations}
+          employeesCount={navCounts.employees}
+          groupsCount={navCounts.groups}
+          usersCount={navCounts.users}
+          devicesCount={navCounts.devices}
+          pendingRequests={pendingRequests}
         />
 
         {/* 3. MAIN CONTENT VIEW */}
@@ -313,6 +330,12 @@ export const DashboardPage: React.FC = () => {
                       ? "Broadcasts"
                       : activeTab === "shifts" && role !== Role.EMPLOYEE
                       ? "Shifts & Working Hours"
+                      : activeTab === "rules"
+                      ? "Rules & Holidays"
+                      : activeTab === "requests"
+                      ? "Requests & Approvals"
+                      : activeTab === "my-requests"
+                      ? "My Requests"
                       : UPCOMING_PAGE_TITLES[activeTab]
                       ? UPCOMING_PAGE_TITLES[activeTab]
                       : role === Role.EMPLOYEE
@@ -363,6 +386,12 @@ export const DashboardPage: React.FC = () => {
                     ? "Show a text on device screens, to one person or to many."
                     : activeTab === "shifts" && role !== Role.EMPLOYEE
                     ? "Define working hours in three steps: breaks, then time tables, then shifts."
+                    : activeTab === "rules"
+                    ? "Set holidays, weekends, overtime, late and early rules, and warnings for your staff."
+                    : activeTab === "requests"
+                    ? "Missed punches, leave, overtime and training. Approve or reject what is pending, revoke an approval if needed."
+                    : activeTab === "my-requests"
+                    ? "Ask for a missed punch, leave, overtime or training, and follow what happens to it."
                     : activeTab === "punches"
                     ? "Continuous streaming feed of biometric clock-ins across all company terminal readers."
                     : UPCOMING_PAGE_TITLES[activeTab]
@@ -571,12 +600,23 @@ export const DashboardPage: React.FC = () => {
 
               {activeTab === "shifts" && role !== Role.EMPLOYEE && <ShiftsView />}
 
+              {activeTab === "rules" && (
+                <RulesView
+                  can={can}
+                  userRole={role}
+                  branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
+                />
+              )}
+
+              {(activeTab === "requests" || activeTab === "my-requests") && (
+                <RequestsView key={activeTab} can={can} mine={activeTab === "my-requests"} />
+              )}
+
               {/* 1. SETTINGS & SECURITY HUB (AREA B & G) */}
               {(activeTab === "settings" ||
                 activeTab === "users" ||
                 activeTab === "permissions" ||
                 activeTab === "audit" ||
-                activeTab === "rules" ||
                 activeTab === "profile") && (
                 <SettingsHubView
                   userRole={role}
@@ -590,6 +630,7 @@ export const DashboardPage: React.FC = () => {
                   users={users.filteredUsers}
                   onOpenCreateUser={() => users.openCreate()}
                   onToggleUserStatus={users.toggleStatus}
+                  onOpenPage={handleTabChange}
                 />
               )}
 
@@ -609,8 +650,6 @@ export const DashboardPage: React.FC = () => {
                 "pins",
                 "daily",
                 "breaks",
-                "leaves",
-                "overtime",
               ].includes(activeTab) ||
                 (activeTab === "shifts" && role === Role.EMPLOYEE)) && (
                 <UpcomingModulePlaceholder

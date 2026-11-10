@@ -37,7 +37,8 @@ export function usePermissions(user: AuthUser | null, activeTab: string) {
   const modules = useMemo(() => resolveUserModules(user), [user]);
   const can = useMemo(() => createCan(user), [user]);
 
-  const canOpenSettings = isMaster || can("users", "read") || can("audit_logs", "read") || can("policy_rules", "read");
+  // Rules & Holidays has its own page (Attendance), so it no longer opens Settings.
+  const canOpenSettings = isMaster || can("users", "read") || can("audit_logs", "read");
 
   const isTabPermitted = useMemo(() => {
     if (isMaster) return true;

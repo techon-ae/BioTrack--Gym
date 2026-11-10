@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Shield,
   Key,
@@ -11,19 +11,28 @@ import {
   Mail,
   User,
 } from "lucide-react";
-import { DataTable, type ColumnDef, Badge, Card } from "@biometric/ui";
-import { Role } from "@biometric/shared";
+import { DataTable, type ColumnDef, Badge, Button, Card } from "@biometric/ui";
+import { ROLE_REACH, Role, type CustomRoleBase } from "@biometric/shared";
 import type { UserAccountItem } from "../services/users.service";
+import { useCustomRoleMutations, useCustomRoles } from "../hooks/useCustomRoles";
+import { ChangeRoleDialog } from "./ChangeRoleDialog";
 
 interface UsersViewProps {
   users: UserAccountItem[];
   onToggleStatus: (userId: string, currentStatus: boolean) => void;
+  /** Company Admin: may give accounts another role (built-in or custom). */
+  canChangeRole?: boolean;
 }
 
 export const UsersView: React.FC<UsersViewProps> = ({
   users,
   onToggleStatus,
+  canChangeRole = false,
 }) => {
+  const customRoles = useCustomRoles();
+  const { changeUserRole } = useCustomRoleMutations();
+  const [changing, setChanging] = useState<UserAccountItem | null>(null);
+
   const userColumns = useMemo<ColumnDef<UserAccountItem>[]>(
     () => [
       {
@@ -61,6 +70,18 @@ export const UsersView: React.FC<UsersViewProps> = ({
         header: "Role & Permission Level",
         cell: ({ row }) => {
           const role = row.original.role;
+          if (row.original.customRoleName) {
+            const reach = role !== Role.COMPANY_ADMIN ? ROLE_REACH[role as CustomRoleBase]?.label : null;
+            return (
+              <div>
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded">
+                  <Shield className="w-3 h-3 text-indigo-600" />
+                  {row.original.customRoleName}
+                </span>
+                {reach && <span className="mt-0.5 block text-[11px] text-slate-500">Sees: {reach.toLowerCase()}</span>}
+              </div>
+            );
+          }
           switch (role) {
             case Role.COMPANY_ADMIN:
               return (
@@ -181,12 +202,17 @@ export const UsersView: React.FC<UsersViewProps> = ({
                   <UserCheck className="w-3.5 h-3.5" />
                 )}
               </button>
+              {canChangeRole && (
+                <Button size="sm" variant="outline" className="whitespace-nowrap text-xs" onClick={() => setChanging(u)}>
+                  Change role
+                </Button>
+              )}
             </div>
           );
         },
       },
     ],
-    [onToggleStatus]
+    [onToggleStatus, canChangeRole]
   );
 
   const activeCount = users.filter((u) => u.isActive).length;
@@ -234,6 +260,16 @@ export const UsersView: React.FC<UsersViewProps> = ({
         columns={userColumns}
         data={users}
         emptyMessage="No portal user accounts found."
+      />
+
+      <ChangeRoleDialog
+        user={changing}
+        customRoles={customRoles.data ?? []}
+        isSaving={changeUserRole.isPending}
+        onClose={() => setChanging(null)}
+        onSubmit={(data) =>
+          changing && changeUserRole.mutate({ userId: changing.id, data }, { onSuccess: () => setChanging(null) })
+        }
       />
     </div>
   );

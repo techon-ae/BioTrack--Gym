@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsEnum,
   IsBoolean,
+  IsUUID,
   Matches,
 } from "class-validator";
 import { Role } from "@biometric/shared";
@@ -67,6 +68,11 @@ export class CreateUserDto {
   @IsOptional()
   @IsString()
   employeeId?: string;
+
+  @ApiPropertyOptional({ description: "Custom role to assign; the account then takes that role's base as `role`" })
+  @IsOptional()
+  @IsUUID("4")
+  customRoleId?: string;
 }
 
 export class UpdateUserStatusDto {

@@ -3,32 +3,39 @@ import {
   Button,
   Card,
   ChevronDown,
+  ConfirmDialog,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
   EmptyState,
   Input,
-  Lock,
+  Pencil,
   RotateCcw,
   Search,
   Skeleton,
   Tabs,
   TabsList,
   TabsTrigger,
+  Trash2,
 } from "@biometric/ui";
 import {
   MODULE_KEYS,
   PERMISSION_MODULES,
+  ROLE_REACH,
   Role,
   type ActionFlags,
+  type CustomRoleBase,
   type ModuleKey,
   type ModulePermissions,
   type PermissionModuleDef,
 } from "@biometric/shared";
-import { PRESET_OPTIONS, useRolePermissions } from "../hooks/useRolePermissions";
+import { PRESET_OPTIONS, customKey, useRolePermissions, type RoleKey } from "../hooks/useRolePermissions";
+import { useCustomRoleMutations } from "../hooks/useCustomRoles";
 import { AreaSection } from "./role-permissions/AreaSection";
 import { ComparisonMatrix } from "./role-permissions/ComparisonMatrix";
+import { CustomRoleDialog } from "./role-permissions/CustomRoleDialog";
+import { RoleTabs, type RoleTab } from "./role-permissions/RoleTabs";
 import { ROLE_META } from "./role-permissions/role-meta";
 
 type ViewMode = "edit" | "compare";
@@ -51,11 +58,28 @@ function describeReach(modules?: ModulePermissions): string {
 
 export const RolePermissionsView: React.FC = () => {
   const permissions = useRolePermissions();
-  const [role, setRole] = useState<Role>(Role.BRANCH_ADMIN);
+  const roleMutations = useCustomRoleMutations();
+  const [role, setRole] = useState<RoleKey>(Role.BRANCH_ADMIN);
   const [mode, setMode] = useState<ViewMode>("edit");
   const [search, setSearch] = useState("");
+  const [dialog, setDialog] = useState<"add" | "rename" | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const meta = ROLE_META.find((r) => r.id === role) ?? ROLE_META[0];
+  const customRole = permissions.customRoles.find((r) => customKey(r.id) === role) ?? null;
+  const tabs: RoleTab[] = [
+    ...ROLE_META.map((r) => ({ key: r.id as RoleKey, label: r.label, locked: r.locked, custom: false })),
+    ...permissions.customRoles.map((r) => ({ key: customKey(r.id), label: r.name, locked: false, custom: true })),
+  ];
+  const builtIn = ROLE_META.find((r) => r.id === role);
+  const meta = customRole
+    ? {
+        label: customRole.name,
+        summary: `${customRole.description ? `${customRole.description}. ` : ""}Sees: ${
+          ROLE_REACH[customRole.baseRole as CustomRoleBase].label.toLowerCase()
+        }. ${customRole.userCount} ${customRole.userCount === 1 ? "account has" : "accounts have"} this role.`,
+        locked: false,
+      }
+    : (builtIn ?? ROLE_META[0]);
   const values = permissions.modulesFor(role);
   const changed = useMemo(() => new Set<ModuleKey>(permissions.changedModules(role)), [permissions, role]);
 
@@ -117,37 +141,12 @@ export const RolePermissionsView: React.FC = () => {
       </div>
 
       {mode === "compare" ? (
-        <ComparisonMatrix modulesFor={permissions.modulesFor} />
+        <ComparisonMatrix roles={tabs} modulesFor={permissions.modulesFor} />
       ) : (
         <>
           {/* Stays under the section tabs, so the role being edited is always visible */}
           <div className="sticky top-6 z-10 -mx-6 border-b border-slate-200 bg-slate-50 px-6 py-2 lg:top-4 lg:-mx-8 lg:px-8">
-            <div
-              role="tablist"
-              aria-label="Roles"
-              className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            >
-              {ROLE_META.map((r) => {
-                const selected = r.id === role;
-                return (
-                  <button
-                    key={r.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => setRole(r.id)}
-                    className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                      selected ? "bg-blue-600 text-white" : "text-slate-600 hover:bg-slate-200/70 hover:text-slate-900"
-                    }`}
-                  >
-                    {r.label}
-                    {r.locked && (
-                      <Lock className={`h-3 w-3 ${selected ? "text-blue-100" : "text-slate-400"}`} aria-label="Locked" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            <RoleTabs tabs={tabs} selected={role} onSelect={setRole} onAdd={() => setDialog("add")} />
           </div>
 
           <Card className="border border-slate-200 bg-white p-0">
@@ -176,16 +175,34 @@ export const RolePermissionsView: React.FC = () => {
                       ))}
                     </DropdownMenuContent>
                   </DropdownMenu>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="gap-1.5 text-xs text-slate-600"
-                    disabled={permissions.isResetting}
-                    onClick={() => permissions.resetRole(role)}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Reset to defaults
-                  </Button>
+                  {customRole ? (
+                    <>
+                      <Button variant="ghost" size="sm" className="gap-1.5 text-xs text-slate-600" onClick={() => setDialog("rename")}>
+                        <Pencil className="h-3.5 w-3.5" />
+                        Rename
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="gap-1.5 text-xs text-rose-600"
+                        onClick={() => setConfirmDelete(true)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </Button>
+                    </>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="gap-1.5 text-xs text-slate-600"
+                      disabled={permissions.isResetting}
+                      onClick={() => permissions.resetRole(role as Role)}
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Reset to defaults
+                    </Button>
+                  )}
                 </div>
               )}
             </div>
@@ -245,6 +262,52 @@ export const RolePermissionsView: React.FC = () => {
           )}
         </>
       )}
+
+      <CustomRoleDialog
+        open={dialog !== null}
+        onOpenChange={(open) => !open && setDialog(null)}
+        role={dialog === "rename" ? customRole : null}
+        isSaving={roleMutations.create.isPending || roleMutations.rename.isPending}
+        onSubmit={(data) => {
+          if (dialog === "rename" && customRole) {
+            roleMutations.rename.mutate(
+              { id: customRole.id, name: data.name, description: data.description },
+              { onSuccess: () => setDialog(null) },
+            );
+            return;
+          }
+          roleMutations.create.mutate(data, {
+            onSuccess: (created) => {
+              setDialog(null);
+              setMode("edit");
+              setRole(customKey(created.id));
+            },
+          });
+        }}
+      />
+
+      <ConfirmDialog
+        open={confirmDelete && customRole !== null}
+        onOpenChange={setConfirmDelete}
+        title={`Delete ${customRole?.name ?? "role"}?`}
+        description={
+          customRole && customRole.userCount > 0
+            ? `${customRole.userCount} ${customRole.userCount === 1 ? "account has" : "accounts have"} this role. Give them another role in Users first; a role in use cannot be deleted.`
+            : "Nobody has this role. It is removed for good."
+        }
+        confirmLabel="Delete role"
+        isLoading={roleMutations.remove.isPending}
+        onConfirm={() =>
+          customRole &&
+          roleMutations.remove.mutate(customRole.id, {
+            onSuccess: () => {
+              setConfirmDelete(false);
+              setRole(Role.BRANCH_ADMIN);
+            },
+            onError: () => setConfirmDelete(false),
+          })
+        }
+      />
     </div>
   );
 };

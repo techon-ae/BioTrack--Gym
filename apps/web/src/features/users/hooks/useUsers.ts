@@ -9,6 +9,7 @@ import {
   type UserAccountItem,
 } from "../services/users.service";
 import type { BranchItem } from "../../organization/services/organization.service";
+import { useCustomRoles } from "./useCustomRoles";
 
 export const usersKeys = {
   all: ["users"] as const,
@@ -99,6 +100,7 @@ export function useUsers({
   }, [users, selectedBranch, activeBranch, searchQuery]);
 
   const allowedRoles = useMemo(() => rolesAssignableBy(actorRole), [actorRole]);
+  const customRoles = useCustomRoles(enabled);
   const newForm = () =>
     emptyUserForm(allowedRoles[0], actorRole === Role.BRANCH_ADMIN ? actorBranchId || "" : "");
 
@@ -161,6 +163,7 @@ export function useUsers({
       branchesList: branches,
       employeesList: employees,
       allowedRoles,
+      customRoles: customRoles.data ?? [],
       onSubmit: submit,
       isLoading: createMutation.isPending,
     },

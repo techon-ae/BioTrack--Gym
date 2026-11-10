@@ -11,8 +11,8 @@ import {
   branches,
   employees,
   rolePermissions,
+  custom_roles,
   audit_logs,
-  rule_sets,
   eq,
   and,
   desc,
@@ -25,7 +25,6 @@ import {
   type ActionFlags,
   type ModuleKey,
   AuditLogItem,
-  PolicyRuleSetConfig,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { CreateUserDto } from "./dto/create-user.dto";
@@ -40,6 +39,8 @@ export interface UserListItem {
   username: string;
   email: string | null;
   role: Role;
+  customRoleId: string | null;
+  customRoleName: string | null;
   isActive: boolean;
   branchId: string | null;
   branchName: string | null;
@@ -64,6 +65,8 @@ export class UsersService {
         username: users.username,
         email: users.email,
         role: users.role,
+        customRoleId: users.custom_role_id,
+        customRoleName: custom_roles.name,
         isActive: users.is_active,
         branchId: users.branch_id,
         branchName: branches.name,
@@ -77,6 +80,7 @@ export class UsersService {
       .from(users)
       .leftJoin(branches, eq(users.branch_id, branches.id))
       .leftJoin(employees, eq(users.employee_id, employees.id))
+      .leftJoin(custom_roles, eq(users.custom_role_id, custom_roles.id))
       .where(
         and(
           eq(users.organization_id, organizationId),
@@ -90,6 +94,8 @@ export class UsersService {
       username: r.username,
       email: r.email,
       role: r.role as Role,
+      customRoleId: r.customRoleId,
+      customRoleName: r.customRoleName ?? null,
       isActive: r.isActive,
       branchId: r.branchId,
       branchName: r.branchName || null,
@@ -209,6 +215,7 @@ export class UsersService {
         email: normalizedEmail,
         password_hash: passwordHash,
         role: dto.role,
+        custom_role_id: dto.customRoleId || null,
         branch_id: dto.branchId || null,
         employee_id: dto.employeeId || null,
         is_active: true,
@@ -460,101 +467,6 @@ export class UsersService {
       username: r.username || (r.userId ? "Company Admin" : "System Daemon"),
       userRole: (r.userRole as Role) || (r.userId ? Role.COMPANY_ADMIN : null),
     }));
-  }
-
-  // =========================================================================
-  // 8. POLICY RULES (AREA G)
-  // =========================================================================
-  async getPolicyRules(organizationId: string): Promise<PolicyRuleSetConfig> {
-    const [existing] = await this.databaseService.db
-      .select()
-      .from(rule_sets)
-      .where(and(eq(rule_sets.organization_id, organizationId), eq(rule_sets.scope, "GLOBAL")))
-      .limit(1);
-
-    if (existing) {
-      return {
-        id: existing.id,
-        name: existing.name,
-        scope: existing.scope,
-        gracePeriodMinutes: 15,
-        halfDayLateMinutes: existing.late_half_day_from_min || 120,
-        fullDayLateMinutes: existing.late_full_day_from_min || 240,
-        earlyLeaveMinutes: existing.early_half_day_from_min || 60,
-        missingCheckoutResult: (existing.missing_checkout_result as PolicyRuleSetConfig["missingCheckoutResult"]) || "INCOMPLETE",
-        overtimeMode: (existing.overtime_mode as PolicyRuleSetConfig["overtimeMode"]) || "APPROVAL",
-        weekendOtEnabled: existing.weekend_ot_enabled,
-        holidayOtEnabled: existing.holiday_ot_enabled,
-        isActive: existing.is_active,
-      };
-    }
-
-    return {
-      name: "Global Company Attendance Policy",
-      scope: "GLOBAL",
-      gracePeriodMinutes: 15,
-      halfDayLateMinutes: 120,
-      fullDayLateMinutes: 240,
-      earlyLeaveMinutes: 60,
-      missingCheckoutResult: "INCOMPLETE",
-      overtimeMode: "APPROVAL",
-      weekendOtEnabled: true,
-      holidayOtEnabled: true,
-      isActive: true,
-    };
-  }
-
-  async updatePolicyRules(
-    organizationId: string,
-    dto: Partial<PolicyRuleSetConfig>,
-    userId?: string
-  ): Promise<PolicyRuleSetConfig> {
-    const [existing] = await this.databaseService.db
-      .select()
-      .from(rule_sets)
-      .where(and(eq(rule_sets.organization_id, organizationId), eq(rule_sets.scope, "GLOBAL")))
-      .limit(1);
-
-    if (existing) {
-      await this.databaseService.db
-        .update(rule_sets)
-        .set({
-          name: dto.name || existing.name,
-          late_half_day_from_min: dto.halfDayLateMinutes ?? existing.late_half_day_from_min,
-          late_full_day_from_min: dto.fullDayLateMinutes ?? existing.late_full_day_from_min,
-          early_half_day_from_min: dto.earlyLeaveMinutes ?? existing.early_half_day_from_min,
-          missing_checkout_result: dto.missingCheckoutResult ?? existing.missing_checkout_result,
-          overtime_mode: dto.overtimeMode ?? existing.overtime_mode,
-          weekend_ot_enabled: dto.weekendOtEnabled ?? existing.weekend_ot_enabled,
-          holiday_ot_enabled: dto.holidayOtEnabled ?? existing.holiday_ot_enabled,
-          updated_at: new Date(),
-        })
-        .where(eq(rule_sets.id, existing.id));
-    } else {
-      await this.databaseService.db.insert(rule_sets).values({
-        organization_id: organizationId,
-        scope: "GLOBAL",
-        name: dto.name || "Global Company Attendance Policy",
-        late_half_day_from_min: dto.halfDayLateMinutes ?? 120,
-        late_full_day_from_min: dto.fullDayLateMinutes ?? 240,
-        early_half_day_from_min: dto.earlyLeaveMinutes ?? 60,
-        missing_checkout_result: dto.missingCheckoutResult ?? "INCOMPLETE",
-        overtime_mode: dto.overtimeMode ?? "APPROVAL",
-        weekend_ot_enabled: dto.weekendOtEnabled ?? true,
-        holiday_ot_enabled: dto.holidayOtEnabled ?? true,
-        is_active: true,
-      });
-    }
-
-    await this.logAuditEvent({
-      organizationId,
-      userId,
-      action: "POLICY_RULES_UPDATED",
-      entity: "rule_sets",
-      details: dto,
-    });
-
-    return this.getPolicyRules(organizationId);
   }
 }
 

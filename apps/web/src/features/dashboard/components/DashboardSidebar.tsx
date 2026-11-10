@@ -59,6 +59,8 @@ interface DashboardSidebarProps {
   groupsCount: number;
   usersCount?: number;
   devicesCount?: number;
+  /** Pending requests the user can handle (badge on "Requests & Approvals"). */
+  pendingRequests?: number;
 }
 
 export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
@@ -73,6 +75,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   groupsCount,
   usersCount,
   devicesCount = 0,
+  pendingRequests = 0,
 }) => {
   const [navSearch, setNavSearch] = useState<string>("");
   const closedNavSections = useUiStore((state) => state.closedNavSections);
@@ -83,14 +86,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   const can = useMemo(() => createCan(user), [user]);
 
   const canAccessSettings =
-    isMaster || can("users", "read") || can("audit_logs", "read") || can("policy_rules", "read");
+    isMaster || can("users", "read") || can("audit_logs", "read");
 
   const isSettingsActive =
     activeTab === "settings" ||
     activeTab === "users" ||
     activeTab === "permissions" ||
     activeTab === "audit" ||
-    activeTab === "rules" ||
     activeTab === "profile";
 
   // Dynamic Navigation Sections strictly scoped to User Role & Active Feature Toggles
@@ -195,32 +197,34 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       if (can("daily_attendance", "read")) {
         attendanceItems.push({ id: "daily", label: "Daily Attendance", icon: CalendarCheck });
       }
+      // Decides how attendance is judged, so it sits with Shifts rather than in Settings.
+      if (can("policy_rules", "read")) {
+        attendanceItems.push({ id: "rules", label: "Rules & Holidays", icon: Sliders });
+      }
       if (attendanceItems.length > 0) {
         sections.push({ category: "Attendance", icon: CalendarCheck, items: attendanceItems });
       }
     }
 
-    // 6. LEAVES & APPROVALS (AREA F): every item follows its own module
-    if (role === Role.EMPLOYEE) {
-      sections.push({
-        category: "My Requests",
+    // 6. REQUESTS & APPROVALS (AREA G): one page with a tab per request type.
+    const approvalItems: NavSection["items"] = [];
+    const canHandleRequests = (["manual_logs", "leave_requests", "overtime_requests", "training_requests"] as const).some(
+      (m) => can(m, "read")
+    );
+    if (role !== Role.EMPLOYEE && canHandleRequests) {
+      approvalItems.push({
+        id: "requests",
+        label: "Requests",
         icon: FileText,
-        items: [
-          { id: "leaves", label: "My Leave Requests", icon: FileText },
-          { id: "overtime", label: "My Overtime Claims", icon: Timer },
-        ],
+        count: pendingRequests ? `${pendingRequests}` : undefined,
       });
-    } else {
-      const approvalItems: NavSection["items"] = [];
-      if (can("leave_requests", "read")) {
-        approvalItems.push({ id: "leaves", label: "Leave Approvals", icon: FileText });
-      }
-      if (can("overtime_requests", "read")) {
-        approvalItems.push({ id: "overtime", label: "Overtime Approvals", icon: Timer });
-      }
-      if (approvalItems.length > 0) {
-        sections.push({ category: "Approvals", icon: FileText, items: approvalItems });
-      }
+    }
+    // Anyone linked to an employee record can ask for their own.
+    if (user?.employeeId) {
+      approvalItems.push({ id: "my-requests", label: "My Requests", icon: Timer });
+    }
+    if (approvalItems.length > 0) {
+      sections.push({ category: "Approvals", icon: FileText, items: approvalItems });
     }
 
     // 7. SETTINGS & SECURITY (AREA B & G) - Strictly filtered.
@@ -260,14 +264,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         });
       }
 
-      if (can("policy_rules", "read")) {
-        settingsItems.push({
-          id: "rules",
-          label: "Attendance policy rules",
-          icon: Sliders,
-        });
-      }
-
       settingsItems.push({ id: "profile", label: "Workspace profile", icon: Building2 });
 
       sections.push({
@@ -290,6 +286,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     groupsCount,
     usersCount,
     devicesCount,
+    pendingRequests,
+    user?.employeeId,
   ]);
 
   const activeCategory = useMemo(
@@ -321,7 +319,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   }, [allNavSections, navSearch]);
 
   const initials = (user?.username || "AD").slice(0, 2).toUpperCase();
-  const roleDisplay = {
+  const builtInDisplay = {
     COMPANY_ADMIN: {
       label: "Company Admin",
       color: "text-purple-700 bg-purple-50 border-purple-200/60",
@@ -346,6 +344,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     label: role,
     color: "text-slate-700 bg-slate-100 border-slate-200/60",
   };
+  // A company-made role shows its own name.
+  const roleDisplay = user?.customRoleName ? { ...builtInDisplay, label: user.customRoleName } : builtInDisplay;
 
   return (
     <aside

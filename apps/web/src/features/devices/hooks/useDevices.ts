@@ -181,8 +181,8 @@ export function useDevices({
   return {
     /** Devices after the branch and search filters. */
     devices,
-    /** Unfiltered count (sidebar badge). */
-    totalCount: allDevices.length,
+    /** Every device, before any filter (sidebar badge). */
+    allDevices,
     isLoading: query.isLoading,
     openCreate,
     openEdit,

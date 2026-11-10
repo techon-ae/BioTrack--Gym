@@ -7,6 +7,7 @@ import {
   employees,
   employee_groups,
   employee_group_members,
+  rule_sets,
   eq,
   and,
   sql,
@@ -164,6 +165,25 @@ export class EmployeeGroupsService {
   }
 
   async deleteGroup(organizationId: string, groupId: string) {
+    // Deleting a group also deletes its rule set and that rule set's holidays, so an
+    // active rule set must be switched off on the Rules page first.
+    const [activeRuleSet] = await this.databaseService.db
+      .select({ name: rule_sets.name })
+      .from(rule_sets)
+      .where(
+        and(
+          eq(rule_sets.employee_group_id, groupId),
+          eq(rule_sets.organization_id, organizationId),
+          eq(rule_sets.is_active, true)
+        )
+      )
+      .limit(1);
+    if (activeRuleSet) {
+      throw new ConflictException(
+        `This group has the active rule set "${activeRuleSet.name}". Switch it off on the Rules page before deleting the group.`
+      );
+    }
+
     const [deleted] = await this.databaseService.db
       .delete(employee_groups)
       .where(

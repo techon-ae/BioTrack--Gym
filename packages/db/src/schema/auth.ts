@@ -9,8 +9,10 @@ import {
   jsonb,
   index,
   uniqueIndex,
+  check,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { roleEnum } from "./enums";
 import { organizations, branches } from "./organizations";
 import { employees } from "./employees";
@@ -50,6 +52,11 @@ export const users = pgTable(
     branch_id: uuid("branch_id").references((): AnyPgColumn => branches.id, {
       onDelete: "set null",
     }),
+    // A company-made role. `role` then holds that role's base (its reach), which every
+    // existing role check keeps using; permissions come from the custom role.
+    custom_role_id: uuid("custom_role_id").references((): AnyPgColumn => custom_roles.id, {
+      onDelete: "restrict",
+    }),
     is_active: boolean("is_active").default(true).notNull(),
     failed_login_count: integer("failed_login_count").default(0).notNull(),
     locked_until: timestamp("locked_until", { withTimezone: true }),
@@ -61,8 +68,39 @@ export const users = pgTable(
   (table) => [
     uniqueIndex("users_org_username_idx").on(table.organization_id, table.username),
     uniqueIndex("users_org_email_idx").on(table.organization_id, table.email),
+    index("users_custom_role_idx").on(table.custom_role_id),
   ]
 );
+
+// Custom role (`custom_roles`): a role a company adds on top of the five built-in ones.
+// `base_role` is its reach (whole company, one branch, one department, only themselves)
+// and never changes after creation; `permissions` is its own per-module CRUD map.
+export const custom_roles = pgTable(
+  "custom_roles",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references((): AnyPgColumn => organizations.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 60 }).notNull(),
+    description: varchar("description", { length: 200 }),
+    base_role: roleEnum("base_role").notNull(),
+    permissions: jsonb("permissions")
+      .$type<Record<string, Record<string, boolean>>>()
+      .default({})
+      .notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("custom_roles_org_name_idx").on(table.organization_id, table.name),
+    // Full company control stays with the built-in Company Admin only.
+    check("custom_roles_base_chk", sql`${table.base_role} <> 'COMPANY_ADMIN'`),
+  ]
+);
+
+export type CustomRole = typeof custom_roles.$inferSelect;
+export type NewCustomRole = typeof custom_roles.$inferInsert;
 
 // 12. Session (`sessions`)
 export const sessions = pgTable("sessions", {

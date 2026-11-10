@@ -2,7 +2,10 @@
   "extends": "@biometric/config/tsconfig.node.json",
   "compilerOptions": {
     "outDir": "dist",
-    "rootDir": "src"
+    "rootDir": "src",
+    // Lets source files import each other as "./x.ts", so `node --test` can run them
+    // directly; the build rewrites those imports to "./x.js".
+    "rewriteRelativeImportExtensions": true
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts"]

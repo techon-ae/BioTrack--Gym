@@ -3,8 +3,11 @@ import {
   Post,
   Get,
   Patch,
+  Delete,
   Body,
   Param,
+  ParseUUIDPipe,
+  BadRequestException,
   UseGuards,
   HttpCode,
   HttpStatus,
@@ -26,8 +29,11 @@ import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { UsersService } from "./users.service";
 import { CreateUserDto, UpdateUserStatusDto } from "./dto/create-user.dto";
 import { UpdateRolePermissionsDto } from "./dto/role-permissions.dto";
-import { UpdatePolicyRulesDto } from "./dto/policy-rules.dto";
+import { ChangeUserRoleDto, CreateCustomRoleDto, UpdateCustomRoleDto } from "./dto/custom-role.dto";
+import { CustomRolesService } from "./custom-roles.service";
 import { Role } from "@biometric/shared";
+
+const idPipe = new ParseUUIDPipe({ exceptionFactory: () => new BadRequestException("Invalid id.") });
 
 /** Roles a Branch Admin may create (always inside their own branch). */
 const BRANCH_ADMIN_CREATABLE_ROLES: Role[] = [Role.HR_ADMIN, Role.MANAGER, Role.EMPLOYEE];
@@ -38,7 +44,10 @@ const BRANCH_ADMIN_CREATABLE_ROLES: Role[] = [Role.HR_ADMIN, Role.MANAGER, Role.
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller("users")
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly customRolesService: CustomRolesService
+  ) {}
 
   private getOrgId(user: UserResponseDto): string {
     if (!user.organizationId) {
@@ -87,8 +96,12 @@ export class UsersController {
   @ApiResponse({ status: 409, description: "Username or email collision within company" })
   async createUser(
     @CurrentUser() user: UserResponseDto,
-    @Body() dto: CreateUserDto
+    @Body() input: CreateUserDto
   ) {
+    // A custom role decides the account's base role (its reach); the usual rules then apply to that base.
+    const dto: CreateUserDto = input.customRoleId
+      ? { ...input, role: await this.customRolesService.baseOf(this.getOrgId(user), input.customRoleId) }
+      : input;
     if (dto.role === Role.COMPANY_ADMIN && user.role !== Role.COMPANY_ADMIN) {
       throw new ForbiddenException("Only Company Administrators can create Company Administrator accounts.");
     }
@@ -183,6 +196,72 @@ export class UsersController {
   }
 
   // ==========================================
+  // CUSTOM ROLES (company-made roles on top of the five built-in ones)
+  // ==========================================
+  @Get("custom-roles")
+  @RequirePermission(["users", "read"])
+  @ApiOperation({
+    summary: "List the company's own roles, with their reach, permissions and how many accounts have each",
+  })
+  listCustomRoles(@CurrentUser() user: UserResponseDto) {
+    return this.customRolesService.list(this.getOrgId(user));
+  }
+
+  @Post("custom-roles")
+  @RequireRoles(Role.COMPANY_ADMIN)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: "Add a role (Company Admin only)",
+    description: "It starts with the permissions its base role has in this company. The base (reach) cannot change later.",
+  })
+  createCustomRole(@CurrentUser() user: UserResponseDto, @Body() dto: CreateCustomRoleDto) {
+    return this.customRolesService.create(this.getOrgId(user), user.id, dto);
+  }
+
+  @Patch("custom-roles/:id")
+  @RequireRoles(Role.COMPANY_ADMIN)
+  @ApiOperation({ summary: "Rename a role or change its description (Company Admin only)" })
+  updateCustomRole(
+    @CurrentUser() user: UserResponseDto,
+    @Param("id", idPipe) id: string,
+    @Body() dto: UpdateCustomRoleDto
+  ) {
+    return this.customRolesService.update(this.getOrgId(user), user.id, id, dto);
+  }
+
+  @Patch("custom-roles/:id/permissions")
+  @RequireRoles(Role.COMPANY_ADMIN)
+  @ApiOperation({ summary: "Change what a role may do in each module (Company Admin only)" })
+  updateCustomRolePermissions(
+    @CurrentUser() user: UserResponseDto,
+    @Param("id", idPipe) id: string,
+    @Body() dto: UpdateRolePermissionsDto
+  ) {
+    return this.customRolesService.updatePermissions(this.getOrgId(user), user.id, id, dto);
+  }
+
+  @Delete("custom-roles/:id")
+  @RequireRoles(Role.COMPANY_ADMIN)
+  @ApiOperation({ summary: "Delete a role nobody has (Company Admin only)" })
+  deleteCustomRole(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
+    return this.customRolesService.remove(this.getOrgId(user), user.id, id);
+  }
+
+  @Patch(":id/role")
+  @RequireRoles(Role.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: "Give an account another role, built-in or custom (Company Admin only)",
+    description: "One-branch roles need a branch, only-themselves roles an employee record. You cannot change your own role.",
+  })
+  changeUserRole(
+    @CurrentUser() user: UserResponseDto,
+    @Param("id", idPipe) id: string,
+    @Body() dto: ChangeUserRoleDto
+  ) {
+    return this.customRolesService.changeUserRole(this.getOrgId(user), user.id, id, dto);
+  }
+
+  // ==========================================
   // GET AUDIT LOGS (AREA B & G)
   // ==========================================
   @Get("audit-logs")
@@ -195,38 +274,6 @@ export class UsersController {
   async getAuditLogs(@CurrentUser() user: UserResponseDto) {
     const orgId = this.getOrgId(user);
     return this.usersService.getAuditLogs(orgId);
-  }
-
-  // ==========================================
-  // GET POLICY RULES (AREA G)
-  // ==========================================
-  @Get("policy-rules")
-  @RequirePermission(["policy_rules", "read"])
-  @ApiOperation({
-    summary: "Get global company attendance policy rules (Area G)",
-  })
-  @ApiResponse({ status: 200, description: "Active attendance policy rule set" })
-  async getPolicyRules(@CurrentUser() user: UserResponseDto) {
-    const orgId = this.getOrgId(user);
-    return this.usersService.getPolicyRules(orgId);
-  }
-
-  // ==========================================
-  // UPDATE POLICY RULES (AREA G)
-  // ==========================================
-  @Patch("policy-rules")
-  @RequirePermission(["policy_rules", "update"])
-  @ApiOperation({
-    summary: "Update global company attendance policy rules (Area G)",
-  })
-  @ApiResponse({ status: 200, description: "Updated attendance policy rule set" })
-  @ApiResponse({ status: 403, description: "Forbidden - needs update access on attendance policy rules" })
-  async updatePolicyRules(
-    @CurrentUser() user: UserResponseDto,
-    @Body() dto: UpdatePolicyRulesDto
-  ) {
-    const orgId = this.getOrgId(user);
-    return this.usersService.updatePolicyRules(orgId, dto, user.id);
   }
 }
 

@@ -13,6 +13,7 @@ import {
   branches,
   departments,
   rule_sets,
+  defaultGlobalRuleSet,
   users,
   sessions,
   audit_logs,
@@ -189,15 +190,7 @@ export class SuperAdminService {
         .returning();
 
       // 2. Create Default Global Rule Set
-      await tx.insert(rule_sets).values({
-        organization_id: newOrg.id,
-        name: "Default Global Policy",
-        scope: "GLOBAL",
-        overtime_mode: "DISABLED",
-        missing_checkout_result: "INCOMPLETE",
-        alert_frequency: "NONE",
-        is_active: true,
-      });
+      await tx.insert(rule_sets).values(defaultGlobalRuleSet(newOrg.id));
 
       // 3. Create Default Branch
       const [mainBranch] = await tx

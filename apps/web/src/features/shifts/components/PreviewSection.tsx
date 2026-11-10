@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from "react";
 import { CalendarDays } from "lucide-react";
+import { DEFAULT_WEEKEND_COLOR } from "@biometric/shared";
 import { usePreview, usePreviewFilters } from "../hooks/usePreview";
 import type { AssignTarget, DayType, EmployeeOption } from "../services/shifts.service";
 import { EmployeePicker } from "./EmployeePicker";
+import { PreviewLegend } from "./PreviewLegend";
 import { FieldLabel, Pager, WEEKDAY_LABELS, selectClass } from "./shared";
 
 const SHIFT_COLORS = [
@@ -14,15 +16,11 @@ const SHIFT_COLORS = [
   "bg-cyan-100 text-cyan-800",
 ];
 
-const DAY_HEADER: Record<DayType, string> = {
-  WORKING: "bg-white text-slate-600",
-  WEEKEND: "bg-slate-200 text-slate-500",
-  HOLIDAY: "bg-orange-100 text-orange-700",
-};
+// Weekends take the colour of each person's own rule set (inline style); holidays share one colour.
 const DAY_CELL: Record<DayType, string> = {
   WORKING: "",
-  WEEKEND: "bg-slate-100",
-  HOLIDAY: "bg-orange-50",
+  WEEKEND: "",
+  HOLIDAY: "bg-orange-100",
 };
 const VIA_LABEL: Record<AssignTarget, string> = {
   DEPARTMENT: "department",
@@ -191,8 +189,8 @@ export const PreviewSection: React.FC = () => {
                   {data.days.map((d) => (
                     <th
                       key={d.date}
-                      title={d.holidayName ?? d.dayType.toLowerCase()}
-                      className={`px-1 py-1.5 min-w-11 border-b border-l border-slate-200 font-semibold ${DAY_HEADER[d.dayType]}`}
+                      title={d.date}
+                      className="px-1 py-1.5 min-w-11 border-b border-l border-slate-200 font-semibold bg-white text-slate-600"
                     >
                       <div className="text-[10px] font-medium">{WEEKDAY_LABELS[d.weekday]}</div>
                       <div>{Number(d.date.slice(8))}</div>
@@ -206,13 +204,30 @@ export const PreviewSection: React.FC = () => {
                     <td className="sticky left-0 z-10 bg-white px-3 py-1.5 border-b border-slate-100">
                       <div className="font-semibold text-slate-800">{emp.name}</div>
                       <div className="text-[10px] text-slate-400">{emp.code}</div>
+                      {emp.ruleSet && (
+                        <div className="text-[10px] text-slate-500" title="Rule set that applies">
+                          {emp.ruleSet.name}
+                        </div>
+                      )}
                     </td>
                     {emp.cells.map((cell, i) => {
-                      const day = data.days[i];
+                      const day = { ...data.days[i], ...emp.days[i] };
                       const shift = cell ? shiftById.get(cell.shiftId) : undefined;
                       return (
                         <td
                           key={day.date}
+                          title={
+                            day.dayType === "HOLIDAY"
+                              ? `Holiday: ${day.holidayName}`
+                              : day.dayType === "WEEKEND"
+                                ? `Weekend (${emp.ruleSet?.name ?? "rule set"})`
+                                : undefined
+                          }
+                          style={
+                            day.dayType === "WEEKEND"
+                              ? { backgroundColor: emp.ruleSet?.weekendColor ?? DEFAULT_WEEKEND_COLOR }
+                              : undefined
+                          }
                           className={`px-0.5 py-1 text-center border-b border-l border-slate-100 ${DAY_CELL[day.dayType]}`}
                         >
                           {cell && shift ? (
@@ -249,25 +264,7 @@ export const PreviewSection: React.FC = () => {
         )}
       </div>
 
-      {data && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-slate-600">
-          {data.shifts.map((s) => (
-            <span key={s.id} className="inline-flex items-center gap-1.5">
-              <span className={`rounded px-1 py-0.5 font-bold ${colorOf.get(s.id)}`}>
-                {shortName(s.name)}
-              </span>
-              {s.name} {s.startTime}-{s.endTime}
-              {s.crossesMidnight ? " (next day)" : ""}
-            </span>
-          ))}
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded bg-slate-200" /> Weekend
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded bg-orange-100" /> Holiday
-          </span>
-        </div>
-      )}
+      {data && data.employees.length > 0 && <PreviewLegend data={data} colorOf={colorOf} shortName={shortName} />}
     </div>
   );
 };

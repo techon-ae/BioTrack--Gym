@@ -1,0 +1,100 @@
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { holidays, audit_logs, eq, and } from "@biometric/db";
+import { validateHoliday, type HolidayItem } from "@biometric/shared";
+import { DatabaseService } from "../../database/database.service";
+import { RulesService, type RulesActor } from "./rules.service";
+import type { HolidayDto } from "./dto";
+
+const HOLIDAY_COLUMNS = {
+  id: holidays.id,
+  name: holidays.name,
+  startDate: holidays.start_date,
+  endDate: holidays.end_date,
+};
+
+/** Holidays belong to one rule set each; they are never inherited by other rule sets. */
+@Injectable()
+export class HolidaysService {
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly rulesService: RulesService
+  ) {}
+
+  private get db() {
+    return this.databaseService.db;
+  }
+
+  async create(organizationId: string, actor: RulesActor, ruleSetId: string, dto: HolidayDto): Promise<HolidayItem> {
+    const values = await this.prepare(organizationId, actor, ruleSetId, dto);
+    return this.db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(holidays)
+        .values({ organization_id: organizationId, rule_set_id: ruleSetId, ...values })
+        .returning(HOLIDAY_COLUMNS);
+      await tx.insert(audit_logs).values(this.audit(organizationId, actor, "HOLIDAY_ADDED", ruleSetId, created));
+      return created;
+    });
+  }
+
+  async update(
+    organizationId: string,
+    actor: RulesActor,
+    ruleSetId: string,
+    holidayId: string,
+    dto: HolidayDto
+  ): Promise<HolidayItem> {
+    const values = await this.prepare(organizationId, actor, ruleSetId, dto);
+    return this.db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(holidays)
+        .set({ ...values, updated_at: new Date() })
+        .where(this.owned(organizationId, ruleSetId, holidayId))
+        .returning(HOLIDAY_COLUMNS);
+      if (!updated) throw new NotFoundException("Holiday not found.");
+      await tx.insert(audit_logs).values(this.audit(organizationId, actor, "HOLIDAY_UPDATED", ruleSetId, updated));
+      return updated;
+    });
+  }
+
+  async remove(organizationId: string, actor: RulesActor, ruleSetId: string, holidayId: string) {
+    this.rulesService.assertCanWrite(actor);
+    await this.rulesService.findOwned(organizationId, ruleSetId);
+    return this.db.transaction(async (tx) => {
+      const [removed] = await tx
+        .delete(holidays)
+        .where(this.owned(organizationId, ruleSetId, holidayId))
+        .returning(HOLIDAY_COLUMNS);
+      if (!removed) throw new NotFoundException("Holiday not found.");
+      await tx.insert(audit_logs).values(this.audit(organizationId, actor, "HOLIDAY_REMOVED", ruleSetId, removed));
+      return { message: `${removed.name} removed.`, id: holidayId };
+    });
+  }
+
+  /** Role check, rule set ownership and the holiday's own rules, then the column values. */
+  private async prepare(organizationId: string, actor: RulesActor, ruleSetId: string, dto: HolidayDto) {
+    this.rulesService.assertCanWrite(actor);
+    await this.rulesService.findOwned(organizationId, ruleSetId);
+    const errors = validateHoliday(dto);
+    if (errors.length) throw new BadRequestException(errors);
+    return { name: dto.name.trim(), start_date: dto.startDate, end_date: dto.endDate };
+  }
+
+  private owned(organizationId: string, ruleSetId: string, holidayId: string) {
+    return and(
+      eq(holidays.id, holidayId),
+      eq(holidays.rule_set_id, ruleSetId),
+      eq(holidays.organization_id, organizationId)
+    );
+  }
+
+  private audit(organizationId: string, actor: RulesActor, action: string, ruleSetId: string, h: HolidayItem) {
+    return {
+      organization_id: organizationId,
+      user_id: actor.id,
+      action,
+      entity: "holidays",
+      entity_id: h.id,
+      details: { ruleSetId, name: h.name, startDate: h.startDate, endDate: h.endDate },
+    };
+  }
+}

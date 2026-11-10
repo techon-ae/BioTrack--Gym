@@ -137,7 +137,6 @@ export const EmployeeDashboardView: React.FC<EmployeeDashboardViewProps> = ({
           </div>
           <p className="text-xs text-slate-500 mt-3 flex items-center gap-1">
             <span className="text-blue-600 font-semibold">Standard 8h</span>
-            <span>• 15m Grace Window</span>
           </p>
         </Card>
 
@@ -278,12 +277,6 @@ export const EmployeeDashboardView: React.FC<EmployeeDashboardViewProps> = ({
               My Attendance Rules & Policy
             </h3>
             <div className="space-y-2.5 text-xs">
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 space-y-1">
-                <span className="font-semibold text-slate-800 block">Grace Window</span>
-                <span className="text-slate-500 block">
-                  15 minutes after shift start (up to 09:15 AM) without late deduction.
-                </span>
-              </div>
               <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 space-y-1">
                 <span className="font-semibold text-slate-800 block">Break Deductions</span>
                 <span className="text-slate-500 block">

@@ -21,8 +21,8 @@ import {
 } from "@biometric/ui";
 import { UsersView } from "./UsersView";
 import { RolePermissionsView } from "./RolePermissionsView";
+import { useCustomRoles } from "../hooks/useCustomRoles";
 import { AuditLogsView } from "./AuditLogsView";
-import { PolicyRulesView } from "./PolicyRulesView";
 import type { UserAccountItem } from "../services/users.service";
 import { Role } from "@biometric/shared";
 import type { CanFn } from "../../auth/lib/permissions";
@@ -31,7 +31,6 @@ export type SettingsSubTab =
   | "overview"
   | "users"
   | "permissions"
-  | "rules"
   | "audit"
   | "profile";
 
@@ -40,6 +39,8 @@ interface SettingsHubViewProps {
   can: CanFn;
   activeSubTab: SettingsSubTab;
   onSubTabChange: (tab: SettingsSubTab) => void;
+  /** Open another page of the app (e.g. Rules & Holidays, which has its own page). */
+  onOpenPage: (tab: string) => void;
   users: UserAccountItem[];
   onOpenCreateUser: () => void;
   onToggleUserStatus: (userId: string, currentStatus: boolean) => void;
@@ -53,12 +54,14 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
   users,
   onOpenCreateUser,
   onToggleUserStatus,
+  onOpenPage,
 }) => {
   const isMaster = userRole === Role.COMPANY_ADMIN;
   const canSeeUsers = can("users", "read");
   const canSeeAudit = can("audit_logs", "read");
   const canSeeRules = can("policy_rules", "read");
 
+  const customRoles = useCustomRoles(isMaster);
   const sections = React.useMemo(() => {
     const list: Array<{
       id: SettingsSubTab;
@@ -99,22 +102,11 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
         label: "Role Permissions (RBAC)",
         shortLabel: "Permissions",
         icon: Shield,
-        badge: "5",
+        // Five built-in roles plus the company's own.
+        badge: `${5 + (customRoles.data?.length ?? 0)}`,
         color: "text-purple-600 bg-purple-50 border-purple-100",
         desc: "Create, read, update and delete per module",
         tag: "Industry Standard",
-      });
-    }
-
-    if (canSeeRules) {
-      list.push({
-        id: "rules" as SettingsSubTab,
-        label: "Attendance Policy Rules",
-        shortLabel: "Policies",
-        icon: Sliders,
-        color: "text-amber-600 bg-amber-50 border-amber-100",
-        desc: "Grace periods, late rules, deductions & overtime modes",
-        tag: "Area G",
       });
     }
 
@@ -141,7 +133,7 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
     });
 
     return list;
-  }, [isMaster, canSeeUsers, canSeeAudit, canSeeRules, users.length]);
+  }, [isMaster, canSeeUsers, canSeeAudit, users.length, customRoles.data?.length]);
 
   // If currently active section is not available for this role, fallback to overview
   const activeSection = sections.find((s) => s.id === activeSubTab) || sections[0];
@@ -331,10 +323,10 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 text-base group-hover:text-blue-600 transition-colors">
-                    Attendance Policy Rule Sets
+                    Rules and holidays
                   </h3>
                   <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                    Company-wide attendance calculation: 15m grace window, half-day/full-day late thresholds, overtime modes, and missing checkout handling.
+                    Global, department and group rule sets: holidays, weekends, overtime, late and early rules, and alert limits.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-1.5 pt-1">
@@ -351,7 +343,7 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
                 <span className="text-xs text-slate-400 font-medium">Global rule ruleset</span>
                 <button
                   type="button"
-                  onClick={() => onSubTabChange("rules")}
+                  onClick={() => onOpenPage("rules")}
                   className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 transition-colors"
                 >
                   Configure Rules
@@ -563,6 +555,7 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
         <UsersView
           users={users}
           onToggleStatus={onToggleUserStatus}
+          canChangeRole={userRole === Role.COMPANY_ADMIN}
         />
       )}
 
@@ -593,7 +586,6 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
       )}
 
       {/* 8. SUB-VIEW: POLICY RULES */}
-      {activeSubTab === "rules" && <PolicyRulesView />}
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { punches, devices, employees, branches, eq, and, desc, sql } from "@biometric/db";
+import { punches, devices, employees, branches, requests, eq, and, desc, sql } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
 
 export interface PunchFilters {
@@ -38,9 +38,11 @@ export class PunchesService {
     const to = validDate(filters.to);
     const db = this.databaseService.db;
 
+    // A manual punch has no device: its branch is the employee's.
+    const punchBranch = sql`coalesce(${devices.branch_id}, ${employees.branch_id})`;
     const where = and(
       eq(punches.organization_id, organizationId),
-      branch ? eq(devices.branch_id, branch) : undefined,
+      branch ? sql`${punchBranch} = ${branch}` : undefined,
       employee ? eq(punches.employee_id, employee) : undefined,
       from ? sql`${punches.punched_at} >= ${from}` : undefined,
       to ? sql`${punches.punched_at} <= ${to}` : undefined,
@@ -60,13 +62,16 @@ export class PunchesService {
           employeeName: sql<string | null>`nullif(concat_ws(' ', ${employees.first_name}, ${employees.last_name}), '')`,
           deviceId: punches.device_id,
           deviceName: devices.name,
-          branchId: devices.branch_id,
+          branchId: sql<string | null>`${punchBranch}`,
           branchName: branches.name,
+          // MANUAL punches only count while their request is APPROVED (a revoked one stays in the log).
+          requestStatus: requests.status,
         })
         .from(punches)
         .leftJoin(devices, eq(punches.device_id, devices.id))
-        .leftJoin(branches, eq(devices.branch_id, branches.id))
         .leftJoin(employees, eq(punches.employee_id, employees.id))
+        .leftJoin(branches, sql`${branches.id} = ${punchBranch}`)
+        .leftJoin(requests, eq(punches.request_id, requests.id))
         .where(where)
         .orderBy(desc(punches.punched_at), desc(punches.id))
         .limit(size)
@@ -75,6 +80,7 @@ export class PunchesService {
         .select({ total: sql<number>`count(*)::int` })
         .from(punches)
         .leftJoin(devices, eq(punches.device_id, devices.id))
+        .leftJoin(employees, eq(punches.employee_id, employees.id))
         .where(where),
     ]);
 

@@ -8,7 +8,7 @@ import {
   Input,
   Button,
 } from "@biometric/ui";
-import { Role, type EmployeeRecord } from "@biometric/shared";
+import { ROLE_REACH, Role, type CustomRoleBase, type CustomRoleItem, type EmployeeRecord } from "@biometric/shared";
 import { Shield, Key, Building, User, Sparkles } from "lucide-react";
 import type { BranchItem } from "../../organization/services/organization.service";
 import type { CreateUserInput } from "../services/users.service";
@@ -22,6 +22,8 @@ interface CreateUserModalProps {
   employeesList: EmployeeRecord[];
   /** Roles the signed-in user may assign; omit to allow all. */
   allowedRoles?: Role[];
+  /** The company's own roles; offered when their base is assignable. */
+  customRoles: CustomRoleItem[];
   onSubmit: (e: React.FormEvent) => void;
   isLoading: boolean;
 }
@@ -34,10 +36,12 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
   branchesList,
   employeesList,
   allowedRoles,
+  customRoles,
   onSubmit,
   isLoading,
 }) => {
   const canAssign = (r: Role) => !allowedRoles || allowedRoles.includes(r);
+  const assignableCustom = customRoles.filter((r) => canAssign(r.baseRole));
   const [showPassword, setShowPassword] = useState(false);
 
   const handleGeneratePassword = () => {
@@ -139,14 +143,18 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
               Assigned Role (Access Level) *
             </label>
             <select
-              value={userData.role}
+              value={userData.customRoleId ? `custom:${userData.customRoleId}` : userData.role}
               onChange={(e) => {
-                const newRole = e.target.value as Role;
+                // A custom role is stored as its base role plus the custom role's id.
+                const custom = customRoles.find((r) => `custom:${r.id}` === e.target.value);
+                const newRole = custom ? custom.baseRole : (e.target.value as Role);
                 onDataChange({
                   ...userData,
                   role: newRole,
+                  customRoleId: custom?.id,
                   branchId: newRole === Role.BRANCH_ADMIN ? userData.branchId : undefined,
-                  employeeId: newRole === Role.EMPLOYEE ? userData.employeeId : undefined,
+                  employeeId:
+                    newRole === Role.EMPLOYEE || newRole === Role.MANAGER ? userData.employeeId : undefined,
                 });
               }}
               className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-3 py-2 font-medium focus:ring-1 focus:ring-blue-500 focus:outline-none"
@@ -177,6 +185,15 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
                   Employee Self-Service (Own Punches & Schedules)
                 </option>
               )}
+              {assignableCustom.length > 0 && (
+                <optgroup label="Your company's roles">
+                  {assignableCustom.map((r) => (
+                    <option key={r.id} value={`custom:${r.id}`}>
+                      {r.name} (sees: {ROLE_REACH[r.baseRole as CustomRoleBase].label.toLowerCase()})
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </div>
 
@@ -206,7 +223,31 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             </div>
           )}
 
-          {/* Conditional 2: EMPLOYEE -> Link to Employee Record */}
+          {/* Conditional 2: EMPLOYEE (required) or MANAGER (optional) -> Link to Employee Record */}
+          {userData.role === Role.MANAGER && (
+            <div className="p-3 bg-amber-50/60 border border-amber-200 rounded-xl space-y-1.5">
+              <label className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5 text-amber-600" />
+                Link Employee Record (sets their department)
+              </label>
+              <p className="text-[11px] text-amber-800/80">
+                Department roles see the requests of their own employee record's department. Without a link they see none.
+              </p>
+              <select
+                value={userData.employeeId || ""}
+                onChange={(e) => onDataChange({ ...userData, employeeId: e.target.value || undefined })}
+                className="w-full bg-white border border-amber-200 text-slate-800 text-xs rounded-lg px-3 py-2 font-medium focus:outline-none"
+              >
+                <option value="">Not linked</option>
+                {employeesList.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.firstName} {emp.lastName || ""} ({emp.employeeCode})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {userData.role === Role.EMPLOYEE && (
             <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl space-y-1.5 animate-in fade-in-0 duration-150">
               <label className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">

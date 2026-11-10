@@ -12,6 +12,7 @@ import {
   sessions,
   audit_logs,
   rolePermissions,
+  custom_roles,
   eq,
   and,
   or,
@@ -23,7 +24,7 @@ import {
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { hashToken } from "../../common/utils/extract-token";
-import { resolveRoleModules } from "../../common/permissions/role-permissions.mapper";
+import { resolveCustomRoleModules, resolveRoleModules } from "../../common/permissions/role-permissions.mapper";
 import { LoginDto, UserResponseDto } from "./dto";
 
 export interface AuthResult {
@@ -125,8 +126,16 @@ export class AuthService {
       .where(eq(users.id, foundUser.id));
 
     // 5. Generate Token and Record Session
-    const permissions = await this.getEffectivePermissions(orgId, foundUser.role as Role);
+    const permissions = await this.getEffectivePermissions(orgId, foundUser.role as Role, foundUser.custom_role_id);
     const user = this.toUserResponse(foundUser, permissions);
+    if (foundUser.custom_role_id) {
+      const [customRole] = await this.databaseService.db
+        .select({ name: custom_roles.name })
+        .from(custom_roles)
+        .where(eq(custom_roles.id, foundUser.custom_role_id))
+        .limit(1);
+      user.customRoleName = customRole?.name ?? null;
+    }
     const rememberMe = Boolean(dto.rememberMe);
     const sessionDurationDays = rememberMe ? 30 : 7;
     const expiresAt = new Date(Date.now() + sessionDurationDays * 24 * 60 * 60 * 1000);
@@ -171,12 +180,26 @@ export class AuthService {
       .where(eq(sessions.token_hash, hashToken(token)));
   }
 
-  /** Calculate effective per-module permissions, with the saved database row applied. */
+  /**
+   * Calculate effective per-module permissions, with the saved database row applied.
+   * A user with a custom role gets that role's permissions instead of their base role's.
+   */
   public async getEffectivePermissions(
     organizationId: string,
-    role: Role | string
+    role: Role | string,
+    customRoleId?: string | null
   ): Promise<RolePermissionsConfig> {
     const roleKey = role as Role;
+    if (customRoleId) {
+      const [customRole] = await this.databaseService.db
+        .select({ baseRole: custom_roles.base_role, permissions: custom_roles.permissions })
+        .from(custom_roles)
+        .where(and(eq(custom_roles.id, customRoleId), eq(custom_roles.organization_id, organizationId)))
+        .limit(1);
+      if (customRole) {
+        return { role: roleKey, modules: resolveCustomRoleModules(customRole.baseRole as Role, customRole.permissions) };
+      }
+    }
     if (roleKey === Role.COMPANY_ADMIN) {
       return { role: roleKey, modules: resolveRoleModules(roleKey) };
     }
@@ -205,6 +228,7 @@ export class AuthService {
       role: row.role,
       branchId: row.branch_id || null,
       employeeId: row.employee_id || null,
+      customRoleId: row.custom_role_id || null,
       permissions,
       createdAt: row.created_at,
       updatedAt: row.updated_at,

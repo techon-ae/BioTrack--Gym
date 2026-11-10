@@ -8,6 +8,9 @@ export * from "./components/dialog";
 export * from "./components/dropdown-menu";
 export * from "./components/tabs";
 export * from "./components/switch";
+// Named on purpose so they win over any same-named lucide icon.
+export { ToggleGroup, ToggleGroupItem } from "./components/toggle-group";
+export { RadioGroup, RadioGroupItem, RadioGroupIndicator } from "./components/radio-group";
 export * from "./components/data-table";
 export * from "./components/toaster";
 export { type ColumnDef } from "@tanstack/react-table";

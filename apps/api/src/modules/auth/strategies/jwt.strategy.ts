@@ -3,7 +3,9 @@ import { PassportStrategy } from "@nestjs/passport";
 import { Strategy } from "passport-jwt";
 import { ConfigService } from "@nestjs/config";
 import type { Request } from "express";
-import { users, organizations, sessions, eq, and } from "@biometric/db";
+import { users, organizations, sessions, custom_roles, eq, and } from "@biometric/db";
+import type { Role } from "@biometric/shared";
+import { resolveCustomRoleModules } from "../../../common/permissions/role-permissions.mapper";
 import { DatabaseService } from "../../../database/database.service";
 import { getJwtSecret } from "../../../common/config/jwt-secret";
 import { extractToken, hashToken } from "../../../common/utils/extract-token";
@@ -55,6 +57,10 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
         role: users.role,
         branchId: users.branch_id,
         employeeId: users.employee_id,
+        customRoleId: users.custom_role_id,
+        customRoleName: custom_roles.name,
+        customRoleBase: custom_roles.base_role,
+        customRolePermissions: custom_roles.permissions,
         createdAt: users.created_at,
         updatedAt: users.updated_at,
         isActive: users.is_active,
@@ -64,6 +70,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
       })
       .from(users)
       .leftJoin(organizations, eq(users.organization_id, organizations.id))
+      .leftJoin(custom_roles, eq(users.custom_role_id, custom_roles.id))
       .leftJoin(
         sessions,
         and(eq(sessions.user_id, users.id), eq(sessions.token_hash, hashToken(token))),
@@ -93,12 +100,17 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
       orgStatus: _orgStatus,
       sessionExpiresAt: _expiresAt,
       sessionRevokedAt: _revokedAt,
+      customRoleBase,
+      customRolePermissions,
       ...user
     } = row;
 
-    const permissions = user.organizationId
-      ? await this.authService.getEffectivePermissions(user.organizationId, user.role)
-      : undefined;
+    // A custom role's permissions come straight from the join above; others need their role row.
+    const permissions = customRoleBase
+      ? { role: user.role as Role, modules: resolveCustomRoleModules(customRoleBase as Role, customRolePermissions) }
+      : user.organizationId
+        ? await this.authService.getEffectivePermissions(user.organizationId, user.role)
+        : undefined;
 
     return {
       ...user,

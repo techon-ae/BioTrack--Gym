@@ -46,16 +46,19 @@ async function main() {
 
     console.log("✅ All SQL statements executed successfully.");
 
-    // Create Drizzle migrations table so drizzle-kit knows it has run
+    // Record the migration where drizzle-kit keeps its journal (the "drizzle" schema).
+    // A copy in "public" is not part of the app schema, so `db:push` tries to drop its
+    // sequence, fails, and leaves the rest of the push unapplied.
+    await client.query(`CREATE SCHEMA IF NOT EXISTS drizzle;`);
     await client.query(`
-      CREATE TABLE IF NOT EXISTS "__drizzle_migrations" (
+      CREATE TABLE IF NOT EXISTS drizzle."__drizzle_migrations" (
         id SERIAL PRIMARY KEY,
         hash text NOT NULL,
         created_at bigint
       );
     `);
     await client.query(`
-      INSERT INTO "__drizzle_migrations" (hash, created_at)
+      INSERT INTO drizzle."__drizzle_migrations" (hash, created_at)
       VALUES ('0000_romantic_tyger_tiger', 1793613700000);
     `);
     console.log("✅ Recorded migration in __drizzle_migrations.");

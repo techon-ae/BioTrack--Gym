@@ -17,6 +17,9 @@ export interface User {
   branchName?: string | null;
   isActive?: boolean;
   permissions?: RolePermissionsConfig;
+  /** Set when the user has a company-made role; `role` is then that role's base (reach). */
+  customRoleId?: string | null;
+  customRoleName?: string | null;
   createdAt: string | Date;
   updatedAt: string | Date;
 }
@@ -92,6 +95,18 @@ export interface RolePermissionsConfig {
   modules: ModulePermissions;
 }
 
+/** A role a company created itself, on top of the five built-in roles. */
+export interface CustomRoleItem {
+  id: string;
+  name: string;
+  description: string | null;
+  /** Its reach: which built-in role it behaves like for whose data it sees. */
+  baseRole: Role;
+  modules: ModulePermissions;
+  /** User accounts that have this role (a role in use cannot be deleted). */
+  userCount: number;
+}
+
 export interface AuditLogItem {
   id: number;
   action: string;
@@ -103,21 +118,6 @@ export interface AuditLogItem {
   userId?: string | null;
   username?: string | null;
   userRole?: Role | string | null;
-}
-
-export interface PolicyRuleSetConfig {
-  id?: string;
-  name: string;
-  scope: string;
-  gracePeriodMinutes: number;
-  halfDayLateMinutes: number;
-  fullDayLateMinutes: number;
-  earlyLeaveMinutes: number;
-  missingCheckoutResult: "INCOMPLETE" | "ABSENT";
-  overtimeMode: "DISABLED" | "APPROVAL" | "AUTO";
-  weekendOtEnabled: boolean;
-  holidayOtEnabled: boolean;
-  isActive: boolean;
 }
 
 

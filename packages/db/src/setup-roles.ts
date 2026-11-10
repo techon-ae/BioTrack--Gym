@@ -107,6 +107,62 @@ async function setupRoles() {
       FOR EACH ROW EXECUTE FUNCTION punches_append_only()
     `);
 
+    // 5. Requests (Approvals). `db:push` cannot create these, so they are (re)applied here.
+    //    a. One employee cannot have two PENDING/APPROVED leaves that overlap. '[)' so a leave
+    //       ending at midnight does not clash with one starting at that midnight.
+    await client.query(`CREATE EXTENSION IF NOT EXISTS btree_gist`);
+    // The first migration added an older '[]' version that makes back-to-back leaves clash.
+    await client.query(`ALTER TABLE requests DROP CONSTRAINT IF EXISTS no_overlapping_leaves`);
+    await client.query(`ALTER TABLE requests DROP CONSTRAINT IF EXISTS requests_no_overlapping_leave`);
+    await client.query(`
+      ALTER TABLE requests ADD CONSTRAINT requests_no_overlapping_leave
+      EXCLUDE USING gist (employee_id WITH =, tstzrange(start_at, end_at, '[)') WITH &&)
+      WHERE (type = 'LEAVE' AND status IN ('PENDING', 'APPROVED'))
+    `);
+    //    b. The person deciding must not be the employee the request is for.
+    await client.query(`
+      CREATE OR REPLACE FUNCTION requests_approver_check() RETURNS trigger AS $fn$
+      BEGIN
+        IF NEW.decided_by_user_id IS NOT NULL AND EXISTS (
+          SELECT 1 FROM users u WHERE u.id = NEW.decided_by_user_id AND u.employee_id = NEW.employee_id
+        ) THEN
+          RAISE EXCEPTION 'An approver cannot decide their own request' USING ERRCODE = 'check_violation';
+        END IF;
+        RETURN NEW;
+      END
+      $fn$ LANGUAGE plpgsql
+    `);
+    // Older databases carry the same check from the first migration under another name.
+    await client.query(`DROP TRIGGER IF EXISTS trg_check_request_approver ON requests`);
+    await client.query(`DROP FUNCTION IF EXISTS check_request_approver()`);
+    await client.query(`DROP TRIGGER IF EXISTS requests_approver_trg ON requests`);
+    await client.query(`
+      CREATE TRIGGER requests_approver_trg
+      BEFORE INSERT OR UPDATE ON requests
+      FOR EACH ROW EXECUTE FUNCTION requests_approver_check()
+    `);
+    //    c. Request history is append-only. A delete is allowed only for the purge role, or
+    //       when its request is being deleted too (a cascade runs as the table owner, so a
+    //       company purge would otherwise be blocked).
+    await client.query(`
+      CREATE OR REPLACE FUNCTION request_histories_append_only() RETURNS trigger AS $fn$
+      BEGIN
+        IF TG_OP = 'DELETE' AND (
+          current_user = 'purge' OR NOT EXISTS (SELECT 1 FROM requests r WHERE r.id = OLD.request_id)
+        ) THEN
+          RETURN OLD;
+        END IF;
+        RAISE EXCEPTION 'request history is append-only';
+      END
+      $fn$ LANGUAGE plpgsql
+    `);
+    await client.query(`DROP TRIGGER IF EXISTS request_histories_append_only_trg ON request_histories`);
+    await client.query(`
+      CREATE TRIGGER request_histories_append_only_trg
+      BEFORE UPDATE OR DELETE ON request_histories
+      FOR EACH ROW EXECUTE FUNCTION request_histories_append_only()
+    `);
+
     console.log(`Roles configured; row-level security applied to ${rows.length} tables.`);
   } finally {
     await client.end();

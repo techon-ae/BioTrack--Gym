@@ -9,7 +9,9 @@ import {
   date,
   text,
   uniqueIndex,
+  index,
   primaryKey,
+  check,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import {
@@ -37,7 +39,11 @@ export const rule_sets = pgTable(
       () => employee_groups.id,
       { onDelete: "cascade" }
     ),
-    weekend_days: integer("weekend_days").array().default(sql`'{}'::integer[]`),
+    // Weekdays 0 (Sunday) to 6 (Saturday). An empty list means the rule set has no weekend.
+    weekend_days: integer("weekend_days")
+      .array()
+      .default(sql`'{0,6}'::integer[]`)
+      .notNull(),
     weekend_color: varchar("weekend_color", { length: 20 }),
     overtime_mode: overtimeModeEnum("overtime_mode").default("DISABLED").notNull(),
     compensate_enabled: boolean("compensate_enabled").default(false).notNull(),
@@ -69,6 +75,64 @@ export const rule_sets = pgTable(
   },
   (table) => [
     uniqueIndex("rule_sets_org_name_idx").on(table.organization_id, table.name),
+    // Exactly one GLOBAL rule set per company, and at most one rule set per group.
+    uniqueIndex("rule_sets_one_global_idx")
+      .on(table.organization_id)
+      .where(sql`${table.scope} = 'GLOBAL'`),
+    uniqueIndex("rule_sets_one_per_group_idx")
+      .on(table.employee_group_id)
+      .where(sql`${table.scope} = 'GROUP'`),
+    check(
+      "rule_sets_group_target_chk",
+      sql`(${table.scope} = 'GROUP') = (${table.employee_group_id} IS NOT NULL)`
+    ),
+    check(
+      "rule_sets_weekend_days_chk",
+      sql`${table.weekend_days} <@ ARRAY[0,1,2,3,4,5,6]`
+    ),
+    // Late and early rules: each number is optional (empty = that step never applies);
+    // when both are set, half day starts before full day.
+    check(
+      "rule_sets_late_chk",
+      sql`COALESCE(${table.late_half_day_from_min}, 0) >= 0 AND COALESCE(${table.late_full_day_from_min}, 0) >= 0 AND
+        (${table.late_half_day_from_min} IS NULL OR ${table.late_full_day_from_min} IS NULL OR
+         ${table.late_half_day_from_min} < ${table.late_full_day_from_min})`
+    ),
+    check(
+      "rule_sets_early_chk",
+      sql`COALESCE(${table.early_half_day_from_min}, 0) >= 0 AND COALESCE(${table.early_full_day_from_min}, 0) >= 0 AND
+        (${table.early_half_day_from_min} IS NULL OR ${table.early_full_day_from_min} IS NULL OR
+         ${table.early_half_day_from_min} < ${table.early_full_day_from_min})`
+    ),
+    // Overtime ranges: minutes are not negative and the minimum is not above the maximum.
+    check(
+      "rule_sets_weekend_ot_chk",
+      sql`COALESCE(${table.weekend_ot_min_minutes}, 0) >= 0 AND COALESCE(${table.weekend_ot_max_minutes}, 0) >= 0 AND
+        (${table.weekend_ot_min_minutes} IS NULL OR ${table.weekend_ot_max_minutes} IS NULL OR
+         ${table.weekend_ot_min_minutes} <= ${table.weekend_ot_max_minutes})`
+    ),
+    check(
+      "rule_sets_holiday_ot_chk",
+      sql`COALESCE(${table.holiday_ot_min_minutes}, 0) >= 0 AND COALESCE(${table.holiday_ot_max_minutes}, 0) >= 0 AND
+        (${table.holiday_ot_min_minutes} IS NULL OR ${table.holiday_ot_max_minutes} IS NULL OR
+         ${table.holiday_ot_min_minutes} <= ${table.holiday_ot_max_minutes})`
+    ),
+    check(
+      "rule_sets_weekly_ot_chk",
+      sql`COALESCE(${table.weekly_ot_min_minutes}, 0) >= 0 AND COALESCE(${table.weekly_ot_max_minutes}, 0) >= 0 AND
+        (${table.weekly_ot_min_minutes} IS NULL OR ${table.weekly_ot_max_minutes} IS NULL OR
+         ${table.weekly_ot_min_minutes} <= ${table.weekly_ot_max_minutes})`
+    ),
+    // Alerts: limits are not negative; weekly needs a weekday, monthly needs a day of the month.
+    check(
+      "rule_sets_alert_chk",
+      sql`COALESCE(${table.alert_late_limit}, 0) >= 0 AND COALESCE(${table.alert_early_leave_limit}, 0) >= 0 AND
+        COALESCE(${table.alert_absence_limit}, 0) >= 0 AND
+        (${table.alert_weekday} IS NULL OR ${table.alert_weekday} BETWEEN 0 AND 6) AND
+        (${table.alert_month_day} IS NULL OR ${table.alert_month_day} BETWEEN 1 AND 31) AND
+        (${table.alert_frequency} <> 'WEEKLY' OR ${table.alert_weekday} IS NOT NULL) AND
+        (${table.alert_frequency} <> 'MONTHLY' OR ${table.alert_month_day} IS NOT NULL)`
+    ),
   ]
 );
 
@@ -90,24 +154,32 @@ export const rule_set_departments = pgTable(
   (table) => [
     primaryKey({ columns: [table.rule_set_id, table.department_id] }),
     uniqueIndex("rule_set_departments_dept_idx").on(table.department_id),
+    check("rule_set_departments_scope_chk", sql`${table.scope} = 'DEPARTMENT'`),
   ]
 );
 
 // 27. Holiday (`holidays`)
-export const holidays = pgTable("holidays", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  organization_id: uuid("organization_id")
-    .notNull()
-    .references(() => organizations.id, { onDelete: "cascade" }),
-  rule_set_id: uuid("rule_set_id")
-    .notNull()
-    .references(() => rule_sets.id, { onDelete: "cascade" }),
-  name: varchar("name", { length: 150 }).notNull(),
-  start_date: date("start_date").notNull(),
-  end_date: date("end_date").notNull(),
-  created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-});
+export const holidays = pgTable(
+  "holidays",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    rule_set_id: uuid("rule_set_id")
+      .notNull()
+      .references(() => rule_sets.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 150 }).notNull(),
+    start_date: date("start_date").notNull(),
+    end_date: date("end_date").notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("holidays_rule_set_start_idx").on(table.rule_set_id, table.start_date),
+    check("holidays_dates_chk", sql`${table.end_date} >= ${table.start_date}`),
+  ]
+);
 
 // 28. AlertLog (`alert_logs`)
 export const alert_logs = pgTable(
