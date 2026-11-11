@@ -20,6 +20,7 @@ import {
   Users,
   Shield,
   Sliders,
+  Bell,
   Search,
   Fingerprint,
   X,
@@ -219,6 +220,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     // Decides how attendance is judged, so it sits with Shifts rather than in Settings.
     if (can("policy_rules", "read")) {
       attendanceItems.push({ id: "rules", label: "Rules & Holidays", icon: Sliders });
+      attendanceItems.push({ id: "alerts", label: "Alerts", icon: Bell });
     }
     if (attendanceItems.length > 0) {
       sections.push({ category: "Attendance", icon: CalendarCheck, items: attendanceItems });

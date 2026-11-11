@@ -216,6 +216,13 @@ export const alert_logs = pgTable(
       table.period_start,
       table.period_end
     ),
+    index("alert_logs_org_created_idx").on(table.organization_id, table.created_at),
+    check("alert_logs_period_chk", sql`${table.period_end} >= ${table.period_start}`),
+    check("alert_logs_count_chk", sql`${table.count_found} > ${table.limit_value}`),
+    check(
+      "alert_logs_sent_at_chk",
+      sql`${table.status} <> 'SENT' OR ${table.sent_at} IS NOT NULL`
+    ),
   ]
 );
 

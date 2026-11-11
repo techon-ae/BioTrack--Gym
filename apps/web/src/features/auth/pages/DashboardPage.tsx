@@ -32,6 +32,7 @@ import { SettingsHubView, type SettingsSubTab } from "../../users/components/Set
 import { UpcomingModulePlaceholder } from "../../dashboard/components/UpcomingModulePlaceholder";
 import { ShiftsView } from "../../shifts/components/ShiftsView";
 import { RulesView } from "../../rules/components/RulesView";
+import { AlertsView } from "../../alerts/components/AlertsView";
 import { RequestsView } from "../../requests/components/RequestsView";
 import { usePendingCounts } from "../../requests/hooks/useRequests";
 import { DevicesView } from "../../devices/components/DevicesView";
@@ -555,6 +556,10 @@ export const DashboardPage: React.FC = () => {
               )}
 
               {activeTab === "shifts" && !employeePortal && <ShiftsView can={can} />}
+
+              {activeTab === "alerts" && !employeePortal && can("policy_rules", "read") && (
+                <AlertsView onOpenRules={() => handleTabChange("rules")} />
+              )}
 
               {activeTab === "rules" && (
                 <RulesView
