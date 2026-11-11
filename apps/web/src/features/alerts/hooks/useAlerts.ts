@@ -1,36 +1,8 @@
 import { useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "@biometric/ui";
-import type { AlertSettings } from "@biometric/shared";
-import { errorMessage } from "@/lib/error-message";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ALERT_LOGS_PAGE_SIZE, alertsApi, type AlertLogFilters } from "../services/alerts.service";
 
-const alertsKeys = {
-  settings: ["alerts", "settings"] as const,
-  logs: ["alerts", "logs"] as const,
-};
-
-/** Alert limits and schedule (saved on the company rule set). */
-export function useAlertSettings() {
-  const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: alertsKeys.settings, queryFn: alertsApi.getSettings });
-
-  const save = useMutation({
-    mutationFn: alertsApi.updateSettings,
-    onSuccess: (saved) => {
-      queryClient.setQueryData(alertsKeys.settings, saved);
-      toast.success("Alert settings saved");
-    },
-    onError: (err) => toast.error(errorMessage(err, "Could not save the alert settings")),
-  });
-
-  return {
-    settings: query.data ?? null,
-    isLoading: query.isLoading,
-    isSaving: save.isPending,
-    save: (settings: AlertSettings) => save.mutateAsync(settings).catch(() => undefined),
-  };
-}
+const ALERT_LOGS_KEY = ["alerts", "logs"] as const;
 
 /** Alerts that were sent or tried, newest first, paged on the server. */
 export function useAlertLogs() {
@@ -39,7 +11,7 @@ export function useAlertLogs() {
   const [alertType, setAlertType] = useState<AlertLogFilters["alertType"]>();
 
   const query = useQuery({
-    queryKey: [...alertsKeys.logs, { page, status, alertType }],
+    queryKey: [...ALERT_LOGS_KEY, { page, status, alertType }],
     queryFn: () => alertsApi.getLogs({ page, status, alertType }),
     placeholderData: keepPreviousData,
   });

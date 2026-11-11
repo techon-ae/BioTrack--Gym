@@ -18,6 +18,7 @@ import {
   sql,
 } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
+import { inIds } from "../../common/scope/scope-filter";
 import {
   CreateMessageDto,
   DEFAULT_MESSAGES_PAGE_SIZE,
@@ -59,7 +60,7 @@ export class MessagesService {
   }
 
   /** One page of messages, the total match count and tile totals for the whole scope. */
-  async list(organizationId: string, branchScope: string | null, query: ListMessagesQueryDto) {
+  async list(organizationId: string, branchScope: string[] | null, query: ListMessagesQueryDto) {
     const { page, pageSize, offset } = normalizePage(
       query.page,
       query.pageSize,
@@ -81,7 +82,7 @@ export class MessagesService {
    * One message with its targets and per-device delivery status.
    * A Branch Admin only sees the deliveries of their own branch.
    */
-  async getOne(organizationId: string, id: string, branchScope: string | null = null) {
+  async getOne(organizationId: string, id: string, branchScope: string[] | null = null) {
     const [row] = await this.findRows(this.conditions(organizationId, branchScope, id), {
       limit: 1,
       offset: 0,
@@ -105,7 +106,7 @@ export class MessagesService {
         and(
           eq(message_deliveries.message_id, id),
           eq(message_deliveries.organization_id, organizationId),
-          branchScope ? eq(devices.branch_id, branchScope) : undefined
+          inIds(devices.branch_id, branchScope)
         )
       )
       .orderBy(asc(branches.name), asc(devices.name));
@@ -122,7 +123,7 @@ export class MessagesService {
     organizationId: string,
     userId: string,
     dto: CreateMessageDto,
-    branchScope: string | null = null
+    branchScope: string[] | null = null
   ) {
     const audience = this.buildAudience(dto);
     const deviceIds = await this.audience.resolveDeviceIds(organizationId, audience, branchScope);
@@ -180,7 +181,7 @@ export class MessagesService {
     organizationId: string,
     messageId: string,
     deviceId: string,
-    branchScope: string | null = null
+    branchScope: string[] | null = null
   ) {
     const [row] = await this.db
       .select({
@@ -196,7 +197,7 @@ export class MessagesService {
           eq(message_deliveries.message_id, messageId),
           eq(message_deliveries.device_id, deviceId),
           eq(message_deliveries.organization_id, organizationId),
-          branchScope ? eq(devices.branch_id, branchScope) : undefined
+          inIds(devices.branch_id, branchScope)
         )
       )
       .limit(1);
@@ -224,7 +225,7 @@ export class MessagesService {
     return { message: "Delivery queued again.", item: await this.getOne(organizationId, messageId, branchScope) };
   }
 
-  async remove(organizationId: string, id: string, branchScope: string | null = null) {
+  async remove(organizationId: string, id: string, branchScope: string[] | null = null) {
     const [row] = await this.findRows(this.conditions(organizationId, branchScope, id), {
       limit: 1,
       offset: 0,
@@ -239,7 +240,7 @@ export class MessagesService {
         .where(
           and(
             eq(message_deliveries.message_id, id),
-            sql`${devices.branch_id} <> ${branchScope}`
+            sql`not (${inIds(devices.branch_id, branchScope)})`
           )
         )
         .limit(1);
@@ -255,7 +256,7 @@ export class MessagesService {
   }
 
   /** Branch, department and designation choices for the compose form (Branch Admins see only their branch). */
-  async getOptions(organizationId: string, branchScope: string | null = null) {
+  async getOptions(organizationId: string, branchScope: string[] | null = null) {
     const [
       branchRows,
       departmentRows,
@@ -270,7 +271,7 @@ export class MessagesService {
           and(
             eq(branches.organization_id, organizationId),
             eq(branches.is_active, true),
-            branchScope ? eq(branches.id, branchScope) : undefined
+            inIds(branches.id, branchScope)
           )
         )
         .orderBy(asc(branches.name)),
@@ -281,7 +282,7 @@ export class MessagesService {
           and(
             eq(departments.organization_id, organizationId),
             eq(departments.is_active, true),
-            branchScope ? eq(departments.branch_id, branchScope) : undefined
+            inIds(departments.branch_id, branchScope)
           )
         )
         .orderBy(asc(departments.name)),
@@ -327,11 +328,16 @@ export class MessagesService {
    */
   async searchEmployees(
     organizationId: string,
-    branchScope: string | null,
+    branchScope: string[] | null,
     query: SearchEmployeesQueryDto
   ) {
     const pattern = query.search?.trim() ? toLikePattern(query.search) : null;
-    const branchId = branchScope ?? query.branchId;
+    // The asked branch, kept within the person's branches.
+    const branchIds = !query.branchId
+      ? branchScope
+      : branchScope && !branchScope.includes(query.branchId)
+        ? []
+        : [query.branchId];
 
     const rows = await this.db
       .select({
@@ -349,7 +355,7 @@ export class MessagesService {
         and(
           eq(employees.organization_id, organizationId),
           eq(employees.status, "ACTIVE"),
-          branchId ? eq(employees.branch_id, branchId) : undefined,
+          inIds(employees.branch_id, branchIds),
           query.departmentId ? eq(employees.department_id, query.departmentId) : undefined,
           query.designationId ? eq(employees.designation_id, query.designationId) : undefined,
           pattern
@@ -422,7 +428,7 @@ export class MessagesService {
    */
   private conditions(
     organizationId: string,
-    branchScope: string | null,
+    branchScope: string[] | null,
     id?: string,
     search?: string
   ) {
@@ -430,7 +436,7 @@ export class MessagesService {
       eq(messages.organization_id, organizationId),
       id ? eq(messages.id, id) : undefined,
       search?.trim() ? sql`${messages.content} ILIKE ${toLikePattern(search)}` : undefined,
-      branchScope ? eq(devices.branch_id, branchScope) : undefined,
+      inIds(devices.branch_id, branchScope),
     ];
   }
 
@@ -475,7 +481,7 @@ export class MessagesService {
   }
 
   /** Totals for the summary tiles across every message in scope, not just the current page. */
-  private async getSummary(organizationId: string, branchScope: string | null) {
+  private async getSummary(organizationId: string, branchScope: string[] | null) {
     const [row] = await this.db
       .select({
         total: sql<number>`count(distinct ${messages.id})::int`,

@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Building, Cpu, Fingerprint, ScanFace, CreditCard, Zap, UserX } from "lucide-react";
-import { DataTable, type ColumnDef, type ServerPagination, Button } from "@biometric/ui";
+import { DataTable, type ColumnDef, type ServerPagination, Badge, Button } from "@biometric/ui";
 import type { PunchItem } from "../services/punches.service";
 
 interface PunchesViewProps {
@@ -40,7 +40,7 @@ export const PunchesView: React.FC<PunchesViewProps> = ({
           row.original.employeeName ? (
             <div>
               <span className="font-semibold text-slate-900 block text-sm">{row.original.employeeName}</span>
-              <span className="font-mono text-xs text-slate-500">PIN {row.original.pin}</span>
+              {row.original.pin && <span className="font-mono text-xs text-slate-500">PIN {row.original.pin}</span>}
             </div>
           ) : (
             <div title="No employee has this PIN yet. The punch is kept and links when the PIN is registered.">
@@ -68,12 +68,22 @@ export const PunchesView: React.FC<PunchesViewProps> = ({
       {
         id: "device",
         header: "Terminal / Reader",
-        cell: ({ row }) => (
-          <div className="flex items-center gap-1.5 text-xs text-slate-700">
-            <Cpu className="w-3.5 h-3.5 text-slate-400" />
-            <span>{row.original.deviceName ?? "Manual"}</span>
-          </div>
-        ),
+        cell: ({ row }) =>
+          row.original.source === "MANUAL" ? (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <Badge variant="info">Manual log</Badge>
+              {row.original.requestStatus === "REVOKED" && (
+                <span title="The approval was revoked, so this punch no longer counts.">
+                  <Badge variant="neutral">Revoked</Badge>
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5 text-xs text-slate-700">
+              <Cpu className="w-3.5 h-3.5 text-slate-400" />
+              <span>{row.original.deviceName ?? "-"}</span>
+            </div>
+          ),
       },
       {
         id: "verify",

@@ -27,7 +27,16 @@ import {
 } from "lucide-react";
 import { Role, type AuthUser } from "@biometric/shared";
 import { createCan } from "../../auth/lib/permissions";
+import {
+  canReadAny,
+  isEmployeePortal,
+  REQUEST_MODULES,
+  SHIFT_PAGE_MODULES,
+} from "../../auth/hooks/usePermissions";
 import { useUiStore } from "../../../stores/useUiStore";
+import { punchesLabel } from "../page-copy";
+import { BranchedMenu, type BranchedMenuItem } from "@biometric/ui";
+import { useIsNarrowScreen } from "../../../lib/useIsNarrowScreen";
 import { SidebarNavGroup } from "./SidebarNavGroup";
 
 const SETTINGS_CATEGORY = "Settings";
@@ -60,11 +69,13 @@ interface DashboardSidebarProps {
   groupsCount: number;
   usersCount?: number;
   devicesCount?: number;
+  /** Pending requests the user can handle (badge on "Requests & Approvals"). */
+  pendingRequests?: number;
 }
 
 export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   user,
-  isSidebarCollapsed,
+  isSidebarCollapsed: collapsedByUser,
   branchesCount,
   activeTab,
   onTabChange,
@@ -74,7 +85,11 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   groupsCount,
   usersCount,
   devicesCount = 0,
+  pendingRequests = 0,
 }) => {
+  // On a phone the full menu would leave no room for the page, so it is always the icon rail.
+  const isNarrow = useIsNarrowScreen();
+  const isSidebarCollapsed = collapsedByUser || isNarrow;
   const [navSearch, setNavSearch] = useState<string>("");
   const closedNavSections = useUiStore((state) => state.closedNavSections);
   const setNavSectionOpen = useUiStore((state) => state.setNavSectionOpen);
@@ -84,41 +99,58 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   const can = useMemo(() => createCan(user), [user]);
 
   const canAccessSettings =
-    isMaster || can("users", "read") || can("audit_logs", "read") || can("policy_rules", "read");
+    isMaster || can("users", "read") || can("audit_logs", "read");
 
   const isSettingsActive =
     activeTab === "settings" ||
     activeTab === "users" ||
     activeTab === "permissions" ||
     activeTab === "audit" ||
-    activeTab === "rules" ||
-    activeTab === "alerts" ||
     activeTab === "profile";
 
   // Dynamic Navigation Sections strictly scoped to User Role & Active Feature Toggles
   const allNavSections = useMemo((): NavSection[] => {
+    // Strict employee portal: only their own records, nothing about the company.
+    if (isEmployeePortal(user)) {
+      return [
+        {
+          category: "My work",
+          icon: LayoutDashboard,
+          items: [
+            { id: "dashboard", label: "My Dashboard", icon: LayoutDashboard },
+            { id: "punches", label: "My Punches", icon: Zap },
+          ],
+        },
+        {
+          category: "Attendance",
+          icon: CalendarCheck,
+          items: [
+            { id: "daily", label: "My Attendance", icon: CalendarCheck },
+            { id: "shifts", label: "My Shifts", icon: Clock },
+          ],
+        },
+        ...(user?.employeeId
+          ? [{ category: "Requests", icon: FileText, items: [{ id: "my-requests", label: "My Requests", icon: Timer }] }]
+          : []),
+      ];
+    }
+
     const sections: NavSection[] = [];
 
-    // 1. OVERVIEW (Available to all, customized for employee self-service)
+    // 1. OVERVIEW. Below this point every item follows its own module right only, so a
+    // custom role sees exactly what its permission grid allows.
+    const canReadPunches = can("punches", "read");
     sections.push({
       category: "Overview",
       icon: LayoutDashboard,
       items: [
-        {
-          id: "dashboard",
-          label: role === Role.EMPLOYEE ? "My Dashboard" : "Dashboard",
-          icon: LayoutDashboard,
-        },
-        ...(role === Role.EMPLOYEE || can("punches", "read")
+        { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+        // Without the punches right, a person linked to an employee still sees their own.
+        ...(canReadPunches || user?.employeeId
           ? [
               {
                 id: "punches",
-                label:
-                  role === Role.EMPLOYEE
-                    ? "My Punches"
-                    : role === Role.MANAGER
-                    ? "Team Punches"
-                    : "Live Punches",
+                label: punchesLabel({ canReadPunches, isManager: role === Role.MANAGER }),
                 icon: Zap,
               },
             ]
@@ -142,25 +174,23 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     }
 
     // 3. WORKFORCE (AREA C): every item follows its own module
-    if (role !== Role.EMPLOYEE) {
-      const workforceItems: NavSection["items"] = [];
-      if (can("employees", "read")) {
-        workforceItems.push({
-          id: "employees",
-          label: role === Role.MANAGER ? "Department Staff" : "Employee Directory",
-          icon: UserCheck,
-          count: `${employeesCount}`,
-        });
-      }
-      if (can("employee_groups", "read")) {
-        workforceItems.push({ id: "groups", label: "Employee Groups", icon: FolderKanban, count: `${groupsCount}` });
-      }
-      if (can("biometric_pins", "read")) {
-        workforceItems.push({ id: "pins", label: "Biometric PINs", icon: Binary });
-      }
-      if (workforceItems.length > 0) {
-        sections.push({ category: role === Role.MANAGER ? "My Department" : "Workforce", icon: Users, items: workforceItems });
-      }
+    const workforceItems: NavSection["items"] = [];
+    if (can("employees", "read")) {
+      workforceItems.push({
+        id: "employees",
+        label: role === Role.MANAGER ? "Department Staff" : "Employees",
+        icon: UserCheck,
+        count: `${employeesCount}`,
+      });
+    }
+    if (can("employee_groups", "read")) {
+      workforceItems.push({ id: "groups", label: "Employee Groups", icon: FolderKanban, count: `${groupsCount}` });
+    }
+    if (can("biometric_pins", "read")) {
+      workforceItems.push({ id: "pins", label: "Biometric PINs", icon: Binary });
+    }
+    if (workforceItems.length > 0) {
+      sections.push({ category: role === Role.MANAGER ? "My Department" : "Workforce", icon: Users, items: workforceItems });
     }
 
     // 4. DEVICES & HARDWARE (AREA D): every item follows its own module
@@ -176,53 +206,42 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     }
 
     // 5. TIME & ATTENDANCE (AREA E): every item follows its own module
-    if (role === Role.EMPLOYEE) {
-      sections.push({
-        category: "Attendance",
-        icon: CalendarCheck,
-        items: [
-          { id: "daily", label: "My Attendance", icon: CalendarCheck },
-          { id: "shifts", label: "My Shifts", icon: Clock },
-          { id: "breaks", label: "Break Policy", icon: Coffee },
-        ],
-      });
-    } else {
-      const attendanceItems: NavSection["items"] = [];
-      if (can("shifts", "read")) {
-        attendanceItems.push({ id: "shifts", label: "Shifts", icon: Clock });
-      }
-      if (can("break_policies", "read")) {
-        attendanceItems.push({ id: "breaks", label: "Break Policy", icon: Coffee });
-      }
-      if (can("daily_attendance", "read")) {
-        attendanceItems.push({ id: "daily", label: "Daily Attendance", icon: CalendarCheck });
-      }
-      if (attendanceItems.length > 0) {
-        sections.push({ category: "Attendance", icon: CalendarCheck, items: attendanceItems });
-      }
+    const attendanceItems: NavSection["items"] = [];
+    // One page with a step each for breaks, time tables, shifts and assignments.
+    if (canReadAny(can, SHIFT_PAGE_MODULES)) {
+      attendanceItems.push({ id: "shifts", label: "Shifts", icon: Clock });
+    }
+    if (can("break_policies", "read")) {
+      attendanceItems.push({ id: "breaks", label: "Break Policy", icon: Coffee });
+    }
+    if (can("daily_attendance", "read")) {
+      attendanceItems.push({ id: "daily", label: "Daily Attendance", icon: CalendarCheck });
+    }
+    // Decides how attendance is judged, so it sits with Shifts rather than in Settings.
+    if (can("policy_rules", "read")) {
+      attendanceItems.push({ id: "rules", label: "Rules & Holidays", icon: Sliders });
+      attendanceItems.push({ id: "alerts", label: "Alerts", icon: Bell });
+    }
+    if (attendanceItems.length > 0) {
+      sections.push({ category: "Attendance", icon: CalendarCheck, items: attendanceItems });
     }
 
-    // 6. LEAVES & APPROVALS (AREA F): every item follows its own module
-    if (role === Role.EMPLOYEE) {
-      sections.push({
-        category: "My Requests",
+    // 6. REQUESTS & APPROVALS (AREA G): one page with a tab per request type.
+    const approvalItems: NavSection["items"] = [];
+    if (canReadAny(can, REQUEST_MODULES)) {
+      approvalItems.push({
+        id: "requests",
+        label: "Requests",
         icon: FileText,
-        items: [
-          { id: "leaves", label: "My Leave Requests", icon: FileText },
-          { id: "overtime", label: "My Overtime Claims", icon: Timer },
-        ],
+        count: pendingRequests ? `${pendingRequests}` : undefined,
       });
-    } else {
-      const approvalItems: NavSection["items"] = [];
-      if (can("leave_requests", "read")) {
-        approvalItems.push({ id: "leaves", label: "Leave Approvals", icon: FileText });
-      }
-      if (can("overtime_requests", "read")) {
-        approvalItems.push({ id: "overtime", label: "Overtime Approvals", icon: Timer });
-      }
-      if (approvalItems.length > 0) {
-        sections.push({ category: "Approvals", icon: FileText, items: approvalItems });
-      }
+    }
+    // Anyone linked to an employee record can ask for their own.
+    if (user?.employeeId) {
+      approvalItems.push({ id: "my-requests", label: "My Requests", icon: Timer });
+    }
+    if (approvalItems.length > 0) {
+      sections.push({ category: "Approvals", icon: FileText, items: approvalItems });
     }
 
     // 7. SETTINGS & SECURITY (AREA B & G) - Strictly filtered.
@@ -231,7 +250,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       const settingsItems: NavSection["items"] = [
         {
           id: "settings",
-          label: "All settings",
+          label: "Settings overview",
           icon: Settings,
         },
       ];
@@ -239,7 +258,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       if (can("users", "read")) {
         settingsItems.push({
           id: "users",
-          label: "Users & accounts",
+          label: "Accounts",
           icon: Users,
           count: usersCount ? `${usersCount}` : undefined,
         });
@@ -249,7 +268,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       if (isMaster) {
         settingsItems.push({
           id: "permissions",
-          label: "Role permissions",
+          label: "Roles and permissions",
           icon: Shield,
         });
       }
@@ -257,28 +276,14 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       if (can("audit_logs", "read")) {
         settingsItems.push({
           id: "audit",
-          label: "Security audit logs",
+          label: "Activity log",
           icon: ShieldCheck,
         });
       }
 
-      if (can("policy_rules", "read")) {
-        settingsItems.push({
-          id: "rules",
-          label: "Attendance policy rules",
-          icon: Sliders,
-        });
+      if (can("branches", "read")) {
+        settingsItems.push({ id: "profile", label: "Workspace", icon: Building2 });
       }
-
-      if (can("policy_rules", "read")) {
-        settingsItems.push({
-          id: "alerts",
-          label: "Alerts",
-          icon: Bell,
-        });
-      }
-
-      settingsItems.push({ id: "profile", label: "Workspace profile", icon: Building2 });
 
       sections.push({
         category: SETTINGS_CATEGORY,
@@ -300,6 +305,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     groupsCount,
     usersCount,
     devicesCount,
+    pendingRequests,
+    user,
   ]);
 
   const activeCategory = useMemo(
@@ -330,8 +337,24 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       .filter((sec) => sec.items.length > 0);
   }, [allNavSections, navSearch]);
 
+  // The expanded sidebar: each section is a heading with its pages (icon and count) underneath.
+  const menuItems = useMemo<BranchedMenuItem[]>(
+    () =>
+      filteredNavSections.map((sec) => ({
+        label: sec.category,
+        icon: <sec.icon className="h-[18px] w-[18px]" />,
+        children: sec.items.map(({ id, label, count, icon: ItemIcon }) => ({
+          value: id,
+          label,
+          icon: <ItemIcon className="h-4 w-4" />,
+          badge: count,
+        })),
+      })),
+    [filteredNavSections],
+  );
+
   const initials = (user?.username || "AD").slice(0, 2).toUpperCase();
-  const roleDisplay = {
+  const builtInDisplay = {
     COMPANY_ADMIN: {
       label: "Company Admin",
       color: "text-purple-700 bg-purple-50 border-purple-200/60",
@@ -356,11 +379,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     label: role,
     color: "text-slate-700 bg-slate-100 border-slate-200/60",
   };
+  // A company-made role shows its own name.
+  const roleDisplay = user?.customRoleName ? { ...builtInDisplay, label: user.customRoleName } : builtInDisplay;
 
   return (
     <aside
       className={`${
-        isSidebarCollapsed ? "w-[68px]" : "w-60"
+        isSidebarCollapsed ? "w-[68px]" : "w-64"
       } bg-white border-r border-slate-200 flex flex-col shrink-0 min-h-0 h-full overflow-hidden transition-[width] duration-200 ease-in-out select-none`}
     >
       {/* Brand */}
@@ -411,23 +436,26 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       )}
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3 [scrollbar-width:thin]">
-        {filteredNavSections.map((sec) => (
-          <SidebarNavGroup
-            key={sec.category}
-            section={sec}
-            activeTab={activeTab}
-            isOpen={isFiltering || !closedNavSections.includes(sec.category)}
-            isSidebarCollapsed={isSidebarCollapsed}
-            onOpenChange={(open) => setNavSectionOpen(sec.category, open)}
-            onTabChange={onTabChange}
+      <div className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3 [scrollbar-width:thin]">
+        {isSidebarCollapsed ? (
+          filteredNavSections.map((sec) => (
+            <SidebarNavGroup key={sec.category} section={sec} activeTab={activeTab} onTabChange={onTabChange} />
+          ))
+        ) : (
+          <BranchedMenu
+            items={menuItems}
+            indent={36}
+            active={activeTab}
+            open={menuItems.flatMap((sec, i) => (isFiltering || !closedNavSections.includes(sec.label) ? [i] : []))}
+            onToggle={(i, open) => setNavSectionOpen(menuItems[i].label, open)}
+            onSelect={onTabChange}
           />
-        ))}
+        )}
 
         {filteredNavSections.length === 0 && (
           <div className="p-4 text-center text-xs text-slate-400">No matching pages</div>
         )}
-      </nav>
+      </div>
 
       {canAccessSettings && (
         <div className="shrink-0 border-t border-slate-100 px-3 py-2">

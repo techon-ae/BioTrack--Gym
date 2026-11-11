@@ -36,9 +36,9 @@ export const CreateDepartmentModal: React.FC<CreateDepartmentModalProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dark={false} className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Create Department (Area A)</DialogTitle>
+          <DialogTitle>Add department</DialogTitle>
           <DialogDescription>
-            Departments are unique per branch. HOD is left empty initially until employees are created.
+            Each branch can have one department of each name. You can choose who leads it once it has employees.
           </DialogDescription>
         </DialogHeader>
 
@@ -84,7 +84,7 @@ export const CreateDepartmentModal: React.FC<CreateDepartmentModalProps> = ({
               Cancel
             </Button>
             <Button variant="primary" size="sm" type="submit" disabled={isLoading}>
-              {isLoading ? "Saving..." : "Create Department"}
+              {isLoading ? "Adding..." : "Add department"}
             </Button>
           </div>
         </form>

@@ -33,7 +33,7 @@ export const TerminateEmployeeModal: React.FC<TerminateEmployeeModalProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dark={false} className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Terminate Employment (Area C)</DialogTitle>
+          <DialogTitle>End employment</DialogTitle>
           <DialogDescription>
             Record termination for{" "}
             <strong>
@@ -77,7 +77,7 @@ export const TerminateEmployeeModal: React.FC<TerminateEmployeeModalProps> = ({
               Cancel
             </Button>
             <Button variant="danger" size="sm" type="submit" disabled={isLoading}>
-              {isLoading ? "Terminating..." : "Confirm Termination"}
+              {isLoading ? "Ending..." : "End employment"}
             </Button>
           </div>
         </form>

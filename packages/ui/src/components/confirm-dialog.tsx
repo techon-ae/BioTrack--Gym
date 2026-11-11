@@ -20,6 +20,8 @@ export interface ConfirmDialogProps {
   isLoading?: boolean;
   onConfirm: () => void;
   dark?: boolean;
+  /** Optional extra content between the text and the buttons, e.g. a note field. */
+  children?: React.ReactNode;
 }
 
 /** Yes/no confirmation modal (delete, deactivate, terminate). */
@@ -34,6 +36,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   isLoading,
   onConfirm,
   dark,
+  children,
 }) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent dark={dark} className="max-w-md">
@@ -41,6 +44,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
         <DialogTitle>{title}</DialogTitle>
         {description && <DialogDescription className="text-sm">{description}</DialogDescription>}
       </DialogHeader>
+      {children && <div className="mt-4">{children}</div>}
       <DialogFooter className="mt-4">
         <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} disabled={isLoading}>
           {cancelLabel}

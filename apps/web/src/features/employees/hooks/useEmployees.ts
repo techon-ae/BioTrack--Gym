@@ -39,6 +39,8 @@ const EMPTY_TRANSFER = { branchId: "", departmentId: "", designationId: "" };
 interface UseEmployeesOptions {
   /** Only fetch when the role may read the workforce directory. */
   enabled: boolean;
+  /** Groups are their own module (employee_groups read), separate from the directory. */
+  groupsEnabled: boolean;
   branches: BranchItem[];
   departments: DepartmentItem[];
   designations: DesignationItem[];
@@ -55,6 +57,7 @@ interface UseEmployeesOptions {
  */
 export function useEmployees({
   enabled,
+  groupsEnabled,
   branches,
   departments,
   designations,
@@ -68,7 +71,7 @@ export function useEmployees({
   const groupsQuery = useQuery({
     queryKey: employeesKeys.groups,
     queryFn: employeesApi.getGroups,
-    enabled,
+    enabled: groupsEnabled,
   });
 
   // Local filters of the Employees screen (declared early: they drive the server query)
@@ -400,6 +403,7 @@ export function useEmployees({
       employeesList: employees,
       onSubmit: submitGroup,
       isLoading: groupMutation.isPending,
+      isEdit: editingGroupId !== null,
     },
   };
 }

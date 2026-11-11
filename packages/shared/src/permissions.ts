@@ -205,16 +205,29 @@ export const PERMISSION_MODULES = [
     },
   },
   {
+    key: "manual_logs",
+    label: "Manual Logs",
+    description: "Missed-punch requests: an approved one adds a manual punch.",
+    area: "Requests",
+    enforced: true,
+    hints: {
+      read: "See manual log requests",
+      create: "Add manual logs for staff",
+      update: "Approve or reject manual logs",
+      delete: "Revoke approved manual logs",
+    },
+  },
+  {
     key: "leave_requests",
     label: "Leave Requests",
     description: "Employee leave requests and approvals.",
     area: "Requests",
-    enforced: false,
+    enforced: true,
     hints: {
       read: "See leave requests",
-      create: "File leave requests",
+      create: "Add leave for staff",
       update: "Approve or reject leave",
-      delete: "Cancel leave requests",
+      delete: "Revoke approved leave",
     },
   },
   {
@@ -222,12 +235,25 @@ export const PERMISSION_MODULES = [
     label: "Overtime Requests",
     description: "Overtime claims and approvals.",
     area: "Requests",
-    enforced: false,
+    enforced: true,
     hints: {
       read: "See overtime claims",
-      create: "File overtime claims",
+      create: "Add overtime for staff",
       update: "Approve or reject overtime",
-      delete: "Cancel overtime claims",
+      delete: "Revoke approved overtime",
+    },
+  },
+  {
+    key: "training_requests",
+    label: "Training Requests",
+    description: "Time spent on training and its approval.",
+    area: "Requests",
+    enforced: true,
+    hints: {
+      read: "See training requests",
+      create: "Add training for staff",
+      update: "Approve or reject training",
+      delete: "Revoke approved training",
     },
   },
   {
@@ -258,15 +284,15 @@ export const PERMISSION_MODULES = [
   },
   {
     key: "policy_rules",
-    label: "Attendance Policy Rules",
-    description: "Company-wide late, overtime and checkout rules.",
+    label: "Rules and holidays",
+    description: "Global, department and group rule sets: holidays, weekends, overtime, late and early rules, alerts.",
     area: "Settings",
     enforced: true,
     hints: {
-      read: "See policy rules",
-      create: "Add policy rules",
-      update: "Change policy rules",
-      delete: "Remove policy rules",
+      read: "See rule sets and holidays",
+      create: "Add department and group rule sets",
+      update: "Change rule settings and holidays",
+      delete: "Switch rule sets on or off",
     },
   },
   {
@@ -352,6 +378,14 @@ const STRUCTURE_READ: Overrides = {
   designations: readOnly(),
 };
 
+/** The four request kinds (Approvals): see, add for staff, approve or reject, revoke. */
+const ALL_REQUESTS: Overrides = {
+  manual_logs: fullAccess(),
+  leave_requests: fullAccess(),
+  overtime_requests: fullAccess(),
+  training_requests: fullAccess(),
+};
+
 /** Defaults keep today's access: what each role could already see or do. */
 export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
   COMPANY_ADMIN: buildRole({}, fullAccess),
@@ -366,8 +400,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
     shift_assignments: fullAccess(),
     daily_attendance: fullAccess(),
     punches: readOnly(),
-    leave_requests: fullAccess(),
-    overtime_requests: fullAccess(),
+    ...ALL_REQUESTS,
     reports: readOnly(),
     users: fullAccess(),
     policy_rules: readOnly(),
@@ -381,8 +414,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
     broadcasts: fullAccess(),
     daily_attendance: readOnly(),
     punches: readOnly(),
-    leave_requests: fullAccess(),
-    overtime_requests: fullAccess(),
+    ...ALL_REQUESTS,
     reports: readOnly(),
     users: fullAccess(),
     policy_rules: readOnly(),
@@ -391,10 +423,10 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
     ...STRUCTURE_READ,
     employees: readOnly(),
     employee_groups: readOnly(),
-    leave_requests: fullAccess(),
-    overtime_requests: fullAccess(),
+    ...ALL_REQUESTS,
   }),
-  EMPLOYEE: buildRole({ ...STRUCTURE_READ }),
+  // The employee portal is self-service only: no company lists (own punches and requests use /mine routes).
+  EMPLOYEE: buildRole({}),
 };
 
 /** The seven combined flags used before per-module permissions existed. */
@@ -418,11 +450,13 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
   const pick = (on: boolean, whenOn: ActionFlags, whenOff: ActionFlags = noAccess()) =>
     on ? whenOn : whenOff;
   const manager = ["COMPANY_ADMIN", "HR_ADMIN", "BRANCH_ADMIN"].includes(role);
+  // The employee portal is self-service only, so employees do not read the company structure.
+  const structureRead = role === "EMPLOYEE" ? noAccess() : readOnly();
 
   return {
-    branches: pick(flags.canManageStructure, fullAccess(), readOnly()),
-    departments: pick(flags.canManageStructure, fullAccess(), readOnly()),
-    designations: pick(flags.canManageStructure, fullAccess(), readOnly()),
+    branches: pick(flags.canManageStructure, fullAccess(), structureRead),
+    departments: pick(flags.canManageStructure, fullAccess(), structureRead),
+    designations: pick(flags.canManageStructure, fullAccess(), structureRead),
     employees: pick(flags.canManageWorkforce, fullAccess(), pick(flags.canApproveRequests, readOnly())),
     employee_groups: pick(flags.canManageWorkforce, fullAccess(), pick(flags.canApproveRequests, readOnly())),
     biometric_pins: pick(flags.canManageWorkforce, fullAccess()),
@@ -437,8 +471,10 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
       flags.canManageWorkforce || flags.canManageDevices || flags.canViewPunches,
       readOnly(),
     ),
+    manual_logs: pick(flags.canApproveRequests, fullAccess()),
     leave_requests: pick(flags.canApproveRequests, fullAccess()),
     overtime_requests: pick(flags.canApproveRequests, fullAccess()),
+    training_requests: pick(flags.canApproveRequests, fullAccess()),
     reports: pick(flags.canExportReports, readOnly()),
     users: manager ? defaults.users : noAccess(),
     policy_rules: manager ? defaults.policy_rules : noAccess(),

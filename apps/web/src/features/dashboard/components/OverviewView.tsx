@@ -49,6 +49,8 @@ interface OverviewViewProps {
   onViewAllPunches: () => void;
   onViewDevices: () => void;
   canViewDevices?: boolean;
+  /** Shows the "View all" link to the punch log. */
+  canViewPunches?: boolean;
   canCreateBranch?: boolean;
   canCreateDept?: boolean;
   canCreateDesig?: boolean;
@@ -82,6 +84,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onViewAllPunches,
   onViewDevices,
   canViewDevices = true,
+  canViewPunches = true,
   canCreateBranch = true,
   canCreateDept = true,
   canCreateDesig = true,
@@ -213,14 +216,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </span>
               <h3 className="font-semibold text-slate-900 text-sm">Live activity</h3>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onViewAllPunches}
-              className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-1"
-            >
-              View all <ArrowRight className="w-3.5 h-3.5" />
-            </Button>
+            {canViewPunches && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={onViewAllPunches}
+                className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-1"
+              >
+                View all <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+            )}
           </div>
 
           {punches.length === 0 ? (

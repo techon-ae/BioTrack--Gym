@@ -1,11 +1,13 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { useAuth } from "../hooks/useAuth";
-import { usePermissions } from "../hooks/usePermissions";
+import { canReadAny, REQUEST_MODULES, SHIFT_PAGE_MODULES, usePermissions } from "../hooks/usePermissions";
 import { authApi } from "../services/auth.service";
 import { useUiStore } from "../../../stores/useUiStore";
 import { Role } from "@biometric/shared";
-import { Button, ConfirmDialog, toast } from "@biometric/ui";
+import { Button, Card, ConfirmDialog, EmptyState, PageHeader, toast } from "@biometric/ui";
 import { Plus, UserPlus, Zap, Building, Search, Lock } from "lucide-react";
+import { pageCopy } from "../../dashboard/page-copy";
+import { FilterChip } from "../../dashboard/components/FilterChip";
 
 // Modular Subcomponents
 import { DashboardHeader } from "../../dashboard/components/DashboardHeader";
@@ -29,11 +31,16 @@ import { CreateGroupModal } from "../../employees/components/CreateGroupModal";
 import { SettingsHubView, type SettingsSubTab } from "../../users/components/SettingsHubView";
 import { UpcomingModulePlaceholder } from "../../dashboard/components/UpcomingModulePlaceholder";
 import { ShiftsView } from "../../shifts/components/ShiftsView";
+import { RulesView } from "../../rules/components/RulesView";
+import { AlertsView } from "../../alerts/components/AlertsView";
+import { RequestsView } from "../../requests/components/RequestsView";
+import { usePendingCounts } from "../../requests/hooks/useRequests";
 import { DevicesView } from "../../devices/components/DevicesView";
 import { DeviceFormModal } from "../../devices/components/DeviceFormModal";
 import { DeviceSecretModal } from "../../devices/components/DeviceSecretModal";
 import { DeleteDeviceModal } from "../../devices/components/DeleteDeviceModal";
 import { useDevices } from "../../devices/hooks/useDevices";
+import { useSidebarCounts } from "../../dashboard/hooks/useSidebarCounts";
 import { MessagesView } from "../../messages/components/MessagesView";
 import { MessageComposeModal } from "../../messages/components/MessageComposeModal";
 import { MessageDetailModal } from "../../messages/components/MessageDetailModal";
@@ -43,15 +50,6 @@ import { useEmployees } from "../../employees/hooks/useEmployees";
 import { useUsers } from "../../users/hooks/useUsers";
 import { CreateUserModal } from "../../users/components/CreateUserModal";
 
-/** Page titles for modules that only show the "planned" placeholder so far. */
-const UPCOMING_PAGE_TITLES: Record<string, string> = {
-  pins: "Biometric PINs",
-  messages: "Broadcasts",
-  daily: "Daily Attendance",
-  breaks: "Break Policy",
-  leaves: "Leave Requests",
-  overtime: "Overtime Requests",
-};
 
 export const DashboardPage: React.FC = () => {
   const { user, logout } = useAuth();
@@ -66,8 +64,6 @@ export const DashboardPage: React.FC = () => {
       tab === "users" ||
       tab === "permissions" ||
       tab === "audit" ||
-      tab === "rules" ||
-      tab === "alerts" ||
       tab === "profile"
     ) {
       setSettingsSubTab(tab as SettingsSubTab);
@@ -79,8 +75,6 @@ export const DashboardPage: React.FC = () => {
     activeTab === "users" ||
     activeTab === "permissions" ||
     activeTab === "audit" ||
-    activeTab === "rules" ||
-    activeTab === "alerts" ||
     activeTab === "profile";
 
   // Global UI Store
@@ -97,14 +91,22 @@ export const DashboardPage: React.FC = () => {
 
   const {
     role,
-    isMaster,
     can,
     isTabPermitted,
-    deviceBranchLock,
+    writableBranchIds,
+    employeePortal,
   } = usePermissions(user, activeTab);
 
   // Server state and dialogs live in feature hooks; the page only wires them together.
-  const org = useOrganization({ selectedBranch, searchQuery });
+  const org = useOrganization({
+    selectedBranch,
+    searchQuery,
+    canRead: {
+      branches: can("branches", "read"),
+      departments: can("departments", "read"),
+      designations: can("designations", "read"),
+    },
+  });
   const {
     branches: branchesList,
     departments: departmentsList,
@@ -114,6 +116,7 @@ export const DashboardPage: React.FC = () => {
 
   const employees = useEmployees({
     enabled: can("employees", "read"),
+    groupsEnabled: can("employee_groups", "read"),
     branches: branchesList,
     departments: departmentsList,
     designations: designationsList,
@@ -136,12 +139,27 @@ export const DashboardPage: React.FC = () => {
 
   const devices = useDevices({
     enabled: can("devices", "read"),
-    branchLock: deviceBranchLock,
+    writableBranchIds,
     branches: branchesList,
     selectedBranch,
     activeBranchId: activeBranchObj?.id ?? null,
     searchQuery,
   });
+
+  const navCounts = useSidebarCounts({
+    activeBranchId: activeBranchObj?.id ?? null,
+    branches: branchesList,
+    departments: departmentsList,
+    designations: designationsList,
+    employees: employees.employees,
+    groups: employees.groups,
+    users: users.users,
+    devices: devices.allDevices,
+  });
+
+  const canHandleRequests = canReadAny(can, REQUEST_MODULES);
+  const pendingRequestCounts = usePendingCounts(canHandleRequests);
+  const pendingRequests = Object.values(pendingRequestCounts.data ?? {}).reduce((a, b) => a + b, 0);
 
   const canViewMessages = can("broadcasts", "read");
   const canSendMessages = can("broadcasts", "create");
@@ -222,6 +240,24 @@ export const DashboardPage: React.FC = () => {
     };
   }, [selectedBranch, branchesList, employees.employees.length, filteredPunches]);
 
+  const page = pageCopy(activeTab, {
+    employeePortal,
+    canReadPunches: canViewAllPunches,
+    isManager: role === Role.MANAGER,
+    branchLabel: stats.branchLabel,
+  });
+
+  // On a page that is not built yet, point to the closest page that already works.
+  const canSeeOwnOrAllPunches = canViewAllPunches || Boolean(user?.employeeId);
+  const placeholderLink =
+    activeTab === "breaks" && !employeePortal && canReadAny(can, SHIFT_PAGE_MODULES)
+      ? { label: "Open Shifts", onClick: () => handleTabChange("shifts") }
+      : activeTab === "pins" && can("employees", "read")
+      ? { label: "Open Employees", onClick: () => handleTabChange("employees") }
+      : (activeTab === "daily" || activeTab === "shifts") && canSeeOwnOrAllPunches
+      ? { label: canViewAllPunches ? "See punches" : "See my punches", onClick: () => handleTabChange("punches") }
+      : undefined;
+
   // =========================================================================
   // HANDLERS
   // =========================================================================
@@ -280,103 +316,46 @@ export const DashboardPage: React.FC = () => {
           isSidebarCollapsed={isSidebarCollapsed}
           onToggleSidebar={toggleSidebar}
           selectedBranch={selectedBranch}
-          branchesCount={branchesList.length}
+          branchesCount={navCounts.branches}
           activeTab={activeTab}
           onTabChange={handleTabChange}
-          departmentsCount={departmentsList.length}
-          designationsCount={designationsList.length}
-          employeesCount={employees.employees.length}
-          groupsCount={employees.groups.length}
-          usersCount={users.users.length}
-          devicesCount={devices.totalCount}
+          departmentsCount={navCounts.departments}
+          designationsCount={navCounts.designations}
+          employeesCount={navCounts.employees}
+          groupsCount={navCounts.groups}
+          usersCount={navCounts.users}
+          devicesCount={navCounts.devices}
+          pendingRequests={pendingRequests}
         />
 
         {/* 3. MAIN CONTENT VIEW */}
         <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain p-6 lg:p-8 space-y-6">
           {!isSettingsTab && (
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-                    {activeTab === "punches"
-                      ? "Live Punches"
-                      : activeTab === "branches"
-                      ? "Branches"
-                      : activeTab === "departments"
-                      ? "Departments"
-                      : activeTab === "designations"
-                      ? "Designations"
-                      : activeTab === "employees"
-                      ? "Employees"
-                      : activeTab === "groups"
-                      ? "Employee Groups"
-                      : activeTab === "devices"
-                      ? "Devices"
-                      : activeTab === "messages"
-                      ? "Broadcasts"
-                      : activeTab === "shifts" && role !== Role.EMPLOYEE
-                      ? "Shifts & Working Hours"
-                      : UPCOMING_PAGE_TITLES[activeTab]
-                      ? UPCOMING_PAGE_TITLES[activeTab]
-                      : role === Role.EMPLOYEE
-                      ? "My Dashboard"
-                      : "Dashboard"}
-                  </h1>
+            <PageHeader
+              title={page.title}
+              description={page.description}
+              badges={
+                <>
                   {selectedBranch !== "ALL" && (
-                    <div className="flex items-center gap-1.5 bg-blue-50 text-blue-700 border border-blue-200/90 text-xs px-2.5 py-0.5 rounded-full font-semibold">
-                      <Building className="w-3 h-3 text-blue-600" />
-                      <span>Branch: {selectedBranch}</span>
-                      <button
-                        onClick={() => setSelectedBranch("ALL")}
-                        className="ml-1 text-blue-500 hover:text-blue-800 text-[11px] font-bold underline cursor-pointer"
-                        title="Clear branch filter and view all company branches"
-                      >
-                        (Show All)
-                      </button>
-                    </div>
+                    <FilterChip
+                      icon={Building}
+                      label={`Branch: ${selectedBranch}`}
+                      clearLabel="Show all branches"
+                      onClear={() => setSelectedBranch("ALL")}
+                    />
                   )}
                   {searchQuery.trim() && (
-                    <div className="flex items-center gap-1.5 bg-slate-100 text-slate-700 border border-slate-200 text-xs px-2.5 py-0.5 rounded-full font-medium">
-                      <Search className="w-3 h-3 text-slate-500" />
-                      <span>Search: "{searchQuery}"</span>
-                      <button
-                        onClick={() => setSearchQuery("")}
-                        className="ml-1 text-slate-400 hover:text-slate-800 text-xs font-bold cursor-pointer"
-                        title="Clear search query"
-                      >
-                        ×
-                      </button>
-                    </div>
+                    <FilterChip
+                      icon={Search}
+                      label={`Search: "${searchQuery.trim()}"`}
+                      clearLabel="Clear search"
+                      onClear={() => setSearchQuery("")}
+                    />
                   )}
-                </div>
-                <p className="text-sm text-slate-500 mt-0.5">
-                  {activeTab === "branches"
-                    ? "Create branches with Branch Admin logins in atomic transactions. Enforces plan max_branches limit."
-                    : activeTab === "departments"
-                    ? "Departments unique per branch. HOD must be an employee of the same department."
-                    : activeTab === "designations"
-                    ? "Designations mapped to branches and departments in link tables. Zero-link assignments prohibited."
-                    : activeTab === "employees"
-                    ? "Employee is the centre of the system: punches, shifts, requests and results link here. Enforces max_employees under lock."
-                    : activeTab === "groups"
-                    ? "Free lists of employees used in rules, schedules and reports. Filtered and linked across departments."
-                    : activeTab === "devices"
-                    ? "Biometric terminals registered under this organization. Each device serves Registration, Attendance, or both."
-                    : activeTab === "messages"
-                    ? "Show a text on device screens, to one person or to many."
-                    : activeTab === "shifts" && role !== Role.EMPLOYEE
-                    ? "Define working hours in three steps: breaks, then time tables, then shifts."
-                    : activeTab === "punches"
-                    ? "Continuous streaming feed of biometric clock-ins across all company terminal readers."
-                    : UPCOMING_PAGE_TITLES[activeTab]
-                    ? "This module is planned and not available yet."
-                    : role === Role.EMPLOYEE
-                    ? "Personal attendance summary, shift timetables and biometric punch activity."
-                    : `Overview for ${stats.branchLabel}.`}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2.5">
+                </>
+              }
+              actions={
+              isTabPermitted && (<>
                 {activeTab === "branches" && can("branches", "create") ? (
                   <Button
                     variant="primary"
@@ -385,7 +364,7 @@ export const DashboardPage: React.FC = () => {
                     className="text-xs shadow-xs flex items-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Create Branch
+                    Add branch
                   </Button>
                 ) : activeTab === "departments" && can("departments", "create") ? (
                   <Button
@@ -395,7 +374,7 @@ export const DashboardPage: React.FC = () => {
                     className="text-xs shadow-xs flex items-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Create Department
+                    Add department
                   </Button>
                 ) : activeTab === "designations" && can("designations", "create") ? (
                   <Button
@@ -405,7 +384,7 @@ export const DashboardPage: React.FC = () => {
                     className="text-xs shadow-xs flex items-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Create Designation
+                    Add designation
                   </Button>
                 ) : activeTab === "employees" && can("employees", "create") ? (
                   <Button
@@ -415,7 +394,7 @@ export const DashboardPage: React.FC = () => {
                     className="text-xs shadow-xs flex items-center gap-1.5"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
-                    Register Employee
+                    Register employee
                   </Button>
                 ) : activeTab === "groups" && can("employee_groups", "create") ? (
                   <Button
@@ -425,7 +404,7 @@ export const DashboardPage: React.FC = () => {
                     className="text-xs shadow-xs flex items-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Create Group
+                    Add group
                   </Button>
                 ) : activeTab === "devices" && can("devices", "create") ? (
                   <Button
@@ -435,7 +414,7 @@ export const DashboardPage: React.FC = () => {
                     className="text-xs shadow-xs flex items-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Add Device
+                    Add device
                   </Button>
                 ) : activeTab === "messages" && canSendMessages ? (
                   <Button
@@ -445,19 +424,22 @@ export const DashboardPage: React.FC = () => {
                     className="text-xs shadow-xs flex items-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    New Message
+                    New broadcast
                   </Button>
-                ) : activeTab === "dashboard" && role !== Role.EMPLOYEE ? (
+                ) : activeTab === "dashboard" && !employeePortal ? (
                   <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleSimulatePunch}
-                      className="text-xs bg-white text-slate-700 shadow-xs flex items-center gap-1.5"
-                    >
-                      <Zap className="w-3.5 h-3.5 text-blue-600 fill-blue-600" />
-                      Simulate Punch
-                    </Button>
+                    {/* Demo helper: only in local development, never shown to real users. */}
+                    {import.meta.env.DEV && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleSimulatePunch}
+                        className="text-xs bg-white text-slate-700 shadow-xs flex items-center gap-1.5"
+                      >
+                        <Zap className="w-3.5 h-3.5 text-blue-600 fill-blue-600" />
+                        Simulate punch
+                      </Button>
+                    )}
                     {can("employees", "create") && (
                       <Button
                         variant="primary"
@@ -465,39 +447,35 @@ export const DashboardPage: React.FC = () => {
                         onClick={() => employees.openRegister()}
                         className="text-xs shadow-xs flex items-center gap-1.5"
                       >
-                        <Plus className="w-3.5 h-3.5" />
-                        Register Employee
+                        <UserPlus className="w-3.5 h-3.5" />
+                        Register employee
                       </Button>
                     )}
                   </>
                 ) : null}
-              </div>
-            </div>
+              </>)
+              }
+            />
           )}
 
           {/* VIEW ROUTING */}
           {!isTabPermitted ? (
-            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-10 flex flex-col items-center justify-center text-center max-w-lg mx-auto my-12">
-              <div className="w-12 h-12 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 mb-4">
-                <Lock className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900 tracking-tight">Access Restricted</h3>
-              <p className="text-xs text-slate-500 mt-2 max-w-md leading-relaxed">
-                Your current role ({role}) does not have permission to view or manage the <strong className="text-slate-800">{activeTab}</strong> module under your organization's security policy.
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setActiveTab("dashboard")}
-                className="mt-6 text-xs cursor-pointer"
-              >
-                Return to Dashboard
-              </Button>
-            </div>
+            <Card className="mx-auto my-12 max-w-lg border border-slate-200 bg-white">
+              <EmptyState
+                icon={Lock}
+                title={`You don't have access to ${page.title}`}
+                description="Your role does not include this page. Ask your company admin if you need it."
+                action={
+                  <Button variant="outline" size="sm" onClick={() => handleTabChange("dashboard")} className="text-xs">
+                    Go to dashboard
+                  </Button>
+                }
+              />
+            </Card>
           ) : (
             <>
               {activeTab === "dashboard" && (
-                role === Role.EMPLOYEE ? (
+                employeePortal ? (
                   <EmployeeDashboardView
                     user={user}
                     punches={punches}
@@ -512,6 +490,7 @@ export const DashboardPage: React.FC = () => {
                     onViewDevices={() => setActiveTab("devices")}
                     punches={filteredPunches}
                     canViewDevices={can("devices", "read")}
+                    canViewPunches={can("punches", "read") || Boolean(user?.employeeId)}
                     canCreateBranch={can("branches", "create")}
                     canCreateDept={can("departments", "create")}
                     canCreateDesig={can("designations", "create")}
@@ -553,11 +532,15 @@ export const DashboardPage: React.FC = () => {
               )}
 
               {activeTab === "employees" && (
-                <EmployeesView {...employees.employeesView} />
+                <EmployeesView {...employees.employeesView} canUpdate={can("employees", "update")} />
               )}
 
               {activeTab === "groups" && (
-                <EmployeeGroupsView {...employees.groupsView} />
+                <EmployeeGroupsView
+                  {...employees.groupsView}
+                  canUpdate={can("employee_groups", "update")}
+                  canDelete={can("employee_groups", "delete")}
+                />
               )}
 
               {activeTab === "devices" && (
@@ -572,15 +555,29 @@ export const DashboardPage: React.FC = () => {
                 />
               )}
 
-              {activeTab === "shifts" && role !== Role.EMPLOYEE && <ShiftsView />}
+              {activeTab === "shifts" && !employeePortal && <ShiftsView can={can} />}
+
+              {activeTab === "alerts" && !employeePortal && can("policy_rules", "read") && (
+                <AlertsView onOpenRules={() => handleTabChange("rules")} />
+              )}
+
+              {activeTab === "rules" && (
+                <RulesView
+                  can={can}
+                  userRole={role}
+                  branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
+                />
+              )}
+
+              {(activeTab === "requests" || activeTab === "my-requests") && (
+                <RequestsView key={activeTab} can={can} mine={activeTab === "my-requests"} />
+              )}
 
               {/* 1. SETTINGS & SECURITY HUB (AREA B & G) */}
               {(activeTab === "settings" ||
                 activeTab === "users" ||
                 activeTab === "permissions" ||
                 activeTab === "audit" ||
-                activeTab === "rules" ||
-                activeTab === "alerts" ||
                 activeTab === "profile") && (
                 <SettingsHubView
                   userRole={role}
@@ -594,6 +591,7 @@ export const DashboardPage: React.FC = () => {
                   users={users.filteredUsers}
                   onOpenCreateUser={() => users.openCreate()}
                   onToggleUserStatus={users.toggleStatus}
+                  onOpenPage={handleTabChange}
                 />
               )}
 
@@ -614,14 +612,14 @@ export const DashboardPage: React.FC = () => {
                 "pins",
                 "daily",
                 "breaks",
-                "leaves",
-                "overtime",
               ].includes(activeTab) ||
-                (activeTab === "shifts" && role === Role.EMPLOYEE)) && (
+                (activeTab === "shifts" && employeePortal)) && (
                 <UpcomingModulePlaceholder
                   tabId={activeTab}
-                  onNavigateHome={() => setActiveTab("dashboard")}
-                  onNavigateSettings={() => setActiveTab("settings")}
+                  title={page.title}
+                  employeePortal={employeePortal}
+                  onNavigateHome={() => handleTabChange("dashboard")}
+                  related={placeholderLink}
                 />
               )}
             </>

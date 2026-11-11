@@ -9,9 +9,7 @@ import {
   HttpCode,
   HttpStatus,
   UnauthorizedException,
-  ForbiddenException,
 } from "@nestjs/common";
-import { Role } from "@biometric/shared";
 import {
   ApiTags,
   ApiOperation,
@@ -23,6 +21,7 @@ import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { RequirePermission } from "../../common/decorators/access.decorator";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
+import { assertBranchesWritable, assertCompanyWide, scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { BranchesService } from "./branches.service";
 import { DepartmentsService } from "./departments.service";
@@ -53,25 +52,11 @@ export class OrganizationController {
     return user.organizationId;
   }
 
-  /** Branch Admins are pinned to their own branch; everyone else is unrestricted (null). */
-  private getBranchScope(user: UserResponseDto): string | null {
-    if (user.role !== Role.BRANCH_ADMIN) return null;
-    if (!user.branchId) {
-      throw new ForbiddenException("Branch Admin account is not assigned to a branch.");
-    }
-    return user.branchId;
-  }
-
-  private assertBranchInScope(scope: string | null, ...branchIds: string[]) {
-    if (scope && branchIds.some((id) => id !== scope)) {
-      throw new ForbiddenException("Branch Admins can only manage structure in their own branch.");
-    }
-  }
-
-  private async assertDepartmentInScope(user: UserResponseDto, orgId: string, deptId: string) {
-    const scope = this.getBranchScope(user);
-    if (!scope) return;
-    this.assertBranchInScope(scope, await this.departmentsService.getDepartmentBranchId(orgId, deptId));
+  /** Changing a department needs its branch within the person's data access. */
+  private async assertDepartmentWritable(user: UserResponseDto, orgId: string, deptId: string) {
+    const scope = scopeOf(user);
+    if (scope.writableBranchIds === null) return;
+    assertBranchesWritable(scope, await this.departmentsService.getDepartmentBranchId(orgId, deptId));
   }
 
   // ==========================================
@@ -92,17 +77,15 @@ export class OrganizationController {
     @CurrentUser() user: UserResponseDto,
     @Body() dto: CreateBranchDto
   ) {
-    if (this.getBranchScope(user)) {
-      throw new ForbiddenException("Only company-level administrators can create new branches.");
-    }
+    assertCompanyWide(scopeOf(user), "create new branches");
     return this.branchesService.createBranch(this.getOrgId(user), dto);
   }
 
   @RequirePermission(["branches", "read"])
   @Get("branches")
-  @ApiOperation({ summary: "List all branches for authenticated organization" })
+  @ApiOperation({ summary: "List the branches within the signed-in person's data access" })
   async getBranches(@CurrentUser() user: UserResponseDto) {
-    return this.branchesService.getBranches(this.getOrgId(user));
+    return this.branchesService.getBranches(this.getOrgId(user), scopeOf(user));
   }
 
   @RequirePermission(["branches", "update"])
@@ -112,7 +95,7 @@ export class OrganizationController {
     @CurrentUser() user: UserResponseDto,
     @Param("id") branchId: string
   ) {
-    this.assertBranchInScope(this.getBranchScope(user), branchId);
+    assertBranchesWritable(scopeOf(user), branchId);
     return this.branchesService.deactivateBranch(this.getOrgId(user), branchId);
   }
 
@@ -130,15 +113,15 @@ export class OrganizationController {
     @CurrentUser() user: UserResponseDto,
     @Body() dto: CreateDepartmentDto
   ) {
-    this.assertBranchInScope(this.getBranchScope(user), dto.branchId);
+    assertBranchesWritable(scopeOf(user), dto.branchId);
     return this.departmentsService.createDepartment(this.getOrgId(user), dto);
   }
 
   @RequirePermission(["departments", "read"])
   @Get("departments")
-  @ApiOperation({ summary: "List all departments with branch names" })
+  @ApiOperation({ summary: "List the departments within the signed-in person's data access" })
   async getDepartments(@CurrentUser() user: UserResponseDto) {
-    return this.departmentsService.getDepartments(this.getOrgId(user));
+    return this.departmentsService.getDepartments(this.getOrgId(user), scopeOf(user));
   }
 
   @RequirePermission(["departments", "update"])
@@ -153,7 +136,7 @@ export class OrganizationController {
     @Body() dto: UpdateDepartmentDto
   ) {
     const orgId = this.getOrgId(user);
-    await this.assertDepartmentInScope(user, orgId, deptId);
+    await this.assertDepartmentWritable(user, orgId, deptId);
     return this.departmentsService.updateDepartment(orgId, deptId, dto);
   }
 
@@ -165,7 +148,7 @@ export class OrganizationController {
     @Param("id") deptId: string
   ) {
     const orgId = this.getOrgId(user);
-    await this.assertDepartmentInScope(user, orgId, deptId);
+    await this.assertDepartmentWritable(user, orgId, deptId);
     return this.departmentsService.deactivateDepartment(orgId, deptId);
   }
 
@@ -184,7 +167,7 @@ export class OrganizationController {
     @CurrentUser() user: UserResponseDto,
     @Body() dto: CreateDesignationDto
   ) {
-    this.assertBranchInScope(this.getBranchScope(user), ...dto.branchIds);
+    assertBranchesWritable(scopeOf(user), ...dto.branchIds);
     return this.designationsService.createDesignation(this.getOrgId(user), dto);
   }
 
@@ -202,10 +185,8 @@ export class OrganizationController {
     @CurrentUser() user: UserResponseDto,
     @Param("id") desigId: string
   ) {
-    // Designations are company-wide (shared across branches), so Branch Admins cannot retire them.
-    if (this.getBranchScope(user)) {
-      throw new ForbiddenException("Only company-level administrators can deactivate designations.");
-    }
+    // Designations are company-wide (shared across branches).
+    assertCompanyWide(scopeOf(user), "deactivate designations");
     return this.designationsService.deactivateDesignation(this.getOrgId(user), desigId);
   }
 }

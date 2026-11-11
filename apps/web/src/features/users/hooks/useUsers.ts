@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
-import { Role, type EmployeeRecord } from "@biometric/shared";
+import { ACCESS_KINDS_WITH_ITEMS, Role, defaultAccessKind, type EmployeeRecord } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import {
   usersApi,
@@ -9,6 +9,7 @@ import {
   type UserAccountItem,
 } from "../services/users.service";
 import type { BranchItem } from "../../organization/services/organization.service";
+import { useCustomRoles } from "./useCustomRoles";
 
 export const usersKeys = {
   all: ["users"] as const,
@@ -26,14 +27,18 @@ function rolesAssignableBy(actor: Role): Role[] {
   }
 }
 
-const emptyUserForm = (role: Role, branchId = ""): CreateUserInput => ({
-  username: "",
-  email: "",
-  password: "",
-  role,
-  branchId,
-  employeeId: "",
-});
+const emptyUserForm = (role: Role, branchId = ""): CreateUserInput => {
+  const kind = defaultAccessKind(role);
+  return {
+    username: "",
+    email: "",
+    password: "",
+    role,
+    employeeId: "",
+    // A Branch Admin creating accounts starts from their own branch.
+    access: { kind, ids: kind === "BRANCHES" && branchId ? [branchId] : [] },
+  };
+};
 
 interface UseUsersOptions {
   /** Only fetch when the role may manage accounts. */
@@ -99,6 +104,7 @@ export function useUsers({
   }, [users, selectedBranch, activeBranch, searchQuery]);
 
   const allowedRoles = useMemo(() => rolesAssignableBy(actorRole), [actorRole]);
+  const customRoles = useCustomRoles(enabled);
   const newForm = () =>
     emptyUserForm(allowedRoles[0], actorRole === Role.BRANCH_ADMIN ? actorBranchId || "" : "");
 
@@ -132,11 +138,12 @@ export function useUsers({
       toast.error("Please provide both username and password.");
       return;
     }
-    if (form.role === Role.BRANCH_ADMIN && !form.branchId) {
-      toast.error("Please assign a branch for this Branch Administrator.");
+    const access = form.access ?? { kind: defaultAccessKind(form.role), ids: [] };
+    if (ACCESS_KINDS_WITH_ITEMS.includes(access.kind) && !(access.ids ?? []).length && form.role !== Role.COMPANY_ADMIN) {
+      toast.error("Choose at least one branch, department or group under data access.");
       return;
     }
-    if (form.role === Role.EMPLOYEE && !form.employeeId) {
+    if (form.role === Role.EMPLOYEE && !form.customRoleId && !form.employeeId) {
       toast.error("Please link an employee record for this Employee login.");
       return;
     }
@@ -161,6 +168,7 @@ export function useUsers({
       branchesList: branches,
       employeesList: employees,
       allowedRoles,
+      customRoles: customRoles.data ?? [],
       onSubmit: submit,
       isLoading: createMutation.isPending,
     },

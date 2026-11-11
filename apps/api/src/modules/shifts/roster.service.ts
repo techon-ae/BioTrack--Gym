@@ -20,6 +20,7 @@ import {
   type AssignmentRule,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { inIds } from "../../common/scope/scope-filter";
 import { ShiftsService } from "./shifts.service";
 import { PreviewService } from "./preview.service";
 
@@ -150,7 +151,7 @@ export class RosterService {
         ),
       this.shiftsService.listShifts(organizationId),
       this.shiftsService.listTimeTables(organizationId),
-      this.previewService.calendar(organizationId, dates),
+      this.previewService.dayCalendar(organizationId, dates),
     ]);
 
     const shiftById = new Map(shifts.map((s) => [s.id, s]));
@@ -181,7 +182,8 @@ export class RosterService {
     for (const e of emps) {
       const groupIds = groupsByEmployee.get(e.id) ?? [];
       const ctx = { employeeId: e.id, departmentId: e.departmentId, groupIds };
-      for (const day of calendar) {
+      // Each person's weekends and holidays come from their own rule set.
+      for (const day of calendar.daysFor(calendar.ruleSetFor(ctx))) {
         if ((e.joinDate && day.date < e.joinDate) || (e.endDate && day.date > e.endDate)) continue;
         const match = resolveAssignment(rules, ctx, day.date, applies);
         const shift = match ? shiftById.get(match.shiftId) : undefined;
@@ -242,7 +244,7 @@ export class RosterService {
     employeeId: string,
     from: string,
     to: string,
-    branchScope: string | null
+    branchScope: string[] | null
   ) {
     if (!isRealDate(from) || !isRealDate(to)) throw new BadRequestException("Enter valid dates.");
     if (to < from) throw new BadRequestException("End date cannot be before the start date.");
@@ -256,7 +258,7 @@ export class RosterService {
         and(
           eq(employees.id, employeeId),
           eq(employees.organization_id, organizationId),
-          branchScope ? eq(employees.branch_id, branchScope) : undefined
+          inIds(employees.branch_id, branchScope)
         )
       )
       .limit(1);

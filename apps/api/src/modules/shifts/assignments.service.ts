@@ -37,6 +37,7 @@ import {
   type ShiftRule,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { inIds } from "../../common/scope/scope-filter";
 import { ShiftsService } from "./shifts.service";
 import { RosterService } from "./roster.service";
 import { ShiftAuditService } from "./shift-audit.service";
@@ -87,7 +88,7 @@ export class AssignmentsService {
   }
 
   /** Departments and groups for the "assign to" dropdowns. Employees are searched separately. */
-  async targets(organizationId: string, branchScope: string | null) {
+  async targets(organizationId: string, branchScope: string[] | null) {
     const [deps, groups] = await Promise.all([
       this.db
         .select({ id: departments.id, name: departments.name })
@@ -95,11 +96,11 @@ export class AssignmentsService {
         .where(
           and(
             eq(departments.organization_id, organizationId),
-            branchScope ? eq(departments.branch_id, branchScope) : undefined
+            inIds(departments.branch_id, branchScope)
           )
         )
         .orderBy(asc(departments.name)),
-      // A group can span branches, so Branch Admins get none.
+      // A group can span branches, so only whole-company access sees them here.
       branchScope
         ? Promise.resolve([])
         : this.db
@@ -112,7 +113,7 @@ export class AssignmentsService {
   }
 
   /** Type-ahead employee search: at most 20 matches, optionally limited to one branch. */
-  async employeeOptions(organizationId: string, branchScope: string | null, q?: string) {
+  async employeeOptions(organizationId: string, branchScope: string[] | null, q?: string) {
     const pattern = likePattern(q);
     const rows = await this.db
       .select({
@@ -126,7 +127,7 @@ export class AssignmentsService {
         and(
           eq(employees.organization_id, organizationId),
           sql`${employees.status} != 'TERMINATED'`,
-          branchScope ? eq(employees.branch_id, branchScope) : undefined,
+          inIds(employees.branch_id, branchScope),
           pattern
             ? sql`((${employees.first_name} || coalesce(' ' || ${employees.last_name}, '')) ILIKE ${pattern} OR ${employees.employee_code} ILIKE ${pattern})`
             : undefined
@@ -138,13 +139,13 @@ export class AssignmentsService {
   }
 
   /** One page of assignments, newest start first. Names are joined in a single query. */
-  async list(organizationId: string, query: ListAssignmentsQueryDto, branchScope: string | null) {
+  async list(organizationId: string, query: ListAssignmentsQueryDto, branchScope: string[] | null) {
     const targetName = sql<string>`coalesce(${departments.name}, ${employee_groups.name}, ${employees.first_name} || coalesce(' ' || ${employees.last_name}, '') || ' (' || ${employees.employee_code} || ')')`;
     const pattern = likePattern(query.search);
     const where = and(
       eq(schedule_assignments.organization_id, organizationId),
       branchScope
-        ? or(eq(departments.branch_id, branchScope), eq(employees.branch_id, branchScope))
+        ? or(inIds(departments.branch_id, branchScope), inIds(employees.branch_id, branchScope))
         : undefined,
       pattern ? sql`(${shifts.name} ILIKE ${pattern} OR ${targetName} ILIKE ${pattern})` : undefined
     );
@@ -192,7 +193,7 @@ export class AssignmentsService {
     organizationId: string,
     type: CreateAssignmentDto["targetType"],
     ids: string[],
-    branchScope: string | null
+    branchScope: string[] | null
   ): Promise<Map<string, string>> {
     let found: { id: string; name: string }[];
     if (type === "DEPARTMENT") {
@@ -203,13 +204,13 @@ export class AssignmentsService {
           and(
             eq(departments.organization_id, organizationId),
             inArray(departments.id, ids),
-            branchScope ? eq(departments.branch_id, branchScope) : undefined
+            inIds(departments.branch_id, branchScope)
           )
         );
     } else if (type === "GROUP") {
       if (branchScope) {
         throw new ForbiddenException(
-          "Branch Admins cannot assign shifts to groups, because a group can span branches."
+          "Only accounts that see the whole company can assign shifts to groups, because a group can span branches."
         );
       }
       found = await this.db
@@ -230,7 +231,7 @@ export class AssignmentsService {
           and(
             eq(employees.organization_id, organizationId),
             inArray(employees.id, ids),
-            branchScope ? eq(employees.branch_id, branchScope) : undefined
+            inIds(employees.branch_id, branchScope)
           )
         );
       if (rows.some((r) => r.status === "TERMINATED")) {
@@ -257,7 +258,7 @@ export class AssignmentsService {
     organizationId: string,
     userId: string | null,
     dto: CreateAssignmentDto,
-    branchScope: string | null
+    branchScope: string[] | null
   ) {
     const endDate = dto.endDate || null;
     if (!isRealDate(dto.startDate) || (endDate && !isRealDate(endDate))) {
@@ -397,8 +398,8 @@ export class AssignmentsService {
     }
   }
 
-  /** Loads an assignment the caller may see (Branch Admins: own branch only). */
-  private async loadInScope(organizationId: string, id: string, branchScope: string | null) {
+  /** Loads an assignment within the caller's branches (null = all). */
+  private async loadInScope(organizationId: string, id: string, branchScope: string[] | null) {
     if (branchScope) {
       const [inScope] = await this.db
         .select({ id: schedule_assignments.id })
@@ -409,7 +410,7 @@ export class AssignmentsService {
           and(
             eq(schedule_assignments.id, id),
             eq(schedule_assignments.organization_id, organizationId),
-            or(eq(departments.branch_id, branchScope), eq(employees.branch_id, branchScope))
+            or(inIds(departments.branch_id, branchScope), inIds(employees.branch_id, branchScope))
           )
         )
         .limit(1);
@@ -433,7 +434,7 @@ export class AssignmentsService {
     id: string,
     dto: EndAssignmentDto,
     userId: string | null,
-    branchScope: string | null
+    branchScope: string[] | null
   ) {
     const row = await this.loadInScope(organizationId, id, branchScope);
     const endDate = dto.endDate || null;
@@ -498,7 +499,7 @@ export class AssignmentsService {
     organizationId: string,
     dto: ChangeAssignmentDto,
     userId: string | null,
-    branchScope: string | null
+    branchScope: string[] | null
   ) {
     if (!isRealDate(dto.effectiveDate)) throw new BadRequestException("Enter a valid date.");
     const old = await this.loadInScope(organizationId, dto.assignmentId, branchScope);
@@ -784,7 +785,7 @@ export class AssignmentsService {
     organizationId: string,
     id: string,
     userId: string | null,
-    branchScope: string | null
+    branchScope: string[] | null
   ) {
     const row = await this.loadInScope(organizationId, id, branchScope);
     const yesterday = await this.roster.yesterday(organizationId);
@@ -816,7 +817,7 @@ export class AssignmentsService {
     organizationId: string,
     employeeId: string,
     date: string,
-    branchScope: string | null
+    branchScope: string[] | null
   ) {
     if (!isRealDate(date)) throw new BadRequestException("Enter a valid date (YYYY-MM-DD).");
 
@@ -827,7 +828,7 @@ export class AssignmentsService {
         and(
           eq(employees.id, employeeId),
           eq(employees.organization_id, organizationId),
-          branchScope ? eq(employees.branch_id, branchScope) : undefined
+          inIds(employees.branch_id, branchScope)
         )
       )
       .limit(1);

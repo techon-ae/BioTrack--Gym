@@ -28,7 +28,8 @@ interface UseDevicesOptions {
   /** Only fetch when the user may manage devices. */
   enabled: boolean;
   /** Branch Admins can only manage their own branch ("" = unrestricted). */
-  branchLock: string;
+  /** Branches where devices may be added or changed (null = all). */
+  writableBranchIds: string[] | null;
   branches: BranchItem[];
   /** Header branch filter ("ALL" or a branch name/id) and its resolved branch id. */
   selectedBranch: string;
@@ -43,7 +44,7 @@ interface UseDevicesOptions {
  */
 export function useDevices({
   enabled,
-  branchLock,
+  writableBranchIds,
   branches,
   selectedBranch,
   activeBranchId,
@@ -131,13 +132,16 @@ export function useDevices({
   }, [allDevices, selectedBranch, activeBranchId, searchQuery]);
 
   const formBranches = useMemo(
-    () => (branchLock ? branches.filter((b) => b.id === branchLock) : branches),
-    [branches, branchLock],
+    () => (writableBranchIds ? branches.filter((b) => writableBranchIds.includes(b.id)) : branches),
+    [branches, writableBranchIds],
   );
 
   const openCreate = () => {
     setEditingId(null);
-    setFormData({ ...EMPTY_DEVICE, branchId: branchLock || activeBranchId || "" });
+    setFormData({
+      ...EMPTY_DEVICE,
+      branchId: writableBranchIds?.length === 1 ? writableBranchIds[0] : activeBranchId || "",
+    });
     setIsFormOpen(true);
   };
 
@@ -181,8 +185,8 @@ export function useDevices({
   return {
     /** Devices after the branch and search filters. */
     devices,
-    /** Unfiltered count (sidebar badge). */
-    totalCount: allDevices.length,
+    /** Every device, before any filter (sidebar badge). */
+    allDevices,
     isLoading: query.isLoading,
     openCreate,
     openEdit,

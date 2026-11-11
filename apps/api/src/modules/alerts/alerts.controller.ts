@@ -1,9 +1,7 @@
 import {
-  Body,
   Controller,
   ForbiddenException,
   Get,
-  Patch,
   Query,
   UnauthorizedException,
   UseGuards,
@@ -14,7 +12,7 @@ import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { RequirePermission } from "../../common/decorators/access.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
-import { ListAlertLogsQueryDto, UpdateAlertSettingsDto } from "./dto";
+import { ListAlertLogsQueryDto } from "./dto";
 import { AlertsService } from "./alerts.service";
 
 @ApiTags("Alerts (Area E)")
@@ -36,20 +34,6 @@ export class AlertsController {
       return { orgId: user.organizationId, branchScope: user.branchId };
     }
     return { orgId: user.organizationId, branchScope: null };
-  }
-
-  @Get("settings")
-  @RequirePermission(["policy_rules", "read"])
-  @ApiOperation({ summary: "Get the alert limits and sending schedule" })
-  getSettings(@CurrentUser() user: UserResponseDto) {
-    return this.alertsService.getSettings(this.getScope(user).orgId);
-  }
-
-  @Patch("settings")
-  @RequirePermission(["policy_rules", "update"])
-  @ApiOperation({ summary: "Change the alert limits and sending schedule" })
-  updateSettings(@CurrentUser() user: UserResponseDto, @Body() dto: UpdateAlertSettingsDto) {
-    return this.alertsService.updateSettings(this.getScope(user).orgId, dto);
   }
 
   @Get("logs")

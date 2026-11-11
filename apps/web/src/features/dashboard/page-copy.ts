@@ -1,0 +1,98 @@
+/**
+ * Title and one-line description for every page in the portal, written for the person
+ * using it (what they can do here), not for how the system is built.
+ */
+export interface PageCopy {
+  title: string;
+  description: string;
+}
+
+interface PageCopyContext {
+  /** Plain Employee login: pages are about their own records. */
+  employeePortal: boolean;
+  /** May see everyone's punches (otherwise only their own). */
+  canReadPunches: boolean;
+  isManager: boolean;
+  /** "all branches" or the branch picked in the header. */
+  branchLabel: string;
+}
+
+/** Same label as the sidebar, so the menu item and the page title always match. */
+export function punchesLabel({ canReadPunches, isManager }: Pick<PageCopyContext, "canReadPunches" | "isManager">) {
+  if (!canReadPunches) return "My Punches";
+  return isManager ? "Team Punches" : "Live Punches";
+}
+
+export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
+  switch (tab) {
+    case "punches":
+      return {
+        title: punchesLabel(ctx),
+        description: ctx.canReadPunches
+          ? "Every clock-in and clock-out from your devices, newest first."
+          : "Your own clock-ins and clock-outs, newest first.",
+      };
+    case "branches":
+      return {
+        title: "Branches",
+        description: "Your company's locations. Each new branch gets its own Branch Admin login.",
+      };
+    case "departments":
+      return { title: "Departments", description: "Teams inside each branch and who leads them." };
+    case "designations":
+      return { title: "Designations", description: "Job titles, and the branches and departments that use them." };
+    case "employees":
+      return {
+        title: ctx.isManager ? "Department Staff" : "Employees",
+        description: "Everyone on your payroll. Register, transfer or end employment here.",
+      };
+    case "groups":
+      return {
+        title: "Employee Groups",
+        description: "Named lists of people from any department, used to give shifts and rules to many at once.",
+      };
+    case "devices":
+      return { title: "Devices", description: "Your biometric terminals, where they are and whether they are online." };
+    case "messages":
+      return { title: "Broadcasts", description: "Show a message on device screens, to one person or to everyone." };
+    case "shifts":
+      return ctx.employeePortal
+        ? { title: "My Shifts", description: "Your working hours will show here." }
+        : {
+            title: "Shifts",
+            description: "Set up working hours step by step: breaks, time tables, shifts, then who works them.",
+          };
+    case "breaks":
+      return { title: "Break Policy", description: "Break rules for your staff." };
+    case "daily":
+      return ctx.employeePortal
+        ? { title: "My Attendance", description: "Your days, hours and late arrivals will show here." }
+        : { title: "Daily Attendance", description: "Who was present, late or absent each day." };
+    case "pins":
+      return { title: "Biometric PINs", description: "The PIN each employee uses on the devices." };
+    case "rules":
+      return {
+        title: "Rules & Holidays",
+        description: "Holidays, weekends, overtime, and when someone counts as late or leaves early.",
+      };
+    case "alerts":
+      return {
+        title: "Alerts",
+        description: "Emails sent to the head of department and HR when late, early leave or absences pass a limit.",
+      };
+    case "requests":
+      return {
+        title: "Requests",
+        description: "Missed punches, leave, overtime and training. Approve or reject what is waiting.",
+      };
+    case "my-requests":
+      return {
+        title: "My Requests",
+        description: "Ask for a missed punch, leave, overtime or training, and see what happened to it.",
+      };
+    default:
+      return ctx.employeePortal
+        ? { title: "My Dashboard", description: "Your attendance, shifts and punches at a glance." }
+        : { title: "Dashboard", description: `Today's attendance for ${ctx.branchLabel}.` };
+  }
+}

@@ -9,6 +9,7 @@ import { randomBytes } from "crypto";
 import * as bcrypt from "bcryptjs";
 import { devices, branches, punches, eq, and, sql, asc } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
+import { inIds } from "../../common/scope/scope-filter";
 import { CreateDeviceDto, UpdateDeviceDto, type DeviceType } from "./dto";
 
 /** PULL devices are read by the worker with the ZKTeco driver; PUSH devices use the generic JSON endpoint. */
@@ -83,13 +84,13 @@ export class DevicesService {
     }
   }
 
-  private assertBranchInScope(branchScope: string | null | undefined, branchId: string) {
-    if (branchScope && branchId !== branchScope) {
-      throw new ForbiddenException("Branch Admins can only manage devices in their own branch.");
+  private assertBranchInScope(branchScope: string[] | null | undefined, branchId: string) {
+    if (branchScope && !branchScope.includes(branchId)) {
+      throw new ForbiddenException("Your data access does not let you manage devices in this branch.");
     }
   }
 
-  private findRows(organizationId: string, id?: string, branchScope?: string | null) {
+  private findRows(organizationId: string, id?: string, branchScope?: string[] | null) {
     return this.db
       .select({
         id: devices.id,
@@ -114,7 +115,7 @@ export class DevicesService {
         and(
           eq(devices.organization_id, organizationId),
           id ? eq(devices.id, id) : undefined,
-          branchScope ? eq(devices.branch_id, branchScope) : undefined
+          inIds(devices.branch_id, branchScope ?? null)
         )
       )
       .orderBy(asc(devices.name));
@@ -125,12 +126,12 @@ export class DevicesService {
     return { ...rest, deviceType: rolesToType(roles as DeviceRole[] | null) };
   }
 
-  async list(organizationId: string, branchScope: string | null = null) {
+  async list(organizationId: string, branchScope: string[] | null = null) {
     const rows = await this.findRows(organizationId, undefined, branchScope);
     return rows.map((r) => this.toItem(r));
   }
 
-  async create(organizationId: string, dto: CreateDeviceDto, branchScope: string | null = null) {
+  async create(organizationId: string, dto: CreateDeviceDto, branchScope: string[] | null = null) {
     this.assertBranchInScope(branchScope, dto.branchId);
     const name = dto.name.trim();
     const serialNumber = dto.serialNumber.trim();
@@ -166,7 +167,7 @@ export class DevicesService {
   }
 
   /** Issues a new secret (old one stops working at once); returned once, stored as a hash. */
-  async rotateSecret(organizationId: string, id: string, branchScope: string | null = null) {
+  async rotateSecret(organizationId: string, id: string, branchScope: string[] | null = null) {
     const secret = this.newSecret();
     const [updated] = await this.db
       .update(devices)
@@ -175,7 +176,7 @@ export class DevicesService {
         and(
           eq(devices.id, id),
           eq(devices.organization_id, organizationId),
-          branchScope ? eq(devices.branch_id, branchScope) : undefined
+          inIds(devices.branch_id, branchScope ?? null)
         )
       )
       .returning({ id: devices.id, name: devices.name });
@@ -187,7 +188,7 @@ export class DevicesService {
     organizationId: string,
     id: string,
     dto: UpdateDeviceDto,
-    branchScope: string | null = null
+    branchScope: string[] | null = null
   ) {
     const [existing] = await this.db
       .select({ id: devices.id })
@@ -196,7 +197,7 @@ export class DevicesService {
         and(
           eq(devices.id, id),
           eq(devices.organization_id, organizationId),
-          branchScope ? eq(devices.branch_id, branchScope) : undefined
+          inIds(devices.branch_id, branchScope ?? null)
         )
       )
       .limit(1);
@@ -229,7 +230,7 @@ export class DevicesService {
     return { message: `Device "${row.name}" updated.`, device: this.toItem(row) };
   }
 
-  async remove(organizationId: string, id: string, branchScope: string | null = null) {
+  async remove(organizationId: string, id: string, branchScope: string[] | null = null) {
     // Punches are append-only and keep their device, so a device with punches cannot be deleted.
     const [used] = await this.db
       .select({ id: punches.id })
@@ -247,7 +248,7 @@ export class DevicesService {
         and(
           eq(devices.id, id),
           eq(devices.organization_id, organizationId),
-          branchScope ? eq(devices.branch_id, branchScope) : undefined
+          inIds(devices.branch_id, branchScope ?? null)
         )
       )
       .returning({ id: devices.id, name: devices.name });

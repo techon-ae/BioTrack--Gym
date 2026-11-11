@@ -1,5 +1,6 @@
 import type { Role } from "./enums.js";
 import type { ModulePermissions } from "./permissions.js";
+import type { ResolvedScope } from "./access.js";
 
 /**
  * User entity representation (all fields from the database row, minus password).
@@ -17,6 +18,11 @@ export interface User {
   branchName?: string | null;
   isActive?: boolean;
   permissions?: RolePermissionsConfig;
+  /** Set when the user has a company-made role. */
+  customRoleId?: string | null;
+  customRoleName?: string | null;
+  /** Whose data this person sees, worked out by the server for this session. */
+  scope?: ResolvedScope;
   createdAt: string | Date;
   updatedAt: string | Date;
 }
@@ -92,6 +98,16 @@ export interface RolePermissionsConfig {
   modules: ModulePermissions;
 }
 
+/** A role a company created itself, on top of the five built-in roles. It says WHAT, not whose data. */
+export interface CustomRoleItem {
+  id: string;
+  name: string;
+  description: string | null;
+  modules: ModulePermissions;
+  /** User accounts that have this role (a role in use cannot be deleted). */
+  userCount: number;
+}
+
 export interface AuditLogItem {
   id: number;
   action: string;
@@ -105,35 +121,8 @@ export interface AuditLogItem {
   userRole?: Role | string | null;
 }
 
-export interface PolicyRuleSetConfig {
-  id?: string;
-  name: string;
-  scope: string;
-  gracePeriodMinutes: number;
-  halfDayLateMinutes: number;
-  fullDayLateMinutes: number;
-  earlyLeaveMinutes: number;
-  missingCheckoutResult: "INCOMPLETE" | "ABSENT";
-  overtimeMode: "DISABLED" | "APPROVAL" | "AUTO";
-  weekendOtEnabled: boolean;
-  holidayOtEnabled: boolean;
-  isActive: boolean;
-}
 
 
-
-
-/** When and how loudly the company alerts about late, early-leave and absence counts. */
-export interface AlertSettings {
-  lateLimit: number | null;
-  earlyLeaveLimit: number | null;
-  absenceLimit: number | null;
-  frequency: "DAILY" | "WEEKLY" | "MONTHLY" | "NONE";
-  /** 0 = Sunday to 6 = Saturday; used when weekly. */
-  weekday: number | null;
-  /** 1 to 31; used when monthly (31 in a short month sends on the last day). */
-  monthDay: number | null;
-}
 
 export interface AlertLogItem {
   id: string;

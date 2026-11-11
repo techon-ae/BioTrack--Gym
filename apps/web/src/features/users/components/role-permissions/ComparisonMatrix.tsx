@@ -1,15 +1,17 @@
 import React from "react";
 import { Card } from "@biometric/ui";
-import { PERMISSION_MODULES, summarizeAccess, type ModuleKey, type ModulePermissions, type Role } from "@biometric/shared";
+import { PERMISSION_MODULES, summarizeAccess, type ModuleKey, type ModulePermissions } from "@biometric/shared";
+import type { RoleKey } from "../../hooks/useRolePermissions";
 import { AccessMeter } from "./AccessMeter";
-import { ROLE_META } from "./role-meta";
 
 interface ComparisonMatrixProps {
-  modulesFor: (role: Role) => ModulePermissions | undefined;
+  /** Built-in roles first, then the company's own roles. */
+  roles: { key: RoleKey; label: string }[];
+  modulesFor: (key: RoleKey) => ModulePermissions | undefined;
 }
 
 /** Read-only grid: every module against every role, so differences stand out. */
-export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({ modulesFor }) => (
+export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({ roles, modulesFor }) => (
   <Card className="overflow-x-auto border border-slate-200 bg-white p-0">
     <table className="w-full min-w-176 border-collapse text-left text-xs">
       <thead>
@@ -17,8 +19,8 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({ modulesFor }
           <th scope="col" className="sticky left-0 bg-slate-50 px-4 py-3 font-semibold text-slate-700">
             Module
           </th>
-          {ROLE_META.map((role) => (
-            <th key={role.id} scope="col" className="px-3 py-3 font-semibold text-slate-700">
+          {roles.map((role) => (
+            <th key={role.key} scope="col" className="px-3 py-3 font-semibold text-slate-700">
               {role.label}
             </th>
           ))}
@@ -32,10 +34,10 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({ modulesFor }
               <th scope="row" className="sticky left-0 bg-white px-4 py-2.5 font-medium text-slate-800">
                 {module.label}
               </th>
-              {ROLE_META.map((role) => {
-                const flags = modulesFor(role.id)?.[key];
+              {roles.map((role) => {
+                const flags = modulesFor(role.key)?.[key];
                 return (
-                  <td key={role.id} className="px-3 py-2.5">
+                  <td key={role.key} className="px-3 py-2.5">
                     {flags ? (
                       <span className="inline-flex items-center gap-2 text-slate-600">
                         <AccessMeter flags={flags} />

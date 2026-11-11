@@ -9,6 +9,12 @@ import {
   Button,
 } from "@biometric/ui";
 
+/** The signed-in person's edit and delete rights on one section's module. */
+export interface RowRights {
+  canUpdate: boolean;
+  canDelete: boolean;
+}
+
 export const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export const WEEK_NUMBERS = [1, 2, 3, 4, 5];
 
@@ -154,6 +160,7 @@ export function AlignedTable<T extends { id: string }>({
   deleteTitle = "Delete",
   canEdit,
   canDelete,
+  showActions = true,
 }: {
   columns: TableColumn<T>[];
   data: T[];
@@ -168,8 +175,10 @@ export function AlignedTable<T extends { id: string }>({
   /** Hide a row's buttons (for example finished assignments are history and have no actions). */
   canEdit?: (row: T) => boolean;
   canDelete?: (row: T) => boolean;
+  /** False when the person may neither edit nor delete: the Actions column is left out. */
+  showActions?: boolean;
 }) {
-  const template = `repeat(${columns.length}, minmax(0, 1fr)) ${ACTIONS_WIDTH}`;
+  const template = `repeat(${columns.length}, minmax(0, 1fr))${showActions ? ` ${ACTIONS_WIDTH}` : ""}`;
   return (
     <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
       <div className="overflow-x-auto">
@@ -181,7 +190,7 @@ export function AlignedTable<T extends { id: string }>({
             {columns.map((c) => (
               <span key={c.key}>{c.header}</span>
             ))}
-            <span className="text-right">Actions</span>
+            {showActions && <span className="text-right">Actions</span>}
           </div>
 
           {data.length === 0 ? (
@@ -204,6 +213,7 @@ export function AlignedTable<T extends { id: string }>({
                       <div className="min-w-0">{c.cell(row)}</div>
                     </div>
                   ))}
+                  {showActions && (
                   <div className="flex items-center justify-end gap-2">
                     {onEdit && (canEdit ? canEdit(row) : true) && (
                       <button
@@ -226,6 +236,7 @@ export function AlignedTable<T extends { id: string }>({
                       </button>
                     )}
                   </div>
+                  )}
                 </div>
               ))}
             </div>

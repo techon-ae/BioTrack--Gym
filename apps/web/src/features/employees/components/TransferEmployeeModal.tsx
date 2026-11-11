@@ -43,13 +43,13 @@ export const TransferEmployeeModal: React.FC<TransferEmployeeModalProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dark={false} className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Transfer Employee (Area C)</DialogTitle>
+          <DialogTitle>Transfer employee</DialogTitle>
           <DialogDescription>
             Transferring{" "}
             <strong>
               {employee?.firstName} {employee?.lastName}
             </strong>{" "}
-            ({employee?.employeeCode}). Historical daily attendance records retain their original branch and department.
+            ({employee?.employeeCode}). Past attendance stays under the old branch and department.
           </DialogDescription>
         </DialogHeader>
 
@@ -132,7 +132,7 @@ export const TransferEmployeeModal: React.FC<TransferEmployeeModalProps> = ({
               Cancel
             </Button>
             <Button variant="primary" size="sm" type="submit" disabled={isLoading}>
-              {isLoading ? "Processing Transfer..." : "Confirm Transfer"}
+              {isLoading ? "Transferring..." : "Transfer employee"}
             </Button>
           </div>
         </form>

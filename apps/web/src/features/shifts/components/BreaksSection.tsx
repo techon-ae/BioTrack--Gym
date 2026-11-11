@@ -19,6 +19,7 @@ import {
   TimeRange,
   timeClass,
   type TableColumn,
+  type RowRights,
 } from "./shared";
 
 const EMPTY: BreakPayload = { name: "", startTime: "13:00", endTime: "14:00" };
@@ -28,9 +29,10 @@ interface Props {
   isLoading: boolean;
   onChanged: () => void;
   registerAdd: (open: () => void) => void;
+  rights: RowRights;
 }
 
-export const BreaksSection: React.FC<Props> = ({ breaks, isLoading, onChanged, registerAdd }) => {
+export const BreaksSection: React.FC<Props> = ({ breaks, isLoading, onChanged, registerAdd, rights }) => {
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<BreakPayload>(EMPTY);
@@ -109,15 +111,17 @@ export const BreaksSection: React.FC<Props> = ({ breaks, isLoading, onChanged, r
         icon={Coffee}
         columns={columns}
         data={breaks}
-        onEdit={openEdit}
+        onEdit={rights.canUpdate ? openEdit : undefined}
         onDelete={setDeleting}
+        canDelete={() => rights.canDelete}
+        showActions={rights.canUpdate || rights.canDelete}
         emptyMessage={isLoading ? "Loading breaks..." : "No breaks yet. Create one, e.g. Lunch 13:00 to 14:00."}
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent dark={false} className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{editingId ? "Edit Break" : "Add Break"}</DialogTitle>
+            <DialogTitle>{editingId ? "Edit break" : "Add break"}</DialogTitle>
             <DialogDescription>
               The break end must be after its start. A break that runs over midnight is entered as two
               breaks.

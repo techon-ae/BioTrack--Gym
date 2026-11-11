@@ -4,6 +4,7 @@ import {
   employees,
   employee_group_members,
   rule_sets,
+  rule_set_departments,
   holidays,
   roster_days,
   eq,
@@ -15,27 +16,36 @@ import {
 } from "@biometric/db";
 import {
   addDays,
+  dayTypeFor,
   findCompetingAssignments,
   resolveAssignment,
+  resolveRuleSet,
   shiftAppliesOn,
   weekdayOf,
   type AssignmentRule,
   type AssignmentTargetType,
+  type DayType,
+  type EmployeeContext,
+  type ResolvedScope,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { employeeWhere } from "../../common/scope/scope-filter";
 import { ShiftsService } from "./shifts.service";
 import { PreviewQueryDto } from "./dto";
 
 const MAX_DAYS = 62;
-/** Used when the company has no global rule set yet. */
-const DEFAULT_WEEKEND_DAYS = [0, 6];
-
-export type DayType = "WORKING" | "WEEKEND" | "HOLIDAY";
 
 const isRealDate = (s: string) => {
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 };
+
+export interface CalendarDay {
+  date: string;
+  weekday: number;
+  dayType: DayType;
+  holidayName: string | null;
+}
 
 /**
  * Calculated schedule: who works which shift on which day, with weekends and holidays.
@@ -52,44 +62,89 @@ export class PreviewService {
     return this.databaseService.db;
   }
 
-  /** Weekend / holiday type of each date (also used when days are locked). */
-  async calendar(organizationId: string, dates: string[]) {
-    const [globalRule] = await this.db
-      .select({ id: rule_sets.id, weekendDays: rule_sets.weekend_days })
-      .from(rule_sets)
-      .where(and(eq(rule_sets.organization_id, organizationId), eq(rule_sets.scope, "GLOBAL")))
-      .limit(1);
-
-    // An empty list means weekends were never configured, so use the default.
-    const weekendDays = globalRule?.weekendDays?.length
-      ? globalRule.weekendDays
-      : DEFAULT_WEEKEND_DAYS;
-    const holidayRows = globalRule
-      ? await this.db
-          .select({ name: holidays.name, start: holidays.start_date, end: holidays.end_date })
-          .from(holidays)
-          .where(
-            and(
-              eq(holidays.organization_id, organizationId),
-              eq(holidays.rule_set_id, globalRule.id),
-              sql`${holidays.start_date} <= ${dates[dates.length - 1]}`,
-              sql`${holidays.end_date} >= ${dates[0]}`
-            )
+  /**
+   * Every rule set of the company with its departments and the holidays that overlap
+   * the range, so each employee's own rule set can be resolved without more queries.
+   */
+  private async ruleBook(organizationId: string, from: string, to: string) {
+    const [sets, links, holidayRows] = await Promise.all([
+      this.db
+        .select({
+          id: rule_sets.id,
+          name: rule_sets.name,
+          scope: rule_sets.scope,
+          isActive: rule_sets.is_active,
+          employeeGroupId: rule_sets.employee_group_id,
+          weekendDays: rule_sets.weekend_days,
+          weekendColor: rule_sets.weekend_color,
+          createdAt: rule_sets.created_at,
+        })
+        .from(rule_sets)
+        .where(eq(rule_sets.organization_id, organizationId)),
+      this.db
+        .select({ ruleSetId: rule_set_departments.rule_set_id, departmentId: rule_set_departments.department_id })
+        .from(rule_set_departments)
+        .where(eq(rule_set_departments.organization_id, organizationId)),
+      this.db
+        .select({
+          ruleSetId: holidays.rule_set_id,
+          name: holidays.name,
+          startDate: holidays.start_date,
+          endDate: holidays.end_date,
+        })
+        .from(holidays)
+        .where(
+          and(
+            eq(holidays.organization_id, organizationId),
+            sql`${holidays.start_date} <= ${to}`,
+            sql`${holidays.end_date} >= ${from}`
           )
-      : [];
+        ),
+    ]);
 
-    return dates.map((date) => {
-      const holiday = holidayRows.find((h) => h.start <= date && date <= h.end);
-      const dayType: DayType = holiday
-        ? "HOLIDAY"
-        : weekendDays.includes(weekdayOf(date))
-        ? "WEEKEND"
-        : "WORKING";
-      return { date, weekday: weekdayOf(date), dayType, holidayName: holiday?.name ?? null };
-    });
+    const ruleSets = sets.map((s) => ({
+      ...s,
+      createdAt: s.createdAt.toISOString(),
+      departmentIds: links.filter((l) => l.ruleSetId === s.id).map((l) => l.departmentId),
+    }));
+    const holidaysByRuleSet = new Map<string, typeof holidayRows>();
+    for (const h of holidayRows) {
+      holidaysByRuleSet.set(h.ruleSetId, [...(holidaysByRuleSet.get(h.ruleSetId) ?? []), h]);
+    }
+    return { ruleSets, holidaysByRuleSet };
   }
 
-  async preview(organizationId: string, branchScope: string | null, q: PreviewQueryDto) {
+  /**
+   * Weekend / holiday type of every date for each person, from that person's own rule set
+   * (group, then department, then Global; holidays are not inherited). Used by the preview
+   * and when finished days are locked, so both agree.
+   */
+  async dayCalendar(organizationId: string, dates: string[]) {
+    const book = await this.ruleBook(organizationId, dates[0], dates[dates.length - 1]);
+    type RuleSet = (typeof book.ruleSets)[number];
+    // Day types depend only on the rule set, so work them out once per rule set.
+    const cache = new Map<string, CalendarDay[]>();
+    const daysFor = (ruleSet: RuleSet | null): CalendarDay[] => {
+      const key = ruleSet?.id ?? "";
+      let days = cache.get(key);
+      if (!days) {
+        const ruleHolidays = ruleSet ? (book.holidaysByRuleSet.get(ruleSet.id) ?? []) : [];
+        days = dates.map((date) => ({
+          date,
+          weekday: weekdayOf(date),
+          ...dayTypeFor(ruleSet?.weekendDays ?? [], ruleHolidays, date),
+        }));
+        cache.set(key, days);
+      }
+      return days;
+    };
+    return {
+      ruleSetFor: (ctx: EmployeeContext): RuleSet | null => resolveRuleSet(book.ruleSets, ctx),
+      daysFor,
+    };
+  }
+
+  async preview(organizationId: string, scope: ResolvedScope, q: PreviewQueryDto) {
     if (!isRealDate(q.from) || !isRealDate(q.to)) throw new BadRequestException("Enter valid dates.");
     if (q.to < q.from) throw new BadRequestException("End date cannot be before the start date.");
 
@@ -99,11 +154,12 @@ export class PreviewService {
       throw new BadRequestException(`Choose a range of at most ${MAX_DAYS} days.`);
     }
 
-    const branchId = branchScope ?? q.branchId;
+    // Only people within the person's data access, narrowed by the chosen filters.
     const where = and(
       eq(employees.organization_id, organizationId),
       sql`${employees.status} != 'TERMINATED'`,
-      branchId ? eq(employees.branch_id, branchId) : undefined,
+      employeeWhere(scope),
+      q.branchId ? eq(employees.branch_id, q.branchId) : undefined,
       q.departmentId ? eq(employees.department_id, q.departmentId) : undefined,
       q.employeeId ? eq(employees.id, q.employeeId) : undefined
     );
@@ -166,8 +222,8 @@ export class PreviewService {
       { id: string; name: string; startTime: string; endTime: string; crossesMidnight: boolean }
     >();
 
-    const [days, assignmentRows, shifts] = await Promise.all([
-      this.calendar(organizationId, dates),
+    const [calendar, assignmentRows, shifts] = await Promise.all([
+      this.dayCalendar(organizationId, dates),
       emps.length
         ? this.db
             .select()
@@ -211,6 +267,12 @@ export class PreviewService {
         departmentId: e.departmentId,
         groupIds: groupsByEmployee.get(e.id) ?? [],
       };
+      const ruleSet = calendar.ruleSetFor(ctx);
+      // A locked day keeps the day type it was recorded with.
+      const days = calendar.daysFor(ruleSet).map((d) => {
+        const rec = recorded.get(`${e.id}|${d.date}`);
+        return rec ? { ...d, dayType: rec.day_type as DayType, holidayName: rec.holiday_name } : d;
+      });
       const cells = dates.map((date) => {
         const rec = recorded.get(`${e.id}|${date}`);
         if (rec) {
@@ -251,6 +313,10 @@ export class PreviewService {
         employeeId: e.id,
         name: `${e.first}${e.last ? " " + e.last : ""}`,
         code: e.code,
+        ruleSet: ruleSet
+          ? { id: ruleSet.id, name: ruleSet.name, scope: ruleSet.scope, weekendColor: ruleSet.weekendColor }
+          : null,
+        days,
         cells,
       };
     });
@@ -261,7 +327,8 @@ export class PreviewService {
       page: q.page,
       pageSize: q.pageSize,
       total,
-      days,
+      // Plain dates for the header. Weekends and holidays differ per employee (see each row's days).
+      days: dates.map((date) => ({ date, weekday: weekdayOf(date) })),
       shifts: [
         ...[...usedShiftIds].map((id) => {
           const s = shiftById.get(id)!;

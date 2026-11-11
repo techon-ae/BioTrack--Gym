@@ -43,9 +43,9 @@ export const CreateDesignationModal: React.FC<CreateDesignationModalProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dark={false} className="max-w-md max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Create Designation (Job Title) (Area A)</DialogTitle>
+          <DialogTitle>Add designation</DialogTitle>
           <DialogDescription>
-            Safety Rule: A designation with no links cannot be given to anyone. Select which departments and branches it may be used in.
+            A job title. Choose the branches and departments that can use it; without any, nobody can be given it.
           </DialogDescription>
         </DialogHeader>
 
@@ -148,7 +148,7 @@ export const CreateDesignationModal: React.FC<CreateDesignationModalProps> = ({
               Cancel
             </Button>
             <Button variant="primary" size="sm" type="submit" disabled={isLoading}>
-              {isLoading ? "Creating..." : "Save Designation"}
+              {isLoading ? "Adding..." : "Add designation"}
             </Button>
           </div>
         </form>

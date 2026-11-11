@@ -8,8 +8,9 @@ import {
   Input,
   Button,
 } from "@biometric/ui";
-import { Role, type EmployeeRecord } from "@biometric/shared";
-import { Shield, Key, Building, User, Sparkles } from "lucide-react";
+import { Role, defaultAccessKind, type CustomRoleItem, type EmployeeRecord } from "@biometric/shared";
+import { Shield, Key, User, Sparkles } from "lucide-react";
+import { AccessField } from "./AccessField";
 import type { BranchItem } from "../../organization/services/organization.service";
 import type { CreateUserInput } from "../services/users.service";
 
@@ -18,10 +19,13 @@ interface CreateUserModalProps {
   onOpenChange: (open: boolean) => void;
   userData: CreateUserInput;
   onDataChange: (data: CreateUserInput) => void;
-  branchesList: BranchItem[];
+  /** No longer shown: a Branch Admin's branches are chosen under data access. */
+  branchesList?: BranchItem[];
   employeesList: EmployeeRecord[];
   /** Roles the signed-in user may assign; omit to allow all. */
   allowedRoles?: Role[];
+  /** The company's own roles; offered when their base is assignable. */
+  customRoles: CustomRoleItem[];
   onSubmit: (e: React.FormEvent) => void;
   isLoading: boolean;
 }
@@ -31,13 +35,14 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
   onOpenChange,
   userData,
   onDataChange,
-  branchesList,
   employeesList,
   allowedRoles,
+  customRoles,
   onSubmit,
   isLoading,
 }) => {
   const canAssign = (r: Role) => !allowedRoles || allowedRoles.includes(r);
+  const isEmployeeLogin = userData.role === Role.EMPLOYEE && !userData.customRoleId;
   const [showPassword, setShowPassword] = useState(false);
 
   const handleGeneratePassword = () => {
@@ -55,10 +60,10 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-slate-900">
             <Shield className="w-5 h-5 text-blue-600" />
-            Provision Portal User (Area B)
+            Add account
           </DialogTitle>
           <DialogDescription>
-            Creates login credentials tied to a specific role. Branch Admins are locked to their assigned branch, while Employees link directly to their biometric record.
+            The role says what the person can do; data access says whose data they can do it on.
           </DialogDescription>
         </DialogHeader>
 
@@ -133,104 +138,76 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             </div>
           </div>
 
-          {/* 4. Role Selection */}
+          {/* 4. Role: what the person may do */}
           <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1">
-              Assigned Role (Access Level) *
+            <label htmlFor="create-user-role" className="text-xs font-semibold text-slate-700 block mb-1">
+              Role (what they can do) *
             </label>
             <select
-              value={userData.role}
+              id="create-user-role"
+              value={userData.customRoleId ? `custom:${userData.customRoleId}` : userData.role}
               onChange={(e) => {
-                const newRole = e.target.value as Role;
+                const custom = customRoles.find((r) => `custom:${r.id}` === e.target.value);
+                const role = custom ? userData.role : (e.target.value as Role);
                 onDataChange({
                   ...userData,
-                  role: newRole,
-                  branchId: newRole === Role.BRANCH_ADMIN ? userData.branchId : undefined,
-                  employeeId: newRole === Role.EMPLOYEE ? userData.employeeId : undefined,
+                  role,
+                  customRoleId: custom?.id,
+                  branchId: undefined,
+                  // A new role starts from its usual reach; a custom role makes you choose.
+                  access: custom ? { kind: "BRANCHES", ids: [] } : { kind: defaultAccessKind(role), ids: [] },
                 });
               }}
               className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-3 py-2 font-medium focus:ring-1 focus:ring-blue-500 focus:outline-none"
               required
             >
-              {canAssign(Role.COMPANY_ADMIN) && (
-                <option value={Role.COMPANY_ADMIN}>
-                  Company Administrator (Full Company Master Access)
-                </option>
-              )}
-              {canAssign(Role.HR_ADMIN) && (
-                <option value={Role.HR_ADMIN}>
-                  HR Administrator (Workforce, Groups, Rosters)
-                </option>
-              )}
-              {canAssign(Role.BRANCH_ADMIN) && (
-                <option value={Role.BRANCH_ADMIN}>
-                  Branch Administrator (Strictly Scoped to One Branch)
-                </option>
-              )}
-              {canAssign(Role.MANAGER) && (
-                <option value={Role.MANAGER}>
-                  Department Manager (Approves Requests & Rosters)
-                </option>
-              )}
-              {canAssign(Role.EMPLOYEE) && (
-                <option value={Role.EMPLOYEE}>
-                  Employee Self-Service (Own Punches & Schedules)
-                </option>
-              )}
+              {canAssign(Role.COMPANY_ADMIN) && <option value={Role.COMPANY_ADMIN}>Company Admin (full control)</option>}
+              {canAssign(Role.HR_ADMIN) && <option value={Role.HR_ADMIN}>HR Admin (people and attendance)</option>}
+              {canAssign(Role.BRANCH_ADMIN) && <option value={Role.BRANCH_ADMIN}>Branch Admin (runs branches)</option>}
+              {canAssign(Role.MANAGER) && <option value={Role.MANAGER}>Department Manager (approves requests)</option>}
+              {canAssign(Role.EMPLOYEE) && <option value={Role.EMPLOYEE}>Employee (self-service only)</option>}
+                                {customRoles.map((r) => (
+                    <option key={r.id} value={`custom:${r.id}`}>
+                      {r.name}
+                    </option>
+                  ))}
             </select>
           </div>
 
-          {/* Conditional 1: BRANCH_ADMIN -> Select Branch */}
-          {userData.role === Role.BRANCH_ADMIN && (
-            <div className="p-3 bg-blue-50/60 border border-blue-200 rounded-xl space-y-1.5 animate-in fade-in-0 duration-150">
-              <label className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
-                <Building className="w-3.5 h-3.5 text-blue-600" />
-                Assign Target Branch *
+          {/* 5. Linked employee record (needed for an Employee login, own team and only-themselves access) */}
+          {(userData.role !== Role.COMPANY_ADMIN || userData.customRoleId) && (
+            <div>
+              <label htmlFor="create-user-employee" className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 mb-1">
+                <User className="w-3.5 h-3.5 text-slate-500" />
+                Linked employee record{isEmployeeLogin ? " *" : " (optional)"}
               </label>
-              <p className="text-[11px] text-blue-700/80">
-                This administrator will only ever see records and hardware from this chosen branch.
-              </p>
               <select
-                value={userData.branchId || ""}
-                onChange={(e) => onDataChange({ ...userData, branchId: e.target.value })}
-                className="w-full bg-white border border-blue-200 text-slate-800 text-xs rounded-lg px-3 py-2 font-medium focus:outline-none"
-                required
+                id="create-user-employee"
+                value={userData.employeeId || ""}
+                onChange={(e) => onDataChange({ ...userData, employeeId: e.target.value || undefined })}
+                className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-3 py-2 font-medium focus:outline-none"
+                required={isEmployeeLogin}
               >
-                <option value="">Select Branch to Manage...</option>
-                {branchesList.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name} ({b.timezone})
+                <option value="">{isEmployeeLogin ? "Select employee record..." : "Not linked"}</option>
+                {employeesList.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.firstName} {emp.lastName || ""} ({emp.employeeCode})
                   </option>
                 ))}
               </select>
+              <p className="text-[11px] text-slate-400 mt-1">
+                Links the login to the person's punches, shifts and requests.
+              </p>
             </div>
           )}
 
-          {/* Conditional 2: EMPLOYEE -> Link to Employee Record */}
-          {userData.role === Role.EMPLOYEE && (
-            <div className="p-3 bg-emerald-50/60 border border-emerald-200 rounded-xl space-y-1.5 animate-in fade-in-0 duration-150">
-              <label className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-emerald-600" />
-                Link Biometric Employee Record *
-              </label>
-              <p className="text-[11px] text-emerald-700/80">
-                Punches and daily calculation results will link directly to this user's personal portal.
-              </p>
-              <select
-                value={userData.employeeId || ""}
-                onChange={(e) => onDataChange({ ...userData, employeeId: e.target.value })}
-                className="w-full bg-white border border-emerald-200 text-slate-800 text-xs rounded-lg px-3 py-2 font-medium focus:outline-none"
-                required
-              >
-                <option value="">Select Employee Record...</option>
-                {employeesList.map((emp) => (
-                  <option key={emp.id} value={emp.id}>
-                    {emp.firstName} {emp.lastName || ""} ({emp.employeeCode} • PIN: {emp.devicePin})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          {/* 6. Data access: whose data the person sees */}
+          <AccessField
+            value={userData.access ?? { kind: defaultAccessKind(userData.role), ids: [] }}
+            onChange={(access) => onDataChange({ ...userData, access })}
+            hasEmployee={Boolean(userData.employeeId)}
+            locked={userData.role === Role.COMPANY_ADMIN && !userData.customRoleId}
+          />
 
           {/* Footer Buttons */}
           <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
@@ -251,7 +228,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
               className="text-xs flex items-center gap-1.5"
             >
               <Key className="w-3.5 h-3.5" />
-              Provision Account
+              Add account
             </Button>
           </div>
         </form>

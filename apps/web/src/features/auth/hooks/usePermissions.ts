@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Role, type AuthUser, type ModuleKey } from "@biometric/shared";
-import { createCan, resolveUserModules } from "../lib/permissions";
+import { createCan, resolveUserModules, type CanFn } from "../lib/permissions";
 
 /** Which module a sidebar tab belongs to. Every tab has exactly one module. */
 const TAB_MODULE: Record<string, ModuleKey> = {
@@ -15,16 +15,28 @@ const TAB_MODULE: Record<string, ModuleKey> = {
   shifts: "shifts",
   breaks: "break_policies",
   daily: "daily_attendance",
-  leaves: "leave_requests",
-  overtime: "overtime_requests",
   punches: "punches",
   users: "users",
   audit: "audit_logs",
   rules: "policy_rules",
 };
 
-/** Tabs employees keep as read-only self-service views, whatever module rights say. */
-const EMPLOYEE_SELF_SERVICE_TABS = new Set(["shifts", "breaks", "daily", "leaves", "overtime", "punches"]);
+/** The four request kinds; the Requests page opens when any one of them can be read. */
+export const REQUEST_MODULES = ["manual_logs", "leave_requests", "overtime_requests", "training_requests"] as const;
+
+/** The Shifts page holds four modules (breaks, time tables, shifts, assignments); any one opens it. */
+export const SHIFT_PAGE_MODULES = ["break_policies", "timetables", "shifts", "shift_assignments"] as const;
+
+export const canReadAny = (can: CanFn, modules: readonly ModuleKey[]) => modules.some((m) => can(m, "read"));
+
+/**
+ * The employee portal: the only pages a plain Employee login can open, whatever module
+ * rights say. Everything is about their own records.
+ */
+export const EMPLOYEE_PORTAL_TABS = new Set(["dashboard", "punches", "daily", "shifts", "my-requests"]);
+
+/** A plain Employee login (a custom role stored as EMPLOYEE gets its own permissions instead). */
+export const isEmployeePortal = (user: AuthUser | null) => user?.role === Role.EMPLOYEE && !user?.customRoleId;
 
 /**
  * Single place for "what may this user see/do" in the portal. Every check is one
@@ -37,16 +49,27 @@ export function usePermissions(user: AuthUser | null, activeTab: string) {
   const modules = useMemo(() => resolveUserModules(user), [user]);
   const can = useMemo(() => createCan(user), [user]);
 
-  const canOpenSettings = isMaster || can("users", "read") || can("audit_logs", "read") || can("policy_rules", "read");
+  // Rules & Holidays has its own page (Attendance), so it no longer opens Settings.
+  const canOpenSettings = isMaster || can("users", "read") || can("audit_logs", "read");
+
+  const employeePortal = isEmployeePortal(user);
 
   const isTabPermitted = useMemo(() => {
     if (isMaster) return true;
+    // Strict employee portal: only their own pages.
+    if (employeePortal) return EMPLOYEE_PORTAL_TABS.has(activeTab);
     if (activeTab === "permissions") return false;
-    if (activeTab === "settings" || activeTab === "profile") return canOpenSettings;
-    if (role === Role.EMPLOYEE && EMPLOYEE_SELF_SERVICE_TABS.has(activeTab)) return true;
+    if (activeTab === "settings") return canOpenSettings;
+    // Workspace lists the branches, so it needs the branch list right as well.
+    if (activeTab === "profile") return canOpenSettings && can("branches", "read");
+    if (activeTab === "shifts") return canReadAny(can, SHIFT_PAGE_MODULES);
+    if (activeTab === "requests") return canReadAny(can, REQUEST_MODULES);
+    // Own requests and own punches need a linked employee record, not a module right.
+    if (activeTab === "my-requests") return Boolean(user?.employeeId);
+    if (activeTab === "punches") return can("punches", "read") || Boolean(user?.employeeId);
     const module = TAB_MODULE[activeTab];
     return module ? can(module, "read") : true;
-  }, [isMaster, role, can, canOpenSettings, activeTab]);
+  }, [isMaster, employeePortal, can, canOpenSettings, activeTab, user?.employeeId]);
 
   return {
     role,
@@ -55,7 +78,9 @@ export function usePermissions(user: AuthUser | null, activeTab: string) {
     can,
     isTabPermitted,
     canOpenSettings,
-    /** Branch Admins can only manage devices in their own branch ("" = unrestricted). */
-    deviceBranchLock: role === Role.BRANCH_ADMIN ? user?.branchId || "" : "",
+    /** Plain Employee login: the strict self-service portal. */
+    employeePortal,
+    /** Branches where this person may add or change devices and other branch-level data (null = all). */
+    writableBranchIds: user?.scope?.writableBranchIds ?? null,
   };
 }

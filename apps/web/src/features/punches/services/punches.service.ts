@@ -14,6 +14,8 @@ export interface PunchItem {
   deviceName: string | null;
   branchId: string | null;
   branchName: string | null;
+  /** MANUAL punches: status of the request behind it. It only counts while APPROVED. */
+  requestStatus: string | null;
 }
 
 export interface PunchPage {

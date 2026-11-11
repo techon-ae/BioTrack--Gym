@@ -121,6 +121,9 @@ export interface PreviewParams {
 export interface PreviewDay {
   date: string;
   weekday: number;
+}
+/** One employee's day under their own rule set. */
+export interface PreviewDayType {
   dayType: DayType;
   holidayName: string | null;
 }
@@ -142,6 +145,10 @@ export interface PreviewResult {
     employeeId: string;
     name: string;
     code: string;
+    /** The rule set that judges this employee's days (group, then department, then Global). */
+    ruleSet: { id: string; name: string; scope: string; weekendColor: string | null } | null;
+    /** Weekend, holiday or working day per date, from that rule set (locked days keep their recorded type). */
+    days: PreviewDayType[];
     cells: ({ shiftId: string; via: AssignTarget; conflict: boolean; recorded: boolean } | null)[];
   }[];
 }

@@ -9,7 +9,9 @@ import {
   jsonb,
   index,
   uniqueIndex,
+  check,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import {
   punchStateEnum,
   verifyModeEnum,
@@ -58,6 +60,15 @@ export const punches = pgTable(
     // Serves linking orphan punches to a newly registered/updated employee's PIN
     // (employees.service createEmployee/updateEmployee).
     index("punches_org_pin_idx").on(table.organization_id, table.device_pin),
+    // A device punch has a device and PIN; a manual punch comes from an approved request.
+    // Kept here (it was only in the first migration) so `db:push` does not drop it.
+    check(
+      "punches_source_shape_chk",
+      sql`(${table.source} IN ('DEVICE_PULL', 'DEVICE_PUSH') AND ${table.device_id} IS NOT NULL AND
+          ${table.device_pin} IS NOT NULL AND ${table.request_id} IS NULL) OR
+        (${table.source} = 'MANUAL' AND ${table.request_id} IS NOT NULL AND
+          ${table.employee_id} IS NOT NULL AND ${table.device_id} IS NULL)`
+    ),
   ]
 );
 

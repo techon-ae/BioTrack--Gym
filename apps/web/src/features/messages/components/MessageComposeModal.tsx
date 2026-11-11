@@ -72,7 +72,7 @@ export const MessageComposeModal: React.FC<MessageComposeModalProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dark={false} className="max-w-xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>New Device Message</DialogTitle>
+          <DialogTitle>New broadcast</DialogTitle>
           <DialogDescription>
             The message is queued for every active device in the branches you target.
           </DialogDescription>
@@ -170,7 +170,7 @@ export const MessageComposeModal: React.FC<MessageComposeModalProps> = ({
               Cancel
             </Button>
             <Button variant="primary" size="sm" type="submit" isLoading={isLoading}>
-              Send Message
+              Send broadcast
             </Button>
           </div>
         </form>

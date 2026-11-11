@@ -1,6 +1,8 @@
 import { Injectable } from "@nestjs/common";
-import { punches, devices, employees, branches, eq, and, desc, sql } from "@biometric/db";
+import { punches, devices, employees, branches, requests, eq, and, desc, sql } from "@biometric/db";
+import type { ResolvedScope } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { employeeWhere } from "../../common/scope/scope-filter";
 
 export interface PunchFilters {
   branchId?: string;
@@ -23,24 +25,40 @@ const validDate = (value?: string) => {
 export class PunchesService {
   constructor(private readonly databaseService: DatabaseService) {}
 
+  /**
+   * `scope` is the person's data access (null for "my own punches", already limited by employee).
+   * Chosen branches see every punch of those branches, unmatched ones included; narrower
+   * access sees only punches of the people they can see.
+   */
   async list(
     organizationId: string,
     filters: PunchFilters,
-    branchScope: string | null,
+    scope: ResolvedScope | null,
     page = 1,
     pageSize = DEFAULT_PAGE_SIZE,
   ) {
     const size = Math.min(Math.max(Math.trunc(pageSize) || DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
     const current = Math.max(Math.trunc(page) || 1, 1);
-    const branch = branchScope ?? (filters.branchId && UUID.test(filters.branchId) ? filters.branchId : undefined);
+    const branch = filters.branchId && UUID.test(filters.branchId) ? filters.branchId : undefined;
     const employee = filters.employeeId && UUID.test(filters.employeeId) ? filters.employeeId : undefined;
     const from = validDate(filters.from);
     const to = validDate(filters.to);
     const db = this.databaseService.db;
 
+    // A manual punch has no device: its branch is the employee's.
+    const punchBranch = sql`coalesce(${devices.branch_id}, ${employees.branch_id})`;
+    const inScope =
+      !scope || scope.kind === "ALL"
+        ? undefined
+        : scope.kind === "BRANCHES"
+          ? scope.branchIds?.length
+            ? sql`${punchBranch} in (${sql.join(scope.branchIds.map((id) => sql`${id}::uuid`), sql`, `)})`
+            : sql`false`
+          : employeeWhere(scope);
     const where = and(
       eq(punches.organization_id, organizationId),
-      branch ? eq(devices.branch_id, branch) : undefined,
+      inScope,
+      branch ? sql`${punchBranch} = ${branch}` : undefined,
       employee ? eq(punches.employee_id, employee) : undefined,
       from ? sql`${punches.punched_at} >= ${from}` : undefined,
       to ? sql`${punches.punched_at} <= ${to}` : undefined,
@@ -60,13 +78,16 @@ export class PunchesService {
           employeeName: sql<string | null>`nullif(concat_ws(' ', ${employees.first_name}, ${employees.last_name}), '')`,
           deviceId: punches.device_id,
           deviceName: devices.name,
-          branchId: devices.branch_id,
+          branchId: sql<string | null>`${punchBranch}`,
           branchName: branches.name,
+          // MANUAL punches only count while their request is APPROVED (a revoked one stays in the log).
+          requestStatus: requests.status,
         })
         .from(punches)
         .leftJoin(devices, eq(punches.device_id, devices.id))
-        .leftJoin(branches, eq(devices.branch_id, branches.id))
         .leftJoin(employees, eq(punches.employee_id, employees.id))
+        .leftJoin(branches, sql`${branches.id} = ${punchBranch}`)
+        .leftJoin(requests, eq(punches.request_id, requests.id))
         .where(where)
         .orderBy(desc(punches.punched_at), desc(punches.id))
         .limit(size)
@@ -75,6 +96,7 @@ export class PunchesService {
         .select({ total: sql<number>`count(*)::int` })
         .from(punches)
         .leftJoin(devices, eq(punches.device_id, devices.id))
+        .leftJoin(employees, eq(punches.employee_id, employees.id))
         .where(where),
     ]);
 

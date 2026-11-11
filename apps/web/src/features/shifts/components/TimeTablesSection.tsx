@@ -28,6 +28,7 @@ import {
   timeClass,
   toggleValue,
   type TableColumn,
+  type RowRights,
 } from "./shared";
 
 const EMPTY: TimeTablePayload = {
@@ -44,6 +45,7 @@ interface Props {
   isLoading: boolean;
   onChanged: () => void;
   registerAdd: (open: () => void) => void;
+  rights: RowRights;
 }
 
 export const TimeTablesSection: React.FC<Props> = ({
@@ -52,6 +54,7 @@ export const TimeTablesSection: React.FC<Props> = ({
   isLoading,
   onChanged,
   registerAdd,
+  rights,
 }) => {
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -201,15 +204,17 @@ export const TimeTablesSection: React.FC<Props> = ({
         icon={Clock}
         columns={columns}
         data={timeTables}
-        onEdit={openEdit}
+        onEdit={rights.canUpdate ? openEdit : undefined}
         onDelete={setDeleting}
+        canDelete={() => rights.canDelete}
+        showActions={rights.canUpdate || rights.canDelete}
         emptyMessage={isLoading ? "Loading time tables..." : "No time tables yet."}
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent dark={false} className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editingId ? "Edit Time Table" : "Add Time Table"}</DialogTitle>
+            <DialogTitle>{editingId ? "Edit time table" : "Add time table"}</DialogTitle>
             <DialogDescription>
               Set the working hours and attach the breaks taken during them. Tick crosses midnight for
               night work.

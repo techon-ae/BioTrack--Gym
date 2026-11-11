@@ -49,9 +49,9 @@ export const RegisterEmployeeModal: React.FC<RegisterEmployeeModalProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dark={false} className="max-w-lg max-h-[88vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Register Employee (Area C)</DialogTitle>
+          <DialogTitle>Register employee</DialogTitle>
           <DialogDescription>
-            Employee is the centre of punches, shifts, requests, and daily results. Max employees plan limit checked under lock. Orphan punches are automatically linked on/after join date.
+            Add a person to your payroll. Punches already made with their device PIN on or after the join date are linked to them automatically.
           </DialogDescription>
         </DialogHeader>
 
@@ -221,7 +221,7 @@ export const RegisterEmployeeModal: React.FC<RegisterEmployeeModalProps> = ({
               Cancel
             </Button>
             <Button variant="primary" size="sm" type="submit" disabled={isLoading}>
-              {isLoading ? "Registering..." : "Register Employee"}
+              {isLoading ? "Registering..." : "Register employee"}
             </Button>
           </div>
         </form>

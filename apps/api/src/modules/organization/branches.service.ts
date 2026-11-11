@@ -14,7 +14,9 @@ import {
   and,
   sql,
 } from "@biometric/db";
+import { FULL_SCOPE, type ResolvedScope } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { branchWhere } from "../../common/scope/scope-filter";
 import { CreateBranchDto } from "./dto";
 
 @Injectable()
@@ -131,7 +133,8 @@ export class BranchesService {
     });
   }
 
-  async getBranches(organizationId: string) {
+  /** Branches the person's data access reaches (all of them for Everyone). */
+  async getBranches(organizationId: string, scope: ResolvedScope = FULL_SCOPE) {
     const branchList = await this.databaseService.db
       .select({
         id: branches.id,
@@ -141,7 +144,7 @@ export class BranchesService {
         createdAt: branches.created_at,
       })
       .from(branches)
-      .where(eq(branches.organization_id, organizationId))
+      .where(and(eq(branches.organization_id, organizationId), branchWhere(scope, branches.id)))
       .orderBy(branches.name);
 
     // Get staff counts per branch

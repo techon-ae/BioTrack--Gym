@@ -38,6 +38,7 @@ import {
   WEEKDAY_LABELS,
   selectClass,
   type TableColumn,
+  type RowRights,
 } from "./shared";
 
 const TARGET_LABEL: Record<AssignTarget, string> = {
@@ -113,9 +114,10 @@ const CheckList: React.FC<{
 interface Props {
   shifts: ShiftItem[];
   registerAdd: (open: () => void) => void;
+  rights: RowRights;
 }
 
-export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => {
+export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd, rights }) => {
   const queryClient = useQueryClient();
   const { data: targets = { departments: [], groups: [] } } = useAssignmentTargets();
   const [page, setPage] = useState(1);
@@ -351,10 +353,12 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
         data={assignments}
         onEdit={setChanging}
         editTitle="Change shift from a date"
-        canEdit={(a) => hasStarted(a) && !isOver(a)}
+        canEdit={(a) => rights.canUpdate && hasStarted(a) && !isOver(a)}
         onDelete={onDeleteClick}
         deleteTitle={(a) => (hasStarted(a) ? "End assignment" : "Remove (not started yet)")}
-        canDelete={(a) => !isOver(a)}
+        // Ending a started assignment is an update; removing one that has not started is a delete.
+        canDelete={(a) => !isOver(a) && (hasStarted(a) ? rights.canUpdate : rights.canDelete)}
+        showActions={rights.canUpdate || rights.canDelete}
         emptyMessage={
           isLoading
             ? "Loading assignments..."
@@ -378,7 +382,7 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, registerAdd }) => 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent dark={false} className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Assign Shift</DialogTitle>
+            <DialogTitle>Assign shift</DialogTitle>
             <DialogDescription>
               Choose who works the shift and from when. The same department, group or employee cannot
               have two shifts that fall on the same days in overlapping periods.

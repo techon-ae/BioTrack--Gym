@@ -3,6 +3,9 @@ export * from "./types.js";
 export * from "./validation.js";
 export * from "./timezone.js";
 export * from "./shifts.js";
+export * from "./rules.js";
+export * from "./requests.js";
 export * from "./breaks.js";
+export * from "./access.js";
 
 export * from "./permissions.js";

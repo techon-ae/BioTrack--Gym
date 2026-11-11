@@ -12,7 +12,9 @@ import {
   and,
   sql,
 } from "@biometric/db";
+import { FULL_SCOPE, type ResolvedScope } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { departmentWhere } from "../../common/scope/scope-filter";
 import {
   CreateDepartmentDto,
   UpdateDepartmentDto,
@@ -97,7 +99,8 @@ export class DepartmentsService {
     };
   }
 
-  async getDepartments(organizationId: string) {
+  /** Departments the person's data access reaches: chosen departments, or those in their branches. */
+  async getDepartments(organizationId: string, scope: ResolvedScope = FULL_SCOPE) {
     const list = await this.databaseService.db
       .select({
         id: departments.id,
@@ -110,7 +113,7 @@ export class DepartmentsService {
       })
       .from(departments)
       .innerJoin(branches, eq(departments.branch_id, branches.id))
-      .where(eq(departments.organization_id, organizationId))
+      .where(and(eq(departments.organization_id, organizationId), departmentWhere(scope)))
       .orderBy(departments.name);
 
     return list;

@@ -10,6 +10,7 @@ import {
   CreditCard,
   CheckCircle2,
   Coffee,
+  FileText,
   Building,
   Briefcase,
 } from "lucide-react";
@@ -137,7 +138,6 @@ export const EmployeeDashboardView: React.FC<EmployeeDashboardViewProps> = ({
           </div>
           <p className="text-xs text-slate-500 mt-3 flex items-center gap-1">
             <span className="text-blue-600 font-semibold">Standard 8h</span>
-            <span>• 15m Grace Window</span>
           </p>
         </Card>
 
@@ -279,12 +279,6 @@ export const EmployeeDashboardView: React.FC<EmployeeDashboardViewProps> = ({
             </h3>
             <div className="space-y-2.5 text-xs">
               <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 space-y-1">
-                <span className="font-semibold text-slate-800 block">Grace Window</span>
-                <span className="text-slate-500 block">
-                  15 minutes after shift start (up to 09:15 AM) without late deduction.
-                </span>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 space-y-1">
                 <span className="font-semibold text-slate-800 block">Break Deductions</span>
                 <span className="text-slate-500 block">
                   1 hour meal break auto-deducted between 01:00 PM and 02:00 PM.
@@ -324,14 +318,17 @@ export const EmployeeDashboardView: React.FC<EmployeeDashboardViewProps> = ({
                 <Clock className="w-4 h-4 text-indigo-600" />
                 <span>My Shift Timetable</span>
               </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab("breaks")}
-                className="p-2.5 bg-white hover:bg-blue-50/80 border border-blue-200/80 text-slate-800 rounded-lg text-left transition-all font-medium flex items-center gap-2.5 shadow-2xs hover:shadow-xs"
-              >
-                <Coffee className="w-4 h-4 text-amber-600" />
-                <span>Break & Meal Schedules</span>
-              </button>
+              {/* Breaks are not a portal page; own requests are, once the login is linked to an employee. */}
+              {user?.employeeId && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab("my-requests")}
+                  className="p-2.5 bg-white hover:bg-blue-50/80 border border-blue-200/80 text-slate-800 rounded-lg text-left transition-all font-medium flex items-center gap-2.5 shadow-2xs hover:shadow-xs"
+                >
+                  <FileText className="w-4 h-4 text-amber-600" />
+                  <span>My Requests</span>
+                </button>
+              )}
             </div>
           </Card>
         </div>

@@ -10,9 +10,11 @@ import {
   UseGuards,
   UnauthorizedException,
   ForbiddenException,
+  NotFoundException,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiCookieAuth, ApiQuery } from "@nestjs/swagger";
-import { Role } from "@biometric/shared";
+import { employeeInScope } from "@biometric/shared";
+import { scopeOf } from "../../common/scope/scope-filter";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
@@ -50,18 +52,17 @@ export class EmployeesController {
     return user.organizationId;
   }
 
-  /** Branch Admins are pinned to their own branch; everyone else is unrestricted (null). */
-  private getBranchScope(user: UserResponseDto): string | null {
-    if (user.role !== Role.BRANCH_ADMIN) return null;
-    if (!user.branchId) {
-      throw new ForbiddenException("Branch Admin account is not assigned to a branch.");
+  /** A new or moved employee must land inside the person's branches or departments. */
+  private assertPlacementInScope(user: UserResponseDto, branchId: string, departmentId: string) {
+    if (!employeeInScope(scopeOf(user), { branchId, departmentId, groupIds: [] })) {
+      throw new ForbiddenException("You can only place employees within your data access.");
     }
-    return user.branchId;
   }
 
-  private assertBranchInScope(scope: string | null, branchId?: string | null) {
-    if (scope && branchId && branchId !== scope) {
-      throw new ForbiddenException("Branch Admins can only manage employees in their own branch.");
+  /** 404 for an employee outside the person's data access, as for another company's. */
+  private async assertVisible(user: UserResponseDto, id: string) {
+    if (!(await this.employeesService.isInScope(this.getOrgId(user), id, scopeOf(user)))) {
+      throw new NotFoundException("Employee not found in this organization");
     }
   }
 
@@ -83,7 +84,7 @@ export class EmployeesController {
     @CurrentUser() user: UserResponseDto,
     @Body() dto: CreateEmployeeDto
   ) {
-    this.assertBranchInScope(this.getBranchScope(user), dto.branchId);
+    this.assertPlacementInScope(user, dto.branchId, dto.departmentId);
     return this.employeesService.createEmployee(this.getOrgId(user), dto);
   }
 
@@ -112,10 +113,11 @@ export class EmployeesController {
     return this.employeesService.getEmployees(
       this.getOrgId(user),
       {
-        branchId: this.getBranchScope(user) ?? branchId,
+        branchId,
         departmentId,
         status,
         search,
+        scope: scopeOf(user),
       },
       Number(page),
       Number(pageSize)
@@ -129,10 +131,7 @@ export class EmployeesController {
     description: "Unpaged list used by the group-member and user-link pickers.",
   })
   async getEmployeeOptions(@CurrentUser() user: UserResponseDto) {
-    return this.employeesService.getEmployeeOptions(
-      this.getOrgId(user),
-      this.getBranchScope(user) ?? undefined
-    );
+    return this.employeesService.getEmployeeOptions(this.getOrgId(user), scopeOf(user));
   }
 
   @Get("groups")
@@ -181,7 +180,7 @@ export class EmployeesController {
     @Param("id") id: string
   ) {
     const employee = await this.employeesService.getEmployeeById(this.getOrgId(user), id);
-    this.assertBranchInScope(this.getBranchScope(user), employee.branchId);
+    await this.assertVisible(user, id);
     return employee;
   }
 
@@ -198,13 +197,14 @@ export class EmployeesController {
     @Body() dto: UpdateEmployeeDto
   ) {
     const orgId = this.getOrgId(user);
-    const scope = this.getBranchScope(user);
-    if (scope) {
-      // Branch Admin may only touch employees currently in their branch,
-      // and may only transfer within it.
+    const scope = scopeOf(user);
+    if (scope.kind !== "ALL") {
+      // Only people within the person's access can be changed, and only moved within it.
       const current = await this.employeesService.getEmployeeById(orgId, id);
-      this.assertBranchInScope(scope, current.branchId);
-      this.assertBranchInScope(scope, dto.branchId);
+      await this.assertVisible(user, id);
+      if ((dto.branchId || dto.departmentId) && (scope.employees.by === "BRANCH" || scope.employees.by === "DEPARTMENT")) {
+        this.assertPlacementInScope(user, dto.branchId ?? current.branchId, dto.departmentId ?? current.departmentId);
+      }
     }
     return this.employeesService.updateEmployee(orgId, id, dto);
   }

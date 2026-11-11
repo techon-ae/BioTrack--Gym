@@ -22,6 +22,8 @@ interface CreateGroupModalProps {
   employeesList: EmployeeRecord[];
   onSubmit: (e: React.FormEvent) => void;
   isLoading: boolean;
+  /** Editing an existing group rather than adding one. */
+  isEdit: boolean;
 }
 
 export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
@@ -32,14 +34,15 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
   employeesList,
   onSubmit,
   isLoading,
+  isEdit,
 }) => {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dark={false} className="max-w-md max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Employee Group (Area C)</DialogTitle>
+          <DialogTitle>{isEdit ? "Edit group" : "Add group"}</DialogTitle>
           <DialogDescription>
-            Groups are free lists of employees used in rules, schedules, roster assignments, and reporting.
+            A named list of people from any department. Use it to give a shift or rule to everyone in it at once.
           </DialogDescription>
         </DialogHeader>
 
@@ -121,7 +124,7 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
               Cancel
             </Button>
             <Button variant="primary" size="sm" type="submit" disabled={isLoading}>
-              {isLoading ? "Saving..." : "Save Group"}
+              {isLoading ? "Saving..." : isEdit ? "Save changes" : "Add group"}
             </Button>
           </div>
         </form>

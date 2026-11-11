@@ -18,6 +18,7 @@ import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { RequirePermission } from "../../common/decorators/access.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { CreateMessageDto, ListMessagesQueryDto, SearchEmployeesQueryDto } from "./dto";
 import { MessagesService } from "./messages.service";
@@ -31,21 +32,16 @@ export class MessagesController {
   constructor(private readonly messagesService: MessagesService) {}
 
   /**
-   * Resolves tenant + branch scope. The module right (broadcasts read/create/delete) is
-   * enforced per route by PermissionsGuard. BRANCH_ADMIN users are pinned to their own
-   * branch; everyone else works across the whole organization (branchScope = null).
+   * Resolves tenant + branches from the person's data access. The module right (broadcasts
+   * read/create/delete) is enforced per route by PermissionsGuard. Reading follows the
+   * branches they see; sending, retrying and deleting need Everyone or those branches (null = all).
    */
-  private getScope(user: UserResponseDto): { orgId: string; branchScope: string | null } {
-    if (!user.organizationId) {
-      throw new UnauthorizedException("User does not belong to an active company context.");
-    }
-    if (user.role === "BRANCH_ADMIN") {
-      if (!user.branchId) {
-        throw new ForbiddenException("Branch Admin account is not assigned to a branch.");
-      }
-      return { orgId: user.organizationId, branchScope: user.branchId };
-    }
-    return { orgId: user.organizationId, branchScope: null };
+  private getScope(user: UserResponseDto, mode: "read" | "write"): { orgId: string; branchScope: string[] | null } {
+    const scope = scopeOf(user);
+    return {
+      orgId: user.organizationId as string,
+      branchScope: mode === "read" ? scope.branchIds : scope.writableBranchIds,
+    };
   }
 
   @Get()
@@ -56,7 +52,7 @@ export class MessagesController {
       "Newest first, server-paginated, with summary totals. Branch Admins only see messages for their own branch.",
   })
   async list(@CurrentUser() user: UserResponseDto, @Query() query: ListMessagesQueryDto) {
-    const { orgId, branchScope } = this.getScope(user);
+    const { orgId, branchScope } = this.getScope(user, "read");
     return this.messagesService.list(orgId, branchScope, query);
   }
 
@@ -66,7 +62,7 @@ export class MessagesController {
     summary: "Branches, departments and designations for the compose form",
   })
   async options(@CurrentUser() user: UserResponseDto) {
-    const { orgId, branchScope } = this.getScope(user);
+    const { orgId, branchScope } = this.getScope(user, "read");
     return this.messagesService.getOptions(orgId, branchScope);
   }
 
@@ -80,7 +76,7 @@ export class MessagesController {
     @CurrentUser() user: UserResponseDto,
     @Query() query: SearchEmployeesQueryDto
   ) {
-    const { orgId, branchScope } = this.getScope(user);
+    const { orgId, branchScope } = this.getScope(user, "read");
     return this.messagesService.searchEmployees(orgId, branchScope, query);
   }
 
@@ -88,7 +84,7 @@ export class MessagesController {
   @RequirePermission(["broadcasts", "read"])
   @ApiOperation({ summary: "Message detail with per-device delivery status" })
   async getOne(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) id: string) {
-    const { orgId, branchScope } = this.getScope(user);
+    const { orgId, branchScope } = this.getScope(user, "read");
     return this.messagesService.getOne(orgId, id, branchScope);
   }
 
@@ -102,7 +98,7 @@ export class MessagesController {
       "The message is queued (PENDING) for every active device in the targeted branches.",
   })
   async create(@CurrentUser() user: UserResponseDto, @Body() dto: CreateMessageDto) {
-    const { orgId, branchScope } = this.getScope(user);
+    const { orgId, branchScope } = this.getScope(user, "write");
     return this.messagesService.create(orgId, user.id, dto, branchScope);
   }
 
@@ -119,7 +115,7 @@ export class MessagesController {
     @Param("id", ParseUUIDPipe) id: string,
     @Param("deviceId", ParseUUIDPipe) deviceId: string
   ) {
-    const { orgId, branchScope } = this.getScope(user);
+    const { orgId, branchScope } = this.getScope(user, "write");
     return this.messagesService.retryDelivery(orgId, id, deviceId, branchScope);
   }
 
@@ -130,7 +126,7 @@ export class MessagesController {
     description: "Branch Admins cannot delete messages that also target other branches.",
   })
   async remove(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) id: string) {
-    const { orgId, branchScope } = this.getScope(user);
+    const { orgId, branchScope } = this.getScope(user, "write");
     return this.messagesService.remove(orgId, id, branchScope);
   }
 }

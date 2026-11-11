@@ -11,6 +11,7 @@ import {
   inArray,
 } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
+import { inIds } from "../../common/scope/scope-filter";
 
 export interface MessageAudience {
   branchIds: string[];
@@ -45,7 +46,7 @@ export class MessageAudienceService {
   async resolveDeviceIds(
     organizationId: string,
     audience: MessageAudience,
-    branchScope: string | null
+    branchScope: string[] | null
   ): Promise<string[]> {
     const branchIds = new Set<string>();
 
@@ -66,7 +67,7 @@ export class MessageAudienceService {
           eq(devices.organization_id, organizationId),
           eq(devices.is_active, true),
           inArray(devices.branch_id, [...branchIds]),
-          branchScope ? eq(devices.branch_id, branchScope) : undefined
+          inIds(devices.branch_id, branchScope)
         )
       );
     return rows.map((r) => r.id);
@@ -80,9 +81,9 @@ export class MessageAudienceService {
   }
 
   /** A Branch Admin may only target their own branch. */
-  private assertBranchInScope(branchScope: string | null, branchId: string) {
-    if (branchScope && branchId !== branchScope) {
-      throw new ForbiddenException("Branch Admins can only message their own branch.");
+  private assertBranchInScope(branchScope: string[] | null, branchId: string) {
+    if (branchScope && !branchScope.includes(branchId)) {
+      throw new ForbiddenException("Your data access does not let you message this branch.");
     }
   }
 
@@ -90,7 +91,7 @@ export class MessageAudienceService {
   private async collectBranchTargets(
     organizationId: string,
     ids: string[],
-    branchScope: string | null,
+    branchScope: string[] | null,
     into: Set<string>
   ) {
     if (ids.length === 0) return;
@@ -115,7 +116,7 @@ export class MessageAudienceService {
   private async collectDepartmentTargets(
     organizationId: string,
     ids: string[],
-    branchScope: string | null,
+    branchScope: string[] | null,
     into: Set<string>
   ) {
     if (ids.length === 0) return;
@@ -174,7 +175,7 @@ export class MessageAudienceService {
   private async collectEmployeeTarget(
     organizationId: string,
     employeeId: string | undefined,
-    branchScope: string | null,
+    branchScope: string[] | null,
     into: Set<string>
   ) {
     if (!employeeId) return;

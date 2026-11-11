@@ -9,14 +9,13 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
-  UnauthorizedException,
-  ForbiddenException,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiCookieAuth } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { RequirePermission } from "../../common/decorators/access.decorator";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
+import { scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { DevicesService } from "./devices.service";
 import { CreateDeviceDto, UpdateDeviceDto } from "./dto";
@@ -30,31 +29,26 @@ export class DevicesController {
   constructor(private readonly devicesService: DevicesService) {}
 
   /**
-   * Resolves tenant + branch scope. The module right (devices read/create/update/delete)
-   * is enforced per route by PermissionsGuard. BRANCH_ADMIN users are pinned to their
-   * own branch (branchScope); everyone else sees the whole organization (branchScope = null).
+   * Resolves tenant + branches from the person's data access. The module right (devices
+   * read/create/update/delete) is enforced per route by PermissionsGuard. Reading follows
+   * the branches they see; changing needs Everyone or those branches chosen (null = all).
    */
-  private getScope(user: UserResponseDto): { orgId: string; branchScope: string | null } {
-    if (!user.organizationId) {
-      throw new UnauthorizedException("User does not belong to an active company context.");
-    }
-    if (user.role === "BRANCH_ADMIN") {
-      if (!user.branchId) {
-        throw new ForbiddenException("Branch Admin account is not assigned to a branch.");
-      }
-      return { orgId: user.organizationId, branchScope: user.branchId };
-    }
-    return { orgId: user.organizationId, branchScope: null };
+  private getScope(user: UserResponseDto, mode: "read" | "write"): { orgId: string; branchScope: string[] | null } {
+    const scope = scopeOf(user);
+    return {
+      orgId: user.organizationId as string,
+      branchScope: mode === "read" ? scope.branchIds : scope.writableBranchIds,
+    };
   }
 
   @Get()
   @RequirePermission(["devices", "read"])
   @ApiOperation({
     summary: "List biometric devices registered under this organization",
-    description: "Branch Admins only see devices in their own branch.",
+    description: "Only devices in the branches within the person's data access.",
   })
   async list(@CurrentUser() user: UserResponseDto) {
-    const { orgId, branchScope } = this.getScope(user);
+    const { orgId, branchScope } = this.getScope(user, "read");
     return this.devicesService.list(orgId, branchScope);
   }
 
@@ -67,7 +61,7 @@ export class DevicesController {
       "Serial number must be globally unique; device name unique per organization. Type is REGISTRATION, ATTENDANCE or BOTH.",
   })
   async create(@CurrentUser() user: UserResponseDto, @Body() dto: CreateDeviceDto) {
-    const { orgId, branchScope } = this.getScope(user);
+    const { orgId, branchScope } = this.getScope(user, "write");
     return this.devicesService.create(orgId, dto, branchScope);
   }
 
@@ -79,7 +73,7 @@ export class DevicesController {
     @Param("id") id: string,
     @Body() dto: UpdateDeviceDto
   ) {
-    const { orgId, branchScope } = this.getScope(user);
+    const { orgId, branchScope } = this.getScope(user, "write");
     return this.devicesService.update(orgId, id, dto, branchScope);
   }
 
@@ -91,7 +85,7 @@ export class DevicesController {
     description: "The previous secret stops working immediately. The new secret is returned once.",
   })
   async rotateSecret(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
-    const { orgId, branchScope } = this.getScope(user);
+    const { orgId, branchScope } = this.getScope(user, "write");
     return this.devicesService.rotateSecret(orgId, id, branchScope);
   }
 
@@ -102,7 +96,7 @@ export class DevicesController {
     description: "Hard delete, refused when the device has collected punches (deactivate it instead).",
   })
   async remove(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
-    const { orgId, branchScope } = this.getScope(user);
+    const { orgId, branchScope } = this.getScope(user, "write");
     return this.devicesService.remove(orgId, id, branchScope);
   }
 }

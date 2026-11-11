@@ -28,7 +28,8 @@ import {
   rolePermissions,
   rule_sets,
 } from "./schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
+import { defaultGlobalRuleSet } from "./rules-defaults";
 
 async function runSeed() {
   console.log("🌱 Starting Comprehensive Database Seed for Multi-Role Testing...");
@@ -343,28 +344,35 @@ async function runSeed() {
     }
 
     // =========================================================================
-    // 8. SEED POLICY RULE SET (AREA G)
+    // 8. SEED GLOBAL RULE SETS (AREA E)
     // =========================================================================
-    const [existingRuleSet] = await db
-      .select({ id: rule_sets.id })
-      .from(rule_sets)
-      .where(eq(rule_sets.organization_id, orgId))
-      .limit(1);
-
-    if (!existingRuleSet) {
-      await db.insert(rule_sets).values({
-        organization_id: orgId,
-        name: "Standard Global Attendance Policy",
-        scope: "GLOBAL",
+    // The demo company gets sample late and overtime rules; every other company
+    // without a GLOBAL rule set gets the plain default. The unique index on one
+    // GLOBAL per company makes this safe to run again.
+    await db
+      .insert(rule_sets)
+      .values({
+        ...defaultGlobalRuleSet(orgId),
         late_half_day_from_min: 60,
         late_full_day_from_min: 120,
-        missing_checkout_result: "INCOMPLETE",
         overtime_mode: "APPROVAL",
         weekend_ot_enabled: true,
         holiday_ot_enabled: true,
-        is_active: true,
-      });
-      console.log(`✅ Created Global Policy Rule Set`);
+      })
+      .onConflictDoNothing();
+
+    const orgsWithoutGlobal = await db
+      .select({ id: organizations.id })
+      .from(organizations)
+      .where(
+        sql`NOT EXISTS (SELECT 1 FROM ${rule_sets} WHERE ${rule_sets.organization_id} = ${organizations.id} AND ${rule_sets.scope} = 'GLOBAL')`
+      );
+    if (orgsWithoutGlobal.length > 0) {
+      await db
+        .insert(rule_sets)
+        .values(orgsWithoutGlobal.map((o) => defaultGlobalRuleSet(o.id)))
+        .onConflictDoNothing();
+      console.log(`✅ Created GLOBAL rule set for ${orgsWithoutGlobal.length} company(ies)`);
     }
 
     // =========================================================================

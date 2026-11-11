@@ -17,7 +17,9 @@ import {
   and,
   sql,
 } from "@biometric/db";
+import type { ResolvedScope } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { employeeWhere } from "../../common/scope/scope-filter";
 import {
   CreateEmployeeDto,
   UpdateEmployeeDto,
@@ -28,6 +30,8 @@ export interface EmployeeFilters {
   departmentId?: string;
   status?: string;
   search?: string;
+  /** The signed-in person's data access; only people within it are returned. */
+  scope?: ResolvedScope;
 }
 
 const DEFAULT_PAGE_SIZE = 50;
@@ -490,6 +494,9 @@ export class EmployeesService {
   private employeeConditions(organizationId: string, filters?: EmployeeFilters) {
     const conditions = [eq(employees.organization_id, organizationId)];
 
+    const inScope = filters?.scope ? employeeWhere(filters.scope) : undefined;
+    if (inScope) conditions.push(inScope);
+
     if (filters?.branchId && filters.branchId !== "ALL") {
       conditions.push(eq(employees.branch_id, filters.branchId));
     }
@@ -577,11 +584,21 @@ export class EmployeesService {
    * Compact, capped list for pickers (group members, user-to-employee link) that
    * need every employee rather than one page.
    */
-  async getEmployeeOptions(organizationId: string, branchId?: string) {
-    return this.queryEmployees(this.employeeConditions(organizationId, { branchId }), {
+  async getEmployeeOptions(organizationId: string, scope?: ResolvedScope) {
+    return this.queryEmployees(this.employeeConditions(organizationId, { scope }), {
       limit: OPTIONS_LIMIT,
       offset: 0,
     });
+  }
+
+  /** Is this employee within the person's data access (branch, department, group or self)? */
+  async isInScope(organizationId: string, employeeId: string, scope: ResolvedScope): Promise<boolean> {
+    const [row] = await this.databaseService.db
+      .select({ id: employees.id })
+      .from(employees)
+      .where(and(eq(employees.id, employeeId), eq(employees.organization_id, organizationId), employeeWhere(scope)))
+      .limit(1);
+    return Boolean(row);
   }
 
   async getEmployeeById(organizationId: string, employeeId: string) {

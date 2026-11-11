@@ -3,7 +3,9 @@ import {
   Role,
   RolePermissionsConfig,
   AuditLogItem,
-  PolicyRuleSetConfig,
+  type AccessScopeInput,
+  type AccessSummary,
+  type CustomRoleItem,
   type ModulePermissions,
 } from "@biometric/shared";
 
@@ -12,6 +14,11 @@ export interface UserAccountItem {
   username: string;
   email: string | null;
   role: Role;
+  /** Company-made role, when set. */
+  customRoleId: string | null;
+  customRoleName: string | null;
+  /** Whose data the account sees, with names. */
+  access: AccessSummary;
   isActive: boolean;
   branchId: string | null;
   branchName: string | null;
@@ -29,7 +36,29 @@ export interface CreateUserInput {
   role: Role;
   branchId?: string;
   employeeId?: string;
+  customRoleId?: string;
+  /** Whose data the account sees; the role's usual reach when left out. */
+  access?: AccessScopeInput;
 }
+
+export interface CustomRoleInput {
+  name: string;
+  description?: string;
+  /** Start with the permissions of a built-in role (e.g. "MANAGER") or a custom role id. */
+  copyFrom?: string;
+}
+
+export interface ChangeRoleInput {
+  role: Role;
+  customRoleId?: string;
+  access?: AccessScopeInput;
+  branchId?: string;
+  employeeId?: string;
+}
+
+/** Drops empty optional fields so the API's strict validation only sees real values. */
+const compact = <T extends object>(data: T) =>
+  Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined && v !== "" && v !== null));
 
 export const usersApi = {
   async getUsers(): Promise<UserAccountItem[]> {
@@ -39,9 +68,29 @@ export const usersApi = {
   async createUser(data: CreateUserInput): Promise<{ message: string; user: any }> {
     return apiClient<{ message: string; user: any }>("/users", {
       method: "POST",
-      body: JSON.stringify(data),
+      body: JSON.stringify(compact(data)),
     });
   },
+
+  getCustomRoles: () => apiClient<CustomRoleItem[]>("/users/custom-roles"),
+
+  createCustomRole: (data: CustomRoleInput) =>
+    apiClient<CustomRoleItem>("/users/custom-roles", { method: "POST", body: JSON.stringify(compact(data)) }),
+
+  updateCustomRole: (id: string, data: { name?: string; description?: string }) =>
+    apiClient<CustomRoleItem>(`/users/custom-roles/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+
+  updateCustomRolePermissions: (id: string, modules: ModulePermissions) =>
+    apiClient<CustomRoleItem>(`/users/custom-roles/${id}/permissions`, {
+      method: "PATCH",
+      body: JSON.stringify({ modules }),
+    }),
+
+  deleteCustomRole: (id: string) =>
+    apiClient<{ message: string }>(`/users/custom-roles/${id}`, { method: "DELETE" }),
+
+  changeUserRole: (userId: string, data: ChangeRoleInput) =>
+    apiClient<{ message: string }>(`/users/${userId}/role`, { method: "PATCH", body: JSON.stringify(compact(data)) }),
 
   async toggleStatus(id: string, isActive: boolean): Promise<{ message: string }> {
     return apiClient<{ message: string }>(`/users/${id}/status`, {
@@ -72,16 +121,5 @@ export const usersApi = {
 
   async getAuditLogs(): Promise<AuditLogItem[]> {
     return apiClient<AuditLogItem[]>("/users/audit-logs");
-  },
-
-  async getPolicyRules(): Promise<PolicyRuleSetConfig> {
-    return apiClient<PolicyRuleSetConfig>("/users/policy-rules");
-  },
-
-  async updatePolicyRules(rules: Partial<PolicyRuleSetConfig>): Promise<PolicyRuleSetConfig> {
-    return apiClient<PolicyRuleSetConfig>("/users/policy-rules", {
-      method: "PATCH",
-      body: JSON.stringify(rules),
-    });
   },
 };
