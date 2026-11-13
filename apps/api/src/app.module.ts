@@ -14,6 +14,8 @@ import { ShiftsModule } from "./modules/shifts/shifts.module";
 import { MessagesModule } from "./modules/messages/messages.module";
 import { RulesModule } from "./modules/rules/rules.module";
 import { RequestsModule } from "./modules/requests/requests.module";
+import { AttendanceModule } from "./modules/attendance/attendance.module";
+import { PinsModule } from "./modules/pins/pins.module";
 import { AlertsModule } from "./modules/alerts/alerts.module";
 import { DevicePushModule } from "./modules/device-push/device-push.module";
 import { AppController } from "./app.controller";
@@ -44,6 +46,8 @@ import { TenantContextInterceptor } from "./common/interceptors/tenant-context.i
     MessagesModule,
     RulesModule,
     RequestsModule,
+    AttendanceModule,
+    PinsModule,
     AlertsModule,
     DevicePushModule,
   ],

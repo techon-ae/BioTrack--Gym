@@ -116,7 +116,10 @@ export interface PreviewParams {
   pageSize: number;
   branchId?: string;
   departmentId?: string;
-  employeeId?: string;
+  /** Part of a name or employee code. */
+  search?: string;
+  /** Only people with a working day that has no shift, or two shifts that clash. */
+  attention?: boolean;
 }
 export interface PreviewDay {
   date: string;
@@ -126,31 +129,60 @@ export interface PreviewDay {
 export interface PreviewDayType {
   dayType: DayType;
   holidayName: string | null;
+  /** False before the join date or after the end date: no shift is expected. */
+  employed: boolean;
+}
+export interface PreviewShift {
+  id: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  crossesMidnight: boolean;
+  /** Place in the company's shift list, so a shift keeps its colour on every page; -1 for a saved shift that no longer exists. */
+  colorIndex: number;
+}
+export interface PreviewCell {
+  shiftId: string;
+  via: AssignTarget;
+  /** Two assignments at the same level apply (the one that starts latest is used). */
+  conflict: boolean;
+  /** A finished day, shown from its saved record. */
+  recorded: boolean;
+}
+export interface PreviewEmployee {
+  employeeId: string;
+  name: string;
+  code: string;
+  department: { id: string; name: string; branchName: string };
+  /** The rule set that judges this employee's days (group, then department, then Global). */
+  ruleSet: { id: string; name: string; scope: string; weekendColor: string | null } | null;
+  /** Weekend, holiday or working day per date, from that rule set (locked days keep their recorded type). */
+  days: PreviewDayType[];
+  cells: (PreviewCell | null)[];
+}
+/** Counts over everyone matching the filters, not only the page shown. */
+export interface PreviewSummary {
+  people: number;
+  /** People with at least one working day that has no shift. */
+  missing: number;
+  /** People with at least one working day where two shifts clash. */
+  clashes: number;
+  /** Per date: people scheduled to work, and people with no shift on a working day. */
+  perDay: { scheduled: number; missing: number }[];
 }
 export interface PreviewResult {
   from: string;
   to: string;
   page: number;
   pageSize: number;
+  /** People in the list (after the attention filter), for paging. */
   total: number;
   days: PreviewDay[];
-  shifts: {
-    id: string;
-    name: string;
-    startTime: string;
-    endTime: string;
-    crossesMidnight: boolean;
-  }[];
-  employees: {
-    employeeId: string;
-    name: string;
-    code: string;
-    /** The rule set that judges this employee's days (group, then department, then Global). */
-    ruleSet: { id: string; name: string; scope: string; weekendColor: string | null } | null;
-    /** Weekend, holiday or working day per date, from that rule set (locked days keep their recorded type). */
-    days: PreviewDayType[];
-    cells: ({ shiftId: string; via: AssignTarget; conflict: boolean; recorded: boolean } | null)[];
-  }[];
+  /** The shifts on this page, earliest start first. */
+  shifts: PreviewShift[];
+  /** Null when too many people match to count them all. */
+  summary: PreviewSummary | null;
+  employees: PreviewEmployee[];
 }
 
 export interface RosterDayRecord {
@@ -227,7 +259,8 @@ export const shiftsApi = {
     });
     if (p.branchId) qs.set("branchId", p.branchId);
     if (p.departmentId) qs.set("departmentId", p.departmentId);
-    if (p.employeeId) qs.set("employeeId", p.employeeId);
+    if (p.search) qs.set("search", p.search);
+    if (p.attention) qs.set("attention", "true");
     return apiClient<PreviewResult>(`/shifts/preview?${qs.toString()}`);
   },
 

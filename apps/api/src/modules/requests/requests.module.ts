@@ -1,13 +1,12 @@
 import { Module } from "@nestjs/common";
 import { DatabaseModule } from "../../database/database.module";
+import { RecalcQueueModule } from "../attendance-queue/recalc-queue.module";
 import { RequestsController } from "./requests.controller";
 import { RequestsService } from "./requests.service";
-import { AttendanceRecalcService } from "./attendance-recalc.service";
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, RecalcQueueModule],
   controllers: [RequestsController],
-  providers: [RequestsService, AttendanceRecalcService],
-  exports: [AttendanceRecalcService],
+  providers: [RequestsService],
 })
 export class RequestsModule {}

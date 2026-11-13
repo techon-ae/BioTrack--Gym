@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { X } from "lucide-react";
 import { useEmployeeSearch } from "../hooks/useAssignments";
 import type { EmployeeOption } from "../services/shifts.service";
-import { selectClass } from "./shared";
+import { Input } from "@biometric/ui";
 
 interface SearchBoxProps {
   onPick: (employee: EmployeeOption) => void;
@@ -20,9 +20,8 @@ const EmployeeSearchBox: React.FC<SearchBoxProps> = ({ onPick, excludeIds = [], 
 
   return (
     <div>
-      <input
+      <Input
         type="text"
-        className={selectClass}
         value={text}
         placeholder={placeholder}
         onFocus={() => setOpen(true)}

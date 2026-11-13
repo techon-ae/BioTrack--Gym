@@ -2,6 +2,8 @@ import { Injectable, BadRequestException } from "@nestjs/common";
 import {
   schedule_assignments,
   employees,
+  departments,
+  branches,
   employee_group_members,
   rule_sets,
   rule_set_departments,
@@ -35,6 +37,13 @@ import { PreviewQueryDto } from "./dto";
 
 const MAX_DAYS = 62;
 
+/**
+ * People x days worked out in one request. Up to this many, everyone matching the filters is
+ * calculated, so the daily counts and the "needs attention" filter cover all of them (about
+ * 5,700 people for a week, 1,300 for a month). Above it only the requested page is calculated.
+ */
+const MAX_COUNTED_CELLS = 40_000;
+
 const isRealDate = (s: string) => {
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
@@ -45,6 +54,99 @@ export interface CalendarDay {
   weekday: number;
   dayType: DayType;
   holidayName: string | null;
+}
+
+/**
+ * A shift as the calendar shows it. `colorIndex` is its place in the company's shift list (by
+ * name), so it keeps its colour on every page and week; -1 for a saved shift that no longer exists.
+ */
+export interface PreviewShift {
+  id: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  crossesMidnight: boolean;
+  colorIndex: number;
+}
+
+export interface PreviewCell {
+  shiftId: string;
+  via: AssignmentTargetType;
+  conflict: boolean;
+  recorded: boolean;
+}
+
+/** One person's day: weekend or holiday from their own rule set, and whether they work here then. */
+export interface PreviewRowDay {
+  dayType: DayType;
+  holidayName: string | null;
+  /** False before the join date or after the end date: no shift is expected. */
+  employed: boolean;
+}
+
+export interface PreviewRow {
+  employeeId: string;
+  name: string;
+  code: string;
+  /** The department and its branch (two branches can have a department with the same name). */
+  department: { id: string; name: string; branchName: string };
+  ruleSet: { id: string; name: string; scope: string; weekendColor: string | null } | null;
+  days: PreviewRowDay[];
+  cells: (PreviewCell | null)[];
+}
+
+/** Counts over everyone matching the filters (not only the page shown). */
+export interface PreviewSummary {
+  people: number;
+  /** People with at least one working day that has no shift. */
+  missing: number;
+  /** People with at least one working day where two shifts at the same level apply. */
+  clashes: number;
+  /** Per date, in order: people scheduled to work, and people with no shift on a working day. */
+  perDay: { scheduled: number; missing: number }[];
+}
+
+interface PreviewEmployee {
+  id: string;
+  code: string;
+  first: string;
+  last: string | null;
+  departmentId: string;
+  departmentName: string;
+  branchName: string;
+  joinDate: string | null;
+  endDate: string | null;
+}
+
+/** Only working days inside the employment dates need a shift. */
+const needsShift = (d: PreviewRowDay) => d.employed && d.dayType === "WORKING";
+
+/** A working day with no shift, or with two shifts that clash. */
+const needsAttention = (r: PreviewRow) =>
+  r.days.some((d, i) => needsShift(d) && (!r.cells[i] || r.cells[i]!.conflict));
+
+function summarize(rows: PreviewRow[], dayCount: number): PreviewSummary {
+  const perDay = Array.from({ length: dayCount }, () => ({ scheduled: 0, missing: 0 }));
+  let missing = 0;
+  let clashes = 0;
+  for (const r of rows) {
+    let lacksShift = false;
+    let clash = false;
+    r.days.forEach((d, i) => {
+      if (!needsShift(d)) return;
+      const cell = r.cells[i];
+      if (!cell) {
+        perDay[i].missing++;
+        lacksShift = true;
+        return;
+      }
+      perDay[i].scheduled++;
+      if (cell.conflict) clash = true;
+    });
+    if (lacksShift) missing++;
+    if (clash) clashes++;
+  }
+  return { people: rows.length, missing, clashes, perDay };
 }
 
 /**
@@ -154,6 +256,9 @@ export class PreviewService {
       throw new BadRequestException(`Choose a range of at most ${MAX_DAYS} days.`);
     }
 
+    // Part of a name or code, with LIKE wildcards escaped so they match literally.
+    const search = q.search?.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+    const like = search ? `%${search}%` : null;
     // Only people within the person's data access, narrowed by the chosen filters.
     const where = and(
       eq(employees.organization_id, organizationId),
@@ -161,84 +266,139 @@ export class PreviewService {
       employeeWhere(scope),
       q.branchId ? eq(employees.branch_id, q.branchId) : undefined,
       q.departmentId ? eq(employees.department_id, q.departmentId) : undefined,
-      q.employeeId ? eq(employees.id, q.employeeId) : undefined
+      q.employeeId ? eq(employees.id, q.employeeId) : undefined,
+      like
+        ? sql`(concat_ws(' ', ${employees.first_name}, ${employees.last_name}) ILIKE ${like} OR ${employees.employee_code} ILIKE ${like})`
+        : undefined
     );
 
-    const [[{ total }], emps] = await Promise.all([
-      this.db.select({ total: sql<number>`count(*)::int` }).from(employees).where(where),
-      this.db
-        .select({
-          id: employees.id,
-          code: employees.employee_code,
-          first: employees.first_name,
-          last: employees.last_name,
-          departmentId: employees.department_id,
-        })
-        .from(employees)
-        .where(where)
-        .orderBy(asc(employees.first_name), asc(employees.employee_code), asc(employees.id))
-        .limit(q.pageSize)
-        .offset((q.page - 1) * q.pageSize),
-    ]);
+    const [{ people }] = await this.db
+      .select({ people: sql<number>`count(*)::int` })
+      .from(employees)
+      .where(where);
+    const countAll = people * dates.length <= MAX_COUNTED_CELLS;
+    const attention = q.attention === "true";
+    if (attention && !countAll) {
+      throw new BadRequestException("Too many people to check at once. Pick a branch or department first.");
+    }
 
-    // Only assignments that overlap the range and target someone on this page.
-    const groupRows = emps.length
-      ? await this.db
-          .select({
-            employeeId: employee_group_members.employee_id,
-            groupId: employee_group_members.employee_group_id,
-          })
-          .from(employee_group_members)
-          .where(
-            and(
-              eq(employee_group_members.organization_id, organizationId),
-              inArray(employee_group_members.employee_id, emps.map((e) => e.id))
-            )
-          )
-      : [];
-    const targetIds = {
-      employees: emps.map((e) => e.id),
-      departments: [...new Set(emps.map((e) => e.departmentId))],
-      groups: [...new Set(groupRows.map((m) => m.groupId))],
+    const listed = this.db
+      .select({
+        id: employees.id,
+        code: employees.employee_code,
+        first: employees.first_name,
+        last: employees.last_name,
+        departmentId: employees.department_id,
+        departmentName: departments.name,
+        branchName: branches.name,
+        joinDate: employees.join_date,
+        endDate: employees.end_date,
+      })
+      .from(employees)
+      .innerJoin(departments, eq(departments.id, employees.department_id))
+      .innerJoin(branches, eq(branches.id, departments.branch_id))
+      .where(where)
+      // The calendar groups people by department, so each department's people stay together
+      // (by id too: two branches can have a department with the same name).
+      .orderBy(
+        asc(sql`lower(${departments.name})`),
+        asc(sql`lower(${branches.name})`),
+        asc(departments.id),
+        asc(sql`lower(${employees.first_name})`),
+        asc(employees.employee_code),
+        asc(employees.id)
+      );
+    const offset = (q.page - 1) * q.pageSize;
+    const emps = countAll ? await listed : await listed.limit(q.pageSize).offset(offset);
+
+    const { rows, shiftOf } = await this.buildRows(organizationId, emps, dates);
+
+    let pageRows = rows;
+    let total = people;
+    let summary: PreviewSummary | null = null;
+    if (countAll) {
+      summary = summarize(rows, dates.length);
+      const shown = attention ? rows.filter(needsAttention) : rows;
+      total = shown.length;
+      pageRows = shown.slice(offset, offset + q.pageSize);
+    }
+
+    const used = new Set(pageRows.flatMap((r) => r.cells.flatMap((c) => (c ? [c.shiftId] : []))));
+    return {
+      from: q.from,
+      to: q.to,
+      page: q.page,
+      pageSize: q.pageSize,
+      /** People in the list (after the attention filter), for paging. */
+      total,
+      // Plain dates for the header. Weekends and holidays differ per employee (see each row's days).
+      days: dates.map((date) => ({ date, weekday: weekdayOf(date) })),
+      /** The shifts on this page, earliest start first. */
+      shifts: [...used].map(shiftOf).sort((a, b) => a.startTime.localeCompare(b.startTime) || a.name.localeCompare(b.name)),
+      /** Null when too many people match to count them all: narrow by branch or department. */
+      summary,
+      employees: pageRows,
     };
+  }
 
-    // Finished days are shown from the locked record, not from today's settings.
-    const recordedRows = emps.length
-      ? await this.db
-          .select()
-          .from(roster_days)
-          .where(
-            and(
-              eq(roster_days.organization_id, organizationId),
-              inArray(roster_days.employee_id, emps.map((e) => e.id)),
-              sql`${roster_days.work_date} >= ${q.from}`,
-              sql`${roster_days.work_date} <= ${q.to}`
+  /**
+   * Each person's day types and shift per date. Finished days come from the locked record; the
+   * rest are worked out from the current assignments. Days outside the employment dates get no
+   * shift, as in attendance.
+   */
+  private async buildRows(organizationId: string, emps: PreviewEmployee[], dates: string[]) {
+    const from = dates[0];
+    const to = dates[dates.length - 1];
+    const ids = emps.map((e) => e.id);
+
+    const [groupRows, recordedRows] = await Promise.all([
+      ids.length
+        ? this.db
+            .select({ employeeId: employee_group_members.employee_id, groupId: employee_group_members.employee_group_id })
+            .from(employee_group_members)
+            .where(and(eq(employee_group_members.organization_id, organizationId), inArray(employee_group_members.employee_id, ids)))
+        : Promise.resolve([]),
+      // Finished days are shown from the locked record, not from today's settings.
+      ids.length
+        ? this.db
+            .select()
+            .from(roster_days)
+            .where(
+              and(
+                eq(roster_days.organization_id, organizationId),
+                inArray(roster_days.employee_id, ids),
+                sql`${roster_days.work_date} >= ${from}`,
+                sql`${roster_days.work_date} <= ${to}`
+              )
             )
-          )
-      : [];
+        : Promise.resolve([]),
+    ]);
+    const groupsByEmployee = new Map<string, string[]>();
+    for (const m of groupRows) {
+      const list = groupsByEmployee.get(m.employeeId);
+      if (list) list.push(m.groupId);
+      else groupsByEmployee.set(m.employeeId, [m.groupId]);
+    }
     const recorded = new Map(recordedRows.map((r) => [`${r.employee_id}|${r.work_date}`, r]));
-    const recordedShifts = new Map<
-      string,
-      { id: string; name: string; startTime: string; endTime: string; crossesMidnight: boolean }
-    >();
+    const departmentIds = [...new Set(emps.map((e) => e.departmentId))];
+    const groupIds = [...new Set(groupRows.map((m) => m.groupId))];
 
+    // Only assignments that overlap the range and target someone listed.
     const [calendar, assignmentRows, shifts] = await Promise.all([
       this.dayCalendar(organizationId, dates),
-      emps.length
+      ids.length
         ? this.db
             .select()
             .from(schedule_assignments)
             .where(
               and(
                 eq(schedule_assignments.organization_id, organizationId),
-                sql`${schedule_assignments.start_date} <= ${q.to}`,
-                sql`(${schedule_assignments.end_date} IS NULL OR ${schedule_assignments.end_date} >= ${q.from})`,
+                sql`${schedule_assignments.start_date} <= ${to}`,
+                sql`(${schedule_assignments.end_date} IS NULL OR ${schedule_assignments.end_date} >= ${from})`,
                 or(
-                  inArray(schedule_assignments.employee_id, targetIds.employees),
-                  inArray(schedule_assignments.department_id, targetIds.departments),
-                  targetIds.groups.length
-                    ? inArray(schedule_assignments.employee_group_id, targetIds.groups)
-                    : undefined
+                  inArray(schedule_assignments.employee_id, ids),
+                  inArray(schedule_assignments.department_id, departmentIds),
+                  groupIds.length ? inArray(schedule_assignments.employee_group_id, groupIds) : undefined
                 )
               )
             )
@@ -247,72 +407,95 @@ export class PreviewService {
     ]);
 
     const shiftById = new Map(shifts.map((s) => [s.id, s]));
-    const rules: AssignmentRule[] = assignmentRows.map((r) => ({
-      id: r.id,
-      shiftId: r.shift_id,
-      targetType: r.target_type,
-      targetId: (r.department_id ?? r.employee_group_id ?? r.employee_id) as string,
-      startDate: r.start_date,
-      endDate: r.end_date,
-    }));
-    const groupsByEmployee = new Map<string, string[]>();
-    for (const m of groupRows) {
-      groupsByEmployee.set(m.employeeId, [...(groupsByEmployee.get(m.employeeId) ?? []), m.groupId]);
-    }
+    const shown = new Map<string, PreviewShift>(
+      shifts.map((s, i) => [
+        s.id,
+        { id: s.id, name: s.name, startTime: s.startTime, endTime: s.endTime, crossesMidnight: s.crossesMidnight, colorIndex: i },
+      ])
+    );
+    const liveByLook = new Map(shifts.map((s) => [`${s.name}|${s.startTime}|${s.endTime}`, s.id]));
+    const colorByName = new Map(shifts.map((s, i) => [s.name, i]));
+    /** The shift a locked day recorded: the live one when it has not changed since, else a stand-in with the old hours. */
+    const recordedShiftId = (name: string, start: string, end: string, crossesMidnight: boolean) => {
+      const look = `${name}|${start}|${end}`;
+      const live = liveByLook.get(look);
+      if (live) return live;
+      const id = `rec:${look}`;
+      if (!shown.has(id)) {
+        shown.set(id, { id, name, startTime: start, endTime: end, crossesMidnight, colorIndex: colorByName.get(name) ?? -1 });
+      }
+      return id;
+    };
 
-    const usedShiftIds = new Set<string>();
-    const rows = emps.map((e) => {
-      const ctx = {
-        employeeId: e.id,
-        departmentId: e.departmentId,
-        groupIds: groupsByEmployee.get(e.id) ?? [],
+    // Assignments by who they target, so each person only looks at their own.
+    const byTarget = new Map<string, AssignmentRule[]>();
+    for (const r of assignmentRows) {
+      const rule: AssignmentRule = {
+        id: r.id,
+        shiftId: r.shift_id,
+        targetType: r.target_type,
+        targetId: (r.department_id ?? r.employee_group_id ?? r.employee_id) as string,
+        startDate: r.start_date,
+        endDate: r.end_date,
       };
+      const list = byTarget.get(rule.targetId);
+      if (list) list.push(rule);
+      else byTarget.set(rule.targetId, [rule]);
+    }
+    const applies = (a: AssignmentRule, d: string) => {
+      const s = shiftById.get(a.shiftId);
+      return !!s && shiftAppliesOn(s, d);
+    };
+
+    const rows = emps.map((e): PreviewRow => {
+      const memberOf = groupsByEmployee.get(e.id) ?? [];
+      const ctx: EmployeeContext = { employeeId: e.id, departmentId: e.departmentId, groupIds: memberOf };
+      const mine = [e.id, e.departmentId, ...memberOf].flatMap((t) => byTarget.get(t) ?? []);
       const ruleSet = calendar.ruleSetFor(ctx);
-      // A locked day keeps the day type it was recorded with.
-      const days = calendar.daysFor(ruleSet).map((d) => {
+      const days: PreviewRowDay[] = [];
+      const cells: (PreviewCell | null)[] = [];
+      for (const d of calendar.daysFor(ruleSet)) {
+        const employed = (!e.joinDate || d.date >= e.joinDate) && (!e.endDate || d.date <= e.endDate);
         const rec = recorded.get(`${e.id}|${d.date}`);
-        return rec ? { ...d, dayType: rec.day_type as DayType, holidayName: rec.holiday_name } : d;
-      });
-      const cells = dates.map((date) => {
-        const rec = recorded.get(`${e.id}|${date}`);
-        if (rec) {
-          if (!rec.shift_name || !rec.start_time || !rec.end_time) return null;
-          const start = rec.start_time.slice(0, 5);
-          const end = rec.end_time.slice(0, 5);
-          const key = `rec:${rec.shift_name}|${start}|${end}`;
-          recordedShifts.set(key, {
-            id: key,
-            name: rec.shift_name,
-            startTime: start,
-            endTime: end,
-            crossesMidnight: rec.crosses_midnight ?? false,
-          });
-          return {
-            shiftId: key,
-            via: (rec.assigned_via ?? "EMPLOYEE") as AssignmentTargetType,
-            conflict: rec.conflict,
-            recorded: true,
-          };
+        // A locked day keeps the day type it was recorded with.
+        days.push(
+          rec
+            ? { dayType: rec.day_type as DayType, holidayName: rec.holiday_name, employed }
+            : { dayType: d.dayType, holidayName: d.holidayName, employed }
+        );
+        if (!employed) {
+          cells.push(null);
+        } else if (rec) {
+          cells.push(
+            rec.shift_name && rec.start_time && rec.end_time
+              ? {
+                  shiftId: recordedShiftId(rec.shift_name, rec.start_time.slice(0, 5), rec.end_time.slice(0, 5), rec.crosses_midnight ?? false),
+                  via: (rec.assigned_via ?? "EMPLOYEE") as AssignmentTargetType,
+                  conflict: rec.conflict,
+                  recorded: true,
+                }
+              : null
+          );
+        } else {
+          const match = resolveAssignment(mine, ctx, d.date, applies);
+          cells.push(
+            match
+              ? {
+                  shiftId: match.shiftId,
+                  via: match.targetType as AssignmentTargetType,
+                  // Another assignment at the same level also applies: the setup is ambiguous.
+                  conflict: findCompetingAssignments(mine, ctx, d.date, match, applies).length > 0,
+                  recorded: false,
+                }
+              : null
+          );
         }
-        const applies = (a: AssignmentRule, d: string) => {
-          const s = shiftById.get(a.shiftId);
-          return !!s && shiftAppliesOn(s, d);
-        };
-        const match = resolveAssignment(rules, ctx, date, applies);
-        if (!match) return null;
-        usedShiftIds.add(match.shiftId);
-        return {
-          shiftId: match.shiftId,
-          via: match.targetType as AssignmentTargetType,
-          // Another assignment at the same level also applies: the setup is ambiguous.
-          conflict: findCompetingAssignments(rules, ctx, date, match, applies).length > 0,
-          recorded: false,
-        };
-      });
+      }
       return {
         employeeId: e.id,
         name: `${e.first}${e.last ? " " + e.last : ""}`,
         code: e.code,
+        department: { id: e.departmentId, name: e.departmentName, branchName: e.branchName },
         ruleSet: ruleSet
           ? { id: ruleSet.id, name: ruleSet.name, scope: ruleSet.scope, weekendColor: ruleSet.weekendColor }
           : null,
@@ -321,28 +504,6 @@ export class PreviewService {
       };
     });
 
-    return {
-      from: q.from,
-      to: q.to,
-      page: q.page,
-      pageSize: q.pageSize,
-      total,
-      // Plain dates for the header. Weekends and holidays differ per employee (see each row's days).
-      days: dates.map((date) => ({ date, weekday: weekdayOf(date) })),
-      shifts: [
-        ...[...usedShiftIds].map((id) => {
-          const s = shiftById.get(id)!;
-          return {
-            id,
-            name: s.name,
-            startTime: s.startTime,
-            endTime: s.endTime,
-            crossesMidnight: s.crossesMidnight,
-          };
-        }),
-        ...recordedShifts.values(),
-      ],
-      employees: rows,
-    };
+    return { rows, shiftOf: (id: string) => shown.get(id)! };
   }
 }

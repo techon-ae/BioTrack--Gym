@@ -142,6 +142,20 @@ export class RuleSettingsDto {
   @Max(MAX_RULE_MINUTES)
   earlyFullDayFromMin?: number | null;
 
+  @ApiPropertyOptional({ example: 10, description: "Minutes of lateness forgiven (counted as 0). Default 0." })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(MAX_RULE_MINUTES)
+  lateGraceMinutes?: number;
+
+  @ApiPropertyOptional({ example: 5, description: "Minutes of early leaving forgiven. Default 0." })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(MAX_RULE_MINUTES)
+  earlyGraceMinutes?: number;
+
   @ApiProperty({ enum: MISSING_CHECKOUT })
   @IsIn(MISSING_CHECKOUT)
   missingCheckoutResult: (typeof MISSING_CHECKOUT)[number];

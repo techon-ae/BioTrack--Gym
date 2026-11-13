@@ -1,5 +1,6 @@
 import {
-  attendance_recalc_queue,
+  enqueueRecalcDays,
+  punchRecalcDates,
   branches,
   devices,
   employees,
@@ -10,7 +11,8 @@ import {
   and,
   inArray,
 } from "@biometric/db";
-import type { Database } from "@biometric/db";
+import type { Database, RecalcDay } from "@biometric/db";
+import { pickEmployeeForPin, type PinCandidate } from "@biometric/shared";
 import { localToUtc } from "./local-time";
 import type { DeviceContext, DevicePunch, IngestResult, PunchSource } from "./types";
 
@@ -90,12 +92,22 @@ export async function storePunches(
     let unmatched = 0;
 
     if (parsed.length > 0) {
+      // Everyone who ever held these PINs: a PIN can be reused after someone leaves, so the
+      // owner of each punch is chosen by the punch date (pickEmployeeForPin), never at random.
       const pins = [...new Set(parsed.map((p) => p.pin))];
-      const matches = await db
-        .select({ id: employees.id, pin: employees.device_pin })
+      const holders = await db
+        .select({
+          id: employees.id,
+          pin: employees.device_pin,
+          status: employees.status,
+          joinDate: employees.join_date,
+          endDate: employees.end_date,
+        })
         .from(employees)
         .where(and(eq(employees.organization_id, device.organizationId), inArray(employees.device_pin, pins)));
-      const employeeByPin = new Map(matches.map((m) => [m.pin, m.id]));
+      const holdersByPin = new Map<string, PinCandidate[]>();
+      for (const h of holders) holdersByPin.set(h.pin, [...(holdersByPin.get(h.pin) ?? []), h]);
+      const ownerOf = (p: { pin: string; workDate: string }) => pickEmployeeForPin(holdersByPin.get(p.pin) ?? [], p.workDate);
 
       const inserted = await db
         .insert(punches)
@@ -103,7 +115,7 @@ export async function storePunches(
           parsed.map((p) => ({
             organization_id: device.organizationId,
             device_id: device.deviceId,
-            employee_id: employeeByPin.get(p.pin) ?? null,
+            employee_id: ownerOf(p),
             device_pin: p.pin,
             punched_at: p.at,
             punch_state: p.state as "UNKNOWN",
@@ -119,20 +131,20 @@ export async function storePunches(
       saved = inserted.length;
       unmatched = inserted.filter((r) => !r.employeeId).length;
 
-      // Queue each affected employee-day for recalculation.
+      // Queue each affected employee-day for recalculation. A punch can belong to the day
+      // before (end of a night shift) or the day after (check-in just before a midnight shift),
+      // so those are queued too; the engine decides which day the punch really belongs to.
       const dateByKey = new Map(parsed.map((p) => [`${p.pin}|${p.at.getTime()}`, p.workDate]));
-      const days = new Map<string, { employee_id: string; work_date: string }>();
+      const days: RecalcDay[] = [];
       for (const r of inserted) {
         if (!r.employeeId || !r.pin) continue;
         const workDate = dateByKey.get(`${r.pin}|${r.at.getTime()}`);
-        if (workDate) days.set(`${r.employeeId}|${workDate}`, { employee_id: r.employeeId, work_date: workDate });
+        if (!workDate) continue;
+        for (const date of punchRecalcDates(workDate)) {
+          days.push({ organization_id: device.organizationId, employee_id: r.employeeId, work_date: date });
+        }
       }
-      if (days.size > 0) {
-        await db
-          .insert(attendance_recalc_queue)
-          .values([...days.values()].map((d) => ({ organization_id: device.organizationId, ...d })))
-          .onConflictDoNothing();
-      }
+      await enqueueRecalcDays(db, days);
     }
 
     await db.update(devices).set({ last_seen_at: new Date() }).where(eq(devices.id, device.deviceId));

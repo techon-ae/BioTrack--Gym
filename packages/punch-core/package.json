@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit --project tsconfig.json"
   },
   "dependencies": {
-    "@biometric/db": "workspace:*"
+    "@biometric/db": "workspace:*",
+    "@biometric/shared": "workspace:*"
   },
   "devDependencies": {
     "@biometric/config": "workspace:*",

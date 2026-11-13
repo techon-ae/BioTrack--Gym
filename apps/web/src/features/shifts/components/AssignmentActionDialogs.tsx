@@ -7,10 +7,13 @@ import {
   DialogTitle,
   DialogDescription,
   Button,
+  FormField,
+  Input,
+  Select,
   toast,
 } from "@biometric/ui";
 import { shiftsApi, type AssignmentItem, type ShiftItem } from "../services/shifts.service";
-import { FieldLabel, selectClass } from "./shared";
+import { FormFooter } from "./section";
 
 const isoToday = () => new Date().toISOString().slice(0, 10);
 export const addDaysIso = (date: string, days: number) =>
@@ -57,7 +60,7 @@ export const ChangeShiftDialog: React.FC<DialogProps & { shifts: ShiftItem[] }> 
       onDone();
       onClose();
     } catch (err) {
-      toast.error(errorMessage(err, "Failed to change shift."));
+      toast.error(errorMessage(err, "Could not change the shift."));
     } finally {
       setSaving(false);
     }
@@ -75,47 +78,35 @@ export const ChangeShiftDialog: React.FC<DialogProps & { shifts: ShiftItem[] }> 
             stays on record, so past days keep the shift they were worked under.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-4 pt-2">
-          <div>
-            <FieldLabel>New shift *</FieldLabel>
-            <select
-              className={selectClass}
-              value={shiftId}
-              onChange={(e) => setShiftId(e.target.value)}
-              required
-            >
-              <option value="">Select shift...</option>
+        <form onSubmit={submit} className="space-y-5 pt-2">
+          <FormField label="New shift" htmlFor="change-shift" required>
+            <Select id="change-shift" value={shiftId} onChange={(e) => setShiftId(e.target.value)} required>
+              <option value="">Choose a shift</option>
               {shifts
                 .filter((s) => s.id !== assignment?.shiftId)
                 .map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} ({s.startTime}-{s.endTime})
+                    {s.name} ({s.startTime} to {s.endTime})
                   </option>
                 ))}
-            </select>
-          </div>
-          <div>
-            <FieldLabel>First day of the new shift *</FieldLabel>
-            <input
+            </Select>
+          </FormField>
+          <FormField
+            label="First day of the new shift"
+            htmlFor="change-date"
+            required
+            hint="Today or later. Days that are over are locked for payroll."
+          >
+            <Input
+              id="change-date"
               type="date"
-              className={selectClass}
               value={effectiveDate}
               min={isoToday()}
               onChange={(e) => setEffectiveDate(e.target.value)}
               required
             />
-            <p className="text-[11px] text-slate-500 mt-1">
-              Today or later. Days that are over are locked for payroll and cannot be changed.
-            </p>
-          </div>
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <Button variant="outline" size="sm" type="button" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button variant="primary" size="sm" type="submit" disabled={saving}>
-              {saving ? "Saving..." : "Change Shift"}
-            </Button>
-          </div>
+          </FormField>
+          <FormFooter onCancel={onClose} saving={saving} submitLabel="Change shift" />
         </form>
       </DialogContent>
     </Dialog>
@@ -142,7 +133,7 @@ export const EndAssignmentDialog: React.FC<DialogProps> = ({ assignment, onClose
       onDone();
       onClose();
     } catch (err) {
-      toast.error(errorMessage(err, "Failed to end assignment."));
+      toast.error(errorMessage(err, "Could not end the assignment."));
     } finally {
       setSaving(false);
     }
@@ -160,27 +151,21 @@ export const EndAssignmentDialog: React.FC<DialogProps> = ({ assignment, onClose
             deleted.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-4 pt-2">
-          <div>
-            <FieldLabel>Last day of this shift *</FieldLabel>
-            <input
-              type="date"
-              className={selectClass}
-              value={endDate}
-              min={yesterday}
-              onChange={(e) => setEndDate(e.target.value)}
-              required
-            />
-            <p className="text-[11px] text-slate-500 mt-1">
-              Choose {yesterday} (yesterday) to stop it from today. Earlier days are locked.
-            </p>
-          </div>
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+        <form onSubmit={submit} className="space-y-5 pt-2">
+          <FormField
+            label="Last day of this shift"
+            htmlFor="end-date"
+            required
+            hint={`Choose ${yesterday} (yesterday) to stop it from today. Earlier days are locked.`}
+          >
+            <Input id="end-date" type="date" value={endDate} min={yesterday} onChange={(e) => setEndDate(e.target.value)} required />
+          </FormField>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
             <Button variant="outline" size="sm" type="button" onClick={onClose}>
               Cancel
             </Button>
-            <Button variant="danger" size="sm" type="submit" disabled={saving}>
-              {saving ? "Saving..." : "End Assignment"}
+            <Button variant="danger" size="sm" type="submit" isLoading={saving}>
+              {saving ? "Saving..." : "End assignment"}
             </Button>
           </div>
         </form>

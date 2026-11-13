@@ -15,18 +15,6 @@ interface UpcomingModulePlaceholderProps {
 
 /** What each unfinished page will do, in one honest sentence. */
 const PLANNED: Record<string, { team: string; self: string }> = {
-  pins: {
-    team: "You will be able to see and change the PIN each employee types on the devices.",
-    self: "You will be able to see the PIN you use on the devices.",
-  },
-  daily: {
-    team: "You will see who was present, late, absent or on leave each day, worked out from punches, shifts and rules.",
-    self: "You will see your own days here: hours worked, late arrivals and leave.",
-  },
-  breaks: {
-    team: "Break rules will live here. Breaks used in working hours are already set up on the Shifts page.",
-    self: "Your break times will show here.",
-  },
   shifts: {
     team: "Shift details will show here.",
     self: "You will see which shift you work each day and its hours.",

@@ -13,12 +13,13 @@ const TAB_MODULE: Record<string, ModuleKey> = {
   devices: "devices",
   messages: "broadcasts",
   shifts: "shifts",
-  breaks: "break_policies",
   daily: "daily_attendance",
   punches: "punches",
   users: "users",
   audit: "audit_logs",
   rules: "policy_rules",
+  // The alert log reports on the rule set limits, so it follows the rules right (as its API does).
+  alerts: "policy_rules",
 };
 
 /** The four request kinds; the Requests page opens when any one of them can be read. */
@@ -65,7 +66,7 @@ export function usePermissions(user: AuthUser | null, activeTab: string) {
     if (activeTab === "shifts") return canReadAny(can, SHIFT_PAGE_MODULES);
     if (activeTab === "requests") return canReadAny(can, REQUEST_MODULES);
     // Own requests and own punches need a linked employee record, not a module right.
-    if (activeTab === "my-requests") return Boolean(user?.employeeId);
+    if (activeTab === "my-requests" || activeTab === "my-attendance") return Boolean(user?.employeeId);
     if (activeTab === "punches") return can("punches", "read") || Boolean(user?.employeeId);
     const module = TAB_MODULE[activeTab];
     return module ? can(module, "read") : true;

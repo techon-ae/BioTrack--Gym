@@ -6,9 +6,12 @@ import {
   boolean,
   timestamp,
   text,
+  bigint,
+  smallint,
   uniqueIndex,
   index,
   check,
+  pgSequence,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { connectionModeEnum, deviceRoleEnum, messageKindEnum, deliveryStatusEnum } from "./enums";
@@ -43,6 +46,9 @@ export const devices = pgTable(
     last_sync_error: text("last_sync_error"),
     // Worker lease: while in the future, another worker copy owns this device (pull mode).
     pull_lease_until: timestamp("pull_lease_until", { withTimezone: true }),
+    // Send the branch's employees (PIN and name) to this machine and remove leavers.
+    // Off by default so nothing changes on real hardware until an admin switches it on.
+    sync_users: boolean("sync_users").default(false).notNull(),
     is_active: boolean("is_active").default(true).notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -162,6 +168,58 @@ export const message_deliveries = pgTable(
   ]
 );
 
+// 18b. Numbers for user-sync commands. Each change to a device_users row takes a new one,
+// so a late answer from the machine about an older change is recognised and ignored.
+export const device_user_cmd_seq = pgSequence("device_user_cmd_seq", { startWith: 1, increment: 1 });
+
+// 18c. DeviceUser (`device_users`): one employee on one machine, as we want it and as we last
+// heard from the machine. PENDING rows are the work queue (latest change wins).
+export const device_users = pgTable(
+  "device_users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    device_id: uuid("device_id")
+      .notNull()
+      .references(() => devices.id, { onDelete: "cascade" }),
+    employee_id: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    // The PIN that should be on the machine, and the one to delete first after a PIN change.
+    pin: varchar("pin", { length: 20 }).notNull(),
+    previous_pin: varchar("previous_pin", { length: 20 }),
+    name: varchar("name", { length: 100 }).notNull(),
+    // PRESENT: should be on the machine. ABSENT: should be removed from it.
+    wanted: varchar("wanted", { length: 10 }).notNull(),
+    // PENDING: waiting to be sent. SENT: sent, no answer yet. DONE: the machine confirmed.
+    // FAILED: the machine refused. UNSUPPORTED: this machine type cannot take it.
+    state: varchar("state", { length: 12 }).default("PENDING").notNull(),
+    command_seq: bigint("command_seq", { mode: "number" })
+      .default(sql`nextval('device_user_cmd_seq')`)
+      .notNull(),
+    attempts: smallint("attempts").default(0).notNull(),
+    lease_until: timestamp("lease_until", { withTimezone: true }),
+    not_before: timestamp("not_before", { withTimezone: true }).defaultNow().notNull(),
+    last_error: text("last_error"),
+    done_at: timestamp("done_at", { withTimezone: true }),
+    updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("device_users_device_employee_idx").on(table.device_id, table.employee_id),
+    uniqueIndex("device_users_command_seq_idx").on(table.command_seq),
+    index("device_users_device_state_idx").on(table.device_id, table.state),
+    index("device_users_employee_idx").on(table.employee_id),
+    check("device_users_wanted_chk", sql`${table.wanted} IN ('PRESENT', 'ABSENT')`),
+    check(
+      "device_users_state_chk",
+      sql`${table.state} IN ('PENDING', 'SENT', 'DONE', 'FAILED', 'UNSUPPORTED')`
+    ),
+  ]
+);
+
+export type DeviceUser = typeof device_users.$inferSelect;
 export type Device = typeof devices.$inferSelect;
 export type NewDevice = typeof devices.$inferInsert;
 export type Message = typeof messages.$inferSelect;

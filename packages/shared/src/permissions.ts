@@ -90,14 +90,14 @@ export const PERMISSION_MODULES = [
   {
     key: "biometric_pins",
     label: "Biometric PINs",
-    description: "Device PINs linked to employees.",
+    description: "The PIN each employee is known by on the machines, and whether the machines have them.",
     area: "Workforce",
-    enforced: false,
+    enforced: true,
     hints: {
-      read: "See PIN assignments",
-      create: "Assign new PINs",
-      update: "Change PIN assignments",
-      delete: "Remove PIN assignments",
+      read: "See PINs, unknown PINs and machine status",
+      create: "Not used (a PIN is given when an employee is added)",
+      update: "Change a PIN, or give an unknown PIN to someone",
+      delete: "Not used (a PIN is freed when someone leaves)",
     },
   },
   {
@@ -181,14 +181,14 @@ export const PERMISSION_MODULES = [
   {
     key: "daily_attendance",
     label: "Daily Attendance",
-    description: "Calculated attendance records per day.",
+    description: "Each person's worked-out day: present, late, absent, hours and overtime.",
     area: "Time & Attendance",
-    enforced: false,
+    enforced: true,
     hints: {
-      read: "See attendance records",
-      create: "Add manual attendance",
-      update: "Correct attendance",
-      delete: "Delete attendance records",
+      read: "See daily attendance and how each day was worked out",
+      create: "Not used (days are worked out from punches)",
+      update: "Recalculate days",
+      delete: "Not used (days are never deleted by hand)",
     },
   },
   {
@@ -315,6 +315,18 @@ export type ModulePermissions = Record<ModuleKey, ActionFlags>;
 
 export const MODULE_KEYS: readonly ModuleKey[] = PERMISSION_MODULES.map((m) => m.key);
 
+/**
+ * Who may load the branch, department and designation lists. Their own module opens the
+ * page; the others only need them as pickers (the register and transfer forms, the device
+ * form, account access, the header branch picker), so a role allowed to work on employees,
+ * devices or accounts is never stuck with empty choices. Data access still limits the lists.
+ */
+export const STRUCTURE_LIST_READERS = {
+  branches: ["branches", "employees", "devices", "users"],
+  departments: ["departments", "employees", "users"],
+  designations: ["designations", "employees"],
+} as const satisfies Record<"branches" | "departments" | "designations", readonly ModuleKey[]>;
+
 export const noAccess = (): ActionFlags => ({ create: false, read: false, update: false, delete: false });
 export const readOnly = (): ActionFlags => ({ create: false, read: true, update: false, delete: false });
 export const fullAccess = (): ActionFlags => ({ create: true, read: true, update: true, delete: true });
@@ -423,6 +435,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
     ...STRUCTURE_READ,
     employees: readOnly(),
     employee_groups: readOnly(),
+    // They decide their team's manual logs and leave, so they see the team's days (own-team access limits it).
+    daily_attendance: readOnly(),
     ...ALL_REQUESTS,
   }),
   // The employee portal is self-service only: no company lists (own punches and requests use /mine routes).
@@ -466,7 +480,12 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
     break_policies: pick(flags.canManageShifts, fullAccess()),
     timetables: pick(flags.canManageShifts, fullAccess()),
     shift_assignments: pick(flags.canManageShifts, fullAccess()),
-    daily_attendance: pick(flags.canManageShifts, fullAccess(), pick(flags.canExportReports, readOnly())),
+    // Approvers decide manual logs and leave from the days they affect, so they read attendance too.
+    daily_attendance: pick(
+      flags.canManageShifts,
+      fullAccess(),
+      pick(flags.canExportReports || flags.canApproveRequests, readOnly())
+    ),
     punches: pick(
       flags.canManageWorkforce || flags.canManageDevices || flags.canViewPunches,
       readOnly(),

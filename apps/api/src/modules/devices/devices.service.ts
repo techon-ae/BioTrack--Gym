@@ -10,6 +10,7 @@ import * as bcrypt from "bcryptjs";
 import { devices, branches, punches, eq, and, sql, asc } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
 import { inIds } from "../../common/scope/scope-filter";
+import { DeviceUsersService } from "../device-users/device-users.service";
 import { CreateDeviceDto, UpdateDeviceDto, type DeviceType } from "./dto";
 
 /** PULL devices are read by the worker with the ZKTeco driver; PUSH devices use the generic JSON endpoint. */
@@ -29,7 +30,10 @@ const rolesToType = (roles: DeviceRole[] | null): DeviceType => {
 
 @Injectable()
 export class DevicesService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly deviceUsers: DeviceUsersService
+  ) {}
 
   private get db() {
     return this.databaseService.db;
@@ -225,6 +229,11 @@ export class DevicesService {
         updated_at: new Date(),
       })
       .where(and(eq(devices.id, id), eq(devices.organization_id, organizationId)));
+
+    // A machine moved to another branch (or switched mode) holds a different set of people.
+    if (dto.branchId !== undefined || dto.connectionMode !== undefined) {
+      await this.deviceUsers.planDevice(this.db, organizationId, id);
+    }
 
     const [row] = await this.findRows(organizationId, id, branchScope);
     return { message: `Device "${row.name}" updated.`, device: this.toItem(row) };

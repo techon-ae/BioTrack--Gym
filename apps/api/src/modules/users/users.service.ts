@@ -395,6 +395,11 @@ export class UsersService {
     if (role === Role.COMPANY_ADMIN) {
       throw new BadRequestException("Company Admin master permissions cannot be altered or restricted.");
     }
+    if (role === Role.EMPLOYEE) {
+      throw new BadRequestException(
+        "The Employee login is the self-service portal and cannot be changed. To give an employee more, make a custom role."
+      );
+    }
 
     const [existing] = await this.databaseService.db
       .select()
@@ -435,7 +440,7 @@ export class UsersService {
   // 6. RESET ROLE PERMISSIONS TO DEFAULT
   // =========================================================================
   async resetRolePermissions(organizationId: string, role: Role): Promise<RolePermissionsConfig> {
-    if (role === Role.COMPANY_ADMIN) {
+    if (role === Role.COMPANY_ADMIN || role === Role.EMPLOYEE) {
       return { role, modules: resolveRoleModules(role) };
     }
 

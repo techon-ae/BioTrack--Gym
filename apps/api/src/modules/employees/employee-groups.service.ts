@@ -14,6 +14,7 @@ import {
   inArray,
 } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
+import { RECENT_DAYS, RecalcQueueService, type DbOrTx } from "../attendance-queue/recalc-queue.service";
 import {
   CreateGroupDto,
   UpdateGroupDto,
@@ -21,7 +22,21 @@ import {
 
 @Injectable()
 export class EmployeeGroupsService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly recalc: RecalcQueueService
+  ) {}
+
+  /** Group membership decides group rule sets and group shifts: recalculate those people. */
+  private queueMembers(tx: DbOrTx, organizationId: string, employeeIds: string[]) {
+    return this.recalc.queueRange(
+      tx,
+      organizationId,
+      { employeeIds: [...new Set(employeeIds)] },
+      RECENT_DAYS.from,
+      RECENT_DAYS.to
+    );
+  }
 
   // =========================================================================
   // 4. EMPLOYEE GROUPS & MEMBERS (Area C)
@@ -76,6 +91,7 @@ export class EmployeeGroupsService {
               organization_id: organizationId,
             }))
           );
+          await this.queueMembers(tx, organizationId, validMembers.map((m) => m.id));
         }
       }
 
@@ -132,7 +148,12 @@ export class EmployeeGroupsService {
         .returning();
 
       if (dto.memberIds !== undefined) {
-        // Replace members
+        // Replace members. Everyone who was or now is a member is recalculated.
+        const before = await tx
+          .select({ id: employee_group_members.employee_id })
+          .from(employee_group_members)
+          .where(eq(employee_group_members.employee_group_id, groupId));
+        await this.queueMembers(tx, organizationId, [...before.map((m) => m.id), ...dto.memberIds]);
         await tx
           .delete(employee_group_members)
           .where(eq(employee_group_members.employee_group_id, groupId));
@@ -184,19 +205,28 @@ export class EmployeeGroupsService {
       );
     }
 
-    const [deleted] = await this.databaseService.db
-      .delete(employee_groups)
-      .where(
-        and(
-          eq(employee_groups.id, groupId),
-          eq(employee_groups.organization_id, organizationId)
-        )
-      )
-      .returning();
+    await this.databaseService.db.transaction(async (tx) => {
+      // Former members may lose a group shift: recalculate them.
+      const members = await tx
+        .select({ id: employee_group_members.employee_id })
+        .from(employee_group_members)
+        .where(eq(employee_group_members.employee_group_id, groupId));
 
-    if (!deleted) {
-      throw new NotFoundException("Employee group not found");
-    }
+      const [deleted] = await tx
+        .delete(employee_groups)
+        .where(
+          and(
+            eq(employee_groups.id, groupId),
+            eq(employee_groups.organization_id, organizationId)
+          )
+        )
+        .returning();
+
+      if (!deleted) {
+        throw new NotFoundException("Employee group not found");
+      }
+      await this.queueMembers(tx, organizationId, members.map((m) => m.id));
+    });
 
     return { message: "Group deleted successfully", id: groupId };
   }

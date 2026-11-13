@@ -36,7 +36,7 @@ import {
   type RequestStatus,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
-import { AttendanceRecalcService } from "./attendance-recalc.service";
+import { RecalcQueueService } from "../attendance-queue/recalc-queue.service";
 import { assertCan, can, scopeCondition, scopeFor, type RequestActor } from "./request-access";
 import type { CreateOwnRequestDto, CreateRequestDto, ListRequestsQueryDto } from "./dto";
 
@@ -82,7 +82,7 @@ const pgCode = (err: unknown) => {
 export class RequestsService {
   constructor(
     private readonly databaseService: DatabaseService,
-    private readonly recalc: AttendanceRecalcService
+    private readonly recalc: RecalcQueueService
   ) {}
 
   private get db() {
@@ -307,7 +307,9 @@ export class RequestsService {
         ]);
         if (autoApprove) {
           await this.applyApproval(tx, actor.organizationId, { id: created.id, employeeId: employee.id, type: input.type, ...times });
-          await this.recalc.queueDays(tx, actor.organizationId, employee.id, requestWorkDates(input));
+          await this.recalc.queueDays(tx, actor.organizationId, employee.id, requestWorkDates(input), {
+            spill: input.type !== "LEAVE",
+          });
         }
         await this.audit(tx, actor, autoApprove ? "REQUEST_AUTO_APPROVED" : "REQUEST_CREATED", created.id, {
           type: input.type,
@@ -403,7 +405,9 @@ export class RequestsService {
         // A revoked manual punch stays (punches are append-only) but stops counting:
         // the attendance engine only counts a MANUAL punch while its request is APPROVED.
         const local = storedToInput(row, row.timezone);
-        await this.recalc.queueDays(tx, actor.organizationId, row.employeeId, requestWorkDates(local));
+        await this.recalc.queueDays(tx, actor.organizationId, row.employeeId, requestWorkDates(local), {
+          spill: row.type !== "LEAVE",
+        });
       }
 
       await this.audit(tx, actor, `REQUEST_${decision}`, id, { type: row.type, employeeId: row.employeeId });

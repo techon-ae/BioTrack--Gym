@@ -9,6 +9,7 @@ import {
   Button,
 } from "@biometric/ui";
 import type { BranchItem, DepartmentItem, DesignationItem } from "../../organization/services/organization.service";
+import { DevicePinField } from "../../pins/components/DevicePinField";
 
 interface RegisterEmployeeModalProps {
   open: boolean;
@@ -68,17 +69,12 @@ export const RegisterEmployeeModal: React.FC<RegisterEmployeeModalProps> = ({
                 required
               />
             </div>
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Device PIN * (Hardware ID)
-              </label>
-              <Input
-                value={employeeData.devicePin}
-                onChange={(e) => onDataChange({ ...employeeData, devicePin: e.target.value })}
-                placeholder="e.g. 1050"
-                required
-              />
-            </div>
+            <DevicePinField
+              open={open}
+              value={employeeData.devicePin}
+              branchId={employeeData.branchId}
+              onChange={(devicePin) => onDataChange({ ...employeeData, devicePin })}
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">

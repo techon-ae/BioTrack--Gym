@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { useAuth } from "../hooks/useAuth";
-import { canReadAny, REQUEST_MODULES, SHIFT_PAGE_MODULES, usePermissions } from "../hooks/usePermissions";
+import { canReadAny, REQUEST_MODULES, usePermissions } from "../hooks/usePermissions";
 import { authApi } from "../services/auth.service";
 import { useUiStore } from "../../../stores/useUiStore";
-import { Role } from "@biometric/shared";
+import { Role, STRUCTURE_LIST_READERS } from "@biometric/shared";
 import { Button, Card, ConfirmDialog, EmptyState, PageHeader, toast } from "@biometric/ui";
 import { Plus, UserPlus, Zap, Building, Search, Lock } from "lucide-react";
 import { pageCopy } from "../../dashboard/page-copy";
@@ -32,6 +32,9 @@ import { SettingsHubView, type SettingsSubTab } from "../../users/components/Set
 import { UpcomingModulePlaceholder } from "../../dashboard/components/UpcomingModulePlaceholder";
 import { ShiftsView } from "../../shifts/components/ShiftsView";
 import { RulesView } from "../../rules/components/RulesView";
+import { AttendanceView } from "../../attendance/components/AttendanceView";
+import { MyAttendanceView } from "../../attendance/components/MyAttendanceView";
+import { PinsView } from "../../pins/components/PinsView";
 import { AlertsView } from "../../alerts/components/AlertsView";
 import { RequestsView } from "../../requests/components/RequestsView";
 import { usePendingCounts } from "../../requests/hooks/useRequests";
@@ -101,10 +104,11 @@ export const DashboardPage: React.FC = () => {
   const org = useOrganization({
     selectedBranch,
     searchQuery,
+    // Also loaded as pickers for pages that need them (same rule as the API).
     canRead: {
-      branches: can("branches", "read"),
-      departments: can("departments", "read"),
-      designations: can("designations", "read"),
+      branches: STRUCTURE_LIST_READERS.branches.some((m) => can(m, "read")),
+      departments: STRUCTURE_LIST_READERS.departments.some((m) => can(m, "read")),
+      designations: STRUCTURE_LIST_READERS.designations.some((m) => can(m, "read")),
     },
   });
   const {
@@ -250,11 +254,7 @@ export const DashboardPage: React.FC = () => {
   // On a page that is not built yet, point to the closest page that already works.
   const canSeeOwnOrAllPunches = canViewAllPunches || Boolean(user?.employeeId);
   const placeholderLink =
-    activeTab === "breaks" && !employeePortal && canReadAny(can, SHIFT_PAGE_MODULES)
-      ? { label: "Open Shifts", onClick: () => handleTabChange("shifts") }
-      : activeTab === "pins" && can("employees", "read")
-      ? { label: "Open Employees", onClick: () => handleTabChange("employees") }
-      : (activeTab === "daily" || activeTab === "shifts") && canSeeOwnOrAllPunches
+    activeTab === "shifts" && canSeeOwnOrAllPunches
       ? { label: canViewAllPunches ? "See punches" : "See my punches", onClick: () => handleTabChange("punches") }
       : undefined;
 
@@ -555,7 +555,21 @@ export const DashboardPage: React.FC = () => {
                 />
               )}
 
-              {activeTab === "shifts" && !employeePortal && <ShiftsView can={can} />}
+              {activeTab === "shifts" && !employeePortal && <ShiftsView can={can} branchId={activeBranchObj?.id ?? null} />}
+
+              {activeTab === "daily" &&
+                (employeePortal ? (
+                  <MyAttendanceView />
+                ) : (
+                  <AttendanceView
+                    can={can}
+                    search={searchQuery}
+                    branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
+                  />
+                ))}
+
+              {/* Own days for staff linked to an employee record (the portal uses "daily"). */}
+              {activeTab === "my-attendance" && user?.employeeId && <MyAttendanceView />}
 
               {activeTab === "alerts" && !employeePortal && can("policy_rules", "read") && (
                 <AlertsView onOpenRules={() => handleTabChange("rules")} />
@@ -607,13 +621,16 @@ export const DashboardPage: React.FC = () => {
                 />
               )}
 
+              {activeTab === "pins" && (
+                <PinsView
+                  can={can}
+                  search={searchQuery}
+                  branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
+                />
+              )}
+
               {/* 2. UPCOMING MODULES FALLBACK (AREA C, D, E, F) */}
-              {([
-                "pins",
-                "daily",
-                "breaks",
-              ].includes(activeTab) ||
-                (activeTab === "shifts" && employeePortal)) && (
+              {activeTab === "shifts" && employeePortal && (
                 <UpcomingModulePlaceholder
                   tabId={activeTab}
                   title={page.title}

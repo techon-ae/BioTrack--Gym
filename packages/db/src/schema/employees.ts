@@ -7,6 +7,7 @@ import {
   timestamp,
   uniqueIndex,
   primaryKey,
+  check,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { employeeStatusEnum } from "./enums";
@@ -46,6 +47,9 @@ export const employees = pgTable(
     uniqueIndex("employees_org_pin_idx")
       .on(table.organization_id, table.device_pin)
       .where(sql`${table.status} != 'TERMINATED'`),
+    // Letters and digits only: every machine brand accepts that much. Stricter brand rules
+    // (ZKTeco: digits only) are checked in code, per machine (packages/shared/src/pins.ts).
+    check("employees_pin_format_chk", sql`${table.device_pin} ~ '^[A-Za-z0-9]{1,20}$'`),
   ]
 );
 

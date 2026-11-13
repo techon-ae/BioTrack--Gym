@@ -25,12 +25,13 @@ export class HolidaysService {
   }
 
   async create(organizationId: string, actor: RulesActor, ruleSetId: string, dto: HolidayDto): Promise<HolidayItem> {
-    const values = await this.prepare(organizationId, actor, ruleSetId, dto);
+    const { ruleSet, values } = await this.prepare(organizationId, actor, ruleSetId, dto);
     return this.db.transaction(async (tx) => {
       const [created] = await tx
         .insert(holidays)
         .values({ organization_id: organizationId, rule_set_id: ruleSetId, ...values })
         .returning(HOLIDAY_COLUMNS);
+      await this.rulesService.queueCovered(tx, organizationId, ruleSet, { from: created.startDate, to: created.endDate });
       await tx.insert(audit_logs).values(this.audit(organizationId, actor, "HOLIDAY_ADDED", ruleSetId, created));
       return created;
     });
@@ -43,14 +44,19 @@ export class HolidaysService {
     holidayId: string,
     dto: HolidayDto
   ): Promise<HolidayItem> {
-    const values = await this.prepare(organizationId, actor, ruleSetId, dto);
+    const { ruleSet, values } = await this.prepare(organizationId, actor, ruleSetId, dto);
     return this.db.transaction(async (tx) => {
+      const [before] = await tx.select(HOLIDAY_COLUMNS).from(holidays).where(this.owned(organizationId, ruleSetId, holidayId));
       const [updated] = await tx
         .update(holidays)
         .set({ ...values, updated_at: new Date() })
         .where(this.owned(organizationId, ruleSetId, holidayId))
         .returning(HOLIDAY_COLUMNS);
-      if (!updated) throw new NotFoundException("Holiday not found.");
+      if (!updated || !before) throw new NotFoundException("Holiday not found.");
+      // The days it covered before and the days it covers now both change.
+      const from = before.startDate < updated.startDate ? before.startDate : updated.startDate;
+      const to = before.endDate > updated.endDate ? before.endDate : updated.endDate;
+      await this.rulesService.queueCovered(tx, organizationId, ruleSet, { from, to });
       await tx.insert(audit_logs).values(this.audit(organizationId, actor, "HOLIDAY_UPDATED", ruleSetId, updated));
       return updated;
     });
@@ -58,13 +64,14 @@ export class HolidaysService {
 
   async remove(organizationId: string, actor: RulesActor, ruleSetId: string, holidayId: string) {
     this.rulesService.assertCanWrite(actor);
-    await this.rulesService.findOwned(organizationId, ruleSetId);
+    const ruleSet = await this.rulesService.findOwned(organizationId, ruleSetId);
     return this.db.transaction(async (tx) => {
       const [removed] = await tx
         .delete(holidays)
         .where(this.owned(organizationId, ruleSetId, holidayId))
         .returning(HOLIDAY_COLUMNS);
       if (!removed) throw new NotFoundException("Holiday not found.");
+      await this.rulesService.queueCovered(tx, organizationId, ruleSet, { from: removed.startDate, to: removed.endDate });
       await tx.insert(audit_logs).values(this.audit(organizationId, actor, "HOLIDAY_REMOVED", ruleSetId, removed));
       return { message: `${removed.name} removed.`, id: holidayId };
     });
@@ -73,10 +80,10 @@ export class HolidaysService {
   /** Role check, rule set ownership and the holiday's own rules, then the column values. */
   private async prepare(organizationId: string, actor: RulesActor, ruleSetId: string, dto: HolidayDto) {
     this.rulesService.assertCanWrite(actor);
-    await this.rulesService.findOwned(organizationId, ruleSetId);
+    const ruleSet = await this.rulesService.findOwned(organizationId, ruleSetId);
     const errors = validateHoliday(dto);
     if (errors.length) throw new BadRequestException(errors);
-    return { name: dto.name.trim(), start_date: dto.startDate, end_date: dto.endDate };
+    return { ruleSet, values: { name: dto.name.trim(), start_date: dto.startDate, end_date: dto.endDate } };
   }
 
   private owned(organizationId: string, ruleSetId: string, holidayId: string) {
