@@ -19,7 +19,8 @@ import {
 } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { RequirePermission } from "../../common/decorators/access.decorator";
+import { RequirePermission, RequireReadOfAny } from "../../common/decorators/access.decorator";
+import { STRUCTURE_LIST_READERS } from "@biometric/shared";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { assertBranchesWritable, assertCompanyWide, scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
@@ -81,7 +82,7 @@ export class OrganizationController {
     return this.branchesService.createBranch(this.getOrgId(user), dto);
   }
 
-  @RequirePermission(["branches", "read"])
+  @RequireReadOfAny(STRUCTURE_LIST_READERS.branches)
   @Get("branches")
   @ApiOperation({ summary: "List the branches within the signed-in person's data access" })
   async getBranches(@CurrentUser() user: UserResponseDto) {
@@ -117,7 +118,7 @@ export class OrganizationController {
     return this.departmentsService.createDepartment(this.getOrgId(user), dto);
   }
 
-  @RequirePermission(["departments", "read"])
+  @RequireReadOfAny(STRUCTURE_LIST_READERS.departments)
   @Get("departments")
   @ApiOperation({ summary: "List the departments within the signed-in person's data access" })
   async getDepartments(@CurrentUser() user: UserResponseDto) {
@@ -171,7 +172,7 @@ export class OrganizationController {
     return this.designationsService.createDesignation(this.getOrgId(user), dto);
   }
 
-  @RequirePermission(["designations", "read"])
+  @RequireReadOfAny(STRUCTURE_LIST_READERS.designations)
   @Get("designations")
   @ApiOperation({ summary: "List designations with linked department/branch counts" })
   async getDesignations(@CurrentUser() user: UserResponseDto) {

@@ -79,6 +79,8 @@ async function bootstrap() {
     .addTag("Shifts & Scheduling (Area E)", "Breaks, time tables, shifts and shift assignments")
     .addTag("Rules & Holidays (Area E)", "Global, department and group rule sets: holidays, weekends, overtime, late and early rules, alert limits")
     .addTag("Approvals (Area G)", "Manual logs, leave, overtime and training: add, approve, reject, revoke, with history")
+    .addTag("Attendance", "Daily attendance worked out from punches, shifts, rules and approved requests; recalculation and day check")
+    .addTag("Biometric PINs", "The PIN each employee is known by on the machines, unknown PINs, and sending employees to machines")
     .addTag("Super Admin Console", "Master company provisioning, tenant lifecycle, and global system administration")
     .addTag("Device Push (ZKTeco)", "Endpoints called by ZKTeco terminals in push mode: handshake, command polling and result reports")
     .addTag("Health", "System and database health telemetry")

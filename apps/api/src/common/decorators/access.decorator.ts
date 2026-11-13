@@ -14,5 +14,9 @@ export const ROLES_KEY = "access:roles";
 export const RequirePermission = (...permissions: PermissionKey[]) =>
   SetMetadata(PERMISSIONS_KEY, permissions);
 
+/** Read right on ANY of these modules, e.g. a list several pages use as a picker. */
+export const RequireReadOfAny = (modules: readonly ModuleKey[]) =>
+  RequirePermission(...modules.map((m): PermissionKey => [m, "read"]));
+
 /** Caller's role must be one of the listed roles. */
 export const RequireRoles = (...roles: Role[]) => SetMetadata(ROLES_KEY, roles);

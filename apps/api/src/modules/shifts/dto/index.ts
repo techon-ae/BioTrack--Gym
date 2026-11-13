@@ -208,6 +208,19 @@ export class PreviewQueryDto extends PageQueryDto {
   @IsOptional()
   @IsUUID("all", { message: "Select a valid employee" })
   employeeId?: string;
+
+  @ApiPropertyOptional({ description: "Part of a name or employee code" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @ApiPropertyOptional({
+    description: "true: only people with a working day that has no shift, or two shifts that clash",
+  })
+  @IsOptional()
+  @IsIn(["true", "false"])
+  attention?: "true" | "false";
 }
 
 /** End (or reopen) an assignment: set the last day it applies, or null for open ended. */

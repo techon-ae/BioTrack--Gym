@@ -31,6 +31,7 @@ import {
   type RuleTargets,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { RECENT_DAYS, RecalcQueueService, type DbOrTx, type RecalcTarget } from "../attendance-queue/recalc-queue.service";
 import type { CreateRuleSetDto, UpdateRuleSetDto } from "./dto";
 import { pgError, settingsFromDto, settingsToColumns, toSettings } from "./rules.mapper";
 
@@ -62,7 +63,10 @@ function conflictMessage(constraint: string | undefined, name: string): string |
 
 @Injectable()
 export class RulesService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly recalc: RecalcQueueService
+  ) {}
 
   private get db() {
     return this.databaseService.db;
@@ -75,6 +79,33 @@ export class RulesService {
         "You can view rules but not change them: a rule set can cover several branches, so changing it needs access to the whole company."
       );
     }
+  }
+
+  /**
+   * Queue attendance recalculation for everyone a rule set covers: the whole company for
+   * Global (everyone without a more specific set falls back to it), the rule set's
+   * departments (now, plus extraDepartmentIds it just lost), or its group's members.
+   * Without a range, every recent day is queued (cut to the retro window).
+   */
+  async queueCovered(
+    tx: DbOrTx,
+    organizationId: string,
+    ruleSet: Pick<RuleSet, "id" | "scope" | "employee_group_id">,
+    opts: { extraDepartmentIds?: string[]; from?: string; to?: string } = {}
+  ): Promise<void> {
+    let target: RecalcTarget;
+    if (ruleSet.scope === "GLOBAL") target = { all: true };
+    else if (ruleSet.scope === "GROUP") target = { groupIds: ruleSet.employee_group_id ? [ruleSet.employee_group_id] : [] };
+    else {
+      const links = await tx
+        .select({ id: rule_set_departments.department_id })
+        .from(rule_set_departments)
+        .where(
+          and(eq(rule_set_departments.rule_set_id, ruleSet.id), eq(rule_set_departments.organization_id, organizationId))
+        );
+      target = { departmentIds: [...new Set([...links.map((l) => l.id), ...(opts.extraDepartmentIds ?? [])])] };
+    }
+    await this.recalc.queueRange(tx, organizationId, target, opts.from ?? RECENT_DAYS.from, opts.to ?? RECENT_DAYS.to);
   }
 
   /** The rule set row, only if it belongs to this company. */
@@ -315,6 +346,11 @@ export class RulesService {
             }))
           );
         }
+        await this.queueCovered(tx, organizationId, {
+          id: created.id,
+          scope: dto.scope,
+          employee_group_id: dto.scope === "GROUP" ? (dto.employeeGroupId ?? null) : null,
+        });
         await tx.insert(audit_logs).values({
           organization_id: organizationId,
           user_id: actor.id,
@@ -349,6 +385,11 @@ export class RulesService {
 
     await this.withConflictMessages(dto.name, () =>
       this.db.transaction(async (tx) => {
+        // Departments it covered before the change lose these rules, so they recalculate too.
+        const before = await tx
+          .select({ id: rule_set_departments.department_id })
+          .from(rule_set_departments)
+          .where(and(eq(rule_set_departments.rule_set_id, id), eq(rule_set_departments.organization_id, organizationId)));
         await tx
           .update(rule_sets)
           .set({ name: dto.name.trim(), ...settingsToColumns(settings), updated_at: new Date() })
@@ -370,6 +411,7 @@ export class RulesService {
             }))
           );
         }
+        await this.queueCovered(tx, organizationId, existing, { extraDepartmentIds: before.map((b) => b.id) });
         await tx.insert(audit_logs).values({
           organization_id: organizationId,
           user_id: actor.id,
@@ -395,6 +437,7 @@ export class RulesService {
         .update(rule_sets)
         .set({ is_active: isActive, updated_at: new Date() })
         .where(and(eq(rule_sets.id, id), eq(rule_sets.organization_id, organizationId)));
+      await this.queueCovered(tx, organizationId, existing);
       await tx.insert(audit_logs).values({
         organization_id: organizationId,
         user_id: actor.id,

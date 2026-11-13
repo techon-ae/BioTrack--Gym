@@ -12,13 +12,15 @@ import {
   designation_departments,
   designation_branches,
   employees,
-  punches,
   eq,
   and,
   sql,
 } from "@biometric/db";
-import type { ResolvedScope } from "@biometric/shared";
+import { pinProblem, type ResolvedScope } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { RECENT_DAYS, RecalcQueueService } from "../attendance-queue/recalc-queue.service";
+import { DeviceUsersService } from "../device-users/device-users.service";
+import { linkOrphanPunches } from "../pins/pin-punches";
 import { employeeWhere } from "../../common/scope/scope-filter";
 import {
   CreateEmployeeDto,
@@ -40,7 +42,11 @@ const OPTIONS_LIMIT = 1000;
 
 @Injectable()
 export class EmployeesService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly recalc: RecalcQueueService,
+    private readonly deviceUsers: DeviceUsersService
+  ) {}
 
   // =========================================================================
   // 1. CREATE EMPLOYEE (Area C: Company Lock, Quota, Branch-Dept-Desig Match)
@@ -99,7 +105,9 @@ export class EmployeesService {
         );
       }
 
-      // 3. Validate device_pin unique while not TERMINATED
+      // 3. Validate device_pin: format, then unique while not TERMINATED
+      const pinError = pinProblem(dto.devicePin);
+      if (pinError) throw new BadRequestException(pinError);
       const [existingPin] = await tx
         .select({ id: employees.id, status: employees.status })
         .from(employees)
@@ -227,42 +235,12 @@ export class EmployeesService {
         })
         .returning();
 
-      // 8. Link Old Punches that arrived with this PIN without employee (on or after join_date)
-      if (dto.joinDate) {
-        await tx
-          .update(punches)
-          .set({ employee_id: newEmployee.id })
-          .where(
-            and(
-              eq(punches.organization_id, organizationId),
-              eq(punches.device_pin, newEmployee.device_pin),
-              sql`${punches.employee_id} IS NULL`,
-              sql`${punches.punched_at} >= ${dto.joinDate}::date`
-            )
-          );
-      } else {
-        await tx
-          .update(punches)
-          .set({ employee_id: newEmployee.id })
-          .where(
-            and(
-              eq(punches.organization_id, organizationId),
-              eq(punches.device_pin, newEmployee.device_pin),
-              sql`${punches.employee_id} IS NULL`
-            )
-          );
-      }
+      // 8. Punches that arrived with this PIN before anyone owned it (inside the employment
+      // dates, in the machine's local time) become this person's, and those days recalculate.
+      await linkOrphanPunches(tx, organizationId, newEmployee.id);
 
-      // Days that just received punches must be recalculated (local date in the device's branch zone).
-      await tx.execute(sql`
-        INSERT INTO attendance_recalc_queue (organization_id, employee_id, work_date)
-        SELECT DISTINCT ${organizationId}::uuid, ${newEmployee.id}::uuid, (p.punched_at AT TIME ZONE b.timezone)::date
-        FROM punches p
-        JOIN devices d ON d.id = p.device_id
-        JOIN branches b ON b.id = d.branch_id
-        WHERE p.employee_id = ${newEmployee.id}::uuid
-        ON CONFLICT DO NOTHING
-      `);
+      // 9. Put the person on the machines of their branch that receive employees.
+      await this.deviceUsers.planEmployees(tx, organizationId, [newEmployee.id]);
 
       return newEmployee;
     });
@@ -482,6 +460,16 @@ export class EmployeesService {
         })
         .where(eq(employees.id, employeeId))
         .returning();
+
+      // Branch, department, join or end date or status may have changed: work out this
+      // person's recent days again. Days outside the new employment dates are included so
+      // their old results are removed.
+      await this.recalc.queueRange(tx, organizationId, { employeeIds: [employeeId] }, RECENT_DAYS.from, RECENT_DAYS.to, {
+        keepOutsideEmployment: true,
+      });
+
+      // Name, branch or status may have changed: add, update or remove them on the machines.
+      await this.deviceUsers.planEmployees(tx, organizationId, [employeeId]);
 
       return updated;
     });

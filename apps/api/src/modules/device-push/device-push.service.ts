@@ -13,6 +13,7 @@ import {
   sql,
 } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
+import { DeviceUsersService, isUserPart } from "../device-users/device-users.service";
 import {
   buildHandshake,
   buildSmsCommands,
@@ -42,7 +43,10 @@ interface AuthenticatedDevice {
  */
 @Injectable()
 export class DevicePushService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly deviceUsers: DeviceUsersService
+  ) {}
 
   private get db() {
     return this.databaseService.db;
@@ -60,9 +64,11 @@ export class DevicePushService {
       .limit(1);
     if (!device) throw new NotFoundException("Unknown device.");
 
+    // Only ZKTeco ADMS machines call these routes, so record that this one speaks it: the PIN
+    // rules for its user list depend on the brand (packages/shared/src/pins.ts).
     await this.db
       .update(devices)
-      .set({ last_seen_at: new Date() })
+      .set({ last_seen_at: new Date(), protocol: "ZKTECO_ADMS" })
       .where(eq(devices.id, device.id));
 
     return { ...device, serialNumber: sn };
@@ -120,6 +126,8 @@ export class DevicePushService {
         await this.markFailed(device, [row.commandId], (error as Error).message);
       }
     }
+    // Then the employee list changes (add, update or remove users on this machine).
+    commands.push(...(await this.deviceUsers.claimAdmsCommands(this.db, device.id)));
     return formatCommandLines(commands);
   }
 
@@ -132,7 +140,14 @@ export class DevicePushService {
     const device = await this.authenticate(serialNumber);
     if (reports.length === 0) return;
 
-    const parsed = reports.map((r) => ({ ...r, ...fromCommandId(r.id) }));
+    // User-list answers carry parts 5 to 7; messages use 0 and 1.
+    await this.deviceUsers.recordAdmsResults(
+      this.db,
+      device.id,
+      reports.filter((r) => isUserPart(r.id % 10))
+    );
+    const parsed = reports.map((r) => ({ ...r, ...fromCommandId(r.id) })).filter((r) => !isUserPart(r.part));
+    if (parsed.length === 0) return;
     const pending = await this.db
       .select({
         id: message_deliveries.id,
