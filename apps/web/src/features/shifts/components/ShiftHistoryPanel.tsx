@@ -1,14 +1,13 @@
 import React, { useMemo, useState } from "react";
 import { History } from "lucide-react";
 import { errorMessage } from "@/lib/error-message";
-import { Button, toast } from "@biometric/ui";
+import { Button, FormField, Input, toast } from "@biometric/ui";
 import {
   shiftsApi,
   type EmployeeOption,
   type RosterHistory,
 } from "../services/shifts.service";
 import { addDaysIso } from "./AssignmentActionDialogs";
-import { FieldLabel, selectClass } from "./shared";
 
 /** Groups the locked days by shift (name + hours), with the dates it was worked. */
 function summarize(history: RosterHistory) {
@@ -80,14 +79,12 @@ export const ShiftHistoryPanel: React.FC<{ employee: EmployeeOption | null }> = 
         change when shifts, hours or assignments are edited later.
       </p>
       <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
-        <div>
-          <FieldLabel>From</FieldLabel>
-          <input type="date" className={selectClass} value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
-        </div>
-        <div>
-          <FieldLabel>To</FieldLabel>
-          <input type="date" className={selectClass} value={to} min={from} onChange={(e) => setTo(e.target.value)} />
-        </div>
+        <FormField label="From" htmlFor="history-from">
+          <Input id="history-from" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
+        </FormField>
+        <FormField label="To" htmlFor="history-to">
+          <Input id="history-to" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+        </FormField>
         <Button variant="outline" size="sm" type="button" onClick={load} disabled={loading}>
           {loading ? "Loading..." : "Show history"}
         </Button>

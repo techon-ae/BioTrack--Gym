@@ -13,6 +13,15 @@ const lateMeaning = (start: string, m: number | null) =>
   m === null ? "Empty: never happens." : `Arrives at ${shiftClock(start, m)} or later (${formatDuration(m)} late).`;
 const earlyMeaning = (end: string, m: number | null) =>
   m === null ? "Empty: never happens." : `Leaves at ${shiftClock(end, -m)} or earlier (${formatDuration(m)} early).`;
+/** 10 on a 09:00 start -> "Arriving by 09:10 counts as on time. From 09:11 the full lateness counts." */
+const lateGraceMeaning = (start: string, m: number) =>
+  m === 0
+    ? "No grace: even 1 minute late counts."
+    : `Arriving by ${shiftClock(start, m)} counts as on time. From ${shiftClock(start, m + 1)} the full lateness counts.`;
+const earlyGraceMeaning = (end: string, m: number) =>
+  m === 0
+    ? "No grace: even 1 minute early counts."
+    : `Leaving at ${shiftClock(end, -m)} or later counts as on time. Earlier, the full time counts.`;
 
 export const CalculationSection: React.FC<SectionProps> = ({ draft, update, readOnly }) => {
   // Only for explaining the minutes as clock times. Each person's real times come from their shift.
@@ -23,7 +32,7 @@ export const CalculationSection: React.FC<SectionProps> = ({ draft, update, read
     <RuleSection
       id="calculation"
       title="Late, early and missing check-out"
-      description="Set how many minutes late or early make a half day or a full day. Minutes work for every shift: 30 minutes late means 09:30 on a 09:00 shift and 22:30 on a 22:00 shift."
+      description="Set a grace period, and how many minutes late or early make a half day or a full day. Minutes work for every shift: 30 minutes late means 09:30 on a 09:00 shift and 22:30 on a 22:00 shift."
     >
       <div className="rounded-xl border border-dashed border-blue-200 bg-blue-50/60 p-4">
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-900">
@@ -49,6 +58,18 @@ export const CalculationSection: React.FC<SectionProps> = ({ draft, update, read
 
       <div className="space-y-4">
         <h4 className="text-sm font-semibold text-slate-900">Arriving late</h4>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <MinutesField
+            id="late-grace"
+            label="Grace for arriving late"
+            unit="min"
+            placeholder="0"
+            value={draft.lateGraceMinutes}
+            onChange={(v) => update({ lateGraceMinutes: v ?? 0 })}
+            disabled={readOnly}
+            meaning={lateGraceMeaning(start, draft.lateGraceMinutes)}
+          />
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <MinutesField
             id="late-half"
@@ -80,6 +101,18 @@ export const CalculationSection: React.FC<SectionProps> = ({ draft, update, read
 
       <div className="space-y-4 border-t border-dashed border-slate-200 pt-5">
         <h4 className="text-sm font-semibold text-slate-900">Leaving early</h4>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <MinutesField
+            id="early-grace"
+            label="Grace for leaving early"
+            unit="min"
+            placeholder="0"
+            value={draft.earlyGraceMinutes}
+            onChange={(v) => update({ earlyGraceMinutes: v ?? 0 })}
+            disabled={readOnly}
+            meaning={earlyGraceMeaning(end, draft.earlyGraceMinutes)}
+          />
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <MinutesField
             id="early-half"

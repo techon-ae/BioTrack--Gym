@@ -62,14 +62,20 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
             title: "Shifts",
             description: "Set up working hours step by step: breaks, time tables, shifts, then who works them.",
           };
-    case "breaks":
-      return { title: "Break Policy", description: "Break rules for your staff." };
+    case "my-attendance":
+      return { title: "My Attendance", description: "Your days, hours worked and late arrivals, month by month." };
     case "daily":
       return ctx.employeePortal
-        ? { title: "My Attendance", description: "Your days, hours and late arrivals will show here." }
-        : { title: "Daily Attendance", description: "Who was present, late or absent each day." };
+        ? { title: "My Attendance", description: "Your days, hours worked and late arrivals, month by month." }
+        : {
+            title: "Daily Attendance",
+            description: "Who was present, late or absent each day, worked out from punches, shifts, rules and approved requests.",
+          };
     case "pins":
-      return { title: "Biometric PINs", description: "The PIN each employee uses on the devices." };
+      return {
+        title: "Biometric PINs",
+        description: "The number each person is known by on the machines. Change PINs, fix unknown ones, and send employees to machines.",
+      };
     case "rules":
       return {
         title: "Rules & Holidays",

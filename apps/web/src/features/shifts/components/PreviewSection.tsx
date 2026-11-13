@@ -1,276 +1,142 @@
 import React, { useMemo, useState } from "react";
-import { CalendarDays } from "lucide-react";
-import { DEFAULT_WEEKEND_COLOR } from "@biometric/shared";
+import { Button, CalendarDays, CheckCircle2, EmptyState, Skeleton, cn } from "@biometric/ui";
+import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { usePreview, usePreviewFilters } from "../hooks/usePreview";
-import type { AssignTarget, DayType, EmployeeOption } from "../services/shifts.service";
-import { EmployeePicker } from "./EmployeePicker";
+import { rangeFor, rangeLabel, shortCodes, stepAnchor, todayIso, type PreviewView } from "../lib/preview-calendar";
+import { PreviewGrid } from "./PreviewGrid";
 import { PreviewLegend } from "./PreviewLegend";
-import { FieldLabel, Pager, WEEKDAY_LABELS, selectClass } from "./shared";
+import { PreviewSummary } from "./PreviewSummary";
+import { PreviewToolbar } from "./PreviewToolbar";
+import { Pager } from "./shared";
+import { SectionPanel } from "./section";
 
-const SHIFT_COLORS = [
-  "bg-blue-100 text-blue-800",
-  "bg-emerald-100 text-emerald-800",
-  "bg-violet-100 text-violet-800",
-  "bg-amber-100 text-amber-800",
-  "bg-rose-100 text-rose-800",
-  "bg-cyan-100 text-cyan-800",
-];
+const PAGE_SIZE = 50;
 
-// Weekends take the colour of each person's own rule set (inline style); holidays share one colour.
-const DAY_CELL: Record<DayType, string> = {
-  WORKING: "",
-  WEEKEND: "",
-  HOLIDAY: "bg-orange-100",
-};
-const VIA_LABEL: Record<AssignTarget, string> = {
-  DEPARTMENT: "department",
-  GROUP: "group",
-  EMPLOYEE: "employee",
-};
-
-const monthBounds = () => {
-  const now = new Date();
-  const first = new Date(Date.UTC(now.getFullYear(), now.getMonth(), 1));
-  const last = new Date(Date.UTC(now.getFullYear(), now.getMonth() + 1, 0));
-  return { from: first.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10) };
-};
-
-const PAGE_SIZE = 25;
-
-const shortName = (name: string) => (name.length > 4 ? name.slice(0, 4) : name);
-
-export const PreviewSection: React.FC = () => {
-  const initial = useMemo(monthBounds, []);
-  const [from, setFrom] = useState(initial.from);
-  const [to, setTo] = useState(initial.to);
-  const [branchId, setBranchId] = useState("");
+/**
+ * Step 5: the schedule that results from everything above, as a calendar to check. It opens on
+ * this week and the branch picked in the header, answers "how many work each day, and who has a
+ * problem" first, and shows the details of a day on click. Nothing is saved here.
+ */
+export const PreviewSection: React.FC<{
+  branchId?: string | null;
+  /** Opens the Assignments step (from a day with no shift or a clash). */
+  onOpenAssignments?: () => void;
+}> = ({ branchId: headerBranch = null, onOpenAssignments }) => {
+  const today = useMemo(todayIso, []);
+  const [view, setView] = useState<PreviewView>("week");
+  const [anchor, setAnchor] = useState(today);
+  const [branchId, setBranchId] = useState(headerBranch ?? "");
   const [departmentId, setDepartmentId] = useState("");
-  const [employee, setEmployee] = useState<EmployeeOption | null>(null);
-  const [page, setPage] = useState(1);
+  const [searchText, setSearchText] = useState("");
+  const [attention, setAttention] = useState(false);
+  const search = useDebouncedValue(searchText.trim());
+
+  // Picking another branch in the header moves the preview with it.
+  const [headerSeen, setHeaderSeen] = useState(headerBranch);
+  if (headerSeen !== headerBranch) {
+    setHeaderSeen(headerBranch);
+    setBranchId(headerBranch ?? "");
+    setDepartmentId("");
+  }
+
+  const { from, to } = rangeFor(view, anchor);
+  // Any change of days or filters starts again from the first page.
+  const filterKey = [from, to, branchId, departmentId, search, attention].join("|");
+  const [paging, setPaging] = useState({ key: filterKey, page: 1 });
+  const page = paging.key === filterKey ? paging.page : 1;
 
   const filters = usePreviewFilters();
-  const departmentOptions = filters.departments.filter(
-    (d) => d.isActive && (!branchId || d.branchId === branchId)
-  );
+  const branchName = new Map(filters.branches.map((b) => [b.id, b.name]));
+  const departments = filters.departments
+    .filter((d) => d.isActive && (!branchId || d.branchId === branchId))
+    .map((d) => ({ id: d.id, name: branchId ? d.name : `${d.name} (${branchName.get(d.branchId) ?? "branch"})` }));
 
-  const { data, isLoading, isError, error } = usePreview({
+  const { data, isLoading, isError, error, isFetching, isPlaceholderData } = usePreview({
     from,
     to,
-    branchId: branchId || undefined,
-    departmentId: departmentId || undefined,
-    employeeId: employee?.id,
     page,
     pageSize: PAGE_SIZE,
+    branchId: branchId || undefined,
+    departmentId: departmentId || undefined,
+    search: search || undefined,
+    attention,
   });
+  const codes = useMemo(() => shortCodes(data?.shifts ?? []), [data]);
 
-  const colorOf = useMemo(() => {
-    const map = new Map<string, string>();
-    data?.shifts.forEach((s, i) => map.set(s.id, SHIFT_COLORS[i % SHIFT_COLORS.length]));
-    return map;
-  }, [data]);
-  const shiftById = useMemo(() => new Map(data?.shifts.map((s) => [s.id, s])), [data]);
-
-  const rangeInvalid = to < from;
+  const toolbar = (
+    <PreviewToolbar
+      view={view}
+      onView={setView}
+      rangeLabel={rangeLabel(view, from, to)}
+      onStep={(step) => setAnchor((a) => stepAnchor(view, a, step))}
+      onToday={() => setAnchor(today)}
+      showsToday={from <= today && today <= to}
+      search={searchText}
+      onSearch={setSearchText}
+      branchId={branchId}
+      onBranch={(id) => {
+        setBranchId(id);
+        setDepartmentId("");
+      }}
+      branches={filters.branches}
+      departmentId={departmentId}
+      onDepartment={setDepartmentId}
+      departments={departments}
+    />
+  );
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-xs p-4">
-        <div className="text-sm font-bold text-slate-900">Preview</div>
-        <p className="text-xs text-slate-500 mb-3">
-          Calculated from assignments, shifts, time tables, holidays and weekends. Nothing is saved
-          here.
-        </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <div>
-            <FieldLabel>Branch</FieldLabel>
-            <select
-              className={selectClass}
-              value={branchId}
-              onChange={(e) => {
-                setBranchId(e.target.value);
-                setDepartmentId("");
-                setPage(1);
-              }}
-            >
-              <option value="">All branches</option>
-              {filters.branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <FieldLabel>Department</FieldLabel>
-            <select
-              className={selectClass}
-              value={departmentId}
-              onChange={(e) => {
-                setDepartmentId(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All departments</option>
-              {departmentOptions.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <FieldLabel>Employee</FieldLabel>
-            <EmployeePicker
-              value={employee}
-              onChange={(e) => {
-                setEmployee(e);
-                setPage(1);
-              }}
-              placeholder="All employees"
-            />
-          </div>
-          <div>
-            <FieldLabel>From</FieldLabel>
-            <input
-              type="date"
-              className={selectClass}
-              value={from}
-              onChange={(e) => {
-                setFrom(e.target.value);
-                setPage(1);
-              }}
-            />
-          </div>
-          <div>
-            <FieldLabel>To</FieldLabel>
-            <input
-              type="date"
-              className={selectClass}
-              value={to}
-              min={from}
-              onChange={(e) => {
-                setTo(e.target.value);
-                setPage(1);
-              }}
-            />
-          </div>
-        </div>
-        {rangeInvalid && (
-          <p className="mt-2 text-xs font-semibold text-red-600">
-            End date cannot be before the start date.
-          </p>
-        )}
+    <SectionPanel
+      id="preview-title"
+      title="Preview"
+      description="Who works which shift on each day, from assignments, shifts, weekends and holidays. Nothing here is saved."
+      toolbar={toolbar}
+    >
+      <div className="space-y-3 border-b border-slate-100 px-5 py-3">
+        <PreviewSummary summary={isError ? undefined : data?.summary} loading={isLoading} attention={attention} onAttention={setAttention} />
+        {!isError && data && data.employees.length > 0 && <PreviewLegend data={data} view={view} codes={codes} />}
       </div>
 
-      {isError && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
-          {error instanceof Error ? error.message : "Failed to load the preview."}
+      {isError ? (
+        <p role="alert" className="m-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          {error instanceof Error ? error.message : "Could not load the preview."}
+        </p>
+      ) : isLoading || !data ? (
+        <div className="space-y-2 p-4" aria-busy="true">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-12 w-full" />
+          ))}
         </div>
-      )}
-
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-        {isLoading || !data ? (
-          <div className="p-10 text-center text-sm text-slate-500">
-            {isLoading ? "Calculating schedule..." : "Choose a date range to see the schedule."}
-          </div>
-        ) : data.employees.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500 flex flex-col items-center gap-2">
-            <CalendarDays className="w-6 h-6 text-slate-300" />
-            No employees match these filters.
-          </div>
+      ) : data.employees.length === 0 ? (
+        attention ? (
+          <EmptyState
+            icon={CheckCircle2}
+            title="Nothing needs attention"
+            description="Everyone in this list has a shift on every working day, and no shifts clash."
+            action={
+              <Button variant="outline" size="sm" onClick={() => setAttention(false)}>
+                Show everyone
+              </Button>
+            }
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="text-xs border-collapse">
-              <thead>
-                <tr>
-                  <th className="sticky left-0 z-10 bg-white text-left px-3 py-2 min-w-48 border-b border-slate-200">
-                    Employee
-                  </th>
-                  {data.days.map((d) => (
-                    <th
-                      key={d.date}
-                      title={d.date}
-                      className="px-1 py-1.5 min-w-11 border-b border-l border-slate-200 font-semibold bg-white text-slate-600"
-                    >
-                      <div className="text-[10px] font-medium">{WEEKDAY_LABELS[d.weekday]}</div>
-                      <div>{Number(d.date.slice(8))}</div>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.employees.map((emp) => (
-                  <tr key={emp.employeeId}>
-                    <td className="sticky left-0 z-10 bg-white px-3 py-1.5 border-b border-slate-100">
-                      <div className="font-semibold text-slate-800">{emp.name}</div>
-                      <div className="text-[10px] text-slate-400">{emp.code}</div>
-                      {emp.ruleSet && (
-                        <div className="text-[10px] text-slate-500" title="Rule set that applies">
-                          {emp.ruleSet.name}
-                        </div>
-                      )}
-                    </td>
-                    {emp.cells.map((cell, i) => {
-                      const day = { ...data.days[i], ...emp.days[i] };
-                      const shift = cell ? shiftById.get(cell.shiftId) : undefined;
-                      return (
-                        <td
-                          key={day.date}
-                          title={
-                            day.dayType === "HOLIDAY"
-                              ? `Holiday: ${day.holidayName}`
-                              : day.dayType === "WEEKEND"
-                                ? `Weekend (${emp.ruleSet?.name ?? "rule set"})`
-                                : undefined
-                          }
-                          style={
-                            day.dayType === "WEEKEND"
-                              ? { backgroundColor: emp.ruleSet?.weekendColor ?? DEFAULT_WEEKEND_COLOR }
-                              : undefined
-                          }
-                          className={`px-0.5 py-1 text-center border-b border-l border-slate-100 ${DAY_CELL[day.dayType]}`}
-                        >
-                          {cell && shift ? (
-                            <span
-                              title={`${cell.recorded ? "Recorded: " : ""}${shift.name} ${shift.startTime}-${shift.endTime} (${VIA_LABEL[cell.via]} level)${
-                                cell.conflict
-                                  ? ". Unclear: another shift at the same level also applies. Use Check a date to see it."
-                                  : ""
-                              }`}
-                              className={`inline-block rounded px-1 py-0.5 font-bold ${
-                                cell.conflict ? "ring-2 ring-amber-400 " : ""
-                              }${
-                                day.dayType === "WORKING"
-                                  ? colorOf.get(cell.shiftId)
-                                  : "bg-white/70 text-slate-400 line-through"
-                              }`}
-                            >
-                              {shortName(shift.name)}
-                            </span>
-                          ) : (
-                            <span className="text-slate-300">-</span>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {data && (
+          <EmptyState icon={CalendarDays} title="No one matches these filters" description="Clear the search or pick another branch or department." />
+        )
+      ) : (
+        <div className={cn("transition-opacity", isFetching && isPlaceholderData && "opacity-60")} aria-busy={isFetching && isPlaceholderData}>
+          <PreviewGrid data={data} view={view} codes={codes} today={today} onOpenAssignments={onOpenAssignments} />
           <Pager
             page={data.page}
             pageSize={data.pageSize}
             total={data.total}
-            onPage={setPage}
-            noun="employees"
+            onPage={(p) => setPaging({ key: filterKey, page: p })}
+            noun={attention ? "people who need attention" : "people"}
           />
-        )}
-      </div>
-
-      {data && data.employees.length > 0 && <PreviewLegend data={data} colorOf={colorOf} shortName={shortName} />}
-    </div>
+          <p className="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">
+            Click any day for details. Finished days show what was saved when the day was locked; today and later follow the current settings.
+          </p>
+        </div>
+      )}
+    </SectionPanel>
   );
 };

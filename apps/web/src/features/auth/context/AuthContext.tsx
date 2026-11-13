@@ -1,6 +1,10 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { authApi } from "../services/auth.service";
+import { ApiError } from "@/lib/api-client";
 import type { AuthUser, LoginInput } from "@biometric/shared";
+
+/** How often the signed-in person's permissions are re-read while the tab is open. */
+const PROFILE_REFRESH_MS = 2 * 60_000;
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -37,6 +41,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
     checkSession();
   }, []);
+
+  // Keep the signed-in person's role, permissions and data access current: when an admin
+  // changes them, the menu and buttons follow without a reload. Checked when the tab comes
+  // back into view and every few minutes; the state only changes when something did.
+  const signedIn = user !== null;
+  useEffect(() => {
+    if (!signedIn) return;
+    let stopped = false;
+    const refresh = async () => {
+      try {
+        const { user: fresh } = await authApi.getProfile();
+        if (stopped) return;
+        setUser((current) => (JSON.stringify(current) === JSON.stringify(fresh) ? current : fresh));
+      } catch (err) {
+        // Signed out elsewhere, or the account was switched off: leave the app.
+        if (!stopped && err instanceof ApiError && err.status === 401) setUser(null);
+        // Network trouble: keep what we have and try again later.
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, PROFILE_REFRESH_MS);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [signedIn]);
 
   const login = async (credentials: LoginInput) => {
     setIsLoading(true);

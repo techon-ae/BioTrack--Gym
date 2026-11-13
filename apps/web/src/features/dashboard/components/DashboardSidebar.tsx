@@ -12,7 +12,6 @@ import {
   MessageSquare,
   Clock,
   CalendarCheck,
-  Coffee,
   FileText,
   Timer,
   ShieldCheck,
@@ -210,11 +209,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     if (canReadAny(can, SHIFT_PAGE_MODULES)) {
       attendanceItems.push({ id: "shifts", label: "Shifts", icon: Clock });
     }
-    if (can("break_policies", "read")) {
-      attendanceItems.push({ id: "breaks", label: "Break Policy", icon: Coffee });
-    }
+    // Breaks are the first step of the Shifts page (no separate menu item).
     if (can("daily_attendance", "read")) {
       attendanceItems.push({ id: "daily", label: "Daily Attendance", icon: CalendarCheck });
+    }
+    // Staff who are also employees (managers, HR, branch admins) see their own days too.
+    if (user?.employeeId) {
+      attendanceItems.push({ id: "my-attendance", label: "My Attendance", icon: CalendarCheck });
     }
     // Decides how attendance is judged, so it sits with Shifts rather than in Settings.
     if (can("policy_rules", "read")) {

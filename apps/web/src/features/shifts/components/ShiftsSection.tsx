@@ -1,36 +1,25 @@
 import React, { useState } from "react";
 import { errorMessage } from "@/lib/error-message";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, Moon, Plus, Sun } from "lucide-react";
 import {
+  Button,
+  ConfirmDialog,
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
+  EmptyState,
+  FormField,
   Input,
-  Button,
-  Badge,
+  Select,
   toast,
 } from "@biometric/ui";
-import {
-  shiftsApi,
-  type PeriodType,
-  type ShiftItem,
-  type TimeTableItem,
-} from "../services/shifts.service";
-import {
-  AlignedTable,
-  Chip,
-  ConfirmDeleteModal,
-  FieldLabel,
-  TimeRange,
-  WEEKDAY_LABELS,
-  WEEK_NUMBERS,
-  selectClass,
-  toggleValue,
-  type TableColumn,
-  type RowRights,
-} from "./shared";
+import { shiftsApi, type PeriodType, type ShiftItem, type TimeTableItem } from "../services/shifts.service";
+import { AlignedTable, TimeRange, type TableColumn } from "./shared";
+import { DayBar, WeekStrip } from "./DayBar";
+import { RepeatsOnField, daysText, weeksText } from "./RepeatsOnField";
+import { FormFooter, SectionActions, SectionPanel, type NextStep, type SectionRights } from "./section";
 
 interface FormState {
   name: string;
@@ -40,70 +29,54 @@ interface FormState {
   weekdays: number[];
 }
 
-const EMPTY: FormState = {
-  name: "",
-  timeTableId: "",
-  periodType: "WEEKLY",
-  weeks: [],
-  weekdays: [],
-};
+/** Most shifts run on set weekdays, so a new one starts on Monday to Friday. */
+const EMPTY: FormState = { name: "", timeTableId: "", periodType: "DAILY", weeks: [], weekdays: [1, 2, 3, 4, 5] };
 
 interface Props {
   shifts: ShiftItem[];
   timeTables: TimeTableItem[];
   isLoading: boolean;
   onChanged: () => void;
-  registerAdd: (open: () => void) => void;
-  rights: RowRights;
+  rights: SectionRights;
+  next?: NextStep;
+  /** The Time tables step, offered when there are none yet. */
+  setupFirst?: NextStep;
 }
 
-export const ShiftsSection: React.FC<Props> = ({
-  shifts,
-  timeTables,
-  isLoading,
-  onChanged,
-  registerAdd,
-  rights,
-}) => {
+/** Step 3: a time table plus the days it repeats on. */
+export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, onChanged, rights, next, setupFirst }) => {
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<ShiftItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [showErrors, setShowErrors] = useState(false);
 
   const openAdd = () => {
     setEditingId(null);
     setForm(EMPTY);
+    setShowErrors(false);
     setOpen(true);
   };
-  registerAdd(openAdd);
-
   const openEdit = (s: ShiftItem) => {
     setEditingId(s.id);
-    setForm({
-      name: s.name,
-      timeTableId: s.timeTableId,
-      periodType: s.periodType,
-      weeks: s.weeks,
-      weekdays: s.weekdays,
-    });
+    setForm({ name: s.name, timeTableId: s.timeTableId, periodType: s.periodType, weeks: s.weeks, weekdays: s.weekdays });
+    setShowErrors(false);
     setOpen(true);
   };
 
-  // Switching the period clears the other list: weekly holds weeks only, daily weekdays only.
-  const setPeriod = (periodType: PeriodType) =>
-    setForm({ ...form, periodType, weeks: [], weekdays: [] });
+  const chosen = timeTables.find((t) => t.id === form.timeTableId);
+  const picked = form.periodType === "WEEKLY" ? form.weeks : form.weekdays;
+  const errors = {
+    timeTable: !form.timeTableId ? "Choose the working hours." : undefined,
+    days: picked.length === 0 ? (form.periodType === "WEEKLY" ? "Pick at least one week." : "Pick at least one day.") : undefined,
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.timeTableId) {
-      toast.error("Select a time table.");
-      return;
-    }
-    const picked = form.periodType === "WEEKLY" ? form.weeks : form.weekdays;
-    if (picked.length === 0) {
-      toast.error(form.periodType === "WEEKLY" ? "Select at least one week." : "Select at least one weekday.");
+    if (errors.timeTable || errors.days) {
+      setShowErrors(true);
       return;
     }
     setSaving(true);
@@ -114,14 +87,12 @@ export const ShiftsSection: React.FC<Props> = ({
         periodType: form.periodType,
         ...(form.periodType === "WEEKLY" ? { weeks: form.weeks } : { weekdays: form.weekdays }),
       };
-      const res = editingId
-        ? await shiftsApi.updateShift(editingId, payload)
-        : await shiftsApi.createShift(payload);
+      const res = editingId ? await shiftsApi.updateShift(editingId, payload) : await shiftsApi.createShift(payload);
       toast.success(res.message);
       setOpen(false);
       onChanged();
     } catch (err) {
-      toast.error(errorMessage(err, "Failed to save shift."));
+      toast.error(errorMessage(err, "Could not save the shift."));
     } finally {
       setSaving(false);
     }
@@ -132,175 +103,175 @@ export const ShiftsSection: React.FC<Props> = ({
     setIsDeleting(true);
     try {
       const res = await shiftsApi.deleteShift(deleting.id);
-      toast.info(res.message);
+      toast.success(res.message);
       setDeleting(null);
       onChanged();
     } catch (err) {
-      toast.error(errorMessage(err, "Failed to delete shift."));
+      toast.error(errorMessage(err, "Could not delete the shift."));
     } finally {
       setIsDeleting(false);
     }
   };
 
+  const breaksOf = (timeTableId: string) => timeTables.find((t) => t.id === timeTableId)?.breaks ?? [];
+
   const columns: TableColumn<ShiftItem>[] = [
     {
       key: "name",
-      header: "Name",
-      cell: (r) => <span className="font-bold text-slate-900 text-sm">{r.name}</span>,
-    },
-    {
-      key: "timeTable",
-      header: "Time Table",
+      header: "Shift",
       cell: (r) => (
-        <div className="flex flex-col gap-0.5">
-          <span className="text-xs font-semibold text-slate-800">{r.timeTableName}</span>
-          <div className="flex items-center gap-2">
-            <TimeRange start={r.startTime} end={r.endTime} />
-            {r.crossesMidnight && <Badge variant="purple">Night</Badge>}
-          </div>
+        <div className="min-w-0">
+          <span className="block truncate text-sm font-semibold text-slate-900">{r.name}</span>
+          <span className="block truncate text-xs text-slate-500">{r.timeTableName}</span>
         </div>
       ),
     },
     {
-      key: "period",
-      header: "Period",
+      key: "hours",
+      header: "Hours",
+      width: 1.2,
       cell: (r) => (
-        <Badge variant={r.periodType === "WEEKLY" ? "info" : "success"}>
-          {r.periodType === "WEEKLY" ? "Weekly" : "Daily"}
-        </Badge>
+        <div className="w-full max-w-56 space-y-1.5">
+          <TimeRange start={r.startTime} end={r.endTime} nextDay={r.crossesMidnight} />
+          <DayBar start={r.startTime} end={r.endTime} breaks={breaksOf(r.timeTableId)} />
+        </div>
       ),
     },
     {
-      key: "applies",
-      header: "Applies To",
+      key: "repeats",
+      header: "Repeats on",
       cell: (r) => (
-        <span className="text-xs text-slate-700 font-medium">
-          {r.periodType === "WEEKLY"
-            ? `Week ${r.weeks.join(", ")}`
-            : r.weekdays.map((d) => WEEKDAY_LABELS[d]).join(", ")}
-        </span>
+        <div className="space-y-1">
+          <WeekStrip periodType={r.periodType} weekdays={r.weekdays} weeks={r.weeks} />
+          <span className="block text-xs text-slate-500">{r.periodType === "WEEKLY" ? weeksText(r.weeks) : daysText(r.weekdays)}</span>
+        </div>
       ),
     },
   ];
 
+  const noTimeTables = timeTables.length === 0;
+
   return (
     <>
+      <SectionPanel
+        id="shifts-title"
+        title="Shifts"
+        description="A shift is a time table and the days it repeats on, such as General hours, Monday to Friday."
+        actions={
+          <SectionActions
+            addLabel="Add shift"
+            onAdd={openAdd}
+            canCreate={rights.canCreate && !noTimeTables}
+            next={next}
+            hasItems={shifts.length > 0}
+          />
+        }
+      >
       <AlignedTable
-        icon={CalendarDays}
+        icon={Sun}
+        iconFor={(r) => (r.crossesMidnight ? { icon: Moon, tone: "violet" } : {})}
         columns={columns}
         data={shifts}
+        rowLabel={(r) => r.name}
+        isLoading={isLoading}
         onEdit={rights.canUpdate ? openEdit : undefined}
         onDelete={setDeleting}
         canDelete={() => rights.canDelete}
         showActions={rights.canUpdate || rights.canDelete}
-        emptyMessage={isLoading ? "Loading shifts..." : "No shifts yet."}
+        empty={
+          <EmptyState
+            icon={CalendarDays}
+            title="No shifts yet"
+            description={
+              noTimeTables
+                ? "A shift needs working hours. Add a time table first."
+                : "Pick a time table and the days it repeats on."
+            }
+            action={
+              noTimeTables ? (
+                setupFirst && (
+                  <Button variant="outline" size="sm" onClick={setupFirst.go}>
+                    Go to {setupFirst.label.toLowerCase()}
+                  </Button>
+                )
+              ) : (
+                rights.canCreate && (
+                  <Button variant="primary" size="sm" onClick={openAdd} className="gap-1.5">
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    Add shift
+                  </Button>
+                )
+              )
+            }
+          />
+        }
       />
+      </SectionPanel>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent dark={false} className="max-w-lg">
           <DialogHeader>
             <DialogTitle>{editingId ? "Edit shift" : "Add shift"}</DialogTitle>
-            <DialogDescription>
-              Pick a time table, then choose whether it applies on weeks of the month or days of the
-              week. A night shift counts for the day it starts.
-            </DialogDescription>
+            <DialogDescription>Choose the working hours and the days they repeat on.</DialogDescription>
           </DialogHeader>
-          <form onSubmit={submit} className="space-y-4 pt-2">
-            <div>
-              <FieldLabel>Name *</FieldLabel>
+          <form onSubmit={submit} className="space-y-5 pt-2">
+            <FormField label="Name" htmlFor="shift-name" required>
               <Input
+                id="shift-name"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="e.g. Morning Shift"
+                placeholder="Morning shift"
                 required
                 minLength={2}
                 maxLength={150}
+                autoFocus
               />
-            </div>
-            <div>
-              <FieldLabel>Time Table *</FieldLabel>
-              <select
-                className={selectClass}
-                value={form.timeTableId}
-                onChange={(e) => setForm({ ...form, timeTableId: e.target.value })}
-                required
-              >
-                <option value="">Select time table...</option>
+            </FormField>
+
+            <FormField
+              label="Working hours"
+              htmlFor="shift-timetable"
+              required
+              error={showErrors ? errors.timeTable : undefined}
+              hint={chosen ? undefined : "The time table this shift follows."}
+            >
+              <Select id="shift-timetable" value={form.timeTableId} onChange={(e) => setForm({ ...form, timeTableId: e.target.value })}>
+                <option value="">Choose a time table</option>
                 {timeTables.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.name} ({t.startTime}-{t.endTime})
+                    {t.name} ({t.startTime} to {t.endTime})
                   </option>
                 ))}
-              </select>
-            </div>
-            <div>
-              <FieldLabel>Period *</FieldLabel>
-              <div className="flex gap-2">
-                <Chip selected={form.periodType === "WEEKLY"} onClick={() => setPeriod("WEEKLY")}>
-                  Weekly
-                </Chip>
-                <Chip selected={form.periodType === "DAILY"} onClick={() => setPeriod("DAILY")}>
-                  Daily
-                </Chip>
-              </div>
-            </div>
-            {form.periodType === "WEEKLY" ? (
-              <div>
-                <FieldLabel>Weeks *</FieldLabel>
-                <p className="text-[11px] text-slate-500 mb-2">
-                  A weekly shift covers every day of the chosen weeks. For specific days such as
-                  Mon to Fri, use Daily.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {WEEK_NUMBERS.map((w) => (
-                    <Chip
-                      key={w}
-                      selected={form.weeks.includes(w)}
-                      onClick={() => setForm({ ...form, weeks: toggleValue(form.weeks, w) })}
-                    >
-                      Week {w}
-                    </Chip>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div>
-                <FieldLabel>Weekdays *</FieldLabel>
-                <div className="flex flex-wrap gap-2">
-                  {WEEKDAY_LABELS.map((label, d) => (
-                    <Chip
-                      key={d}
-                      selected={form.weekdays.includes(d)}
-                      onClick={() => setForm({ ...form, weekdays: toggleValue(form.weekdays, d) })}
-                    >
-                      {label}
-                    </Chip>
-                  ))}
-                </div>
+              </Select>
+            </FormField>
+            {chosen && (
+              <div className="-mt-2 space-y-2 rounded-lg bg-slate-50 px-3 py-3">
+                <TimeRange start={chosen.startTime} end={chosen.endTime} nextDay={chosen.crossesMidnight} showDuration />
+                <DayBar start={chosen.startTime} end={chosen.endTime} breaks={chosen.breaks} size="lg" />
               </div>
             )}
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-              <Button variant="outline" size="sm" type="button" onClick={() => setOpen(false)}>
-                Cancel
-              </Button>
-              <Button variant="primary" size="sm" type="submit" disabled={saving}>
-                {saving ? "Saving..." : editingId ? "Save Changes" : "Add Shift"}
-              </Button>
-            </div>
+
+            <RepeatsOnField
+              value={{ periodType: form.periodType, weeks: form.weeks, weekdays: form.weekdays }}
+              onChange={(r) => setForm({ ...form, ...r })}
+              error={showErrors ? errors.days : undefined}
+            />
+
+            <FormFooter onCancel={() => setOpen(false)} saving={saving} submitLabel={editingId ? "Save changes" : "Add shift"} />
           </form>
         </DialogContent>
       </Dialog>
 
-      <ConfirmDeleteModal
+      <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title="Delete Shift"
+        title="Delete shift?"
         description={
           <>
-            Delete <strong className="text-slate-800">{deleting?.name}</strong>? Its weeks / weekdays
-            are removed with it.
+            Delete <strong className="text-slate-800">{deleting?.name}</strong> and the days it repeats on.
           </>
         }
+        confirmLabel="Delete shift"
         onConfirm={confirmDelete}
         isLoading={isDeleting}
       />
