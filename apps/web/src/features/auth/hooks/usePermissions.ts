@@ -18,6 +18,8 @@ const TAB_MODULE: Record<string, ModuleKey> = {
   users: "users",
   audit: "audit_logs",
   rules: "policy_rules",
+  // The alert log reports on the rule set limits, so it follows the rules right (as its API does).
+  alerts: "policy_rules",
 };
 
 /** The four request kinds; the Requests page opens when any one of them can be read. */
