@@ -86,6 +86,11 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
         title: "Alerts",
         description: "Emails sent to the head of department and HR when late, early leave or absences pass a limit.",
       };
+    case "reports":
+      return {
+        title: "Reports",
+        description: "Punches, hours, overtime, leave and attendance totals, worked out from what is already saved. Download any report as CSV.",
+      };
     case "requests":
       return {
         title: "Requests",

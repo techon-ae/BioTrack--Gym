@@ -81,6 +81,7 @@ async function bootstrap() {
     .addTag("Alerts (Area E)", "Log of late, early-leave and absence alerts that were sent or tried")
     .addTag("Approvals (Area G)", "Manual logs, leave, overtime and training: add, approve, reject, revoke, with history")
     .addTag("Attendance", "Daily attendance worked out from punches, shifts, rules and approved requests; recalculation and day check")
+    .addTag("Reports", "Transactional, daily, weekly, monthly and summary reports worked out from existing tables, with CSV export")
     .addTag("Biometric PINs", "The PIN each employee is known by on the machines, unknown PINs, and sending employees to machines")
     .addTag("Super Admin Console", "Master company provisioning, tenant lifecycle, and global system administration")
     .addTag("Device Push (ZKTeco)", "Endpoints called by ZKTeco terminals in push mode: handshake, command polling and result reports")

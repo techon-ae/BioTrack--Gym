@@ -17,6 +17,7 @@ import { RequestsModule } from "./modules/requests/requests.module";
 import { AttendanceModule } from "./modules/attendance/attendance.module";
 import { PinsModule } from "./modules/pins/pins.module";
 import { AlertsModule } from "./modules/alerts/alerts.module";
+import { ReportsModule } from "./modules/reports/reports.module";
 import { DevicePushModule } from "./modules/device-push/device-push.module";
 import { AppController } from "./app.controller";
 import { DatabaseExceptionFilter } from "./common/filters/database-exception.filter";
@@ -49,6 +50,7 @@ import { TenantContextInterceptor } from "./common/interceptors/tenant-context.i
     AttendanceModule,
     PinsModule,
     AlertsModule,
+    ReportsModule,
     DevicePushModule,
   ],
   controllers: [AppController],

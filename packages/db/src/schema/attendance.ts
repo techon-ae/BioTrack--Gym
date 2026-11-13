@@ -63,6 +63,8 @@ export const punches = pgTable(
     // Serves linking orphan punches to a newly registered/updated employee's PIN
     // (employees.service createEmployee/updateEmployee).
     index("punches_org_pin_idx").on(table.organization_id, table.device_pin),
+    // Reports read a company's punches by time.
+    index("punches_org_time_idx").on(table.organization_id, table.punched_at),
     // The attendance engine reads one employee's punches around one day.
     index("punches_employee_time_idx").on(table.employee_id, table.punched_at),
     // A device punch has a device and PIN; a manual punch comes from an approved request.
@@ -125,6 +127,8 @@ export const daily_attendances = pgTable(
     ),
     // Lists and reports read a company's days by date.
     index("daily_attendances_org_date_idx").on(table.organization_id, table.work_date),
+    // Reports for one branch.
+    index("daily_attendances_org_branch_date_idx").on(table.organization_id, table.branch_id, table.work_date),
     // The spec's (organization, branch, department) foreign key is left out on purpose:
     // drizzle-kit push adds foreign keys before new indexes, so the unique index it needs
     // would not exist yet and push would fail. The engine always copies a matching pair
