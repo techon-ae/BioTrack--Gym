@@ -89,7 +89,7 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
     case "reports":
       return {
         title: "Reports",
-        description: "Punches, hours, overtime, leave and attendance totals, worked out from what is already saved. Download any report as CSV.",
+        description: "Punches, hours, overtime, leave and attendance totals, worked out from what is already saved. Download any report as Excel or CSV.",
       };
     case "requests":
       return {

@@ -1,5 +1,13 @@
 import React, { useMemo, useState } from "react";
-import { Button, Card, Download } from "@biometric/ui";
+import {
+  Button,
+  Card,
+  Download,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@biometric/ui";
 import {
   MAX_REPORT_RANGE_DAYS,
   columnsFor,
@@ -72,16 +80,23 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
               <h2 className="text-base font-semibold text-slate-900">{definition.label}</h2>
               <p className="max-w-2xl text-sm text-slate-600">{definition.description}</p>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              className="shrink-0 gap-2"
-              disabled={Boolean(problem) || download.isPending || (report.data?.total ?? 0) === 0}
-              onClick={() => download.mutate(params)}
-            >
-              <Download className="h-4 w-4" aria-hidden="true" />
-              {download.isPending ? "Preparing..." : "Download CSV"}
-            </Button>
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="shrink-0 gap-2"
+                  disabled={Boolean(problem) || download.isPending || (report.data?.total ?? 0) === 0}
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  {download.isPending ? "Preparing..." : "Download"}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="bottom" align="end" sideOffset={6}>
+                <DropdownMenuItem onSelect={() => download.mutate({ params, format: "xlsx" })}>Excel (.xlsx)</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => download.mutate({ params, format: "csv" })}>CSV</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
           <ReportFilterBar
             value={filters}

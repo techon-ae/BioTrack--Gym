@@ -2,6 +2,8 @@ import { API_BASE_URL, ApiError, apiClient } from "@/lib/api-client";
 import type { ComboboxOption } from "@biometric/ui";
 import type { ReportKind, ReportResult } from "@biometric/shared";
 
+export type ExportFormat = "csv" | "xlsx";
+
 export interface ReportParams {
   kind: ReportKind;
   from: string;
@@ -33,9 +35,9 @@ export const reportsApi = {
     apiClient<ReportResult>(`/reports/${p.kind}?${query({ ...filterQuery(p), page, pageSize })}`),
   options: () => apiClient<ReportOptions>("/reports/options"),
 
-  /** Downloads the report as a CSV file. Returns true when the file was cut at the row limit. */
-  async download(p: ReportParams): Promise<boolean> {
-    const response = await fetch(`${API_BASE_URL}/reports/${p.kind}/export?${query(filterQuery(p))}`, {
+  /** Downloads the report as a file. Returns true when the file was cut at the row limit. */
+  async download(p: ReportParams, format: ExportFormat): Promise<boolean> {
+    const response = await fetch(`${API_BASE_URL}/reports/${p.kind}/export?${query({ ...filterQuery(p), format })}`, {
       credentials: "include",
     });
     if (!response.ok) {
@@ -48,7 +50,7 @@ export const reportsApi = {
       }
       throw new ApiError(message, response.status);
     }
-    const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? `${p.kind}.csv`;
+    const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1] ?? `${p.kind}.${format}`;
     const url = URL.createObjectURL(await response.blob());
     const link = document.createElement("a");
     link.href = url;
