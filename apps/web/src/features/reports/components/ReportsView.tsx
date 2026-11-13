@@ -68,8 +68,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
   };
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[14rem_minmax(0,1fr)]">
-      <Card className="h-fit border border-slate-200 bg-white p-3">
+    <div className="grid gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <Card className="h-fit border border-slate-200 bg-white p-3 lg:sticky lg:top-4 lg:p-4">
         <ReportPicker value={kind} onChange={pick} />
       </Card>
 
