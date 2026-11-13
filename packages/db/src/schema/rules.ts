@@ -60,6 +60,9 @@ export const rule_sets = pgTable(
     late_full_day_from_min: integer("late_full_day_from_min"),
     early_half_day_from_min: integer("early_half_day_from_min"),
     early_full_day_from_min: integer("early_full_day_from_min"),
+    // Minutes of lateness (or early leaving) that are forgiven: inside the grace they count as 0.
+    late_grace_minutes: integer("late_grace_minutes").default(0).notNull(),
+    early_grace_minutes: integer("early_grace_minutes").default(0).notNull(),
     missing_checkout_result: missingCheckoutResultEnum("missing_checkout_result")
       .default("INCOMPLETE")
       .notNull(),
@@ -103,6 +106,10 @@ export const rule_sets = pgTable(
       sql`COALESCE(${table.early_half_day_from_min}, 0) >= 0 AND COALESCE(${table.early_full_day_from_min}, 0) >= 0 AND
         (${table.early_half_day_from_min} IS NULL OR ${table.early_full_day_from_min} IS NULL OR
          ${table.early_half_day_from_min} < ${table.early_full_day_from_min})`
+    ),
+    check(
+      "rule_sets_grace_chk",
+      sql`${table.late_grace_minutes} >= 0 AND ${table.early_grace_minutes} >= 0`
     ),
     // Overtime ranges: minutes are not negative and the minimum is not above the maximum.
     check(

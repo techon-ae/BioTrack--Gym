@@ -38,6 +38,10 @@ export interface RuleSetSettings {
   lateFullDayFromMin: number | null;
   earlyHalfDayFromMin: number | null;
   earlyFullDayFromMin: number | null;
+  /** Lateness up to this many minutes is forgiven: it counts as 0 minutes late. */
+  lateGraceMinutes: number;
+  /** Leaving early by up to this many minutes is forgiven. */
+  earlyGraceMinutes: number;
   missingCheckoutResult: MissingCheckoutResult;
   alertLateLimit: number | null;
   alertEarlyLeaveLimit: number | null;
@@ -230,6 +234,9 @@ export function validateRuleSettings(s: RuleSetSettings): string[] {
   }
   checkSteps("Late arrival", s.lateHalfDayFromMin, s.lateFullDayFromMin, errors);
   checkSteps("Early leaving", s.earlyHalfDayFromMin, s.earlyFullDayFromMin, errors);
+  if (!isWholeMinutes(s.lateGraceMinutes) || !isWholeMinutes(s.earlyGraceMinutes)) {
+    errors.push(`Grace minutes must be whole numbers from 0 to ${MAX_RULE_MINUTES}.`);
+  }
   checkRange("Weekend overtime", s.weekendOtMinMinutes, s.weekendOtMaxMinutes, errors);
   checkRange("Holiday overtime", s.holidayOtMinMinutes, s.holidayOtMaxMinutes, errors);
   checkRange("Weekly overtime", s.weeklyOtMinMinutes, s.weeklyOtMaxMinutes, errors);

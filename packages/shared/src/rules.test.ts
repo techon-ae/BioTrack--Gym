@@ -73,6 +73,8 @@ const VALID: RuleSetSettings = {
   lateFullDayFromMin: 120,
   earlyHalfDayFromMin: 60,
   earlyFullDayFromMin: null,
+  lateGraceMinutes: 0,
+  earlyGraceMinutes: 0,
   missingCheckoutResult: "INCOMPLETE",
   alertLateLimit: 3,
   alertEarlyLeaveLimit: null,
@@ -96,6 +98,8 @@ test("validateRuleSettings: each safety rule is refused", () => {
   assert.equal(bad({ alertMonthDay: 32 }).length, 1);
   assert.equal(bad({ weekendDays: [7] }).length, 1);
   assert.equal(bad({ lateHalfDayFromMin: -5 }).length, 1);
+  assert.equal(bad({ lateGraceMinutes: -1 }).length, 1);
+  assert.equal(bad({ earlyGraceMinutes: 1.5 }).length, 1);
 });
 
 test("validateHoliday: end before start and empty name are refused", () => {

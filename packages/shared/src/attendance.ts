@@ -1,0 +1,664 @@
+/**
+ * Attendance engine (pure functions, no database, no framework).
+ *
+ * Turns one employee's punches for one day into one result: first in, last out,
+ * worked, break, late, early, overtime and a status. Everything it needs is passed
+ * in (`AttendanceInput`), so the same code runs in the API, in tests and in the
+ * "how was this worked out" view, and always gives the same answer.
+ *
+ * It also returns a plain-English trace of each decision and a verdict for every
+ * punch (used, or ignored and why), so an admin can see exactly how a result was reached.
+ *
+ * Rules (from the spec):
+ *   - Raw punches are never changed; only APPROVED requests count.
+ *   - A manual punch counts only while its request is APPROVED.
+ *   - A night shift belongs to the day it started.
+ *   - No result before the join date or after the end date.
+ *   - Minutes are never negative and last out is never before first in.
+ */
+import {
+  DEFAULT_TOLERANCE,
+  addDays,
+  localDateOf,
+  shiftWindow,
+  zonedTimeToUtc,
+  type PunchTolerance,
+  type ShiftWindow,
+  type TimeTableRule,
+} from "./shifts.ts";
+import type { DayType, RuleSetSettings } from "./rules.ts";
+import type { DayStatus, PunchSource, PunchState, RequestStatus } from "./enums.ts";
+
+// ── Types ───────────────────────────────────────────────────────────
+
+/** The shift an employee works on one date. */
+export interface ShiftDay {
+  shiftId: string | null;
+  shiftName: string;
+  timeTable: TimeTableRule;
+  /** Scheduled breaks, "HH:MM" local times. A break never crosses midnight. */
+  breaks: { startTime: string; endTime: string }[];
+}
+
+export interface AttendancePunch {
+  id: number;
+  at: Date;
+  state: PunchState;
+  source: PunchSource;
+  /** Status of the request behind a MANUAL punch; null for device punches. */
+  requestStatus: RequestStatus | null;
+}
+
+/** An APPROVED request (the caller passes approved ones only). */
+export interface AttendanceRequest {
+  id: string;
+  type: "LEAVE" | "OVERTIME" | "TRAINING";
+  startAt: Date;
+  endAt: Date; // exclusive
+}
+
+export interface AttendanceInput {
+  /** The day being worked out ("YYYY-MM-DD"), in the employee's branch time zone. */
+  workDate: string;
+  timeZone: string;
+  now: Date;
+  employee: { joinDate: string | null; endDate: string | null };
+  /** Shifts on the day before, the day itself and the day after (needed for night shifts). */
+  shifts: { prev: ShiftDay | null; day: ShiftDay | null; next: ShiftDay | null };
+  dayType: DayType;
+  holidayName: string | null;
+  ruleSetId: string | null;
+  ruleSetName: string | null;
+  /** Null when the company has no rule set: nothing is judged late and overtime is off. */
+  rules: RuleSetSettings | null;
+  requests: AttendanceRequest[];
+  /** Punches from local 00:00 the day before to local 00:00 two days after. */
+  punches: AttendancePunch[];
+  tolerance?: PunchTolerance;
+  /** Punches closer together than this are one punch (double taps, two devices). */
+  duplicateSeconds?: number;
+}
+
+export type TraceStepKind =
+  | "EMPLOYMENT"
+  | "SHIFT"
+  | "DAY_TYPE"
+  | "REQUESTS"
+  | "PUNCHES"
+  | "TIMES"
+  | "STATUS"
+  | "OVERTIME";
+
+export interface TraceStep {
+  step: TraceStepKind;
+  text: string;
+}
+
+export type PunchIgnoredReason = "DUPLICATE" | "NOT_APPROVED" | "OTHER_DAY";
+
+export interface PunchVerdict {
+  id: number;
+  at: string; // ISO instant
+  state: PunchState;
+  source: PunchSource;
+  used: boolean;
+  reason: PunchIgnoredReason | null;
+  /** For OTHER_DAY: the day the punch belongs to. */
+  belongsTo: string | null;
+}
+
+export interface DayResult {
+  status: DayStatus;
+  dayType: DayType;
+  /** True while the day is still running: the result can still change. */
+  provisional: boolean;
+  firstInAt: Date | null;
+  lastOutAt: Date | null;
+  workedMinutes: number;
+  breakMinutes: number;
+  lateMinutes: number;
+  earlyLeaveMinutes: number;
+  overtimeMinutes: number;
+  leaveRequestId: string | null;
+  shiftId: string | null;
+  ruleSetId: string | null;
+}
+
+/** Why a day gets no row. */
+export type SkipReason = "BEFORE_JOIN" | "AFTER_END" | "FUTURE" | "NOT_STARTED" | "NO_SHIFT";
+
+export type AttendanceOutcome =
+  | { kind: "ROW"; result: DayResult; trace: TraceStep[]; punches: PunchVerdict[] }
+  | { kind: "SKIP"; reason: SkipReason; trace: TraceStep[]; punches: PunchVerdict[] };
+
+export const DUPLICATE_PUNCH_SECONDS = 60;
+
+export const DAY_STATUS_LABEL: Record<DayStatus, string> = {
+  PRESENT: "Present",
+  ABSENT: "Absent",
+  HALF_DAY: "Half day",
+  LEAVE: "Leave",
+  HOLIDAY: "Holiday",
+  WEEKEND: "Weekend",
+  INCOMPLETE: "Incomplete",
+};
+
+export const SKIP_REASON_LABEL: Record<SkipReason, string> = {
+  BEFORE_JOIN: "Before the employee joined",
+  AFTER_END: "After the employee's last day",
+  FUTURE: "This day has not happened yet",
+  NOT_STARTED: "The shift has not finished yet and there are no punches",
+  NO_SHIFT: "No shift assigned and no punches",
+};
+
+// ── Small helpers ───────────────────────────────────────────────────
+
+const MINUTE = 60_000;
+
+/** Whole minutes in a span of milliseconds, never negative. */
+const minutesOf = (ms: number): number => Math.max(0, Math.floor(ms / MINUTE));
+
+/** Overlap of two time ranges in milliseconds. */
+function overlapMs(aStart: number, aEnd: number, bStart: number, bEnd: number): number {
+  return Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
+}
+
+/** "7h 45m", "45m", "0m". */
+export function formatMinutes(total: number): string {
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+/** Local "HH:MM" of an instant. */
+export function localTimeOf(at: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
+}
+
+// ── Which day does a punch belong to ────────────────────────────────
+
+/** A shift window together with the date the shift starts. */
+export interface KnownWindow {
+  date: string;
+  window: ShiftWindow;
+}
+
+function knownWindows(i: AttendanceInput, tolerance: PunchTolerance): KnownWindow[] {
+  const list: KnownWindow[] = [];
+  const add = (date: string, s: ShiftDay | null) => {
+    if (s) list.push({ date, window: shiftWindow(date, s.timeTable, i.timeZone, tolerance) });
+  };
+  add(addDays(i.workDate, -1), i.shifts.prev);
+  add(i.workDate, i.shifts.day);
+  add(addDays(i.workDate, 1), i.shifts.next);
+  return list;
+}
+
+/**
+ * The day a punch belongs to. If it falls inside a shift window (start minus the early
+ * tolerance to end plus the late tolerance), it belongs to that shift's start date; when
+ * two windows contain it, the shift whose start is closest wins. Otherwise it belongs to
+ * its own local calendar date. So 06:00 after a 22:00 shift belongs to the evening before,
+ * and 23:30 before a 00:30 shift belongs to the next day.
+ */
+export function ownerDate(at: Date, windows: KnownWindow[], timeZone: string): string {
+  const t = at.getTime();
+  let best: KnownWindow | null = null;
+  let bestDistance = Infinity;
+  for (const w of windows) {
+    if (t < w.window.earliest.getTime() || t > w.window.latest.getTime()) continue;
+    const distance = Math.abs(t - w.window.start.getTime());
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = w;
+    }
+  }
+  return best ? best.date : localDateOf(at, timeZone);
+}
+
+/** Days whose result can change when a punch at this local date arrives (night shifts reach back and forward). */
+export function affectedDates(localDate: string): string[] {
+  return [addDays(localDate, -1), localDate, addDays(localDate, 1)];
+}
+
+/** Drops unapproved manual punches and duplicates, and keeps only this day's punches. */
+function sortPunches(i: AttendanceInput, windows: KnownWindow[]): { used: AttendancePunch[]; verdicts: PunchVerdict[] } {
+  const duplicateMs = (i.duplicateSeconds ?? DUPLICATE_PUNCH_SECONDS) * 1000;
+  const sorted = [...i.punches].sort((a, b) => a.at.getTime() - b.at.getTime() || a.id - b.id);
+  const used: AttendancePunch[] = [];
+  const verdicts: PunchVerdict[] = [];
+  let lastKept: number | null = null;
+
+  for (const p of sorted) {
+    const verdict: PunchVerdict = {
+      id: p.id,
+      at: p.at.toISOString(),
+      state: p.state,
+      source: p.source,
+      used: false,
+      reason: null,
+      belongsTo: null,
+    };
+    if (p.source === "MANUAL" && p.requestStatus !== "APPROVED") {
+      verdict.reason = "NOT_APPROVED";
+    } else if (lastKept !== null && p.at.getTime() - lastKept < duplicateMs) {
+      verdict.reason = "DUPLICATE";
+    } else {
+      lastKept = p.at.getTime();
+      const owner = ownerDate(p.at, windows, i.timeZone);
+      if (owner === i.workDate) {
+        verdict.used = true;
+        used.push(p);
+      } else {
+        verdict.reason = "OTHER_DAY";
+        verdict.belongsTo = owner;
+      }
+    }
+    verdicts.push(verdict);
+  }
+  return { used, verdicts };
+}
+
+// ── Breaks ──────────────────────────────────────────────────────────
+
+/** Break minutes inside the worked span: break punches when there are any, else the scheduled breaks. */
+function breakMinutes(i: AttendanceInput, used: AttendancePunch[], span: [number, number]): { minutes: number; from: string } {
+  let total = 0;
+  let paired = false;
+  let outAt: number | null = null;
+  for (const p of used) {
+    if (p.state === "BREAK_OUT") outAt = p.at.getTime();
+    else if (p.state === "BREAK_IN" && outAt !== null) {
+      total += overlapMs(outAt, p.at.getTime(), span[0], span[1]);
+      outAt = null;
+      paired = true;
+    }
+  }
+  if (paired) return { minutes: minutesOf(total), from: "break punches" };
+
+  const shift = i.shifts.day;
+  if (!shift || shift.breaks.length === 0) return { minutes: 0, from: "none" };
+  const start = shift.timeTable.startTime;
+  for (const b of shift.breaks) {
+    // On a night shift, a break before the start time (e.g. 02:00 on a 22:00 shift) is after midnight.
+    const date = shift.timeTable.crossesMidnight && b.startTime < start ? addDays(i.workDate, 1) : i.workDate;
+    const bs = zonedTimeToUtc(date, b.startTime, i.timeZone).getTime();
+    const be = zonedTimeToUtc(date, b.endTime, i.timeZone).getTime();
+    total += overlapMs(bs, be, span[0], span[1]);
+  }
+  return { minutes: minutesOf(total), from: "the shift's scheduled breaks" };
+}
+
+// ── Overtime ────────────────────────────────────────────────────────
+
+function clampOvertime(minutes: number, min: number | null, max: number | null): number {
+  if (min !== null && minutes < min) return 0;
+  if (max !== null && minutes > max) return max;
+  return minutes;
+}
+
+function approvedOvertime(i: AttendanceInput, span: [number, number] | null): number {
+  if (!span) return 0;
+  let total = 0;
+  for (const r of i.requests) {
+    if (r.type === "OVERTIME") total += overlapMs(r.startAt.getTime(), r.endAt.getTime(), span[0], span[1]);
+  }
+  return minutesOf(total);
+}
+
+function overtimeFor(
+  i: AttendanceInput,
+  span: [number, number] | null,
+  workedMinutes: number,
+  window: ShiftWindow | null,
+  trace: TraceStep[]
+): number {
+  const r = i.rules;
+  if (!r || r.overtimeMode === "DISABLED") {
+    trace.push({ step: "OVERTIME", text: "Overtime is off in the rules, so none is counted." });
+    return 0;
+  }
+
+  if (i.dayType !== "WORKING") {
+    const isHoliday = i.dayType === "HOLIDAY";
+    const enabled = isHoliday ? r.holidayOtEnabled : r.weekendOtEnabled;
+    const label = isHoliday ? "Holiday" : "Weekend";
+    if (!enabled) {
+      trace.push({ step: "OVERTIME", text: `${label} overtime is off, so time worked today is not overtime.` });
+      return 0;
+    }
+    const raw = r.overtimeMode === "AUTO" ? workedMinutes : approvedOvertime(i, span);
+    const min = isHoliday ? r.holidayOtMinMinutes : r.weekendOtMinMinutes;
+    const max = isHoliday ? r.holidayOtMaxMinutes : r.weekendOtMaxMinutes;
+    const ot = clampOvertime(raw, min, max);
+    trace.push({
+      step: "OVERTIME",
+      text:
+        r.overtimeMode === "AUTO"
+          ? `${label} work counts as overtime: ${formatMinutes(raw)} worked, ${formatMinutes(ot)} counted after the limits.`
+          : `${label} overtime needs approval: ${formatMinutes(raw)} approved and worked, ${formatMinutes(ot)} counted after the limits.`,
+    });
+    return ot;
+  }
+
+  if (r.overtimeMode === "APPROVAL") {
+    const ot = approvedOvertime(i, span);
+    trace.push({
+      step: "OVERTIME",
+      text: ot > 0 ? `${formatMinutes(ot)} of approved overtime was worked.` : "No approved overtime was worked.",
+    });
+    return ot;
+  }
+
+  // AUTO on a working day: time after the shift end.
+  if (!window || !span) {
+    trace.push({ step: "OVERTIME", text: "No shift end to measure overtime from." });
+    return 0;
+  }
+  const ot = minutesOf(span[1] - window.end.getTime());
+  trace.push({
+    step: "OVERTIME",
+    text: ot > 0 ? `Stayed ${formatMinutes(ot)} after the shift ended: counted as overtime.` : "Did not stay after the shift ended.",
+  });
+  return ot;
+}
+
+// ── The day ─────────────────────────────────────────────────────────
+
+/** Works out one employee's day. See the file header for the rules. */
+export function computeDay(i: AttendanceInput): AttendanceOutcome {
+  const trace: TraceStep[] = [];
+  const tolerance = i.tolerance ?? DEFAULT_TOLERANCE;
+  const windows = knownWindows(i, tolerance);
+  const { used, verdicts } = sortPunches(i, windows);
+  const tz = i.timeZone;
+  const skip = (reason: SkipReason): AttendanceOutcome => {
+    trace.push({ step: "STATUS", text: `No result is saved: ${SKIP_REASON_LABEL[reason].toLowerCase()}.` });
+    return { kind: "SKIP", reason, trace, punches: verdicts };
+  };
+
+  // 1. Employment dates.
+  const { joinDate, endDate } = i.employee;
+  if (joinDate && i.workDate < joinDate) {
+    trace.push({ step: "EMPLOYMENT", text: `Joined on ${joinDate}.` });
+    return skip("BEFORE_JOIN");
+  }
+  if (endDate && i.workDate > endDate) {
+    trace.push({ step: "EMPLOYMENT", text: `Last day was ${endDate}.` });
+    return skip("AFTER_END");
+  }
+  const today = localDateOf(i.now, tz);
+  if (i.workDate > today) return skip("FUTURE");
+
+  // 2. Shift and rule set.
+  const shift = i.shifts.day;
+  const window = shift ? shiftWindow(i.workDate, shift.timeTable, tz, tolerance) : null;
+  trace.push({
+    step: "SHIFT",
+    text: shift
+      ? `Shift ${shift.shiftName}: ${shift.timeTable.startTime} to ${shift.timeTable.endTime}${
+          shift.timeTable.crossesMidnight ? " (ends the next day)" : ""
+        }.`
+      : "No shift is assigned on this day.",
+  });
+  trace.push({
+    step: "DAY_TYPE",
+    text:
+      (i.dayType === "HOLIDAY"
+        ? `Holiday: ${i.holidayName ?? "holiday"}.`
+        : i.dayType === "WEEKEND"
+          ? "Weekend."
+          : "Working day.") + (i.ruleSetName ? ` Rules from "${i.ruleSetName}".` : " No rule set applies."),
+  });
+
+  // 3. Approved requests.
+  const dayStart = zonedTimeToUtc(i.workDate, "00:00", tz).getTime();
+  const dayEnd = zonedTimeToUtc(addDays(i.workDate, 1), "00:00", tz).getTime();
+  const leave = i.requests.find(
+    (r) => r.type === "LEAVE" && overlapMs(r.startAt.getTime(), r.endAt.getTime(), dayStart, dayEnd) > 0
+  );
+  const training = window
+    ? i.requests
+        .filter((r) => r.type === "TRAINING")
+        .map((r) => [Math.max(r.startAt.getTime(), window.start.getTime()), Math.min(r.endAt.getTime(), window.end.getTime())] as [number, number])
+        .filter(([s, e]) => e > s)
+    : [];
+  const requestNotes: string[] = [];
+  if (leave) requestNotes.push("approved leave");
+  if (training.length) requestNotes.push("approved training");
+  const reachStart = window ? window.earliest.getTime() : dayStart;
+  const reachEnd = window ? window.latest.getTime() : dayEnd;
+  if (i.requests.some((r) => r.type === "OVERTIME" && overlapMs(r.startAt.getTime(), r.endAt.getTime(), reachStart, reachEnd) > 0)) {
+    requestNotes.push("approved overtime");
+  }
+  trace.push({
+    step: "REQUESTS",
+    text: requestNotes.length ? `Approved requests: ${requestNotes.join(", ")}.` : "No approved requests for this day.",
+  });
+
+  // 4. Punches.
+  const ignored = verdicts.filter((v) => !v.used && v.reason !== "OTHER_DAY").length;
+  trace.push({
+    step: "PUNCHES",
+    text:
+      used.length === 0
+        ? "No punches for this day."
+        : `${used.length} punch${used.length === 1 ? "" : "es"} used: ${used.map((p) => localTimeOf(p.at, tz)).join(", ")}.` +
+          (ignored ? ` ${ignored} ignored (duplicate or not approved).` : ""),
+  });
+
+  // 5. Times. Presence = punches, plus approved training inside the shift.
+  const firstIn = used[0]?.at ?? null;
+  const lastOut = used.length >= 2 ? used[used.length - 1].at : null;
+  const punchSpan: [number, number] | null = firstIn && lastOut ? [firstIn.getTime(), lastOut.getTime()] : null;
+  const brk = punchSpan ? breakMinutes(i, used, punchSpan) : { minutes: 0, from: "none" };
+  let worked = punchSpan ? Math.max(0, minutesOf(punchSpan[1] - punchSpan[0]) - brk.minutes) : 0;
+  for (const [s, e] of training) {
+    worked += minutesOf(e - s - (punchSpan ? overlapMs(s, e, punchSpan[0], punchSpan[1]) : 0));
+  }
+  const starts = [firstIn?.getTime(), ...training.map((t) => t[0])].filter((v): v is number => v !== undefined);
+  const ends = [lastOut?.getTime(), ...training.map((t) => t[1])].filter((v): v is number => v !== undefined);
+  const presenceStart = starts.length ? Math.min(...starts) : null;
+  const presenceEnd = ends.length ? Math.max(...ends) : null;
+  const presenceSpan: [number, number] | null =
+    presenceStart !== null && presenceEnd !== null && presenceEnd > presenceStart ? [presenceStart, presenceEnd] : null;
+
+  // Late and early only on a working day with a shift. Inside the grace they count as 0.
+  const judged = window !== null && i.dayType === "WORKING";
+  const lateGrace = i.rules?.lateGraceMinutes ?? 0;
+  const earlyGrace = i.rules?.earlyGraceMinutes ?? 0;
+  const rawLate = judged && presenceStart !== null ? minutesOf(presenceStart - window.start.getTime()) : 0;
+  const rawEarly = judged && presenceEnd !== null ? minutesOf(window.end.getTime() - presenceEnd) : 0;
+  const late = rawLate > lateGrace ? rawLate : 0;
+  const early = rawEarly > earlyGrace ? rawEarly : 0;
+
+  if (firstIn) {
+    const parts = [`First in ${localTimeOf(firstIn, tz)}`, lastOut ? `last out ${localTimeOf(lastOut, tz)}` : "no check-out"];
+    if (punchSpan) parts.push(`worked ${formatMinutes(worked)}`, `break ${formatMinutes(brk.minutes)} (${brk.from})`);
+    trace.push({ step: "TIMES", text: parts.join(", ") + "." });
+  } else if (training.length) {
+    trace.push({ step: "TIMES", text: `No punches, but ${formatMinutes(worked)} of approved training counts as worked.` });
+  }
+  if (judged && rawLate > 0) {
+    trace.push({
+      step: "TIMES",
+      text: late > 0 ? `Late by ${formatMinutes(late)}.` : `Late by ${formatMinutes(rawLate)}, within the ${lateGrace} min grace: not counted.`,
+    });
+  }
+  if (judged && rawEarly > 0) {
+    trace.push({
+      step: "TIMES",
+      text:
+        early > 0
+          ? `Left ${formatMinutes(early)} early.`
+          : `Left ${formatMinutes(rawEarly)} early, within the ${earlyGrace} min grace: not counted.`,
+    });
+  }
+
+  const open = i.now.getTime() < (window ? window.latest.getTime() : dayEnd);
+  const row = (status: DayStatus, why: string, opts: { leaveId?: string } = {}): AttendanceOutcome => {
+    // An absent day earns no overtime, whatever was punched.
+    const overtime = status === "ABSENT" ? 0 : overtimeFor(i, presenceSpan, worked, window, trace);
+    trace.push({ step: "STATUS", text: `${DAY_STATUS_LABEL[status]}: ${why}${open ? " The day is still running, so this can change." : ""}` });
+    return {
+      kind: "ROW",
+      trace,
+      punches: verdicts,
+      result: {
+        status,
+        dayType: i.dayType,
+        provisional: open,
+        firstInAt: firstIn,
+        lastOutAt: lastOut,
+        workedMinutes: worked,
+        breakMinutes: brk.minutes,
+        lateMinutes: late,
+        earlyLeaveMinutes: early,
+        overtimeMinutes: overtime,
+        leaveRequestId: opts.leaveId ?? null,
+        shiftId: shift?.shiftId ?? null,
+        ruleSetId: i.ruleSetId,
+      },
+    };
+  };
+
+  // 6. Status: the first rule that matches wins.
+  if (i.dayType === "HOLIDAY") return row("HOLIDAY", `${i.holidayName ?? "Holiday"}.`);
+  if (i.dayType === "WEEKEND") return row("WEEKEND", "weekend day.");
+  if (leave) return row("LEAVE", "approved leave covers this day.", { leaveId: leave.id });
+  if (!shift) {
+    if (used.length === 0) return skip("NO_SHIFT");
+    return row("PRESENT", "punched in on a day with no shift.");
+  }
+  const hasPresence = used.length > 0 || training.length > 0;
+  if (!hasPresence) return open ? skip("NOT_STARTED") : row("ABSENT", "no punches on a working day.");
+  if (used.length === 1 && training.length === 0) {
+    if (open) return row("INCOMPLETE", "checked in, not checked out yet.");
+    const result = i.rules?.missingCheckoutResult ?? "INCOMPLETE";
+    return row(result, result === "ABSENT" ? "checked in but never checked out; the rules count that as absent." : "checked in but never checked out.");
+  }
+
+  const r = i.rules;
+  if (r?.lateFullDayFromMin != null && late >= r.lateFullDayFromMin) {
+    return row("ABSENT", `late by ${late} min, the rules count ${r.lateFullDayFromMin} min or more as a full day off.`);
+  }
+  if (r?.earlyFullDayFromMin != null && early >= r.earlyFullDayFromMin) {
+    return row("ABSENT", `left ${early} min early, the rules count ${r.earlyFullDayFromMin} min or more as a full day off.`);
+  }
+  if (r?.lateHalfDayFromMin != null && late >= r.lateHalfDayFromMin) {
+    return row("HALF_DAY", `late by ${late} min, the rules count ${r.lateHalfDayFromMin} min or more as a half day.`);
+  }
+  if (r?.earlyHalfDayFromMin != null && early >= r.earlyHalfDayFromMin) {
+    return row("HALF_DAY", `left ${early} min early, the rules count ${r.earlyHalfDayFromMin} min or more as a half day.`);
+  }
+  return row("PRESENT", late || early ? "late or early, but under the half-day limits." : "on time.");
+}
+
+// ── API shapes (shared by the API and the web app) ──────────────────
+
+/** A result as sent over the API: instants as ISO strings. */
+export type DayResultView = Omit<DayResult, "firstInAt" | "lastOutAt"> & {
+  firstInAt: string | null;
+  lastOutAt: string | null;
+};
+
+/** One saved daily attendance row with names for display. */
+export interface AttendanceRecord {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  employeeCode: string;
+  workDate: string;
+  branchId: string;
+  branchName: string | null;
+  /** Branch time zone: show first in and last out in it. */
+  timeZone: string;
+  departmentName: string | null;
+  shiftName: string | null;
+  status: DayStatus;
+  dayType: DayType;
+  provisional: boolean;
+  firstInAt: string | null;
+  lastOutAt: string | null;
+  workedMinutes: number;
+  breakMinutes: number;
+  lateMinutes: number;
+  earlyLeaveMinutes: number;
+  overtimeMinutes: number;
+  calculatedAt: string;
+}
+
+export interface AttendancePage {
+  items: AttendanceRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+  /** Days per status for the whole filter (not just this page). */
+  summary: Partial<Record<DayStatus, number>>;
+  /** Totals for the whole filter, ignoring the status filter like `summary`. */
+  totals: { lateDays: number; workedMinutes: number };
+}
+
+/** "How was this day worked out": the saved row next to a fresh calculation, with every step. */
+export interface DayCheck {
+  employee: { id: string; name: string; code: string };
+  workDate: string;
+  timeZone: string;
+  stored: AttendanceRecord | null;
+  fresh: { kind: "ROW"; result: DayResultView } | { kind: "SKIP"; reason: SkipReason };
+  /** The saved row matches a fresh calculation. */
+  upToDate: boolean;
+  /** The day is waiting on the recalculation queue. */
+  queued: boolean;
+  shift: { name: string; startTime: string; endTime: string; crossesMidnight: boolean; fromRoster: boolean } | null;
+  ruleSetName: string | null;
+  trace: TraceStep[];
+  punches: (PunchVerdict & { localTime: string; localDate: string })[];
+}
+
+export interface AttendanceQueueStatus {
+  pending: number;
+  /** All days that failed at least once (the `failed` list shows only the first few). */
+  failedCount: number;
+  failed: { employeeId: string; employeeName: string; workDate: string; attempts: number; lastError: string }[];
+  /** Last date queued for everyone by the nightly sweep. */
+  sweptThrough: string | null;
+}
+
+/** Longest range a list or a recalculation may cover. */
+export const MAX_ATTENDANCE_RANGE_DAYS = 93;
+
+/**
+ * One message on the live attendance stream (`GET /attendance/stream`). It only says
+ * what changed; the browser then refetches through the normal guarded endpoints.
+ */
+export interface AttendanceLiveMessage {
+  /** Employee-days whose saved result changed (only people the viewer may see). */
+  days: { employeeId: string; workDate: string }[];
+  /** The recalculation queue changed (pending or failed counts). */
+  queue: boolean;
+  /** Too many changes to list: refetch everything shown. */
+  refetchAll: boolean;
+}
+
+/** Above this many changed days in one message, the stream sends `refetchAll` instead. */
+export const LIVE_MAX_DAYS_PER_MESSAGE = 500;
+
+/** Does the saved row say the same as a fresh result? */
+export function sameResult(stored: AttendanceRecord | null, fresh: DayCheck["fresh"]): boolean {
+  if (fresh.kind === "SKIP") return stored === null;
+  if (!stored) return false;
+  const r = fresh.result;
+  return (
+    stored.status === r.status &&
+    stored.dayType === r.dayType &&
+    stored.provisional === r.provisional &&
+    stored.firstInAt === r.firstInAt &&
+    stored.lastOutAt === r.lastOutAt &&
+    stored.workedMinutes === r.workedMinutes &&
+    stored.breakMinutes === r.breakMinutes &&
+    stored.lateMinutes === r.lateMinutes &&
+    stored.earlyLeaveMinutes === r.earlyLeaveMinutes &&
+    stored.overtimeMinutes === r.overtimeMinutes
+  );
+}

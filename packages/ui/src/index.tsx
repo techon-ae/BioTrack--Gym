@@ -6,6 +6,7 @@ export { cn };
 export * from "./components/collapsible";
 export * from "./components/dialog";
 export * from "./components/dropdown-menu";
+export { Popover, PopoverTrigger, PopoverAnchor, PopoverClose, PopoverContent } from "./components/popover";
 export * from "./components/tabs";
 export * from "./components/switch";
 // Named on purpose so they win over any same-named lucide icon.
