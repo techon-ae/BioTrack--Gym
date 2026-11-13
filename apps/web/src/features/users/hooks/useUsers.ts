@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
-import { ACCESS_KINDS_WITH_ITEMS, Role, defaultAccessKind, type EmployeeRecord } from "@biometric/shared";
+import { ACCESS_KINDS_WITH_ITEMS, CRUD_ACTIONS, MODULE_KEYS, Role, defaultAccessKind, type EmployeeRecord } from "@biometric/shared";
+import type { CanFn } from "../../auth/lib/permissions";
 import { errorMessage } from "@/lib/error-message";
 import {
   usersApi,
@@ -44,6 +45,8 @@ interface UseUsersOptions {
   /** Only fetch when the role may manage accounts. */
   enabled: boolean;
   actorRole: Role;
+  /** The signed-in person's rights: only custom roles within them can be given (the API checks too). */
+  actorCan: CanFn;
   /** The signed-in Branch Admin's branch (accounts they create are tied to it). */
   actorBranchId: string | null;
   branches: BranchItem[];
@@ -57,6 +60,7 @@ interface UseUsersOptions {
 export function useUsers({
   enabled,
   actorRole,
+  actorCan,
   actorBranchId,
   branches,
   employees,
@@ -77,6 +81,19 @@ export function useUsers({
   }, [query.error]);
 
   const users = useMemo<UserAccountItem[]>(() => query.data ?? [], [query.data]);
+
+  const customRoles = useCustomRoles(enabled);
+
+  // A custom role can only be given by someone who holds every right in it (as the API checks).
+  const givableRoles = useMemo(
+    () =>
+      (customRoles.data ?? []).filter(
+        (r) =>
+          actorRole === Role.COMPANY_ADMIN ||
+          MODULE_KEYS.every((m) => CRUD_ACTIONS.every((a) => !r.modules[m]?.[a] || actorCan(m, a)))
+      ),
+    [customRoles.data, actorRole, actorCan]
+  );
 
   const filteredUsers = useMemo(() => {
     let list = users;
@@ -104,7 +121,6 @@ export function useUsers({
   }, [users, selectedBranch, activeBranch, searchQuery]);
 
   const allowedRoles = useMemo(() => rolesAssignableBy(actorRole), [actorRole]);
-  const customRoles = useCustomRoles(enabled);
   const newForm = () =>
     emptyUserForm(allowedRoles[0], actorRole === Role.BRANCH_ADMIN ? actorBranchId || "" : "");
 
@@ -168,7 +184,7 @@ export function useUsers({
       branchesList: branches,
       employeesList: employees,
       allowedRoles,
-      customRoles: customRoles.data ?? [],
+      customRoles: givableRoles,
       onSubmit: submit,
       isLoading: createMutation.isPending,
     },

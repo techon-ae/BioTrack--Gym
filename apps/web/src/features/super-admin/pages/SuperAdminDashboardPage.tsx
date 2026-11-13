@@ -402,7 +402,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
               )}
             </button>
 
-            <div className="w-10 h-10 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white shadow-md">
+            <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-md">
               <Shield className="w-5 h-5" />
             </div>
 

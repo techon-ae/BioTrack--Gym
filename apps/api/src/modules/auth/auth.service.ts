@@ -16,6 +16,7 @@ import {
   eq,
   and,
   or,
+  sql,
   type User,
 } from "@biometric/db";
 import {
@@ -101,15 +102,14 @@ export class AuthService {
     // 3. Compare passwords against password_hash
     const isMatch = await bcrypt.compare(dto.password, foundUser.password_hash);
     if (!isMatch) {
-      const newFailedCount = (foundUser.failed_login_count || 0) + 1;
+      // Counted in the database in one statement: attempts sent at the same moment must each
+      // count, or a burst of parallel guesses would never reach the lock (both sides of SET read
+      // the old row, so the lock decision matches the new count).
       await this.databaseService.db
         .update(users)
         .set({
-          failed_login_count: newFailedCount,
-          locked_until:
-            newFailedCount >= 5
-              ? new Date(Date.now() + 15 * 60 * 1000)
-              : null,
+          failed_login_count: sql`coalesce(${users.failed_login_count}, 0) + 1`,
+          locked_until: sql`case when coalesce(${users.failed_login_count}, 0) + 1 >= 5 then now() + interval '15 minutes' else null end`,
         })
         .where(eq(users.id, foundUser.id));
 

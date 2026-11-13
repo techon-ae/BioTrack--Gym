@@ -11,6 +11,7 @@ import {
   UnauthorizedException,
   ForbiddenException,
   NotFoundException,
+  ParseUUIDPipe,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiCookieAuth, ApiQuery } from "@nestjs/swagger";
 import { employeeInScope } from "@biometric/shared";
@@ -156,7 +157,7 @@ export class EmployeesController {
   @ApiOperation({ summary: "Update Employee Group & Membership (Area C)" })
   async updateGroup(
     @CurrentUser() user: UserResponseDto,
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: UpdateGroupDto
   ) {
     return this.groupsService.updateGroup(this.getOrgId(user), id, dto);
@@ -167,7 +168,7 @@ export class EmployeesController {
   @ApiOperation({ summary: "Delete Employee Group (Area C)" })
   async deleteGroup(
     @CurrentUser() user: UserResponseDto,
-    @Param("id") id: string
+    @Param("id", ParseUUIDPipe) id: string
   ) {
     return this.groupsService.deleteGroup(this.getOrgId(user), id);
   }
@@ -177,7 +178,7 @@ export class EmployeesController {
   @ApiOperation({ summary: "Get Employee Details by ID" })
   async getEmployeeById(
     @CurrentUser() user: UserResponseDto,
-    @Param("id") id: string
+    @Param("id", ParseUUIDPipe) id: string
   ) {
     const employee = await this.employeesService.getEmployeeById(this.getOrgId(user), id);
     await this.assertVisible(user, id);
@@ -193,7 +194,7 @@ export class EmployeesController {
   })
   async updateEmployee(
     @CurrentUser() user: UserResponseDto,
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: UpdateEmployeeDto
   ) {
     const orgId = this.getOrgId(user);

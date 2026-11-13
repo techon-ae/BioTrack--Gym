@@ -57,7 +57,7 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
       return { title: "Broadcasts", description: "Show a message on device screens, to one person or to everyone." };
     case "shifts":
       return ctx.employeePortal
-        ? { title: "My Shifts", description: "Your working hours will show here." }
+        ? { title: "My Shifts", description: "Which shift you work on each day, with weekends and holidays." }
         : {
             title: "Shifts",
             description: "Set up working hours step by step: breaks, time tables, shifts, then who works them.",

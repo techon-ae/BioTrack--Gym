@@ -1,6 +1,6 @@
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import { departments, employees, eq, inArray, sql } from "@biometric/db";
-import { FULL_SCOPE, canWriteBranches, type ResolvedScope } from "@biometric/shared";
+import { canWriteBranches, type ResolvedScope } from "@biometric/shared";
 import type { UserResponseDto } from "../../modules/auth/dto/user-response.dto";
 
 /**
@@ -11,7 +11,9 @@ import type { UserResponseDto } from "../../modules/auth/dto/user-response.dto";
 /** The signed-in person's data access (set by JwtStrategy). */
 export function scopeOf(user: UserResponseDto): ResolvedScope {
   if (!user.organizationId) throw new UnauthorizedException("User does not belong to an active company context.");
-  return user.scope ?? FULL_SCOPE;
+  // JwtStrategy always attaches the scope. If it is ever missing, refuse rather than show everyone.
+  if (!user.scope) throw new UnauthorizedException("Your data access could not be worked out. Please sign in again.");
+  return user.scope;
 }
 
 type AnyColumn = Parameters<typeof eq>[0];

@@ -9,6 +9,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  ParseUUIDPipe,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiCookieAuth } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
@@ -70,7 +71,7 @@ export class DevicesController {
   @ApiOperation({ summary: "Edit a biometric device" })
   async update(
     @CurrentUser() user: UserResponseDto,
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: UpdateDeviceDto
   ) {
     const { orgId, branchScope } = this.getScope(user, "write");
@@ -84,7 +85,7 @@ export class DevicesController {
     summary: "Issue a new device secret",
     description: "The previous secret stops working immediately. The new secret is returned once.",
   })
-  async rotateSecret(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
+  async rotateSecret(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) id: string) {
     const { orgId, branchScope } = this.getScope(user, "write");
     return this.devicesService.rotateSecret(orgId, id, branchScope);
   }
@@ -95,7 +96,7 @@ export class DevicesController {
     summary: "Delete a biometric device",
     description: "Hard delete, refused when the device has collected punches (deactivate it instead).",
   })
-  async remove(@CurrentUser() user: UserResponseDto, @Param("id") id: string) {
+  async remove(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) id: string) {
     const { orgId, branchScope } = this.getScope(user, "write");
     return this.devicesService.remove(orgId, id, branchScope);
   }

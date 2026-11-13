@@ -29,8 +29,8 @@ import { TransferEmployeeModal } from "../../employees/components/TransferEmploy
 import { TerminateEmployeeModal } from "../../employees/components/TerminateEmployeeModal";
 import { CreateGroupModal } from "../../employees/components/CreateGroupModal";
 import { SettingsHubView, type SettingsSubTab } from "../../users/components/SettingsHubView";
-import { UpcomingModulePlaceholder } from "../../dashboard/components/UpcomingModulePlaceholder";
 import { ShiftsView } from "../../shifts/components/ShiftsView";
+import { MyShiftsView } from "../../shifts/components/MyShiftsView";
 import { RulesView } from "../../rules/components/RulesView";
 import { AttendanceView } from "../../attendance/components/AttendanceView";
 import { MyAttendanceView } from "../../attendance/components/MyAttendanceView";
@@ -133,6 +133,7 @@ export const DashboardPage: React.FC = () => {
   const users = useUsers({
     enabled: can("users", "read"),
     actorRole: role,
+    actorCan: can,
     actorBranchId: user?.branchId ?? null,
     branches: branchesList,
     employees: employees.employees,
@@ -250,13 +251,6 @@ export const DashboardPage: React.FC = () => {
     isManager: role === Role.MANAGER,
     branchLabel: stats.branchLabel,
   });
-
-  // On a page that is not built yet, point to the closest page that already works.
-  const canSeeOwnOrAllPunches = canViewAllPunches || Boolean(user?.employeeId);
-  const placeholderLink =
-    activeTab === "shifts" && canSeeOwnOrAllPunches
-      ? { label: canViewAllPunches ? "See punches" : "See my punches", onClick: () => handleTabChange("punches") }
-      : undefined;
 
   // =========================================================================
   // HANDLERS
@@ -476,12 +470,7 @@ export const DashboardPage: React.FC = () => {
             <>
               {activeTab === "dashboard" && (
                 employeePortal ? (
-                  <EmployeeDashboardView
-                    user={user}
-                    punches={punches}
-                    onSimulatePunch={handleSimulatePunch}
-                    onNavigateTab={handleTabChange}
-                  />
+                  <EmployeeDashboardView user={user} onNavigateTab={handleTabChange} />
                 ) : (
                   <OverviewView
                     stats={stats}
@@ -629,16 +618,7 @@ export const DashboardPage: React.FC = () => {
                 />
               )}
 
-              {/* 2. UPCOMING MODULES FALLBACK (AREA C, D, E, F) */}
-              {activeTab === "shifts" && employeePortal && (
-                <UpcomingModulePlaceholder
-                  tabId={activeTab}
-                  title={page.title}
-                  employeePortal={employeePortal}
-                  onNavigateHome={() => handleTabChange("dashboard")}
-                  related={placeholderLink}
-                />
-              )}
+              {activeTab === "shifts" && employeePortal && <MyShiftsView />}
             </>
           )}
         </main>

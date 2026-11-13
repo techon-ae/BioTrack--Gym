@@ -259,3 +259,14 @@ export class RosterHistoryQueryDto {
   @Matches(DATE_RE, { message: DATE_MSG })
   to: string;
 }
+
+/** The signed-in employee's own shifts: just the dates (everything else is fixed to themselves). */
+export class MyShiftsQueryDto {
+  @ApiProperty({ example: "2026-11-09" })
+  @Matches(DATE_RE, { message: DATE_MSG })
+  from: string;
+
+  @ApiProperty({ example: "2026-11-15" })
+  @Matches(DATE_RE, { message: DATE_MSG })
+  to: string;
+}

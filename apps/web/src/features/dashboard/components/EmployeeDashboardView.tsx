@@ -1,338 +1,256 @@
 import React from "react";
 import {
-  Clock,
+  AlertTriangle,
+  ArrowRight,
+  Avatar,
+  Button,
   CalendarCheck,
-  Zap,
-  UserCheck,
-  ShieldCheck,
-  Fingerprint,
-  ScanFace,
-  CreditCard,
-  CheckCircle2,
-  Coffee,
+  CalendarDays,
+  Card,
+  Clock,
+  EmptyState,
   FileText,
-  Building,
-  Briefcase,
-} from "lucide-react";
-import { Card, Badge, Button } from "@biometric/ui";
-import type { LivePunchItem } from "./OverviewView";
-import type { AuthUser } from "@biometric/shared";
+  Fingerprint,
+  Skeleton,
+  StatCard,
+  Timer,
+  UserX,
+  cn,
+} from "@biometric/ui";
+import type { AuthUser, DayCheck, PunchState } from "@biometric/shared";
+import { StatusBadge, minutesText } from "../../attendance/components/parts";
+import { PUNCH_STATE_LABEL } from "../../requests/lib/format";
+import type { PunchItem } from "../../punches/services/punches.service";
+import { useEmployeeHome } from "../hooks/useEmployeeHome";
 
 interface EmployeeDashboardViewProps {
   user: AuthUser | null;
-  punches: LivePunchItem[];
-  onSimulatePunch: () => void;
   onNavigateTab: (tab: string) => void;
 }
 
-export const EmployeeDashboardView: React.FC<EmployeeDashboardViewProps> = ({
-  user,
-  punches,
-  onSimulatePunch,
-  onNavigateTab,
-}) => {
-  const employeeName = user?.name || user?.username || "Employee";
-  const branchName = user?.branchName || "Abu Dhabi Hub";
-  const employeeCode = user?.employeeCode || (user as any)?.employeeId || "EMP-001";
-  const departmentName = (user as any)?.departmentName || "Technology & Operations";
+/** "09:02" in the branch time zone (the browser's when it is not known yet). */
+const timeIn = (iso: string | null, timeZone?: string) =>
+  iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone }) : "-";
 
-  // Filter punches for this specific employee
-  const myPunches = punches.filter((p) => {
-    const qCode = employeeCode.toLowerCase();
-    const qName = employeeName.toLowerCase();
+const longDate = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+
+/**
+ * The employee's home page: who they are, today's shift and result, this month in numbers, the
+ * latest punches, and shortcuts to their own pages. Everything comes from their own records.
+ */
+export const EmployeeDashboardView: React.FC<EmployeeDashboardViewProps> = ({ user, onNavigateTab }) => {
+  const home = useEmployeeHome(Boolean(user?.employeeId));
+  const name = user?.name || user?.username || "Employee";
+  const code = home.day?.employee.code ?? user?.employeeCode ?? null;
+
+  if (!user?.employeeId) {
     return (
-      p.employeeCode.toLowerCase().includes(qCode) ||
-      p.employeeName.toLowerCase().includes(qName) ||
-      p.employeeName.toLowerCase().includes("john")
+      <Card className="p-6">
+        <EmptyState
+          icon={UserX}
+          title="Your login is not linked to an employee record"
+          description="Ask HR to link your account, then your shifts, punches and attendance appear here."
+        />
+      </Card>
     );
-  });
-
-  const latestPunch = myPunches[0] || null;
-  const isCurrentlyIn = latestPunch ? latestPunch.type === "IN" : true;
+  }
 
   return (
     <div className="space-y-6">
-      {/* 1. EMPLOYEE WELCOME BANNER */}
-      <Card className="p-6 bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white border-0 shadow-md rounded-2xl relative overflow-hidden">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-radial from-blue-500/10 to-transparent pointer-events-none" />
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative z-10">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="bg-blue-500/30 text-blue-200 border border-blue-400/30 text-xs px-2.5 py-0.5 rounded-full font-semibold flex items-center gap-1.5">
-                <UserCheck className="w-3.5 h-3.5 text-blue-300" />
-                Employee Self-Service Portal
-              </span>
-              <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-xs px-2.5 py-0.5 rounded-full font-medium">
-                Active Staff
-              </span>
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-white">
-              Welcome back, {employeeName}
-            </h1>
-            <p className="text-xs text-blue-200/80 mt-1 flex flex-wrap items-center gap-2 font-mono">
-              <span>Code: {employeeCode}</span>
-              <span>•</span>
-              <span className="flex items-center gap-1">
-                <Building className="w-3 h-3 text-blue-300" />
-                {branchName}
-              </span>
-              <span>•</span>
-              <span className="flex items-center gap-1">
-                <Briefcase className="w-3 h-3 text-blue-300" />
-                {departmentName}
-              </span>
+      <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-4">
+          <Avatar name={name} size="lg" tone="blue" />
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-semibold text-slate-900">Hello, {name}</h2>
+            <p className="mt-0.5 flex flex-wrap gap-x-3 text-sm text-slate-500">
+              {code && <span className="font-medium text-slate-700">{code}</span>}
+              {user.branchName && <span>{user.branchName}</span>}
+              <span>{longDate(home.today)}</span>
             </p>
           </div>
-
-          <div className="flex items-center gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onSimulatePunch}
-              className="bg-white/10 hover:bg-white/20 text-white border-white/20 text-xs font-semibold shadow-xs flex items-center gap-2 cursor-pointer"
-            >
-              <Zap className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
-              Simulate Biometric Clock {isCurrentlyIn ? "Out" : "In"}
-            </Button>
-          </div>
         </div>
+        <Button variant="outline" size="sm" onClick={() => onNavigateTab("daily")} className="gap-1.5 self-start sm:self-auto">
+          My attendance
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Button>
       </Card>
 
-      {/* 2. 4 PERSONAL METRICS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-5 border-l-4 border-l-emerald-500 bg-white shadow-xs">
-          <div className="flex justify-between items-start">
-            <div>
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">
-                Today's Punch Status
-              </span>
-              <span className="text-xl font-bold text-slate-900 mt-1 block">
-                {latestPunch ? `Clocked ${latestPunch.type}` : "Clocked IN"}
-              </span>
-            </div>
-            <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <CheckCircle2 className="w-5 h-5" />
-            </div>
-          </div>
-          <p className="text-xs text-slate-500 mt-3 flex items-center gap-1">
-            <span className="text-emerald-600 font-semibold">
-              {latestPunch ? latestPunch.time : "09:02:14 AM"}
-            </span>
-            <span>• Terminal 01</span>
-          </p>
-        </Card>
+      {home.error && (
+        <p role="alert" className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+          Some of your information could not be loaded. Check your connection and refresh.
+        </p>
+      )}
 
-        <Card className="p-5 border-l-4 border-l-blue-600 bg-white shadow-xs">
-          <div className="flex justify-between items-start">
-            <div>
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">
-                Assigned Shift
-              </span>
-              <span className="text-xl font-bold text-slate-900 mt-1 block">
-                09:00 - 18:00
-              </span>
-            </div>
-            <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-              <Clock className="w-5 h-5" />
-            </div>
-          </div>
-          <p className="text-xs text-slate-500 mt-3 flex items-center gap-1">
-            <span className="text-blue-600 font-semibold">Standard 8h</span>
-          </p>
-        </Card>
-
-        <Card className="p-5 border-l-4 border-l-amber-500 bg-white shadow-xs">
-          <div className="flex justify-between items-start">
-            <div>
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">
-                Monthly Punctuality
-              </span>
-              <span className="text-xl font-bold text-slate-900 mt-1 block">
-                98.2%
-              </span>
-            </div>
-            <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
-              <CalendarCheck className="w-5 h-5" />
-            </div>
-          </div>
-          <p className="text-xs text-slate-500 mt-3 flex items-center gap-1">
-            <span className="text-emerald-600 font-semibold">21 of 22 Days</span>
-            <span>On-Time</span>
-          </p>
-        </Card>
-
-        <Card className="p-5 border-l-4 border-l-purple-600 bg-white shadow-xs">
-          <div className="flex justify-between items-start">
-            <div>
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block">
-                Leave Balance
-              </span>
-              <span className="text-xl font-bold text-slate-900 mt-1 block">
-                14 Days
-              </span>
-            </div>
-            <div className="w-10 h-10 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
-              <Coffee className="w-5 h-5" />
-            </div>
-          </div>
-          <p className="text-xs text-slate-500 mt-3 flex items-center gap-1">
-            <span className="text-purple-600 font-semibold">Paid Annual</span>
-            <span>• 2 Pending Approval</span>
-          </p>
-        </Card>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <TodayCard day={home.day} loading={home.isLoading} />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-2">
+          <MonthStats month={home.month} loading={home.isLoading} />
+        </div>
       </div>
 
-      {/* 3. MAIN SECTION: MY RECENT PUNCHES & SELF SERVICE */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left 2 Cols: My Biometric Punch Log */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex justify-between items-center">
-            <div className="flex items-center gap-2">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-              </span>
-              <h2 className="font-bold text-slate-900 text-sm">
-                My Biometric Punch Activity
-              </h2>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onNavigateTab("punches")}
-              className="text-xs text-blue-600 hover:text-blue-700 font-semibold"
-            >
-              View Full History
-            </Button>
-          </div>
-
-          <div className="space-y-2">
-            {myPunches.length === 0 ? (
-              <Card className="p-8 text-center text-slate-500 bg-white border border-slate-200">
-                <Zap className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-                <p className="font-semibold text-slate-800">No punch records found</p>
-                <p className="text-xs mt-1">Use the Simulate Clock button to register your biometric event.</p>
-              </Card>
-            ) : (
-              myPunches.slice(0, 6).map((punch) => {
-                const ModeIcon =
-                  punch.mode === "FACE"
-                    ? ScanFace
-                    : punch.mode === "FINGERPRINT"
-                    ? Fingerprint
-                    : CreditCard;
-
-                return (
-                  <div
-                    key={punch.id}
-                    className="p-3.5 bg-white border border-slate-200/90 rounded-xl shadow-2xs hover:shadow-xs transition-all flex items-center justify-between gap-4"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`w-9 h-9 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
-                          punch.type === "IN"
-                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200/60"
-                            : "bg-amber-50 text-amber-700 border border-amber-200/60"
-                        }`}
-                      >
-                        {punch.type}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-900 text-xs truncate">
-                            {punch.type === "IN" ? "Clocked In" : "Clocked Out"}
-                          </span>
-                          <span className="font-mono text-[10px] text-slate-400">
-                            {punch.device}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
-                          <span className="text-blue-600 font-medium">{punch.branchName}</span>
-                          <span>•</span>
-                          <span>{punch.department}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="flex items-center gap-1 text-[11px] text-slate-500 font-medium">
-                        <ModeIcon className="w-3.5 h-3.5 text-blue-600" />
-                        <span>{punch.mode}</span>
-                      </div>
-                      <span className="font-mono text-xs font-semibold text-slate-800">
-                        {punch.time}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* Right 1 Col: Self Service Tools & Policies */}
-        <div className="space-y-6">
-          <Card className="p-5 bg-white shadow-xs border border-slate-200 space-y-4">
-            <h3 className="font-bold text-sm text-slate-900 pb-2 border-b border-slate-100 flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              My Attendance Rules & Policy
-            </h3>
-            <div className="space-y-2.5 text-xs">
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 space-y-1">
-                <span className="font-semibold text-slate-800 block">Break Deductions</span>
-                <span className="text-slate-500 block">
-                  1 hour meal break auto-deducted between 01:00 PM and 02:00 PM.
-                </span>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100 space-y-1">
-                <span className="font-semibold text-slate-800 block">Overtime Qualification</span>
-                <span className="text-slate-500 block">
-                  Requires 60+ minutes beyond 06:00 PM with Manager pre-approval.
-                </span>
-              </div>
-            </div>
-          </Card>
-
-          <Card className="p-5 bg-gradient-to-br from-blue-50 via-white to-indigo-50/40 border border-blue-200/90 shadow-xs space-y-3">
-            <h3 className="font-bold text-sm text-blue-950 pb-2 border-b border-blue-100 flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-blue-600" />
-                Quick Self-Service Actions
-              </span>
-              <Badge variant="info">Portal</Badge>
-            </h3>
-            <div className="grid grid-cols-1 gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => onNavigateTab("daily")}
-                className="p-2.5 bg-white hover:bg-blue-50/80 border border-blue-200/80 text-slate-800 rounded-lg text-left transition-all font-medium flex items-center gap-2.5 shadow-2xs hover:shadow-xs"
-              >
-                <CalendarCheck className="w-4 h-4 text-blue-600" />
-                <span>My Attendance History</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigateTab("shifts")}
-                className="p-2.5 bg-white hover:bg-blue-50/80 border border-blue-200/80 text-slate-800 rounded-lg text-left transition-all font-medium flex items-center gap-2.5 shadow-2xs hover:shadow-xs"
-              >
-                <Clock className="w-4 h-4 text-indigo-600" />
-                <span>My Shift Timetable</span>
-              </button>
-              {/* Breaks are not a portal page; own requests are, once the login is linked to an employee. */}
-              {user?.employeeId && (
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab("my-requests")}
-                  className="p-2.5 bg-white hover:bg-blue-50/80 border border-blue-200/80 text-slate-800 rounded-lg text-left transition-all font-medium flex items-center gap-2.5 shadow-2xs hover:shadow-xs"
-                >
-                  <FileText className="w-4 h-4 text-amber-600" />
-                  <span>My Requests</span>
-                </button>
-              )}
-            </div>
-          </Card>
-        </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <RecentPunches
+          punches={home.punches}
+          loading={home.isLoading}
+          timeZone={home.day?.timeZone}
+          onSeeAll={() => onNavigateTab("punches")}
+        />
+        <Shortcuts onNavigateTab={onNavigateTab} />
       </div>
     </div>
   );
 };
+
+const TodayCard: React.FC<{ day: DayCheck | null; loading: boolean }> = ({ day, loading }) => {
+  const saved = day?.stored ?? null;
+  const tz = day?.timeZone;
+  return (
+    <Card className="p-5">
+      <h3 className="text-sm font-semibold text-slate-900">Today</h3>
+      {loading ? (
+        <Skeleton className="mt-4 h-24 w-full" />
+      ) : (
+        <>
+          <p className="mt-1 text-sm text-slate-500">
+            {day?.shift ? (
+              <>
+                {day.shift.name}, {day.shift.startTime} to {day.shift.endTime}
+                {day.shift.crossesMidnight ? " (ends next day)" : ""}
+              </>
+            ) : (
+              "No shift today"
+            )}
+          </p>
+          <dl className="mt-4 grid grid-cols-3 gap-3 text-center">
+            <Figure label="First in" value={timeIn(saved?.firstInAt ?? null, tz)} />
+            <Figure label="Last out" value={timeIn(saved?.lastOutAt ?? null, tz)} />
+            <Figure label="Worked" value={saved ? minutesText(saved.workedMinutes, true) : "-"} />
+          </dl>
+          <div className="mt-4 border-t border-slate-100 pt-3 text-sm">
+            {saved ? (
+              <StatusBadge status={saved.status} provisional={saved.provisional} />
+            ) : (
+              <span className="text-slate-500">No punches yet today.</span>
+            )}
+          </div>
+        </>
+      )}
+    </Card>
+  );
+};
+
+const Figure: React.FC<{ label: string; value: string }> = ({ label, value }) => (
+  <div className="rounded-lg bg-slate-50 px-2 py-2.5">
+    <dt className="text-xs text-slate-500">{label}</dt>
+    <dd className="mt-0.5 text-base font-semibold tabular-nums text-slate-900">{value}</dd>
+  </div>
+);
+
+const MonthStats: React.FC<{
+  month: ReturnType<typeof useEmployeeHome>["month"];
+  loading: boolean;
+}> = ({ month, loading }) => {
+  if (loading || !month) {
+    return (
+      <>
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-24 w-full" />
+        ))}
+      </>
+    );
+  }
+  const s = month.summary;
+  return (
+    <>
+      <StatCard label="Days present this month" value={(s.PRESENT ?? 0) + (s.HALF_DAY ?? 0)} hint={s.HALF_DAY ? `${s.HALF_DAY} half day` : undefined} icon={CalendarCheck} />
+      <StatCard label="Late days" value={month.totals.lateDays} icon={Timer} />
+      <StatCard label="Absent days" value={s.ABSENT ?? 0} hint={s.LEAVE ? `${s.LEAVE} on leave` : undefined} icon={UserX} />
+      <StatCard label="Hours worked" value={minutesText(month.totals.workedMinutes)} icon={Clock} />
+    </>
+  );
+};
+
+const RecentPunches: React.FC<{
+  punches: PunchItem[];
+  loading: boolean;
+  timeZone?: string;
+  onSeeAll: () => void;
+}> = ({ punches, loading, timeZone, onSeeAll }) => (
+  <Card className="overflow-hidden p-0 lg:col-span-2">
+    <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+      <h3 className="text-sm font-semibold text-slate-900">My latest punches</h3>
+      <Button variant="ghost" size="sm" onClick={onSeeAll} className="gap-1 text-blue-700">
+        See all
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </Button>
+    </div>
+    {loading ? (
+      <div className="space-y-2 p-5">
+        {[0, 1, 2].map((i) => (
+          <Skeleton key={i} className="h-10 w-full" />
+        ))}
+      </div>
+    ) : punches.length === 0 ? (
+      <EmptyState icon={Fingerprint} title="No punches yet" description="Your punches appear here a moment after you use a machine." />
+    ) : (
+      <ul className="divide-y divide-slate-100">
+        {punches.map((p) => {
+          const revoked = p.source === "MANUAL" && p.requestStatus !== "APPROVED";
+          return (
+            <li key={p.id} className="flex items-center justify-between gap-4 px-5 py-3">
+              <div className="min-w-0">
+                <p className={cn("text-sm font-medium text-slate-800", revoked && "line-through text-slate-400")}>
+                  {/* Many machines do not say in or out: call it a punch rather than "Unknown". */}
+                  {p.state === "UNKNOWN" ? "Punch" : (PUNCH_STATE_LABEL[p.state as PunchState] ?? "Punch")}
+                </p>
+                <p className="truncate text-xs text-slate-500">
+                  {p.source === "MANUAL" ? (revoked ? "Manual log, not approved" : "Manual log") : (p.deviceName ?? "Machine")}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-sm font-semibold tabular-nums text-slate-900">{timeIn(p.punchedAt, timeZone)}</p>
+                <p className="text-xs text-slate-500">
+                  {new Date(p.punchedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone })}
+                </p>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    )}
+  </Card>
+);
+
+const SHORTCUTS = [
+  { tab: "daily", label: "My attendance", hint: "Every day with its times and status", icon: CalendarCheck },
+  { tab: "shifts", label: "My shifts", hint: "Which shift you work on each day", icon: CalendarDays },
+  { tab: "punches", label: "My punches", hint: "Every scan on the machines", icon: Fingerprint },
+  { tab: "my-requests", label: "My requests", hint: "Leave, missed punches, overtime", icon: FileText },
+] as const;
+
+const Shortcuts: React.FC<{ onNavigateTab: (tab: string) => void }> = ({ onNavigateTab }) => (
+  <Card className="p-2">
+    <h3 className="px-3 pb-1 pt-2.5 text-sm font-semibold text-slate-900">Go to</h3>
+    <ul>
+      {SHORTCUTS.map(({ tab, label, hint, icon: Icon }) => (
+        <li key={tab}>
+          <button
+            type="button"
+            onClick={() => onNavigateTab(tab)}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-slate-800">{label}</span>
+              <span className="block truncate text-xs text-slate-500">{hint}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  </Card>
+);
