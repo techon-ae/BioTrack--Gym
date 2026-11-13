@@ -10,6 +10,7 @@ import type {
   DepartmentItem,
   DesignationItem,
 } from "../../organization/services/organization.service";
+import { localToday } from "@/lib/local-date";
 
 export const employeesKeys = {
   employees: ["employees", "list"] as const,
@@ -17,7 +18,7 @@ export const employeesKeys = {
   groups: ["employees", "groups"] as const,
 };
 
-const today = () => new Date().toISOString().split("T")[0];
+const today = localToday;
 
 const emptyEmployeeForm = () => ({
   employeeCode: "",

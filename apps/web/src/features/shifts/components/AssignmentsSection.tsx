@@ -10,11 +10,12 @@ import { AssignShiftDialog } from "./AssignShiftDialog";
 import { ShiftCheckPanel } from "./ShiftCheckPanel";
 import { AlignedTable, Pager, formatDay, type TableColumn } from "./shared";
 import { SectionActions, SectionPanel, type NextStep, type SectionRights } from "./section";
+import { localToday } from "@/lib/local-date";
 
 const TARGET_LABEL: Record<AssignTarget, string> = { DEPARTMENT: "Department", GROUP: "Group", EMPLOYEE: "Employee" };
 const TARGET_BADGE: Record<AssignTarget, "info" | "purple" | "success"> = { DEPARTMENT: "info", GROUP: "purple", EMPLOYEE: "success" };
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = localToday;
 
 interface Props {
   shifts: ShiftItem[];

@@ -7,9 +7,12 @@ import {
 } from "@nestjs/common";
 import { audit_logs, branches, custom_roles, employees, rolePermissions, users, and, asc, eq, sql } from "@biometric/db";
 import {
+  CRUD_ACTIONS,
   FULL_SCOPE,
   MODULE_KEYS,
+  PERMISSION_MODULES,
   Role,
+  hasPermission,
   normalizeModulePermissions,
   roleForAccessKind,
   type ActionFlags,
@@ -86,6 +89,37 @@ export class CustomRolesService {
       .from(custom_roles)
       .where(and(eq(custom_roles.id, id), eq(custom_roles.organization_id, organizationId)));
     if (!row) throw new NotFoundException("Selected role does not belong to this company.");
+  }
+
+  /**
+   * Giving a custom role to a new account: every right in it must be one the giver holds
+   * (a Company Admin holds all). Otherwise anyone who can add accounts could make a login with
+   * more rights than their own and sign in with it, the same way data access may never widen.
+   */
+  async assertWithinOwnRights(
+    organizationId: string,
+    id: string,
+    giver: { role: string; modules: Partial<ModulePermissions> | undefined }
+  ): Promise<void> {
+    if (giver.role === Role.COMPANY_ADMIN) return;
+    const [row] = await this.db
+      .select({ permissions: custom_roles.permissions })
+      .from(custom_roles)
+      .where(and(eq(custom_roles.id, id), eq(custom_roles.organization_id, organizationId)));
+    if (!row) throw new NotFoundException("Selected role does not belong to this company.");
+    const wanted = resolveCustomRoleModules(row.permissions as Record<string, Record<string, boolean>> | null);
+    const missing = PERMISSION_MODULES.flatMap((m) =>
+      CRUD_ACTIONS.filter((a) => hasPermission(wanted, m.key, a) && !hasPermission(giver.modules, m.key, a)).map(
+        (a) => `${m.label} (${a})`
+      )
+    );
+    if (missing.length > 0) {
+      throw new ForbiddenException(
+        `This role has rights you do not have, so you cannot give it: ${missing.slice(0, 5).join(", ")}${
+          missing.length > 5 ? ` and ${missing.length - 5} more` : ""
+        }. Ask a Company Admin.`
+      );
+    }
   }
 
   /** Name must be free among custom roles (case-insensitive). Built-in names are kept for the built-ins. */

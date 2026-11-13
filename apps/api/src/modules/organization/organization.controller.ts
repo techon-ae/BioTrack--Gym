@@ -9,6 +9,7 @@ import {
   HttpCode,
   HttpStatus,
   UnauthorizedException,
+  ParseUUIDPipe,
 } from "@nestjs/common";
 import {
   ApiTags,
@@ -94,7 +95,7 @@ export class OrganizationController {
   @ApiOperation({ summary: "Soft delete branch (sets is_active = false)" })
   async deactivateBranch(
     @CurrentUser() user: UserResponseDto,
-    @Param("id") branchId: string
+    @Param("id", ParseUUIDPipe) branchId: string
   ) {
     assertBranchesWritable(scopeOf(user), branchId);
     return this.branchesService.deactivateBranch(this.getOrgId(user), branchId);
@@ -133,7 +134,7 @@ export class OrganizationController {
   })
   async updateDepartment(
     @CurrentUser() user: UserResponseDto,
-    @Param("id") deptId: string,
+    @Param("id", ParseUUIDPipe) deptId: string,
     @Body() dto: UpdateDepartmentDto
   ) {
     const orgId = this.getOrgId(user);
@@ -146,7 +147,7 @@ export class OrganizationController {
   @ApiOperation({ summary: "Soft delete department (sets is_active = false)" })
   async deactivateDepartment(
     @CurrentUser() user: UserResponseDto,
-    @Param("id") deptId: string
+    @Param("id", ParseUUIDPipe) deptId: string
   ) {
     const orgId = this.getOrgId(user);
     await this.assertDepartmentWritable(user, orgId, deptId);
@@ -184,7 +185,7 @@ export class OrganizationController {
   @ApiOperation({ summary: "Soft delete designation (sets is_active = false)" })
   async deactivateDesignation(
     @CurrentUser() user: UserResponseDto,
-    @Param("id") desigId: string
+    @Param("id", ParseUUIDPipe) desigId: string
   ) {
     // Designations are company-wide (shared across branches).
     assertCompanyWide(scopeOf(user), "deactivate designations");

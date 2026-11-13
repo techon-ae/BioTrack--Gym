@@ -8,6 +8,7 @@ import {
   type RosterHistory,
 } from "../services/shifts.service";
 import { addDaysIso } from "./AssignmentActionDialogs";
+import { localToday } from "@/lib/local-date";
 
 /** Groups the locked days by shift (name + hours), with the dates it was worked. */
 function summarize(history: RosterHistory) {
@@ -45,7 +46,7 @@ function summarize(history: RosterHistory) {
  * were on each finished day, regardless of later edits or shift changes.
  */
 export const ShiftHistoryPanel: React.FC<{ employee: EmployeeOption | null }> = ({ employee }) => {
-  const yesterday = addDaysIso(new Date().toISOString().slice(0, 10), -1);
+  const yesterday = addDaysIso(localToday(), -1);
   const [from, setFrom] = useState(addDaysIso(yesterday, -59));
   const [to, setTo] = useState(yesterday);
   const [loading, setLoading] = useState(false);

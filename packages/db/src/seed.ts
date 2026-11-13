@@ -155,7 +155,15 @@ async function runSeed() {
     const [existingDept] = await db
       .select({ id: departments.id })
       .from(departments)
-      .where(and(eq(departments.organization_id, orgId), eq(departments.name, "Technology & Operations")))
+      // In the Abu Dhabi branch: names are unique per branch only, and the seeded employees work
+      // there, so a same-named department of another branch must not be picked.
+      .where(
+        and(
+          eq(departments.organization_id, orgId),
+          eq(departments.branch_id, abuDhabiBranchId),
+          eq(departments.name, "Technology & Operations")
+        )
+      )
       .limit(1);
 
     if (existingDept) {

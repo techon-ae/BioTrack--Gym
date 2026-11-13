@@ -264,6 +264,10 @@ export const shiftsApi = {
     return apiClient<PreviewResult>(`/shifts/preview?${qs.toString()}`);
   },
 
+  /** The signed-in employee's own schedule (same shape as the preview, one person). */
+  getMyShifts: (from: string, to: string) =>
+    apiClient<PreviewResult>(`/shifts/mine?from=${from}&to=${to}`),
+
   getShifts: () => apiClient<ShiftItem[]>("/shifts"),
   createShift: (d: ShiftPayload) => apiClient<Msg>("/shifts", { method: "POST", body: json(d) }),
   updateShift: (id: string, d: ShiftPayload) =>

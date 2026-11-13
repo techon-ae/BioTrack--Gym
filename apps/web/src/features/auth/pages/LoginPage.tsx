@@ -15,7 +15,7 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col justify-center items-center py-12 px-4 sm:px-6 lg:px-8 bg-slate-50 font-sans">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center mb-6">
-        <div className="w-14 h-14 bg-gradient-to-tr from-blue-700 to-blue-500 rounded-2xl mx-auto flex items-center justify-center mb-4 shadow-lg shadow-blue-500/20">
+        <div className="w-14 h-14 bg-blue-600 rounded-2xl mx-auto flex items-center justify-center mb-4 shadow-lg shadow-blue-500/20">
           <svg
             className="w-8 h-8 text-white"
             fill="none"

@@ -23,6 +23,7 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { RequirePermission } from "../../common/decorators/access.decorator";
 import { scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
+import type { ResolvedScope } from "@biometric/shared";
 import { ShiftsService } from "./shifts.service";
 import { AssignmentsService } from "./assignments.service";
 import { PreviewService } from "./preview.service";
@@ -30,6 +31,7 @@ import { RosterService } from "./roster.service";
 import { RosterLockInterceptor } from "./roster-lock.interceptor";
 import {
   PreviewQueryDto,
+  MyShiftsQueryDto,
   ListAssignmentsQueryDto,
   EmployeeOptionsQueryDto,
   ChangeAssignmentDto,
@@ -151,6 +153,29 @@ export class ShiftsController {
   })
   preview(@CurrentUser() user: UserResponseDto, @Query() query: PreviewQueryDto) {
     return this.previewService.preview(this.orgId(user), scopeOf(user), query);
+  }
+
+  /**
+   * The signed-in employee's own schedule (any linked login, no module right needed). Always
+   * limited to themselves: the scope is fixed to their own record, so no filter can widen it.
+   */
+  @Get("mine")
+  @ApiOperation({ summary: "The signed-in employee's own shifts for a date range" })
+  mine(@CurrentUser() user: UserResponseDto, @Query() query: MyShiftsQueryDto) {
+    if (!user.employeeId) throw new ForbiddenException("Your account is not linked to an employee record.");
+    const self: ResolvedScope = {
+      kind: "SELF",
+      branchIds: [],
+      writableBranchIds: [],
+      employees: { by: "SELF", id: user.employeeId },
+    };
+    return this.previewService.preview(this.orgId(user), self, {
+      from: query.from,
+      to: query.to,
+      employeeId: user.employeeId,
+      page: 1,
+      pageSize: 1,
+    } as PreviewQueryDto);
   }
 
   // Assignments (declared before ":id" routes)

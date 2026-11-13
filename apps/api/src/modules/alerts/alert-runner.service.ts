@@ -15,6 +15,8 @@ import {
 } from "@biometric/db";
 import type { AlertType } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { resolveScope } from "../../common/scope/resolve-scope";
+import { employeeWhere } from "../../common/scope/scope-filter";
 import { AlertMailerService } from "./alert-mailer.service";
 import { alertPeriodFor, type AlertPeriod } from "./alert-schedule";
 
@@ -156,9 +158,22 @@ export class AlertRunnerService {
     return created;
   }
 
-  private async loadHrAdmins(organizationId: string) {
+  /**
+   * Active HR admins with an email, each with the employees (of `employeeIds`) they may see.
+   * An alert names a person and their attendance, so it only goes to someone whose data access
+   * covers that person (the same rule as every list in the app). An HR admin with full access
+   * and a home branch keeps getting only that branch's alerts.
+   */
+  private async loadHrAdmins(organizationId: string, employeeIds: string[]) {
     const rows = await this.db
-      .select({ email: users.email, branchId: users.branch_id })
+      .select({
+        id: users.id,
+        email: users.email,
+        role: users.role,
+        branchId: users.branch_id,
+        employeeId: users.employee_id,
+        accessScope: users.access_scope,
+      })
       .from(users)
       .where(
         and(
@@ -168,7 +183,23 @@ export class AlertRunnerService {
           sql`${users.email} is not null`
         )
       );
-    return rows.flatMap((row) => (row.email ? [{ email: row.email, branchId: row.branchId }] : []));
+
+    const admins: { email: string; branchId: string | null; fullAccess: boolean; visible: Set<string> }[] = [];
+    for (const row of rows) {
+      if (!row.email) continue;
+      const scope = await resolveScope(this.db, { ...row, organizationId });
+      const seen = await this.db
+        .select({ id: employees.id })
+        .from(employees)
+        .where(and(eq(employees.organization_id, organizationId), inArray(employees.id, employeeIds), employeeWhere(scope)));
+      admins.push({
+        email: row.email,
+        branchId: row.branchId,
+        fullAccess: scope.employees.by === "ALL",
+        visible: new Set(seen.map((s) => s.id)),
+      });
+    }
+    return admins;
   }
 
   /** Sends one email per alert to the head of department and HR, then marks it SENT or FAILED. */
@@ -188,7 +219,7 @@ export class AlertRunnerService {
       .innerJoin(departments, eq(departments.id, employees.department_id))
       .where(and(eq(employees.organization_id, organizationId), inArray(employees.id, employeeIds)));
     const peopleById = new Map(people.map((person) => [person.id, person]));
-    const hrAdmins = await this.loadHrAdmins(organizationId);
+    const hrAdmins = await this.loadHrAdmins(organizationId, employeeIds);
 
     for (const alert of alerts) {
       const person = peopleById.get(alert.employeeId);
@@ -197,7 +228,11 @@ export class AlertRunnerService {
             ...new Set([
               ...(person.hodEmail ? [person.hodEmail] : []),
               ...hrAdmins
-                .filter((hr) => hr.branchId === null || hr.branchId === person.branchId)
+                .filter(
+                  (hr) =>
+                    hr.visible.has(person.id) &&
+                    (!hr.fullAccess || hr.branchId === null || hr.branchId === person.branchId)
+                )
                 .map((hr) => hr.email),
             ]),
           ]

@@ -1,6 +1,5 @@
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
 import {
-  FULL_SCOPE,
   REQUEST_MODULE,
   Role,
   hasPermission,
@@ -11,7 +10,7 @@ import {
 import type { eq } from "@biometric/db";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import type { DatabaseService } from "../../database/database.service";
-import { employeeWhere } from "../../common/scope/scope-filter";
+import { employeeWhere, scopeOf } from "../../common/scope/scope-filter";
 
 /** The signed-in person, as the requests service needs them. */
 export interface RequestActor {
@@ -52,7 +51,7 @@ export function assertCan(actor: RequestActor, type: RequestType, action: CrudAc
  * (a Manager's default is their own department, a Branch Admin's their branch).
  */
 export async function scopeFor(_db: DatabaseService["db"], actor: RequestActor): Promise<ResolvedScope> {
-  return actor.user.scope ?? FULL_SCOPE;
+  return scopeOf(actor.user);
 }
 
 /** WHERE condition on the employees table for a scope (undefined = no limit). */

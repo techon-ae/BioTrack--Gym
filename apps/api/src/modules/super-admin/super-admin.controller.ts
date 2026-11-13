@@ -9,6 +9,7 @@ import {
   HttpCode,
   HttpStatus,
   Req,
+  ParseUUIDPipe,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiCookieAuth } from "@nestjs/swagger";
@@ -104,7 +105,7 @@ export class SuperAdminController {
   @ApiBearerAuth()
   @ApiCookieAuth()
   @ApiOperation({ summary: "Suspend a company and revoke all active employee sessions" })
-  async suspendCompany(@Param("id") id: string, @Req() req: SuperAdminRequest) {
+  async suspendCompany(@Param("id", ParseUUIDPipe) id: string, @Req() req: SuperAdminRequest) {
     return await this.superAdminService.suspendCompany(id, req.user.id);
   }
 
@@ -113,7 +114,7 @@ export class SuperAdminController {
   @ApiBearerAuth()
   @ApiCookieAuth()
   @ApiOperation({ summary: "Reactivate a suspended company" })
-  async reactivateCompany(@Param("id") id: string, @Req() req: SuperAdminRequest) {
+  async reactivateCompany(@Param("id", ParseUUIDPipe) id: string, @Req() req: SuperAdminRequest) {
     return await this.superAdminService.reactivateCompany(id, req.user.id);
   }
 

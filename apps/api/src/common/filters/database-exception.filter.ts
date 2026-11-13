@@ -9,6 +9,8 @@ const PG_FOREIGN_KEY_VIOLATION = "23503";
 const PG_CHECK_VIOLATION = "23514";
 /** PostgreSQL SQLSTATE for exclusion_violation (e.g. two overlapping leaves for one person). */
 const PG_EXCLUSION_VIOLATION = "23P01";
+/** PostgreSQL SQLSTATE for invalid_text_representation ("abc" where a uuid or enum value is expected). */
+const PG_INVALID_TEXT = "22P02";
 
 /**
  * Safety net for database rule violations. Services check inputs first, but two
@@ -39,6 +41,10 @@ export class DatabaseExceptionFilter extends BaseExceptionFilter {
         new ConflictException("This overlaps with an existing record for the same person."),
         host,
       );
+    }
+    // A malformed id or value that a route did not validate: the request is wrong, not the server.
+    if (code === PG_INVALID_TEXT) {
+      return super.catch(new BadRequestException("A value in the request is not valid."), host);
     }
     if (code === PG_FOREIGN_KEY_VIOLATION) {
       return super.catch(

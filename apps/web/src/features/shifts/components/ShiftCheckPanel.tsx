@@ -15,9 +15,10 @@ import { shiftsApi, type AssignTarget, type EmployeeOption, type ResolvedShift }
 import { EmployeePicker } from "./EmployeePicker";
 import { ShiftHistoryPanel } from "./ShiftHistoryPanel";
 import { WEEKDAY_LABELS } from "./shared";
+import { localToday } from "@/lib/local-date";
 
 const LEVEL: Record<AssignTarget, string> = { DEPARTMENT: "department", GROUP: "group", EMPLOYEE: "employee" };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = localToday;
 
 /**
  * "Which shift does this person work on this day?" A tool for checking the setup, closed
