@@ -81,6 +81,11 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
         title: "Rules & Holidays",
         description: "Holidays, weekends, overtime, and when someone counts as late or leaves early.",
       };
+    case "alerts":
+      return {
+        title: "Alerts",
+        description: "Emails sent to the head of department and HR when late, early leave or absences pass a limit.",
+      };
     case "requests":
       return {
         title: "Requests",

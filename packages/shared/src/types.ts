@@ -123,3 +123,27 @@ export interface AuditLogItem {
 
 
 
+
+export interface AlertLogItem {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  employeeCode: string;
+  alertType: "LATE" | "EARLY_LEAVE" | "ABSENCE";
+  periodStart: string;
+  periodEnd: string;
+  countFound: number;
+  limitValue: number;
+  recipientEmails: string[];
+  status: "PENDING" | "SENT" | "FAILED";
+  sentAt: string | null;
+  error: string | null;
+  createdAt: string;
+}
+
+export interface AlertLogPage {
+  items: AlertLogItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}

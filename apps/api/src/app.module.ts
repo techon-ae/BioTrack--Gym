@@ -16,6 +16,7 @@ import { RulesModule } from "./modules/rules/rules.module";
 import { RequestsModule } from "./modules/requests/requests.module";
 import { AttendanceModule } from "./modules/attendance/attendance.module";
 import { PinsModule } from "./modules/pins/pins.module";
+import { AlertsModule } from "./modules/alerts/alerts.module";
 import { DevicePushModule } from "./modules/device-push/device-push.module";
 import { AppController } from "./app.controller";
 import { DatabaseExceptionFilter } from "./common/filters/database-exception.filter";
@@ -47,6 +48,7 @@ import { TenantContextInterceptor } from "./common/interceptors/tenant-context.i
     RequestsModule,
     AttendanceModule,
     PinsModule,
+    AlertsModule,
     DevicePushModule,
   ],
   controllers: [AppController],

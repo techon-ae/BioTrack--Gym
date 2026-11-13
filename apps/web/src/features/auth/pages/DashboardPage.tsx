@@ -35,6 +35,7 @@ import { RulesView } from "../../rules/components/RulesView";
 import { AttendanceView } from "../../attendance/components/AttendanceView";
 import { MyAttendanceView } from "../../attendance/components/MyAttendanceView";
 import { PinsView } from "../../pins/components/PinsView";
+import { AlertsView } from "../../alerts/components/AlertsView";
 import { RequestsView } from "../../requests/components/RequestsView";
 import { usePendingCounts } from "../../requests/hooks/useRequests";
 import { DevicesView } from "../../devices/components/DevicesView";
@@ -569,6 +570,10 @@ export const DashboardPage: React.FC = () => {
 
               {/* Own days for staff linked to an employee record (the portal uses "daily"). */}
               {activeTab === "my-attendance" && user?.employeeId && <MyAttendanceView />}
+
+              {activeTab === "alerts" && !employeePortal && can("policy_rules", "read") && (
+                <AlertsView onOpenRules={() => handleTabChange("rules")} />
+              )}
 
               {activeTab === "rules" && (
                 <RulesView
