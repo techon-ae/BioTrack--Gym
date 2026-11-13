@@ -18,7 +18,8 @@
     "db:push": "turbo run db:push --filter=@biometric/db",
     "db:migrate": "turbo run db:migrate --filter=@biometric/db",
     "device:simulate": "node apps/api/scripts/simulate-device.mjs",
-    "db:seed":"pnpm --filter @biometric/db build && pnpm --filter @biometric/db db:seed",
+    "demo:seed": "node apps/api/scripts/seed-demo-data.mjs",
+    "db:seed": "pnpm --filter @biometric/db build && pnpm --filter @biometric/db db:seed",
     "db:rls": "pnpm --filter @biometric/db build && pnpm --filter @biometric/db db:rls",
     "db:studio": "pnpm --filter @biometric/db db:studio",
     "prepare": "husky"

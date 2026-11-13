@@ -1,4 +1,3 @@
-<USER_REQUEST>
 # Biometric Mphasis - Database Spec (extracted from Database Design v3)
 
 32 tables, 314 columns, 22 enums. PostgreSQL 15+, Drizzle ORM. Every company table has `organization_id`.
@@ -280,7 +279,7 @@ One person. This is the centre of the whole design: punches, shifts, requests an
 | id | UUID | PRIMARY KEY | Unique ID of the row |
 | organization_id | UUID | FK -> Organization | Which company |
 | employee_code | VARCHAR(50) |  | The Employee ID people type in forms |
-| device_pin | VARCHAR(20) |  | The number the person enters on the device |
+| device_pin | VARCHAR(20) |  | The number the person enters on the device. Letters and digits only (CHECK); each machine brand may be stricter (ZKTeco: digits) |
 | first_name | VARCHAR(100) |  | First name |
 | last_name | VARCHAR(100) | optional | Last name |
 | email | VARCHAR(200) | optional | Used for alerts |
@@ -482,6 +481,7 @@ A fingerprint or face terminal. It is added with the Enrol form.
 | last_seen_at | TIMESTAMPTZ | optional | Any contact from the device. The dashboard's online status reads this |
 | last_sync_at | TIMESTAMPTZ | optional | Last time punches were downloaded or received without error |
 | last_sync_error | TEXT | optional | Why the last sync failed. Empty when it worked |
+| sync_users | BOOLEAN | default false | Send the branch's employees (PIN and name) to this machine and remove leavers |
 | is_active | BOOLEAN | default true | Switch off instead of deleting |
 | created_at | TIMESTAMPTZ | default now() | When the row was added |
 | updated_at | TIMESTAMPTZ |  | When the row last changed |
@@ -708,6 +708,8 @@ One set of attendance rules. Its scope says if it is global, for chosen departme
 | late_full_day_from_min | INTEGER | optional | YY: minutes late where a full day starts |
 | early_half_day_from_min | INTEGER | optional | XX: minutes early where a half day starts |
 | early_full_day_from_min | INTEGER | optional | YY: minutes early where a full day starts |
+| late_grace_minutes | INTEGER | default 0 | Lateness up to this counts as 0; beyond it counts in full |
+| early_grace_minutes | INTEGER | default 0 | Leaving early up to this counts as 0; beyond it counts in full |
 | missing_checkout_result | MissingCheckoutResult | default INCOMPLETE | Incomplete or absent |
 | alert_late_limit | INTEGER | optional | Alert when late count goes over this |
 | alert_early_leave_limit | INTEGER | optional | Alert when early-leave count goes over this |
@@ -838,6 +840,8 @@ The worked-out result for one person on one day. It can be recalculated any time
 | shift_id | UUID | FK -> Shift, optional | Shift that applied that day |
 | rule_set_id | UUID | FK -> RuleSet, optional | Rule set used for the calculation |
 | status | DayStatus |  | Present, absent, half day, leave and so on |
+| day_type | VARCHAR(10) | default WORKING | WORKING, WEEKEND or HOLIDAY for that day |
+| provisional | BOOLEAN | default false | True while the day is still running, so the result can still change |
 | first_in_at | TIMESTAMPTZ | optional | First punch in |
 | last_out_at | TIMESTAMPTZ | optional | Last punch out |
 | worked_minutes | INTEGER | default 0 | Time worked |
@@ -852,7 +856,8 @@ The worked-out result for one person on one day. It can be recalculated any time
 - **used by:** nothing
 - **company boundary:** Direct. organization_id is on every row
 - **UNIQUE:** UNIQUE (employee_id, work_date): one result per person per day
-- **CHECK:** FOREIGN KEY (organization_id, branch_id, department_id) to Department (organization_id, branch_id, id)
+- **CHECK:** FOREIGN KEY (organization_id, branch_id, department_id) to Department (organization_id, branch_id, id). Not in the schema yet: drizzle-kit push adds foreign keys before new indexes, so it would fail. The engine always copies a matching branch and department
+- **CHECK:** CHECK: day_type is WORKING, WEEKEND or HOLIDAY
 - **CHECK:** CHECK: leave_request_id is filled exactly when status is LEAVE; all minutes are 0 or more; last_out_at is not before first_in_at
 - **LINK:** Same company: every link to Employee, Branch, Department, Shift, RuleSet, Request also carries organization_id, so both rows must be in the same company Area G. Approvals In simple words Manual logs, leave, overtime and training all follow the same life: add, approve, reject, revoke. One request table and one history table cover all four. Fields that only some types use stay empty for the others, and a CHECK rule makes sure the right ones are filled. Good to know A manual log that is revoked must stop counting. The calculation only counts a MANUAL punch while its request is still APPROVED.
 
@@ -906,17 +911,59 @@ Every step in the life of a request. Shows who did what and when. It can only be
 - **company boundary:** Direct. organization_id is on every row
 - **NOTE:** Append-only, like AuditLog: INSERT and SELECT only
 - **LINK:** Same company: every link to Request, User also carries organization_id, so both rows must be in the same company
-</USER_REQUEST>
-<ADDITIONAL_METADATA>
-The current local time is: 2026-11-02T11:50:43+05:30.
 
-The user's current state is as follows:
-Active Document: c:\Users\muham\Desktop\WORK\Biometric\packages\db\drizzle\0000_known_pete_wisdom.sql (LANGUAGE_UNSPECIFIED)
-Cursor is on line: 1
-Other open documents:
-- c:\Users\muham\Desktop\WORK\Biometric\apps\api\src\app.ts (LANGUAGE_UNSPECIFIED)
-- c:\Users\muham\Desktop\WORK\Biometric\apps\web\src\app\page.tsx (LANGUAGE_UNSPECIFIED)
-- c:\Users\muham\Desktop\WORK\Biometric\apps\api\src\modules\_example\service.ts (LANGUAGE_UNSPECIFIED)
-- c:\Users\muham\Desktop\WORK\Biometric\apps\api\src\routes\health.ts (LANGUAGE_UNSPECIFIED)
-- c:\Users\muham\Desktop\WORK\Biometric\apps\web\src\components\health-check.tsx (LANGUAGE_UNSPECIFIED)
-</ADDITIONAL_METADATA>
+## Added by the attendance engine (Module 12)
+
+### AttendanceRecalcQueue  (`attendance_recalc_queue`)
+One person-day whose inputs changed and must be worked out again.
+
+| Column | Type | Rules | Meaning |
+|---|---|---|---|
+| id | BIGSERIAL | PRIMARY KEY | Unique ID of the row |
+| organization_id | UUID | FK -> Organization | Which company the row belongs to |
+| employee_id | UUID | FK -> Employee | The person |
+| work_date | DATE |  | The day to work out again |
+| queued_at | TIMESTAMPTZ | default now() | Last time something asked for this day |
+| attempts | SMALLINT | default 0 | Failed tries so far |
+| lease_until | TIMESTAMPTZ | optional | A worker is busy with the row until then |
+| not_before | TIMESTAMPTZ | default now() | Do not try before then (back-off after a failure) |
+| last_error | TEXT | optional | Error of the last failed try |
+
+- **UNIQUE:** UNIQUE (employee_id, work_date): one row per person-day
+- **Note:** Writers always upsert and move queued_at forward. The worker deletes a row only if queued_at is still the value it claimed, so a change made during a calculation is never lost.
+
+### AttendanceSweep  (`attendance_sweeps`)
+How far each company's finished days have been queued. Moving it forward writes absent days and fills in history, and it catches up by itself after a suspension.
+
+| Column | Type | Rules | Meaning |
+|---|---|---|---|
+| organization_id | UUID | PRIMARY KEY, FK -> Organization | The company |
+| swept_through | DATE |  | Last day queued for every employee |
+| updated_at | TIMESTAMPTZ | default now() | When it last moved |
+## Added by the Biometric PINs module
+
+### DeviceUser  (`device_users`)
+One employee on one machine: what we want there and what the machine last confirmed. Rows that are not DONE are the work queue; the newest change wins.
+
+| Column | Type | Rules | Meaning |
+|---|---|---|---|
+| id | UUID | PRIMARY KEY | Unique ID of the row |
+| organization_id | UUID | FK -> Organization | Which company the row belongs to |
+| device_id | UUID | FK -> Device (cascade) | The machine |
+| employee_id | UUID | FK -> Employee (cascade) | The person |
+| pin | VARCHAR(20) |  | The PIN that should be on the machine |
+| previous_pin | VARCHAR(20) | optional | The old PIN to delete first after a PIN change |
+| name | VARCHAR(100) |  | Name sent to the machine |
+| wanted | VARCHAR(10) |  | PRESENT (should be on it) or ABSENT (should be removed) |
+| state | VARCHAR(12) | default PENDING | PENDING, SENT, DONE, FAILED or UNSUPPORTED |
+| command_seq | BIGINT | default nextval(device_user_cmd_seq) | New on every change; the machine command id is command_seq * 10 + part |
+| attempts | SMALLINT | default 0 | Tries so far |
+| lease_until | TIMESTAMPTZ | optional | Sent and waiting for an answer until then |
+| not_before | TIMESTAMPTZ | default now() | Do not try before then (back-off after a refusal) |
+| last_error | TEXT | optional | Why it failed or cannot be sent, in words |
+| done_at | TIMESTAMPTZ | optional | When the machine confirmed |
+| updated_at | TIMESTAMPTZ | default now() | When the row last changed |
+
+- **UNIQUE:** UNIQUE (device_id, employee_id); UNIQUE (command_seq)
+- **CHECK:** wanted is PRESENT or ABSENT; state is one of the five values
+- **Note:** A row whose removal the machine confirmed is deleted. Switching sync off for a machine deletes its rows and leaves the machine as it is.
