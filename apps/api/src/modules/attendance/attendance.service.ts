@@ -29,7 +29,7 @@ import {
   type ResolvedScope,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
-import { employeeWhere, inIds } from "../../common/scope/scope-filter";
+import { dayWhere, employeeWhere } from "../../common/scope/scope-filter";
 import { RecalcQueueService, type RecalcTarget } from "../attendance-queue/recalc-queue.service";
 import { AttendanceEngineService, type DayRun } from "./attendance-engine.service";
 import { AttendanceEventsService } from "../attendance-live/attendance-events.service";
@@ -57,19 +57,6 @@ function orderFor(sort: AttendanceSort) {
           : daily_attendances.work_date;
   const first = field === "in" ? column : by(column as Parameters<typeof asc>[0]);
   return [first, desc(daily_attendances.work_date), asc(employees.first_name)];
-}
-
-/**
- * Saved days the person may see. A day belongs to the branch and department it was worked
- * in (copied onto the row), so after a transfer the old branch's admin keeps the days worked
- * there and the new branch's admin does not get them. Group membership has no history, and
- * SELF is one person, so those follow the employee. Queries using it join `employees`.
- */
-function dayWhere(scope: ResolvedScope) {
-  const f = scope.employees;
-  if (f.by === "BRANCH") return inIds(daily_attendances.branch_id, f.ids);
-  if (f.by === "DEPARTMENT") return inIds(daily_attendances.department_id, f.ids);
-  return employeeWhere(scope);
 }
 
 /** Employees whose full name or code contains `search` (ILIKE wildcards escaped); none when blank. */

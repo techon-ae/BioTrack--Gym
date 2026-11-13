@@ -1,5 +1,5 @@
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
-import { departments, employees, eq, inArray, sql } from "@biometric/db";
+import { daily_attendances, departments, employees, eq, inArray, sql } from "@biometric/db";
 import { canWriteBranches, type ResolvedScope } from "@biometric/shared";
 import type { UserResponseDto } from "../../modules/auth/dto/user-response.dto";
 
@@ -51,6 +51,19 @@ export function employeeWhere(scope: ResolvedScope): ReturnType<typeof eq> | und
     case "SELF":
       return f.id ? eq(employees.id, f.id) : sql`false`;
   }
+}
+
+/**
+ * Saved days the person may see. A day belongs to the branch and department it was worked
+ * in (copied onto the row), so after a transfer the old branch's admin keeps the days worked
+ * there and the new branch's admin does not get them. Group membership has no history, and
+ * SELF is one person, so those follow the employee. Queries using it join `employees`.
+ */
+export function dayWhere(scope: ResolvedScope): ReturnType<typeof eq> | undefined {
+  const f = scope.employees;
+  if (f.by === "BRANCH") return inIds(daily_attendances.branch_id, f.ids);
+  if (f.by === "DEPARTMENT") return inIds(daily_attendances.department_id, f.ids);
+  return employeeWhere(scope);
 }
 
 /** Departments the person may see: the chosen (or own) departments, else those in their branches. */

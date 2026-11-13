@@ -36,6 +36,7 @@ import { AttendanceView } from "../../attendance/components/AttendanceView";
 import { MyAttendanceView } from "../../attendance/components/MyAttendanceView";
 import { PinsView } from "../../pins/components/PinsView";
 import { AlertsView } from "../../alerts/components/AlertsView";
+import { ReportsView } from "../../reports/components/ReportsView";
 import { RequestsView } from "../../requests/components/RequestsView";
 import { usePendingCounts } from "../../requests/hooks/useRequests";
 import { DevicesView } from "../../devices/components/DevicesView";
@@ -564,6 +565,14 @@ export const DashboardPage: React.FC = () => {
 
               {activeTab === "alerts" && !employeePortal && can("policy_rules", "read") && (
                 <AlertsView onOpenRules={() => handleTabChange("rules")} />
+              )}
+
+              {activeTab === "reports" && !employeePortal && can("reports", "read") && (
+                <ReportsView
+                  can={can}
+                  search={searchQuery}
+                  branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
+                />
               )}
 
               {activeTab === "rules" && (

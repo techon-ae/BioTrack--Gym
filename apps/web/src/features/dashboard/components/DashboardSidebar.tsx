@@ -20,6 +20,7 @@ import {
   Shield,
   Sliders,
   Bell,
+  BarChart3,
   Search,
   Fingerprint,
   X,
@@ -222,6 +223,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     if (can("policy_rules", "read")) {
       attendanceItems.push({ id: "rules", label: "Rules & Holidays", icon: Sliders });
       attendanceItems.push({ id: "alerts", label: "Alerts", icon: Bell });
+    }
+    if (can("reports", "read")) {
+      attendanceItems.push({ id: "reports", label: "Reports", icon: BarChart3 });
     }
     if (attendanceItems.length > 0) {
       sections.push({ category: "Attendance", icon: CalendarCheck, items: attendanceItems });

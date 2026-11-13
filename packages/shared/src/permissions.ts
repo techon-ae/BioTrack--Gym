@@ -259,9 +259,9 @@ export const PERMISSION_MODULES = [
   {
     key: "reports",
     label: "Reports & Export",
-    description: "Attendance reports and CSV or Excel export.",
+    description: "Attendance reports and CSV export (opens in Excel).",
     area: "Requests",
-    enforced: false,
+    enforced: true,
     hints: {
       read: "View and export reports",
       create: "Create saved reports",
