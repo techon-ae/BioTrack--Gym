@@ -16,11 +16,11 @@ import {
 import type { AlertType } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { AlertMailerService } from "./alert-mailer.service";
+import { buildAlertEmail } from "./alert-email";
 import { alertPeriodFor, type AlertPeriod } from "./alert-schedule";
 
 interface AlertKind {
   type: AlertType;
-  label: string;
   limit: (rule: RuleSet) => number | null;
   /** SQL condition that marks one attendance day as counting towards this alert. */
   dayCondition: ReturnType<typeof sql>;
@@ -29,19 +29,16 @@ interface AlertKind {
 const ALERT_KINDS: readonly AlertKind[] = [
   {
     type: "LATE",
-    label: "late arrivals",
     limit: (rule) => rule.alert_late_limit,
     dayCondition: sql`${daily_attendances.late_minutes} > 0`,
   },
   {
     type: "EARLY_LEAVE",
-    label: "early departures",
     limit: (rule) => rule.alert_early_leave_limit,
     dayCondition: sql`${daily_attendances.early_leave_minutes} > 0`,
   },
   {
     type: "ABSENCE",
-    label: "absent days",
     limit: (rule) => rule.alert_absence_limit,
     dayCondition: sql`${daily_attendances.status} = 'ABSENT'`,
   },
@@ -210,10 +207,15 @@ export class AlertRunnerService {
         const name = [person.firstName, person.lastName].filter(Boolean).join(" ");
         await this.mailer.send({
           to: recipients,
-          subject: `Attendance alert: ${name} (${alert.kind.label})`,
-          text:
-            `${name} (${person.code}, ${person.departmentName}) had ${alert.count} ${alert.kind.label} ` +
-            `between ${alert.period.start} and ${alert.period.end}. The limit is ${alert.limit}.`,
+          ...buildAlertEmail({
+            employeeName: name,
+            employeeCode: person.code,
+            departmentName: person.departmentName,
+            type: alert.kind.type,
+            count: alert.count,
+            limit: alert.limit,
+            period: alert.period,
+          }),
         });
         await this.markResult(organizationId, alert.id, {
           status: "SENT",
