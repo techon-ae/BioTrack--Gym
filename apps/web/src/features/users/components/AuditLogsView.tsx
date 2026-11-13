@@ -27,6 +27,7 @@ import {
 } from "@biometric/ui";
 import { type AuditLogItem } from "@biometric/shared";
 import { usersApi } from "../services/users.service";
+import { localToday } from "@/lib/local-date";
 
 interface AuditLogsViewProps {
   onBackToSettings?: () => void;
@@ -148,7 +149,7 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `security_audit_logs_${new Date().toISOString().split("T")[0]}.csv`);
+    link.setAttribute("download", `security_audit_logs_${localToday()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

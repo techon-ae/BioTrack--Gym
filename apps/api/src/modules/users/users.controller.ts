@@ -13,6 +13,7 @@ import {
   HttpStatus,
   UnauthorizedException,
   ForbiddenException,
+  ParseEnumPipe,
 } from "@nestjs/common";
 import {
   ApiTags,
@@ -92,7 +93,10 @@ export class UsersController {
     const orgId = this.getOrgId(user);
     const actor = scopeOf(user);
     if (input.customRoleId) {
-      await this.customRolesService.assertExists(orgId, input.customRoleId);
+      await this.customRolesService.assertWithinOwnRights(orgId, input.customRoleId, {
+        role: user.role,
+        modules: user.permissions?.modules,
+      });
       if (!input.access) throw new BadRequestException("Choose whose data this person can see.");
     }
     if (input.role === Role.COMPANY_ADMIN && !input.customRoleId && user.role !== Role.COMPANY_ADMIN) {
@@ -122,7 +126,7 @@ export class UsersController {
   @ApiResponse({ status: 404, description: "User not found" })
   async toggleStatus(
     @CurrentUser() user: UserResponseDto,
-    @Param("id") userId: string,
+    @Param("id", ParseUUIDPipe) userId: string,
     @Body() dto: UpdateUserStatusDto
   ) {
     const orgId = this.getOrgId(user);
@@ -162,7 +166,7 @@ export class UsersController {
   @ApiResponse({ status: 403, description: "Forbidden - only COMPANY_ADMIN can modify permissions" })
   async updateRolePermissions(
     @CurrentUser() user: UserResponseDto,
-    @Param("role") role: Role,
+    @Param("role", new ParseEnumPipe(Role)) role: Role,
     @Body() dto: UpdateRolePermissionsDto
   ) {
     if (user.role !== Role.COMPANY_ADMIN) {
@@ -183,7 +187,7 @@ export class UsersController {
   @ApiResponse({ status: 403, description: "Forbidden - only COMPANY_ADMIN can reset permissions" })
   async resetRolePermissions(
     @CurrentUser() user: UserResponseDto,
-    @Param("role") role: Role
+    @Param("role", new ParseEnumPipe(Role)) role: Role
   ) {
     if (user.role !== Role.COMPANY_ADMIN) {
       throw new ForbiddenException("Only Company Administrators can reset role feature permissions.");

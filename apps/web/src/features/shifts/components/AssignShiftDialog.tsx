@@ -18,6 +18,7 @@ import { useAssignmentTargets } from "../hooks/useAssignments";
 import { EmployeeMultiPicker } from "./EmployeePicker";
 import { TimeRange } from "./shared";
 import { FormFooter } from "./section";
+import { localToday } from "@/lib/local-date";
 
 const TARGETS: { value: AssignTarget; label: string; plural: string }[] = [
   { value: "DEPARTMENT", label: "Departments", plural: "departments" },
@@ -25,7 +26,7 @@ const TARGETS: { value: AssignTarget; label: string; plural: string }[] = [
   { value: "EMPLOYEE", label: "Employees", plural: "employees" },
 ];
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = localToday;
 
 /** Tick list with "select all", for the (small) department and group lists. */
 const CheckList: React.FC<{

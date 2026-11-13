@@ -14,8 +14,9 @@ import {
 } from "@biometric/ui";
 import { shiftsApi, type AssignmentItem, type ShiftItem } from "../services/shifts.service";
 import { FormFooter } from "./section";
+import { localToday } from "@/lib/local-date";
 
-const isoToday = () => new Date().toISOString().slice(0, 10);
+const isoToday = localToday;
 export const addDaysIso = (date: string, days: number) =>
   new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
