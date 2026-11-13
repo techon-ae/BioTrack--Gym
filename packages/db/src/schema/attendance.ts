@@ -67,14 +67,17 @@ export const punches = pgTable(
     index("punches_org_time_idx").on(table.organization_id, table.punched_at),
     // The attendance engine reads one employee's punches around one day.
     index("punches_employee_time_idx").on(table.employee_id, table.punched_at),
-    // A device punch has a device and PIN; a manual punch comes from an approved request.
+    // A device punch has a device and PIN; a manual punch comes from an approved request;
+    // a web punch (app clock-in) has only the employee.
     // Kept here (it was only in the first migration) so `db:push` does not drop it.
     check(
       "punches_source_shape_chk",
       sql`(${table.source} IN ('DEVICE_PULL', 'DEVICE_PUSH') AND ${table.device_id} IS NOT NULL AND
           ${table.device_pin} IS NOT NULL AND ${table.request_id} IS NULL) OR
         (${table.source} = 'MANUAL' AND ${table.request_id} IS NOT NULL AND
-          ${table.employee_id} IS NOT NULL AND ${table.device_id} IS NULL)`
+          ${table.employee_id} IS NOT NULL AND ${table.device_id} IS NULL) OR
+        (${table.source} = 'WEB' AND ${table.employee_id} IS NOT NULL AND
+          ${table.device_id} IS NULL AND ${table.request_id} IS NULL)`
     ),
   ]
 );

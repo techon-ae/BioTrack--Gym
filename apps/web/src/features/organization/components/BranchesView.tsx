@@ -1,15 +1,20 @@
-import React, { useMemo } from "react";
-import { Building2, Clock, Users, ShieldCheck } from "lucide-react";
-import { DataTable, type ColumnDef, Badge, Card } from "@biometric/ui";
+import React, { useMemo, useState } from "react";
+import { Building2, Clock, Users, ShieldCheck, MapPin } from "lucide-react";
+import { DataTable, type ColumnDef, Badge, Button, Card } from "@biometric/ui";
 import type { BranchItem } from "../services/organization.service";
+import { BranchAreaDialog } from "./BranchAreaDialog";
 
 interface BranchesViewProps {
   branches: BranchItem[];
+  /** Can change branches (sets the punching area for web clock-in). */
+  canEdit?: boolean;
 }
 
 export const BranchesView: React.FC<BranchesViewProps> = ({
   branches,
+  canEdit = false,
 }) => {
+  const [editingArea, setEditingArea] = useState<BranchItem | null>(null);
   const branchColumns = useMemo<ColumnDef<BranchItem>[]>(
     () => [
       {
@@ -48,14 +53,25 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
         ),
       },
       {
-        id: "adminStatus",
-        header: "Branch Admin Role",
-        cell: () => (
-          <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded font-medium">
-            <ShieldCheck className="w-3 h-3 text-emerald-600" />
-            Admin Account Provisioned
-          </span>
-        ),
+        id: "area",
+        header: "Punching area (app)",
+        cell: ({ row }) => {
+          const b = row.original;
+          const set = b.latitude != null && b.longitude != null;
+          return (
+            <div className="flex items-center gap-2 text-xs">
+              <MapPin className={set ? "h-3.5 w-3.5 text-emerald-600" : "h-3.5 w-3.5 text-slate-300"} />
+              <span className={set ? "font-medium text-slate-800" : "text-slate-400"}>
+                {set ? `${b.geofenceRadiusM ?? 200} m circle` : "Not set"}
+              </span>
+              {canEdit && (
+                <Button variant="outline" size="sm" className="h-7 whitespace-nowrap px-2 text-xs" onClick={() => setEditingArea(b)}>
+                  {set ? "Edit area" : "Set area"}
+                </Button>
+              )}
+            </div>
+          );
+        },
       },
       {
         accessorKey: "isActive",
@@ -68,7 +84,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
           ),
       },
     ],
-    []
+    [canEdit]
   );
 
   return (
@@ -114,6 +130,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({
         pageSize={10}
         emptyMessage="No branches configured in this organization."
       />
+      <BranchAreaDialog branch={editingArea} onClose={() => setEditingArea(null)} />
     </div>
   );
 };

@@ -500,12 +500,14 @@ export const DashboardPage: React.FC = () => {
                   mine={!canViewAllPunches}
                   pagination={punchLog.pagination}
                   onBackToDashboard={() => setActiveTab("dashboard")}
+                  canAddPunch={canViewAllPunches && can("manual_logs", "create") && can("manual_logs", "update")}
                 />
               )}
 
               {activeTab === "branches" && (
                 <BranchesView
                   branches={org.filteredBranches}
+                  canEdit={can("branches", "update")}
                 />
               )}
 

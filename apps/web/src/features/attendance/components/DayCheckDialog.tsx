@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Button,
+  Plus,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -20,20 +21,44 @@ import { formatDay } from "../lib/dates";
 import { DayPunches } from "./DayPunches";
 import { DaySummary } from "./DaySummary";
 import { DayTimeline } from "./DayTimeline";
+import { AddPunchDialog } from "../../punches/components/AddPunchDialog";
+import { addDays } from "@biometric/shared";
+import type { RequestPreset } from "../../requests/components/RequestFormDialog";
+
+/**
+ * The punch the day most likely misses: with one counted punch, the check-out at the shift's
+ * end; otherwise the check-in at its start (09:00 without a shift).
+ */
+function missingPunch(check: DayCheck): RequestPreset {
+  const counted = check.punches.filter((p) => p.used).length;
+  const shift = check.shift;
+  const out = counted === 1;
+  const date = out && shift?.crossesMidnight ? addDays(check.workDate, 1) : check.workDate;
+  const time = shift ? (out ? shift.endTime : shift.startTime) : out ? "18:00" : "09:00";
+  return {
+    employeeId: check.employee.id,
+    employeeLabel: `${check.employee.name} (${check.employee.code})`,
+    punchTime: `${date}T${time.slice(0, 5)}`,
+    punchState: out ? "CHECK_OUT" : "CHECK_IN",
+  };
+}
 
 interface DayCheckDialogProps {
   /** The day to explain; employeeId MY_DAY reads the signed-in employee's own day. */
   target: DayTarget | null;
   onClose: () => void;
   canRecalculate: boolean;
+  /** Can add a missed punch directly (manual logs: add and approve). */
+  canAddPunch?: boolean;
 }
 
 /**
  * "Why did this day get this result?" Answer first (status, one sentence, six numbers),
  * the day on a timeline, then the details in two tabs: the steps, and the punches.
  */
-export const DayCheckDialog: React.FC<DayCheckDialogProps> = ({ target, onClose, canRecalculate }) => {
+export const DayCheckDialog: React.FC<DayCheckDialogProps> = ({ target, onClose, canRecalculate, canAddPunch = false }) => {
   const check = useDayCheck(target);
+  const [adding, setAdding] = useState(false);
   const { recalculateDay } = useAttendanceMutations();
   const data = check.data;
   // A repair action: only offered when the saved result is behind and nothing is already redoing it.
@@ -75,6 +100,12 @@ export const DayCheckDialog: React.FC<DayCheckDialogProps> = ({ target, onClose,
             <Button variant="outline" size="sm" onClick={onClose}>
               Close
             </Button>
+            {data && canAddPunch && (
+              <Button variant={offerRecalculate ? "outline" : "primary"} size="sm" onClick={() => setAdding(true)} className="gap-1.5">
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Add missing punch
+              </Button>
+            )}
             {data && offerRecalculate && (
               <Button
                 variant="primary"
@@ -90,6 +121,7 @@ export const DayCheckDialog: React.FC<DayCheckDialogProps> = ({ target, onClose,
           </div>
         </div>
       </DialogContent>
+      {data && canAddPunch && <AddPunchDialog open={adding} onOpenChange={setAdding} preset={missingPunch(data)} />}
     </Dialog>
   );
 };

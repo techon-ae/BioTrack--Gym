@@ -9,6 +9,7 @@ import {
   requests,
   roster_days,
   rule_set_departments,
+  rule_set_employees,
   rule_sets,
   schedule_assignments,
   and,
@@ -94,7 +95,7 @@ export class AttendanceInputsService {
     const hi = addDays(to, 1);
     const ids = employeeIds.length ? employeeIds : ["00000000-0000-0000-0000-000000000000"];
 
-    const [org, branchRows, emps, members, setRows, links, holidayRows, assignmentRows, rosterRows, shiftList, tables] =
+    const [org, branchRows, emps, members, setRows, links, personLinks, holidayRows, assignmentRows, rosterRows, shiftList, tables] =
       await Promise.all([
         this.db
           .select({ tz: organizations.default_timezone })
@@ -126,6 +127,12 @@ export class AttendanceInputsService {
           .select({ ruleSetId: rule_set_departments.rule_set_id, departmentId: rule_set_departments.department_id })
           .from(rule_set_departments)
           .where(eq(rule_set_departments.organization_id, organizationId)),
+        this.db
+          .select({ ruleSetId: rule_set_employees.rule_set_id, employeeId: rule_set_employees.employee_id })
+          .from(rule_set_employees)
+          .where(
+            and(eq(rule_set_employees.organization_id, organizationId), inArray(rule_set_employees.employee_id, ids))
+          ),
         this.db
           .select({
             ruleSetId: holidays.rule_set_id,
@@ -182,6 +189,7 @@ export class AttendanceInputsService {
         isActive: row.is_active,
         employeeGroupId: row.employee_group_id,
         departmentIds: links.filter((l) => l.ruleSetId === row.id).map((l) => l.departmentId),
+        employeeIds: personLinks.filter((l) => l.ruleSetId === row.id).map((l) => l.employeeId),
         createdAt: row.created_at.toISOString(),
         row,
       })),
@@ -249,7 +257,7 @@ export class AttendanceInputsService {
     const timeZone = snap.branchTimeZone.get(branchId) ?? snap.defaultTimeZone;
 
     // Rules, weekends and holidays are always today's settings, so a rule change reaches back.
-    const ruleSet = resolveRuleSet(snap.ruleSets, { departmentId, groupIds });
+    const ruleSet = resolveRuleSet(snap.ruleSets, { employeeId: emp.id, departmentId, groupIds });
     const settings = ruleSet ? toSettings(ruleSet.row) : null;
     const { dayType, holidayName } = dayTypeFor(
       settings?.weekendDays ?? [],

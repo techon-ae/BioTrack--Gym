@@ -36,6 +36,7 @@ const RULES: RuleSetSettings = {
   lateGraceMinutes: 0,
   earlyGraceMinutes: 0,
   missingCheckoutResult: "INCOMPLETE",
+  webPunch: "OFF",
   alertLateLimit: null,
   alertEarlyLeaveLimit: null,
   alertAbsenceLimit: null,

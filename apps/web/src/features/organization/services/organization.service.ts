@@ -6,6 +6,11 @@ export interface BranchItem {
   timezone: string;
   isActive: boolean;
   employeeCount?: number;
+  /** Punching area for web clock-in. */
+  latitude?: number | null;
+  longitude?: number | null;
+  geofenceRadiusM?: number;
+  allowedIps?: string[];
 }
 
 export interface DepartmentItem {
@@ -32,6 +37,15 @@ export const organizationApi = {
   createBranch(data: { name: string; username: string; password: string }) {
     return apiClient<{ message: string; branch: BranchItem }>("/organization/branches", {
       method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+  updateBranchLocation(
+    id: string,
+    data: { latitude: number | null; longitude: number | null; radiusM: number; allowedIps: string[] }
+  ) {
+    return apiClient<{ message: string }>(`/organization/branches/${id}/location`, {
+      method: "PATCH",
       body: JSON.stringify(data),
     });
   },

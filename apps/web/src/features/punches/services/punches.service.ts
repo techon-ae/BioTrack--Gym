@@ -16,6 +16,10 @@ export interface PunchItem {
   branchName: string | null;
   /** MANUAL punches: status of the request behind it. It only counts while APPROVED. */
   requestStatus: string | null;
+  /** MANUAL punches: the login that added the request behind it. */
+  addedBy: string | null;
+  /** WEB punches: where the phone was when it punched. */
+  location: { lat: number; lng: number; accuracyM: number; distanceM: number | null } | null;
 }
 
 export interface PunchPage {
@@ -26,6 +30,26 @@ export interface PunchPage {
 }
 
 export const PUNCHES_PAGE_SIZE = 25;
+
+export type ClockState = "CHECK_IN" | "CHECK_OUT";
+
+export interface ClockStatus {
+  mode: "OFF" | "BRANCH_AREA" | "ANYWHERE";
+  ruleSetName: string | null;
+  branchName: string;
+  timeZone: string;
+  areaReady: boolean;
+  radiusM: number;
+  lastPunch: { at: string; state: string; source: string } | null;
+  next: ClockState;
+}
+
+export interface ClockResult {
+  message: string;
+  punchedAt: string;
+  state: ClockState;
+  distanceM: number | null;
+}
 
 export interface PunchQuery {
   page: number;
@@ -41,4 +65,7 @@ export const punchesApi = {
     if (branchId) params.set("branchId", branchId);
     return apiClient<PunchPage>(`${mine ? "/punches/mine" : "/punches"}?${params.toString()}`);
   },
+  clockStatus: () => apiClient<ClockStatus>("/punches/mine/clock"),
+  clock: (body: { state: ClockState; lat?: number; lng?: number; accuracyM?: number }) =>
+    apiClient<ClockResult>("/punches/mine/clock", { method: "POST", body: JSON.stringify(body) }),
 };

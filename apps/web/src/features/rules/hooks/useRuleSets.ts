@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
 import type { RuleScope, RuleSetDetail } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
+import type { PersonSource } from "../../shifts/hooks/useAssignments";
 import {
   rulesApi,
   type CreateRuleSetPayload,
@@ -16,6 +17,23 @@ export const rulesKeys = {
   targets: ["rules", "targets"] as const,
   overlaps: ["rules", "group-overlaps"] as const,
 };
+
+/**
+ * Where the personal rules picker searches. People who already have another personal
+ * rule set are shown but cannot be picked (a person can be in only one).
+ */
+export function personalRulesPeople(ruleSetId: string | null): PersonSource {
+  return {
+    key: `rules-people-${ruleSetId ?? "new"}`,
+    search: async (q) =>
+      (await rulesApi.personOptions(q)).map((p) => ({
+        id: p.id,
+        name: p.code ? `${p.name} (${p.code})` : p.name,
+        hint: p.branchName ?? undefined,
+        unavailable: p.ruleSetId && p.ruleSetId !== ruleSetId ? `Already has "${p.ruleSetName}"` : undefined,
+      })),
+  };
+}
 
 export function useRuleSetList(scope: RuleScope) {
   return useQuery({ queryKey: rulesKeys.list(scope), queryFn: () => rulesApi.list(scope) });
@@ -46,6 +64,8 @@ export function useRuleSetMutations() {
     queryClient.invalidateQueries({ queryKey: ["rules", "list"] });
     queryClient.invalidateQueries({ queryKey: rulesKeys.targets });
     queryClient.invalidateQueries({ queryKey: rulesKeys.overlaps });
+    // The personal rules picker shows who already has personal rules.
+    queryClient.invalidateQueries({ queryKey: ["people-search"] });
   };
   const storeDetail = (detail: RuleSetDetail) => queryClient.setQueryData(rulesKeys.detail(detail.id), detail);
   const onError = (fallback: string) => (err: unknown) => toast.error(errorMessage(err, fallback));

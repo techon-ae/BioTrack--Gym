@@ -21,7 +21,9 @@ import { MAX_RULE_MINUTES, WEEKEND_COLORS } from "@biometric/shared";
 const OVERTIME_MODES = ["DISABLED", "APPROVAL", "AUTO"] as const;
 const MISSING_CHECKOUT = ["INCOMPLETE", "ABSENT"] as const;
 const ALERT_FREQUENCIES = ["NONE", "DAILY", "WEEKLY", "MONTHLY"] as const;
-const SCOPED = ["DEPARTMENT", "GROUP"] as const;
+const WEB_PUNCH = ["OFF", "BRANCH_AREA", "ANYWHERE"] as const;
+const SCOPED = ["DEPARTMENT", "GROUP", "EMPLOYEE"] as const;
+const SCOPES = ["GLOBAL", ...SCOPED] as const;
 const COLOR_VALUES = WEEKEND_COLORS.map((c) => c.value);
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -196,6 +198,11 @@ export class RuleSettingsDto {
   @Max(31)
   alertMonthDay?: number | null;
 
+  @ApiPropertyOptional({ enum: WEB_PUNCH, description: "Punching from the app. Default OFF." })
+  @IsOptional()
+  @IsIn(WEB_PUNCH)
+  webPunch?: (typeof WEB_PUNCH)[number];
+
   @ApiPropertyOptional({ type: [String], description: "DEPARTMENT rule sets only: the departments it covers" })
   @IsOptional()
   @IsArray()
@@ -203,13 +210,21 @@ export class RuleSettingsDto {
   @ArrayMaxSize(500)
   @IsUUID("4", { each: true, message: "Select valid departments" })
   departmentIds?: string[];
+
+  @ApiPropertyOptional({ type: [String], description: "EMPLOYEE (personal) rule sets only: the people it covers" })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(500)
+  @IsUUID("all", { each: true, message: "Select valid employees" })
+  employeeIds?: string[];
 }
 
 export class UpdateRuleSetDto extends RuleSettingsDto {}
 
 export class CreateRuleSetDto extends RuleSettingsDto {
   @ApiProperty({ enum: SCOPED, description: "The GLOBAL rule set is created with the company" })
-  @IsIn(SCOPED, { message: "Only department and group rule sets can be added" })
+  @IsIn(SCOPED, { message: "Only department, group and personal rule sets can be added" })
   scope: (typeof SCOPED)[number];
 
   @ApiPropertyOptional({ description: "GROUP rule sets only: the employee group" })
@@ -225,10 +240,18 @@ export class SetRuleSetActiveDto {
 }
 
 export class ListRuleSetsQueryDto {
-  @ApiPropertyOptional({ enum: ["GLOBAL", "DEPARTMENT", "GROUP"] })
+  @ApiPropertyOptional({ enum: SCOPES })
   @IsOptional()
-  @IsIn(["GLOBAL", "DEPARTMENT", "GROUP"])
-  scope?: "GLOBAL" | "DEPARTMENT" | "GROUP";
+  @IsIn(SCOPES)
+  scope?: (typeof SCOPES)[number];
+}
+
+export class RulePersonOptionsQueryDto {
+  @ApiPropertyOptional({ description: "Part of a name or employee code. Returns at most 20." })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 }
 
 export class HolidayDto {

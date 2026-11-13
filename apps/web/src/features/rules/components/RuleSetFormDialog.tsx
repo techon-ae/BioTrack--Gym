@@ -13,12 +13,22 @@ import {
   Select,
 } from "@biometric/ui";
 import type { RuleSetDetail } from "@biometric/shared";
-import { useRuleSetMutations, useRuleTargets } from "../hooks/useRuleSets";
-import { pickSettings } from "../hooks/useRuleSetDraft";
+import { personalRulesPeople, useRuleSetMutations, useRuleTargets } from "../hooks/useRuleSets";
+import { pickSettings, type DraftPerson } from "../hooks/useRuleSetDraft";
+import type { AddableScope } from "../services/rules.service";
+import { EmployeeMultiPicker } from "../../shifts/components/EmployeePicker";
 import type { BranchFocus } from "./RulesView";
 
+const NOUN: Record<AddableScope, string> = { DEPARTMENT: "department", GROUP: "group", EMPLOYEE: "personal" };
+const PLACEHOLDER: Record<AddableScope, string> = {
+  DEPARTMENT: "Factory rules",
+  GROUP: "Drivers",
+  EMPLOYEE: "Field sales, flexible hours",
+};
+const NEW_PEOPLE = personalRulesPeople(null);
+
 interface RuleSetFormDialogProps {
-  scope: "DEPARTMENT" | "GROUP";
+  scope: AddableScope;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Global's settings, copied once into the new rule set as a starting point. */
@@ -41,6 +51,7 @@ export const RuleSetFormDialog: React.FC<RuleSetFormDialogProps> = ({
   const [name, setName] = useState("");
   const [departmentIds, setDepartmentIds] = useState<string[]>([]);
   const [groupId, setGroupId] = useState("");
+  const [people, setPeople] = useState<DraftPerson[]>([]);
 
   const departmentOptions = useMemo(
     () =>
@@ -51,14 +62,15 @@ export const RuleSetFormDialog: React.FC<RuleSetFormDialogProps> = ({
   );
   const groupOptions = useMemo(() => (targets.data?.groups ?? []).filter((g) => !g.ruleSetId), [targets.data]);
 
-  const ready =
-    name.trim() !== "" && template !== undefined && (scope === "DEPARTMENT" ? departmentIds.length > 0 : groupId !== "");
+  const picked = { DEPARTMENT: departmentIds.length > 0, GROUP: groupId !== "", EMPLOYEE: people.length > 0 }[scope];
+  const ready = name.trim() !== "" && template !== undefined && picked;
 
   const close = (next: boolean) => {
     if (!next) {
       setName("");
       setDepartmentIds([]);
       setGroupId("");
+      setPeople([]);
     }
     onOpenChange(next);
   };
@@ -71,7 +83,11 @@ export const RuleSetFormDialog: React.FC<RuleSetFormDialogProps> = ({
         ...pickSettings(template),
         name: name.trim(),
         scope,
-        ...(scope === "DEPARTMENT" ? { departmentIds } : { employeeGroupId: groupId }),
+        ...(scope === "DEPARTMENT"
+          ? { departmentIds }
+          : scope === "EMPLOYEE"
+            ? { employeeIds: people.map((p) => p.id) }
+            : { employeeGroupId: groupId }),
       },
       {
         onSuccess: (detail) => {
@@ -82,7 +98,7 @@ export const RuleSetFormDialog: React.FC<RuleSetFormDialogProps> = ({
     );
   };
 
-  const noun = scope === "DEPARTMENT" ? "department" : "group";
+  const noun = NOUN[scope];
 
   return (
     <Dialog open={open} onOpenChange={close}>
@@ -102,7 +118,7 @@ export const RuleSetFormDialog: React.FC<RuleSetFormDialogProps> = ({
                 id="new-rule-set-name"
                 value={name}
                 maxLength={150}
-                placeholder={scope === "DEPARTMENT" ? "Factory rules" : "Drivers"}
+                placeholder={PLACEHOLDER[scope]}
                 onChange={(e) => setName(e.target.value)}
                 autoFocus
               />
@@ -121,6 +137,14 @@ export const RuleSetFormDialog: React.FC<RuleSetFormDialogProps> = ({
                   emptyText={targets.isLoading ? "Loading departments" : `Every department${branch ? ` in ${branch.name}` : ""} already has a rule set.`}
                   className="max-h-56"
                 />
+              </FormField>
+            ) : scope === "EMPLOYEE" ? (
+              <FormField
+                label="People"
+                required
+                hint="Only these people follow it, whatever their group or department. A person can be in only one personal rule set."
+              >
+                <EmployeeMultiPicker value={people} onChange={setPeople} source={NEW_PEOPLE} />
               </FormField>
             ) : (
               <FormField

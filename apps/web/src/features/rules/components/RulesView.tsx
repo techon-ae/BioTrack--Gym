@@ -26,8 +26,8 @@ interface RulesViewProps {
 }
 
 /**
- * The rule book: one Global rule set for the whole company, plus department and
- * group rule sets for people who work differently. The most specific one wins.
+ * The rule book: one Global rule set for the whole company, plus department, group and
+ * personal rule sets for people who work differently. The most specific one wins.
  */
 export const RulesView: React.FC<RulesViewProps> = ({ can, userRole, branch }) => {
   // A rule set can cover several branches, so Branch Admins only ever read rules.
@@ -50,6 +50,7 @@ export const RulesView: React.FC<RulesViewProps> = ({ can, userRole, branch }) =
           <TabsTrigger value="global">Global</TabsTrigger>
           <TabsTrigger value="department">Department</TabsTrigger>
           <TabsTrigger value="group">Group</TabsTrigger>
+          <TabsTrigger value="personal">Personal</TabsTrigger>
         </TabsList>
 
         <TabsContent value="global" className="pt-6">
@@ -60,6 +61,9 @@ export const RulesView: React.FC<RulesViewProps> = ({ can, userRole, branch }) =
         </TabsContent>
         <TabsContent value="group" className="pt-6">
           <ScopedRuleSetsTab scope="GROUP" access={access} globalId={globalId} branch={branch} />
+        </TabsContent>
+        <TabsContent value="personal" className="pt-6">
+          <ScopedRuleSetsTab scope="EMPLOYEE" access={access} globalId={globalId} branch={branch} />
         </TabsContent>
       </Tabs>
     </div>

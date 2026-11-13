@@ -191,7 +191,12 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ can, branch, sea
         />
       )}
 
-      <DayCheckDialog target={checking} onClose={() => setChecking(null)} canRecalculate={canRecalculate} />
+      <DayCheckDialog
+        target={checking}
+        onClose={() => setChecking(null)}
+        canRecalculate={canRecalculate}
+        canAddPunch={can("manual_logs", "create") && can("manual_logs", "update")}
+      />
       {canRecalculate && (
         <RecalculateDialog
           open={recalcOpen}
