@@ -8,6 +8,7 @@ import {
 import {
   rule_sets,
   rule_set_departments,
+  rule_set_employees,
   holidays,
   departments,
   branches,
@@ -26,7 +27,9 @@ import {
   validateRuleSettings,
   type GroupOverlap,
   type GroupOverlapsResult,
+  type RulePersonOption,
   type RuleSetDetail,
+  type RuleSetPerson,
   type RuleSetSummary,
   type RuleTargets,
 } from "@biometric/shared";
@@ -44,6 +47,15 @@ export interface RulesActor {
 }
 
 const OVERLAP_LIMIT = 200;
+const PERSON_OPTIONS_LIMIT = 20;
+
+/** "%term%" for ILIKE, with LIKE wildcards in the term escaped. Null when there is nothing to search. */
+const likePattern = (term?: string): string | null => {
+  const t = term?.trim();
+  return t ? `%${t.replace(/[\\%_]/g, "\\$&")}%` : null;
+};
+
+const fullName = (first: string, last: string | null) => [first, last].filter(Boolean).join(" ");
 
 /** Turns a unique-index clash into a message the admin can act on. */
 function conflictMessage(constraint: string | undefined, name: string): string | null {
@@ -56,6 +68,8 @@ function conflictMessage(constraint: string | undefined, name: string): string |
       return "This group already has a rule set. A group can have only one.";
     case "rule_set_departments_dept_idx":
       return "A selected department is already in another rule set. A department can be in only one.";
+    case "rule_set_employees_employee_idx":
+      return "A selected person already has personal rules. A person can be in only one personal rule set.";
     default:
       return null;
   }
@@ -84,19 +98,26 @@ export class RulesService {
   /**
    * Queue attendance recalculation for everyone a rule set covers: the whole company for
    * Global (everyone without a more specific set falls back to it), the rule set's
-   * departments (now, plus extraDepartmentIds it just lost), or its group's members.
+   * departments (now, plus extraDepartmentIds it just lost), its group's members, or its
+   * people (now, plus extraEmployeeIds it just lost).
    * Without a range, every recent day is queued (cut to the retro window).
    */
   async queueCovered(
     tx: DbOrTx,
     organizationId: string,
     ruleSet: Pick<RuleSet, "id" | "scope" | "employee_group_id">,
-    opts: { extraDepartmentIds?: string[]; from?: string; to?: string } = {}
+    opts: { extraDepartmentIds?: string[]; extraEmployeeIds?: string[]; from?: string; to?: string } = {}
   ): Promise<void> {
     let target: RecalcTarget;
     if (ruleSet.scope === "GLOBAL") target = { all: true };
     else if (ruleSet.scope === "GROUP") target = { groupIds: ruleSet.employee_group_id ? [ruleSet.employee_group_id] : [] };
-    else {
+    else if (ruleSet.scope === "EMPLOYEE") {
+      const people = await tx
+        .select({ id: rule_set_employees.employee_id })
+        .from(rule_set_employees)
+        .where(and(eq(rule_set_employees.rule_set_id, ruleSet.id), eq(rule_set_employees.organization_id, organizationId)));
+      target = { employeeIds: [...new Set([...people.map((p) => p.id), ...(opts.extraEmployeeIds ?? [])])] };
+    } else {
       const links = await tx
         .select({ id: rule_set_departments.department_id })
         .from(rule_set_departments)
@@ -139,7 +160,7 @@ export class RulesService {
     if (rows.length === 0) return [];
 
     const ids = rows.map((r) => r.id);
-    const [deptRows, holidayCounts] = await Promise.all([
+    const [deptRows, people, holidayCounts] = await Promise.all([
       this.db
         .select({
           ruleSetId: rule_set_departments.rule_set_id,
@@ -158,6 +179,7 @@ export class RulesService {
           )
         )
         .orderBy(asc(departments.name)),
+      this.peopleOf(organizationId, ids),
       this.db
         .select({ ruleSetId: holidays.rule_set_id, count: sql<number>`count(*)::int` })
         .from(holidays)
@@ -172,13 +194,14 @@ export class RulesService {
       departments: deptRows
         .filter((d) => d.ruleSetId === r.id)
         .map(({ id, name, branchId, branchName }) => ({ id, name, branchId, branchName })),
+      employees: people.get(r.id) ?? [],
       holidayCount: countById.get(r.id) ?? 0,
     }));
   }
 
   async getOne(organizationId: string, id: string): Promise<RuleSetDetail> {
     const row = await this.findOwned(organizationId, id);
-    const [groupRows, deptRows, holidayRows] = await Promise.all([
+    const [groupRows, deptRows, people, holidayRows] = await Promise.all([
       row.employee_group_id
         ? this.db
             .select({ name: employee_groups.name })
@@ -199,6 +222,7 @@ export class RulesService {
             eq(rule_set_departments.organization_id, organizationId)
           )
         ),
+      this.peopleOf(organizationId, [id]),
       this.db
         .select({
           id: holidays.id,
@@ -219,6 +243,7 @@ export class RulesService {
       employeeGroupId: row.employee_group_id,
       employeeGroupName: groupRows[0]?.name ?? null,
       departmentIds: deptRows.map((d) => d.id),
+      employees: people.get(id) ?? [],
       holidays: holidayRows,
       createdAt: row.created_at.toISOString(),
       updatedAt: row.updated_at.toISOString(),
@@ -260,6 +285,70 @@ export class RulesService {
         .orderBy(asc(employee_groups.name)),
     ]);
     return { departments: deptRows, groups: groupRows };
+  }
+
+  /** The people each of these personal rule sets covers, by name. */
+  private async peopleOf(organizationId: string, ruleSetIds: string[]): Promise<Map<string, RuleSetPerson[]>> {
+    const rows = await this.db
+      .select({
+        ruleSetId: rule_set_employees.rule_set_id,
+        id: employees.id,
+        first: employees.first_name,
+        last: employees.last_name,
+        code: employees.employee_code,
+        branchName: branches.name,
+      })
+      .from(rule_set_employees)
+      .innerJoin(employees, eq(employees.id, rule_set_employees.employee_id))
+      .leftJoin(branches, eq(branches.id, employees.branch_id))
+      .where(
+        and(eq(rule_set_employees.organization_id, organizationId), inArray(rule_set_employees.rule_set_id, ruleSetIds))
+      )
+      .orderBy(asc(employees.first_name), asc(employees.employee_code));
+    const byRuleSet = new Map<string, RuleSetPerson[]>();
+    for (const r of rows) {
+      const person = { id: r.id, name: fullName(r.first, r.last), code: r.code, branchName: r.branchName };
+      byRuleSet.set(r.ruleSetId, [...(byRuleSet.get(r.ruleSetId) ?? []), person]);
+    }
+    return byRuleSet;
+  }
+
+  /** People for the personal rules picker (not terminated), with the personal rule set already holding each. */
+  async personOptions(organizationId: string, search?: string): Promise<RulePersonOption[]> {
+    const pattern = likePattern(search);
+    const rows = await this.db
+      .select({
+        id: employees.id,
+        first: employees.first_name,
+        last: employees.last_name,
+        code: employees.employee_code,
+        branchName: branches.name,
+        ruleSetId: rule_sets.id,
+        ruleSetName: rule_sets.name,
+      })
+      .from(employees)
+      .leftJoin(branches, eq(branches.id, employees.branch_id))
+      .leftJoin(rule_set_employees, eq(rule_set_employees.employee_id, employees.id))
+      .leftJoin(rule_sets, eq(rule_sets.id, rule_set_employees.rule_set_id))
+      .where(
+        and(
+          eq(employees.organization_id, organizationId),
+          sql`${employees.status} != 'TERMINATED'`,
+          pattern
+            ? sql`((${employees.first_name} || coalesce(' ' || ${employees.last_name}, '')) ILIKE ${pattern} OR ${employees.employee_code} ILIKE ${pattern})`
+            : undefined
+        )
+      )
+      .orderBy(asc(employees.first_name), asc(employees.employee_code))
+      .limit(PERSON_OPTIONS_LIMIT);
+    return rows.map((r) => ({
+      id: r.id,
+      name: fullName(r.first, r.last),
+      code: r.code,
+      branchName: r.branchName,
+      ruleSetId: r.ruleSetId,
+      ruleSetName: r.ruleSetName,
+    }));
   }
 
   /**
@@ -315,10 +404,18 @@ export class RulesService {
     this.assertCanWrite(actor);
     const settings = this.validSettings(dto);
     const departmentIds = dto.departmentIds ?? [];
+    const employeeIds = dto.employeeIds ?? [];
+    if (dto.scope !== "EMPLOYEE" && employeeIds.length) {
+      throw new BadRequestException("Only personal rule sets have people.");
+    }
 
     if (dto.scope === "DEPARTMENT") {
       if (dto.employeeGroupId) throw new BadRequestException("A department rule set cannot have a group.");
       await this.checkDepartments(organizationId, departmentIds, null);
+    } else if (dto.scope === "EMPLOYEE") {
+      if (dto.employeeGroupId) throw new BadRequestException("A personal rule set cannot have a group.");
+      if (departmentIds.length) throw new BadRequestException("A personal rule set cannot have departments.");
+      await this.checkEmployees(organizationId, employeeIds, null);
     } else {
       if (departmentIds.length) throw new BadRequestException("A group rule set cannot have departments.");
       if (!dto.employeeGroupId) throw new BadRequestException("Pick the group this rule set is for.");
@@ -346,6 +443,15 @@ export class RulesService {
             }))
           );
         }
+        if (employeeIds.length) {
+          await tx.insert(rule_set_employees).values(
+            employeeIds.map((employeeId) => ({
+              rule_set_id: created.id,
+              employee_id: employeeId,
+              organization_id: organizationId,
+            }))
+          );
+        }
         await this.queueCovered(tx, organizationId, {
           id: created.id,
           scope: dto.scope,
@@ -357,7 +463,13 @@ export class RulesService {
           action: "RULE_SET_CREATED",
           entity: "rule_sets",
           entity_id: created.id,
-          details: { name: dto.name, scope: dto.scope, departmentIds, employeeGroupId: dto.employeeGroupId ?? null },
+          details: {
+            name: dto.name,
+            scope: dto.scope,
+            departmentIds,
+            employeeIds,
+            employeeGroupId: dto.employeeGroupId ?? null,
+          },
         });
         return created.id;
       })
@@ -382,14 +494,25 @@ export class RulesService {
     if (existing.scope === "DEPARTMENT" && departmentIds) {
       await this.checkDepartments(organizationId, departmentIds, id);
     }
+    const employeeIds = dto.employeeIds;
+    if (existing.scope !== "EMPLOYEE" && employeeIds?.length) {
+      throw new BadRequestException("Only personal rule sets have people.");
+    }
+    if (existing.scope === "EMPLOYEE" && employeeIds) {
+      await this.checkEmployees(organizationId, employeeIds, id);
+    }
 
     await this.withConflictMessages(dto.name, () =>
       this.db.transaction(async (tx) => {
-        // Departments it covered before the change lose these rules, so they recalculate too.
+        // Departments and people it covered before the change lose these rules, so they recalculate too.
         const before = await tx
           .select({ id: rule_set_departments.department_id })
           .from(rule_set_departments)
           .where(and(eq(rule_set_departments.rule_set_id, id), eq(rule_set_departments.organization_id, organizationId)));
+        const peopleBefore = await tx
+          .select({ id: rule_set_employees.employee_id })
+          .from(rule_set_employees)
+          .where(and(eq(rule_set_employees.rule_set_id, id), eq(rule_set_employees.organization_id, organizationId)));
         await tx
           .update(rule_sets)
           .set({ name: dto.name.trim(), ...settingsToColumns(settings), updated_at: new Date() })
@@ -411,7 +534,22 @@ export class RulesService {
             }))
           );
         }
-        await this.queueCovered(tx, organizationId, existing, { extraDepartmentIds: before.map((b) => b.id) });
+        if (existing.scope === "EMPLOYEE" && employeeIds) {
+          await tx
+            .delete(rule_set_employees)
+            .where(and(eq(rule_set_employees.rule_set_id, id), eq(rule_set_employees.organization_id, organizationId)));
+          await tx.insert(rule_set_employees).values(
+            employeeIds.map((employeeId) => ({
+              rule_set_id: id,
+              employee_id: employeeId,
+              organization_id: organizationId,
+            }))
+          );
+        }
+        await this.queueCovered(tx, organizationId, existing, {
+          extraDepartmentIds: before.map((b) => b.id),
+          extraEmployeeIds: peopleBefore.map((p) => p.id),
+        });
         await tx.insert(audit_logs).values({
           organization_id: organizationId,
           user_id: actor.id,
@@ -425,7 +563,7 @@ export class RulesService {
     return this.getOne(organizationId, id);
   }
 
-  /** Switch a department or group rule set on or off. Global is always on. */
+  /** Switch a department, group or personal rule set on or off. Global is always on. */
   async setActive(organizationId: string, actor: RulesActor, id: string, isActive: boolean) {
     this.assertCanWrite(actor);
     const existing = await this.findOwned(organizationId, id);
@@ -478,6 +616,30 @@ export class RulesService {
     if (taken.length) {
       const list = taken.map((d) => `${d.name} is already in "${d.ruleSetName}".`).join(" ");
       throw new ConflictException(`${list} A department can be in only one department rule set.`);
+    }
+  }
+
+  /** People must exist in this company and not already have another personal rule set. */
+  private async checkEmployees(organizationId: string, ids: string[], ruleSetId: string | null) {
+    if (ids.length === 0) throw new BadRequestException("Pick at least one person.");
+    const found = await this.db
+      .select({
+        id: employees.id,
+        first: employees.first_name,
+        last: employees.last_name,
+        ruleSetId: rule_set_employees.rule_set_id,
+        ruleSetName: rule_sets.name,
+      })
+      .from(employees)
+      .leftJoin(rule_set_employees, eq(rule_set_employees.employee_id, employees.id))
+      .leftJoin(rule_sets, eq(rule_sets.id, rule_set_employees.rule_set_id))
+      .where(and(eq(employees.organization_id, organizationId), inArray(employees.id, ids)));
+    if (found.length !== ids.length) throw new NotFoundException("One or more people were not found.");
+
+    const taken = found.filter((p) => p.ruleSetId && p.ruleSetId !== ruleSetId);
+    if (taken.length) {
+      const list = taken.map((p) => `${fullName(p.first, p.last)} already has "${p.ruleSetName}".`).join(" ");
+      throw new ConflictException(`${list} A person can be in only one personal rule set.`);
     }
   }
 

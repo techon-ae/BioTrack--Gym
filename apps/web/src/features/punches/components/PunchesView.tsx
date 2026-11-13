@@ -1,7 +1,8 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Building, Cpu, Fingerprint, ScanFace, CreditCard, Zap, UserX } from "lucide-react";
-import { DataTable, type ColumnDef, type ServerPagination, Badge, Button } from "@biometric/ui";
+import { DataTable, type ColumnDef, type ServerPagination, Badge, Button, Plus } from "@biometric/ui";
 import type { PunchItem } from "../services/punches.service";
+import { AddPunchDialog } from "./AddPunchDialog";
 
 interface PunchesViewProps {
   punches: PunchItem[];
@@ -11,6 +12,8 @@ interface PunchesViewProps {
   mine: boolean;
   pagination: ServerPagination;
   onBackToDashboard: () => void;
+  /** Can add a missed punch directly (manual logs: add and approve). */
+  canAddPunch?: boolean;
 }
 
 const STATE_LABEL: Record<string, string> = {
@@ -30,7 +33,9 @@ export const PunchesView: React.FC<PunchesViewProps> = ({
   mine,
   pagination,
   onBackToDashboard,
+  canAddPunch = false,
 }) => {
+  const [adding, setAdding] = useState(false);
   const columns = useMemo<ColumnDef<PunchItem>[]>(
     () => [
       {
@@ -69,7 +74,25 @@ export const PunchesView: React.FC<PunchesViewProps> = ({
         id: "device",
         header: "Terminal / Reader",
         cell: ({ row }) =>
-          row.original.source === "MANUAL" ? (
+          row.original.source === "WEB" ? (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <Badge variant="info">App</Badge>
+              {row.original.location ? (
+                <a
+                  href={`https://maps.google.com/?q=${row.original.location.lat},${row.original.location.lng}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-blue-700 hover:underline"
+                >
+                  {row.original.location.distanceM !== null
+                    ? `${row.original.location.distanceM} m from branch`
+                    : "Open on map"}
+                </a>
+              ) : (
+                <span className="text-slate-500">No location</span>
+              )}
+            </div>
+          ) : row.original.source === "MANUAL" ? (
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
               <Badge variant="info">Manual log</Badge>
               {row.original.requestStatus === "REVOKED" && (
@@ -77,6 +100,8 @@ export const PunchesView: React.FC<PunchesViewProps> = ({
                   <Badge variant="neutral">Revoked</Badge>
                 </span>
               )}
+              {row.original.requestStatus === "PENDING" && <Badge variant="warning">Waiting for approval</Badge>}
+              {row.original.addedBy && <span className="w-full text-slate-500">Added by {row.original.addedBy}</span>}
             </div>
           ) : (
             <div className="flex items-center gap-1.5 text-xs text-slate-700">
@@ -129,9 +154,17 @@ export const PunchesView: React.FC<PunchesViewProps> = ({
           <Zap className="w-4 h-4 text-blue-600" />
           {isLoading ? "Loading punches..." : mine ? `${total} of your punches (refreshes every 30 s)` : `${total} punches collected from devices (refreshes every 30 s)`}
         </span>
-        <Button variant="outline" size="sm" onClick={onBackToDashboard} className="text-xs">
-          &larr; Back to Dashboard Hub
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={onBackToDashboard} className="text-xs">
+            &larr; Back to Dashboard Hub
+          </Button>
+          {canAddPunch && (
+            <Button size="sm" onClick={() => setAdding(true)} className="gap-1.5 text-xs">
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Add punch
+            </Button>
+          )}
+        </div>
       </div>
 
       <DataTable
@@ -140,6 +173,7 @@ export const PunchesView: React.FC<PunchesViewProps> = ({
         serverPagination={pagination}
         emptyMessage="No punches collected yet. They appear here as soon as a registered device sends them."
       />
+      {canAddPunch && <AddPunchDialog open={adding} onOpenChange={setAdding} />}
     </div>
   );
 };

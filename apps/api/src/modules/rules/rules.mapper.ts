@@ -31,6 +31,7 @@ export function toSettings(row: RuleSet): RuleSetSettings {
     alertFrequency: row.alert_frequency,
     alertWeekday: row.alert_weekday,
     alertMonthDay: row.alert_month_day,
+    webPunch: row.web_punch,
   };
 }
 
@@ -64,6 +65,7 @@ export function settingsFromDto(dto: RuleSettingsDto): RuleSetSettings {
     // Only keep the schedule field the chosen frequency uses.
     alertWeekday: dto.alertFrequency === "WEEKLY" ? (dto.alertWeekday ?? null) : null,
     alertMonthDay: dto.alertFrequency === "MONTHLY" ? (dto.alertMonthDay ?? null) : null,
+    webPunch: dto.webPunch ?? "OFF",
   };
 }
 
@@ -96,6 +98,7 @@ export function settingsToColumns(s: RuleSetSettings): Omit<NewRuleSet, "organiz
     alert_frequency: s.alertFrequency,
     alert_weekday: s.alertWeekday,
     alert_month_day: s.alertMonthDay,
+    web_punch: s.webPunch,
   };
 }
 

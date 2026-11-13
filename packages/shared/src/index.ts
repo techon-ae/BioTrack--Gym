@@ -9,5 +9,6 @@ export * from "./breaks.js";
 export * from "./access.js";
 export * from "./attendance.js";
 export * from "./pins.js";
+export * from "./geo.js";
 
 export * from "./permissions.js";

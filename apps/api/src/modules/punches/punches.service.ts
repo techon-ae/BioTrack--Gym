@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { punches, devices, employees, branches, requests, eq, and, desc, sql } from "@biometric/db";
+import { punches, devices, employees, branches, requests, users, eq, and, desc, sql } from "@biometric/db";
 import type { ResolvedScope } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { employeeWhere } from "../../common/scope/scope-filter";
@@ -82,12 +82,16 @@ export class PunchesService {
           branchName: branches.name,
           // MANUAL punches only count while their request is APPROVED (a revoked one stays in the log).
           requestStatus: requests.status,
+          addedBy: users.username,
+          // WEB punches: where the phone was (lat, lng, accuracy, distance from the branch).
+          location: sql<{ lat: number; lng: number; accuracyM: number; distanceM: number | null } | null>`case when ${punches.source} = 'WEB' then ${punches.raw_payload}->'location' end`,
         })
         .from(punches)
         .leftJoin(devices, eq(punches.device_id, devices.id))
         .leftJoin(employees, eq(punches.employee_id, employees.id))
         .leftJoin(branches, sql`${branches.id} = ${punchBranch}`)
         .leftJoin(requests, eq(punches.request_id, requests.id))
+        .leftJoin(users, eq(requests.created_by_user_id, users.id))
         .where(where)
         .orderBy(desc(punches.punched_at), desc(punches.id))
         .limit(size)

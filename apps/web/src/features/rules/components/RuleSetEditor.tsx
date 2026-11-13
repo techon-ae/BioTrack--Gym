@@ -1,14 +1,16 @@
 import React, { useMemo, useState } from "react";
 import { Badge, Button, ConfirmDialog, FormField, Input, MultiSelect } from "@biometric/ui";
 import type { RuleSetDetail } from "@biometric/shared";
-import { useRuleSetMutations, useRuleTargets } from "../hooks/useRuleSets";
-import { useRuleSetDraft } from "../hooks/useRuleSetDraft";
+import { personalRulesPeople, useRuleSetMutations, useRuleTargets } from "../hooks/useRuleSets";
+import { useRuleSetDraft, type DraftPerson } from "../hooks/useRuleSetDraft";
+import { EmployeeMultiPicker } from "../../shifts/components/EmployeePicker";
 import { RuleSection, SectionNav } from "./parts";
 import { HolidaysSection } from "./sections/HolidaysSection";
 import { WeekendsSection } from "./sections/WeekendsSection";
 import { OvertimeSection } from "./sections/OvertimeSection";
 import { CalculationSection } from "./sections/CalculationSection";
 import { AlertsSection } from "./sections/AlertsSection";
+import { AppPunchSection } from "./sections/AppPunchSection";
 import type { BranchFocus } from "./RulesView";
 
 export interface RuleAccess {
@@ -17,7 +19,7 @@ export interface RuleAccess {
   canCreate: boolean;
 }
 
-const SCOPE_LABEL = { GLOBAL: "Global", DEPARTMENT: "Department", GROUP: "Group" } as const;
+const SCOPE_LABEL = { GLOBAL: "Global", DEPARTMENT: "Department", GROUP: "Group", EMPLOYEE: "Personal" } as const;
 
 export const RuleSetEditor: React.FC<{ detail: RuleSetDetail; access: RuleAccess; branch: BranchFocus }> = ({
   detail,
@@ -70,6 +72,7 @@ export const RuleSetEditor: React.FC<{ detail: RuleSetDetail; access: RuleAccess
       <OvertimeSection {...sectionProps} />
       <CalculationSection {...sectionProps} />
       <AlertsSection {...sectionProps} />
+      <AppPunchSection {...sectionProps} />
 
       {dirty && !readOnly && (
         <div
@@ -130,15 +133,16 @@ export const RuleSetEditor: React.FC<{ detail: RuleSetDetail; access: RuleAccess
   );
 };
 
-/** Who the rule set applies to. Only department rule sets can change their list here. */
+/** Who the rule set applies to. Department and personal rule sets can change their list here. */
 const CoversSection: React.FC<{
   detail: RuleSetDetail;
-  draft: { departmentIds: string[] };
-  update: (patch: { departmentIds: string[] }) => void;
+  draft: { departmentIds: string[]; employees: DraftPerson[] };
+  update: (patch: { departmentIds?: string[]; employees?: DraftPerson[] }) => void;
   readOnly: boolean;
   branch: BranchFocus;
 }> = ({ detail, draft, update, readOnly, branch }) => {
   const targets = useRuleTargets(detail.scope === "DEPARTMENT");
+  const people = useMemo(() => personalRulesPeople(detail.id), [detail.id]);
   const options = useMemo(
     () =>
       (targets.data?.departments ?? [])
@@ -154,10 +158,10 @@ const CoversSection: React.FC<{
       <RuleSection
         id="covers"
         title="Who follows it"
-        description="Everyone who is not covered by an active department or group rule set."
+        description="Everyone who is not covered by an active personal, group or department rule set."
       >
         <p className="text-sm text-slate-600">
-          Department and group rule sets replace these rules completely for the people they cover.
+          Personal, group and department rule sets replace these rules completely for the people they cover.
         </p>
       </RuleSection>
     );
@@ -167,7 +171,24 @@ const CoversSection: React.FC<{
     return (
       <RuleSection id="covers" title="Who follows it" description="Members of one employee group. A group can have only one rule set.">
         <p className="text-sm font-medium text-slate-900">{detail.employeeGroupName ?? "Group removed"}</p>
-        <p className="text-xs text-slate-500">Group rules win over department and Global rules.</p>
+        <p className="text-xs text-slate-500">Group rules win over department and Global rules, but not over personal rules.</p>
+      </RuleSection>
+    );
+  }
+
+  if (detail.scope === "EMPLOYEE") {
+    return (
+      <RuleSection
+        id="covers"
+        title="Who follows it"
+        description="Only these people. Personal rules win over their group, department and Global rules. A person can be in only one personal rule set."
+      >
+        <EmployeeMultiPicker
+          value={draft.employees}
+          onChange={(employees) => update({ employees })}
+          source={people}
+          disabled={readOnly}
+        />
       </RuleSection>
     );
   }
@@ -176,7 +197,7 @@ const CoversSection: React.FC<{
     <RuleSection
       id="covers"
       title="Who follows it"
-      description={`Everyone in these departments, unless their group has its own rule set. Departments already in another rule set are not listed${branch ? `, and only ${branch.name} departments are offered` : ""}.`}
+      description={`Everyone in these departments, unless they have personal rules or their group has its own rule set. Departments already in another rule set are not listed${branch ? `, and only ${branch.name} departments are offered` : ""}.`}
     >
       <MultiSelect
         options={options}

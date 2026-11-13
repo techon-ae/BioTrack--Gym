@@ -17,7 +17,7 @@ import {
 import { FULL_SCOPE, type ResolvedScope } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { branchWhere } from "../../common/scope/scope-filter";
-import { CreateBranchDto } from "./dto";
+import { CreateBranchDto, UpdateBranchLocationDto } from "./dto";
 
 @Injectable()
 export class BranchesService {
@@ -140,6 +140,10 @@ export class BranchesService {
         id: branches.id,
         name: branches.name,
         timezone: branches.timezone,
+        latitude: branches.latitude,
+        longitude: branches.longitude,
+        geofenceRadiusM: branches.geofence_radius_m,
+        allowedIps: branches.allowed_ips,
         isActive: branches.is_active,
         createdAt: branches.created_at,
       })
@@ -167,6 +171,26 @@ export class BranchesService {
   }
 
   /** Branch a department belongs to (used to enforce Branch Admin scope). */
+
+  /** Set or clear the punching area used by web clock-in. */
+  async updateLocation(organizationId: string, branchId: string, dto: UpdateBranchLocationDto) {
+    if ((dto.latitude === null) !== (dto.longitude === null)) {
+      throw new BadRequestException("Set both latitude and longitude, or clear both.");
+    }
+    const [updated] = await this.databaseService.db
+      .update(branches)
+      .set({
+        latitude: dto.latitude,
+        longitude: dto.longitude,
+        geofence_radius_m: dto.radiusM,
+        allowed_ips: dto.allowedIps ?? [],
+        updated_at: new Date(),
+      })
+      .where(and(eq(branches.id, branchId), eq(branches.organization_id, organizationId)))
+      .returning({ name: branches.name });
+    if (!updated) throw new NotFoundException("Branch not found in this organization.");
+    return { message: `Punching area for ${updated.name} saved.` };
+  }
 
   async deactivateBranch(organizationId: string, branchId: string) {
     // Soft delete: switch is_active off

@@ -2,6 +2,7 @@ import { apiClient } from "@/lib/api-client";
 import type {
   GroupOverlapsResult,
   HolidayItem,
+  RulePersonOption,
   RuleScope,
   RuleSetDetail,
   RuleSetSettings,
@@ -9,11 +10,14 @@ import type {
   RuleTargets,
 } from "@biometric/shared";
 
-/** What a save sends: the full settings, the name and (department rule sets) the departments. */
-export type RuleSetPayload = RuleSetSettings & { name: string; departmentIds?: string[] };
+/** What a save sends: the full settings, the name, and the departments (department sets) or people (personal sets). */
+export type RuleSetPayload = RuleSetSettings & { name: string; departmentIds?: string[]; employeeIds?: string[] };
+
+/** Rule set levels an admin can add (Global comes with the company). */
+export type AddableScope = "DEPARTMENT" | "GROUP" | "EMPLOYEE";
 
 export type CreateRuleSetPayload = RuleSetPayload & {
-  scope: "DEPARTMENT" | "GROUP";
+  scope: AddableScope;
   employeeGroupId?: string;
 };
 
@@ -27,6 +31,8 @@ export const rulesApi = {
   get: (id: string) => apiClient<RuleSetDetail>(`/rules/${id}`),
   targets: () => apiClient<RuleTargets>("/rules/targets"),
   groupOverlaps: () => apiClient<GroupOverlapsResult>("/rules/group-overlaps"),
+  personOptions: (search: string) =>
+    apiClient<RulePersonOption[]>(`/rules/employee-options?search=${encodeURIComponent(search)}`),
   create: (d: CreateRuleSetPayload) => apiClient<RuleSetDetail>("/rules", { method: "POST", body: json(d) }),
   update: (id: string, d: RuleSetPayload) =>
     apiClient<RuleSetDetail>(`/rules/${id}`, { method: "PATCH", body: json(d) }),

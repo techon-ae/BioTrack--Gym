@@ -27,6 +27,7 @@ import {
   CreateRuleSetDto,
   HolidayDto,
   ListRuleSetsQueryDto,
+  RulePersonOptionsQueryDto,
   SetRuleSetActiveDto,
   UpdateRuleSetDto,
 } from "./dto";
@@ -59,7 +60,7 @@ export class RulesController {
 
   @Get()
   @RequirePermission(["policy_rules", "read"])
-  @ApiOperation({ summary: "List rule sets, optionally by scope (GLOBAL, DEPARTMENT or GROUP)" })
+  @ApiOperation({ summary: "List rule sets, optionally by scope (GLOBAL, DEPARTMENT, GROUP or EMPLOYEE)" })
   list(@CurrentUser() user: UserResponseDto, @Query() query: ListRuleSetsQueryDto) {
     return this.rulesService.list(this.orgId(user), query.scope);
   }
@@ -69,6 +70,15 @@ export class RulesController {
   @ApiOperation({ summary: "Departments and groups a rule set can cover, with the rule set already holding each" })
   targets(@CurrentUser() user: UserResponseDto) {
     return this.rulesService.targets(this.orgId(user));
+  }
+
+  @Get("employee-options")
+  @RequirePermission(["policy_rules", "read"])
+  @ApiOperation({
+    summary: "People for the personal rules picker (max 20), with the personal rule set already holding each",
+  })
+  employeeOptions(@CurrentUser() user: UserResponseDto, @Query() query: RulePersonOptionsQueryDto) {
+    return this.rulesService.personOptions(this.orgId(user), query.search);
   }
 
   @Get("group-overlaps")
@@ -92,7 +102,7 @@ export class RulesController {
   @RequirePermission(["policy_rules", "create"])
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
-    summary: "Add a department or group rule set",
+    summary: "Add a department, group or personal rule set",
     description: "The single GLOBAL rule set is created with the company and cannot be added again.",
   })
   create(@CurrentUser() user: UserResponseDto, @Body() dto: CreateRuleSetDto) {
@@ -103,7 +113,8 @@ export class RulesController {
   @RequirePermission(["policy_rules", "update"])
   @ApiOperation({
     summary: "Save a rule set's settings",
-    description: "Scope and group cannot change. For department rule sets, departmentIds replaces the list.",
+    description:
+      "Scope and group cannot change. departmentIds (department sets) and employeeIds (personal sets) replace the list.",
   })
   update(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string, @Body() dto: UpdateRuleSetDto) {
     return this.rulesService.update(this.orgId(user), this.actor(user), id, dto);
@@ -112,7 +123,7 @@ export class RulesController {
   @Patch(":id/active")
   @RequirePermission(["policy_rules", "delete"])
   @ApiOperation({
-    summary: "Switch a department or group rule set on or off",
+    summary: "Switch a department, group or personal rule set on or off",
     description: "Rule sets are switched off instead of deleted. The Global rule set is always on.",
   })
   setActive(
