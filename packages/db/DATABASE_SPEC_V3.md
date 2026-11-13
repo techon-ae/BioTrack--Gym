@@ -62,6 +62,7 @@
 - `GLOBAL` : The default for everyone departments
 - `DEPARTMENT` : For chosen departments
 - `GROUP` : For one group
+- `EMPLOYEE` : Personal rules for chosen people (beats group, department and Global)
 
 ### OvertimeMode  (used in: Rule sets)
 
@@ -750,6 +751,23 @@ Link table. Says which departments a DEPARTMENT rule set applies to (multi selec
 - **CHECK:** CHECK: scope = DEPARTMENT; (rule_set_id, scope) to RuleSet (id, scope)
 - **UNIQUE:** UNIQUE (department_id): a department sits in only one department rule set, so no two rules can fight
 - **LINK:** Same company: every link to RuleSet, Department also carries organization_id, so both rows must be in the same company
+
+### 26b. RuleSetEmployee  (`rule_set_employees`)
+Link table. Says which people an EMPLOYEE (personal) rule set applies to (multi select).
+
+| Column | Type | Rules | Meaning |
+|---|---|---|---|
+| rule_set_id | UUID | PART OF KEY, FK -> RuleSet (cascade) | The rule set |
+| employee_id | UUID | PART OF KEY, FK -> Employee (cascade) | A person it covers |
+| organization_id | UUID | FK -> Organization | Which company |
+| scope | RuleScope | default EMPLOYEE | Always EMPLOYEE |
+
+- **points to:** RuleSet, Employee, Organization
+- **used by:** nothing
+- **company boundary:** Direct. organization_id is on every row
+- **CHECK:** scope = EMPLOYEE
+- **UNIQUE:** UNIQUE (employee_id): a person sits in only one personal rule set, so no two personal rules can fight
+- **Order:** personal, then group, then department, then Global
 
 ### 27. Holiday  (`holidays`)
 A holiday with a date range. It belongs to a rule set, so it can be global, for departments or for a group.

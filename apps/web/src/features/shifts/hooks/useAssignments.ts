@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { shiftsApi } from "../services/shifts.service";
+import { shiftsApi, type EmployeeOption } from "../services/shifts.service";
 
 export const ASSIGNMENTS_PAGE_SIZE = 20;
 
@@ -28,12 +28,26 @@ export const useAssignmentTargets = () =>
     staleTime: 60_000,
   });
 
+/** A person in a search result. `unavailable` explains why they cannot be picked. */
+export interface PersonOption extends EmployeeOption {
+  hint?: string;
+  unavailable?: string;
+}
+
+/** Where a picker searches: a cache key and the request. */
+export interface PersonSource {
+  key: string;
+  search: (q: string) => Promise<PersonOption[]>;
+}
+
+const SHIFT_PEOPLE: PersonSource = { key: "shifts-employee-options", search: shiftsApi.searchEmployees };
+
 /** Server-side employee search (max 20 results). Empty text returns the first 20. */
-export const useEmployeeSearch = (text: string) => {
+export const useEmployeeSearch = (text: string, source: PersonSource = SHIFT_PEOPLE) => {
   const q = useDebounced(text.trim());
   return useQuery({
-    queryKey: ["shifts", "employee-options", q],
-    queryFn: () => shiftsApi.searchEmployees(q),
+    queryKey: ["people-search", source.key, q],
+    queryFn: () => source.search(q),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   });

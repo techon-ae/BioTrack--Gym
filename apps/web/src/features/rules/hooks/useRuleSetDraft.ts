@@ -2,7 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { validateRuleSettings, type RuleSetDetail, type RuleSetSettings } from "@biometric/shared";
 import type { RuleSetPayload } from "../services/rules.service";
 
-export type RuleSetDraft = RuleSetPayload & { departmentIds: string[] };
+/** A person in a personal rule set, as shown on its chip. */
+export interface DraftPerson {
+  id: string;
+  name: string;
+}
+
+export type RuleSetDraft = Omit<RuleSetPayload, "employeeIds"> & { departmentIds: string[]; employees: DraftPerson[] };
 
 const SETTING_KEYS: (keyof RuleSetSettings)[] = [
   "weekendDays", "weekendColor", "overtimeMode", "compensateEnabled",
@@ -12,7 +18,7 @@ const SETTING_KEYS: (keyof RuleSetSettings)[] = [
   "lateHalfDayFromMin", "lateFullDayFromMin", "earlyHalfDayFromMin", "earlyFullDayFromMin",
   "lateGraceMinutes", "earlyGraceMinutes",
   "missingCheckoutResult", "alertLateLimit", "alertEarlyLeaveLimit", "alertAbsenceLimit",
-  "alertFrequency", "alertWeekday", "alertMonthDay",
+  "alertFrequency", "alertWeekday", "alertMonthDay", "webPunch",
 ];
 
 /** Only the settings of a rule set (no ids, names or holidays), e.g. to copy Global into a new one. */
@@ -26,11 +32,19 @@ function toDraft(detail: RuleSetDetail): RuleSetDraft {
     name: detail.name,
     weekendDays: [...detail.weekendDays].sort(),
     departmentIds: [...detail.departmentIds].sort(),
+    employees: detail.employees
+      .map((p) => ({ id: p.id, name: p.code ? `${p.name} (${p.code})` : p.name }))
+      .sort((a, b) => a.id.localeCompare(b.id)),
   };
 }
 
 const keyOf = (d: RuleSetDraft) =>
-  JSON.stringify({ ...d, weekendDays: [...d.weekendDays].sort(), departmentIds: [...d.departmentIds].sort() });
+  JSON.stringify({
+    ...d,
+    weekendDays: [...d.weekendDays].sort(),
+    departmentIds: [...d.departmentIds].sort(),
+    employees: [...d.employees].sort((a, b) => a.id.localeCompare(b.id)),
+  });
 
 /**
  * Unsaved edits for one rule set. The draft resets when the saved settings change,
@@ -55,12 +69,17 @@ export function useRuleSetDraft(detail: RuleSetDetail) {
     if (detail.scope === "DEPARTMENT" && draft.departmentIds.length === 0) {
       list.unshift("Pick at least one department.");
     }
+    if (detail.scope === "EMPLOYEE" && draft.employees.length === 0) {
+      list.unshift("Pick at least one person.");
+    }
     return list;
   }, [draft, detail.scope]);
 
   const payload: RuleSetPayload = useMemo(() => {
-    const { departmentIds, ...rest } = draft;
-    return detail.scope === "DEPARTMENT" ? { ...rest, departmentIds } : rest;
+    const { departmentIds, employees, ...rest } = draft;
+    if (detail.scope === "DEPARTMENT") return { ...rest, departmentIds };
+    if (detail.scope === "EMPLOYEE") return { ...rest, employeeIds: employees.map((p) => p.id) };
+    return rest;
   }, [draft, detail.scope]);
 
   return { draft, update, discard, payload, errors, dirty: keyOf(draft) !== baseKey };

@@ -34,6 +34,7 @@ const SECTION_LINKS = [
   { id: "overtime", label: "Overtime" },
   { id: "calculation", label: "Late and early" },
   { id: "alerts", label: "Alerts" },
+  { id: "app-punch", label: "App punching" },
 ];
 
 /** Jump links to each section of a rule set; stays at the top while scrolling the long form. */

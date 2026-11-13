@@ -49,6 +49,11 @@ const INTRO: Record<RequestType, string> = {
   TRAINING: "Time spent on a course or training.",
 };
 
+/** Values to start the form with, e.g. the person and time from the day check. */
+export type RequestPreset = Partial<
+  Pick<ReturnType<typeof emptyForm>, "employeeId" | "employeeLabel" | "punchTime" | "punchState" | "reason">
+>;
+
 interface RequestFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -58,6 +63,12 @@ interface RequestFormDialogProps {
   canAutoApprove: boolean;
   isSaving: boolean;
   onSubmit: (payload: RequestPayload) => void;
+  preset?: RequestPreset;
+  /**
+   * "Add punch" for HR: always approved straight away (no switch), and a reason is required
+   * so the punch log says why it was added by hand.
+   */
+  forceApprove?: boolean;
 }
 
 export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
@@ -68,6 +79,8 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
   canAutoApprove,
   isSaving,
   onSubmit,
+  preset,
+  forceApprove = false,
 }) => {
   const [form, setForm] = useState(emptyForm);
   const [touched, setTouched] = useState(false);
@@ -76,10 +89,12 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
 
   useEffect(() => {
     if (open) {
-      setForm(emptyForm());
+      setForm({ ...emptyForm(), ...preset, autoApprove: forceApprove });
       setTouched(false);
     }
-  }, [open, type]);
+    // The preset is read when the dialog opens; later changes to it are ignored on purpose.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, type, forceApprove]);
 
   const payload: RequestPayload = {
     type,
@@ -94,6 +109,7 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
   };
   // Own requests are always for the signed-in employee, so the employee check is skipped.
   const errors = validateRequest({ ...payload, employeeId: mine ? "self" : form.employeeId });
+  if (forceApprove && !form.reason.trim()) errors.push("Say why the punch is added by hand.");
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,9 +122,14 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
       <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle>
-            {mine ? "Request" : "Add"} {REQUEST_TYPE_LABEL[type].toLowerCase()}
+            {forceApprove ? "Add punch" : `${mine ? "Request" : "Add"} ${REQUEST_TYPE_LABEL[type].toLowerCase()}`}
           </DialogTitle>
-          <DialogDescription>{INTRO[type]} Times are the employee's branch time.</DialogDescription>
+          <DialogDescription>
+            {forceApprove
+              ? "For a punch the machine missed. It counts straight away as a manual punch, the log shows who added it, and it can be revoked from Requests."
+              : INTRO[type]}{" "}
+            Times are the employee's branch time.
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={submit} className="mt-4 space-y-4">
@@ -201,7 +222,12 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
             </div>
           )}
 
-          <FormField label="Reason" htmlFor="req-reason" hint="Optional, up to 500 characters.">
+          <FormField
+            label="Reason"
+            htmlFor="req-reason"
+            required={forceApprove}
+            hint={forceApprove ? "Kept with the punch, up to 500 characters." : "Optional, up to 500 characters."}
+          >
             <Input
               id="req-reason"
               value={form.reason}
@@ -211,7 +237,7 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
             />
           </FormField>
 
-          {!mine && canAutoApprove && (
+          {!mine && canAutoApprove && !forceApprove && (
             <div className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3">
               <div>
                 <label htmlFor="req-auto" className="text-sm font-medium text-slate-900">
@@ -236,7 +262,7 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
               Cancel
             </Button>
             <Button type="submit" size="sm" isLoading={isSaving}>
-              {mine ? "Send for approval" : form.autoApprove ? "Add and approve" : "Add request"}
+              {forceApprove ? "Add punch" : mine ? "Send for approval" : form.autoApprove ? "Add and approve" : "Add request"}
             </Button>
           </DialogFooter>
         </form>

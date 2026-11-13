@@ -15,6 +15,7 @@ const rs = (over: Partial<ResolvableRuleSet> & { id: string }): ResolvableRuleSe
   isActive: true,
   employeeGroupId: null,
   departmentIds: [],
+  employeeIds: [],
   createdAt: "2026-01-01T00:00:00.000Z",
   ...over,
 });
@@ -26,24 +27,34 @@ const NIGHT = rs({ id: "night", scope: "GROUP", employeeGroupId: "g-night", crea
 const ALL = [GLOBAL, FACTORY, DRIVERS, NIGHT];
 
 test("resolveRuleSet: global when nothing more specific matches", () => {
-  assert.equal(resolveRuleSet(ALL, { departmentId: "sales", groupIds: [] })?.id, "global");
-  assert.equal(resolveRuleSet(ALL, { departmentId: null, groupIds: [] })?.id, "global");
+  assert.equal(resolveRuleSet(ALL, { employeeId: "e1", departmentId: "sales", groupIds: [] })?.id, "global");
+  assert.equal(resolveRuleSet(ALL, { employeeId: "e1", departmentId: null, groupIds: [] })?.id, "global");
 });
 
 test("resolveRuleSet: department beats global, group beats department", () => {
-  assert.equal(resolveRuleSet(ALL, { departmentId: "warehouse", groupIds: [] })?.id, "factory");
-  assert.equal(resolveRuleSet(ALL, { departmentId: "warehouse", groupIds: ["g-drivers"] })?.id, "drivers");
+  assert.equal(resolveRuleSet(ALL, { employeeId: "e1", departmentId: "warehouse", groupIds: [] })?.id, "factory");
+  assert.equal(resolveRuleSet(ALL, { employeeId: "e1", departmentId: "warehouse", groupIds: ["g-drivers"] })?.id, "drivers");
 });
 
 test("resolveRuleSet: two group rule sets, the oldest wins regardless of order", () => {
-  const ctx = { departmentId: null, groupIds: ["g-night", "g-drivers"] };
+  const ctx = { employeeId: "e1", departmentId: null, groupIds: ["g-night", "g-drivers"] };
   assert.equal(resolveRuleSet(ALL, ctx)?.id, "drivers");
   assert.equal(resolveRuleSet([...ALL].reverse(), ctx)?.id, "drivers");
 });
 
 test("resolveRuleSet: a switched-off rule set falls back one level", () => {
   const off = [GLOBAL, { ...FACTORY, isActive: false }, { ...DRIVERS, isActive: false }];
-  assert.equal(resolveRuleSet(off, { departmentId: "warehouse", groupIds: ["g-drivers"] })?.id, "global");
+  assert.equal(resolveRuleSet(off, { employeeId: "e1", departmentId: "warehouse", groupIds: ["g-drivers"] })?.id, "global");
+});
+
+test("resolveRuleSet: personal beats group, department and global", () => {
+  const ANNA = rs({ id: "anna", scope: "EMPLOYEE", employeeIds: ["e-anna", "e-ben"] });
+  const withPersonal = [...ALL, ANNA];
+  const ctx = { employeeId: "e-anna", departmentId: "warehouse", groupIds: ["g-drivers"] };
+  assert.equal(resolveRuleSet(withPersonal, ctx)?.id, "anna");
+  assert.equal(resolveRuleSet(withPersonal, { ...ctx, employeeId: "e-other" })?.id, "drivers");
+  const off = [...ALL, { ...ANNA, isActive: false }];
+  assert.equal(resolveRuleSet(off, ctx)?.id, "drivers");
 });
 
 test("dayTypeFor: weekend, holiday, working, and an empty weekend list", () => {
@@ -76,6 +87,7 @@ const VALID: RuleSetSettings = {
   lateGraceMinutes: 0,
   earlyGraceMinutes: 0,
   missingCheckoutResult: "INCOMPLETE",
+  webPunch: "OFF",
   alertLateLimit: 3,
   alertEarlyLeaveLimit: null,
   alertAbsenceLimit: null,

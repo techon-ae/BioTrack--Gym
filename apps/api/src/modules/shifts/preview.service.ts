@@ -7,6 +7,7 @@ import {
   employee_group_members,
   rule_sets,
   rule_set_departments,
+  rule_set_employees,
   holidays,
   roster_days,
   eq,
@@ -169,7 +170,7 @@ export class PreviewService {
    * the range, so each employee's own rule set can be resolved without more queries.
    */
   private async ruleBook(organizationId: string, from: string, to: string) {
-    const [sets, links, holidayRows] = await Promise.all([
+    const [sets, links, personLinks, holidayRows] = await Promise.all([
       this.db
         .select({
           id: rule_sets.id,
@@ -187,6 +188,10 @@ export class PreviewService {
         .select({ ruleSetId: rule_set_departments.rule_set_id, departmentId: rule_set_departments.department_id })
         .from(rule_set_departments)
         .where(eq(rule_set_departments.organization_id, organizationId)),
+      this.db
+        .select({ ruleSetId: rule_set_employees.rule_set_id, employeeId: rule_set_employees.employee_id })
+        .from(rule_set_employees)
+        .where(eq(rule_set_employees.organization_id, organizationId)),
       this.db
         .select({
           ruleSetId: holidays.rule_set_id,
@@ -208,6 +213,7 @@ export class PreviewService {
       ...s,
       createdAt: s.createdAt.toISOString(),
       departmentIds: links.filter((l) => l.ruleSetId === s.id).map((l) => l.departmentId),
+      employeeIds: personLinks.filter((l) => l.ruleSetId === s.id).map((l) => l.employeeId),
     }));
     const holidaysByRuleSet = new Map<string, typeof holidayRows>();
     for (const h of holidayRows) {
@@ -218,7 +224,7 @@ export class PreviewService {
 
   /**
    * Weekend / holiday type of every date for each person, from that person's own rule set
-   * (group, then department, then Global; holidays are not inherited). Used by the preview
+   * (personal, then group, then department, then Global; holidays are not inherited). Used by the preview
    * and when finished days are locked, so both agree.
    */
   async dayCalendar(organizationId: string, dates: string[]) {

@@ -3,7 +3,7 @@
  *
  * A rule set is one complete rule book: holidays, weekends, overtime, late and
  * early rules, missing check-out and alert limits. A company has exactly one
- * GLOBAL rule set, plus optional DEPARTMENT and GROUP rule sets.
+ * GLOBAL rule set, plus optional DEPARTMENT, GROUP and EMPLOYEE (personal) rule sets.
  *
  * Answers the questions the API, the web app and later the attendance
  * calculation (Module 12) and alerts (Module 13) all need:
@@ -12,7 +12,7 @@
  *   3. Are these settings allowed?                  -> validateRuleSettings
  */
 import { weekdayOf, type EmployeeContext } from "./shifts.ts";
-import type { AlertFrequency, MissingCheckoutResult, OvertimeMode, RuleScope } from "./enums.ts";
+import type { AlertFrequency, MissingCheckoutResult, OvertimeMode, RuleScope, WebPunchMode } from "./enums.ts";
 
 // ── Types ───────────────────────────────────────────────────────────
 
@@ -51,6 +51,8 @@ export interface RuleSetSettings {
   alertWeekday: number | null;
   /** MONTHLY alerts: day of the month 1 to 31. */
   alertMonthDay: number | null;
+  /** Punching from the app: off, only inside the branch area, or anywhere. */
+  webPunch: WebPunchMode;
 }
 
 export interface HolidayItem {
@@ -68,8 +70,27 @@ export interface RuleSetSummary {
   employeeGroupId: string | null;
   employeeGroupName: string | null;
   departments: { id: string; name: string; branchId: string; branchName: string | null }[];
+  /** EMPLOYEE (personal) rule sets: the people it covers. */
+  employees: RuleSetPerson[];
   holidayCount: number;
   createdAt: string;
+}
+
+export interface RuleSetPerson {
+  id: string;
+  name: string;
+  code: string | null;
+  branchName: string | null;
+}
+
+/** A person offered in the personal rules picker, with the personal rule set already holding them. */
+export interface RulePersonOption {
+  id: string;
+  name: string;
+  code: string | null;
+  branchName: string | null;
+  ruleSetId: string | null;
+  ruleSetName: string | null;
 }
 
 export interface RuleSetDetail extends RuleSetSettings {
@@ -80,6 +101,8 @@ export interface RuleSetDetail extends RuleSetSettings {
   employeeGroupId: string | null;
   employeeGroupName: string | null;
   departmentIds: string[];
+  /** EMPLOYEE (personal) rule sets: the people it covers. */
+  employees: RuleSetPerson[];
   holidays: HolidayItem[];
   createdAt: string;
   updatedAt: string;
@@ -141,6 +164,8 @@ export interface ResolvableRuleSet {
   isActive: boolean;
   employeeGroupId: string | null;
   departmentIds: string[];
+  /** EMPLOYEE (personal) rule sets: the people it covers. Empty for other scopes. */
+  employeeIds: string[];
   createdAt: string;
 }
 
@@ -150,13 +175,15 @@ function olderThan(a: ResolvableRuleSet, b: ResolvableRuleSet): boolean {
 
 /**
  * The rule set that judges an employee's days. The most specific active one
- * wins: group, then department, then global. It is used whole, never merged.
+ * wins: personal, then group, then department, then global. It is used whole,
+ * never merged.
  * If two of the employee's groups both have a rule set, the oldest one wins.
  */
 export function resolveRuleSet<T extends ResolvableRuleSet>(
   ruleSets: T[],
-  employee: Pick<EmployeeContext, "departmentId" | "groupIds">
+  employee: Pick<EmployeeContext, "employeeId" | "departmentId" | "groupIds">
 ): T | null {
+  let personal: T | null = null;
   let group: T | null = null;
   let department: T | null = null;
   let global: T | null = null;
@@ -167,7 +194,9 @@ export function resolveRuleSet<T extends ResolvableRuleSet>(
       continue;
     }
     if (!rs.isActive) continue;
-    if (rs.scope === "GROUP" && rs.employeeGroupId && employee.groupIds.includes(rs.employeeGroupId)) {
+    if (rs.scope === "EMPLOYEE" && rs.employeeIds.includes(employee.employeeId)) {
+      if (!personal || olderThan(rs, personal)) personal = rs;
+    } else if (rs.scope === "GROUP" && rs.employeeGroupId && employee.groupIds.includes(rs.employeeGroupId)) {
       if (!group || olderThan(rs, group)) group = rs;
     } else if (
       rs.scope === "DEPARTMENT" &&
@@ -177,7 +206,7 @@ export function resolveRuleSet<T extends ResolvableRuleSet>(
       department = rs;
     }
   }
-  return group ?? department ?? global;
+  return personal ?? group ?? department ?? global;
 }
 
 // ── What kind of day ────────────────────────────────────────────────

@@ -77,6 +77,7 @@ export const ruleScopeEnum = pgEnum("rule_scope", [
   "GLOBAL",
   "DEPARTMENT",
   "GROUP",
+  "EMPLOYEE",
 ]);
 
 // 11. OvertimeMode
@@ -125,7 +126,11 @@ export const punchSourceEnum = pgEnum("punch_source", [
   "DEVICE_PULL",
   "DEVICE_PUSH",
   "MANUAL",
+  "WEB",
 ]);
+
+// 16b. WebPunchMode: who may punch from the app (rule set setting)
+export const webPunchModeEnum = pgEnum("web_punch_mode", ["OFF", "BRANCH_AREA", "ANYWHERE"]);
 
 // 17. DayStatus
 export const dayStatusEnum = pgEnum("day_status", [

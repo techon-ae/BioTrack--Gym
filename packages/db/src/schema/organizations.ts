@@ -3,12 +3,16 @@ import {
   uuid,
   varchar,
   integer,
+  doublePrecision,
+  text,
+  check,
   boolean,
   timestamp,
   uniqueIndex,
   primaryKey,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { organizationStatusEnum } from "./enums";
 import { superAdmins } from "./auth";
 import { employees } from "./employees";
@@ -45,6 +49,11 @@ export const branches = pgTable(
       .references(() => organizations.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 150 }).notNull(),
     timezone: varchar("timezone", { length: 64 }).notNull(),
+    // Punching area for web clock-in: a centre point and a radius, plus optional office IPs.
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    geofence_radius_m: integer("geofence_radius_m").default(200).notNull(),
+    allowed_ips: text("allowed_ips").array().default(sql`'{}'::text[]`).notNull(),
     is_active: boolean("is_active").default(true).notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

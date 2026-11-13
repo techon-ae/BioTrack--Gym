@@ -21,6 +21,7 @@ import {
   alertFrequencyEnum,
   alertTypeEnum,
   alertStatusEnum,
+  webPunchModeEnum,
 } from "./enums";
 import { organizations, departments } from "./organizations";
 import { employees, employee_groups } from "./employees";
@@ -72,6 +73,8 @@ export const rule_sets = pgTable(
     alert_frequency: alertFrequencyEnum("alert_frequency").default("NONE").notNull(),
     alert_weekday: smallint("alert_weekday"),
     alert_month_day: smallint("alert_month_day"),
+    // Punching from the app: OFF, inside the branch area, or anywhere (location recorded).
+    web_punch: webPunchModeEnum("web_punch").default("OFF").notNull(),
     is_active: boolean("is_active").default(true).notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -162,6 +165,30 @@ export const rule_set_departments = pgTable(
     primaryKey({ columns: [table.rule_set_id, table.department_id] }),
     uniqueIndex("rule_set_departments_dept_idx").on(table.department_id),
     check("rule_set_departments_scope_chk", sql`${table.scope} = 'DEPARTMENT'`),
+  ]
+);
+
+// 26b. RuleSetEmployee (`rule_set_employees`): personal rules. A person is in at most one
+// personal rule set, and it beats their group, department and Global rule sets.
+export const rule_set_employees = pgTable(
+  "rule_set_employees",
+  {
+    rule_set_id: uuid("rule_set_id")
+      .notNull()
+      .references(() => rule_sets.id, { onDelete: "cascade" }),
+    employee_id: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    scope: ruleScopeEnum("scope").default("EMPLOYEE").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.rule_set_id, table.employee_id] }),
+    uniqueIndex("rule_set_employees_employee_idx").on(table.employee_id),
+    index("rule_set_employees_org_idx").on(table.organization_id),
+    check("rule_set_employees_scope_chk", sql`${table.scope} = 'EMPLOYEE'`),
   ]
 );
 

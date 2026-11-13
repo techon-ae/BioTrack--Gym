@@ -1,0 +1,228 @@
+import { ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  audit_logs,
+  branches,
+  employee_group_members,
+  employees,
+  punches,
+  rule_set_departments,
+  rule_set_employees,
+  rule_sets,
+  and,
+  desc,
+  eq,
+  enqueueRecalcDays,
+  punchRecalcDates,
+  sql,
+} from "@biometric/db";
+import {
+  WEB_PUNCH_GAP_SECONDS,
+  decideWebPunch,
+  localDateOf,
+  resolveRuleSet,
+  type BranchArea,
+  type WebPunchMode,
+} from "@biometric/shared";
+import { DatabaseService } from "../../database/database.service";
+
+export type ClockState = "CHECK_IN" | "CHECK_OUT";
+
+export interface ClockStatus {
+  mode: WebPunchMode;
+  ruleSetName: string | null;
+  branchName: string;
+  /** Branch time zone: the card shows times in it, like the rest of the page. */
+  timeZone: string;
+  /** BRANCH_AREA only: the branch has a point to measure from. */
+  areaReady: boolean;
+  radiusM: number;
+  /** The last web or machine punch today (branch time), newest first. */
+  lastPunch: { at: string; state: string; source: string } | null;
+  /** What the button offers next: in when the last punch today was out (or none). */
+  next: ClockState;
+}
+
+/**
+ * Web clock-in: an employee punches from the app. Who may do it comes from their rule set
+ * (`web_punch`); where from comes from their branch area. The time is always the server's.
+ */
+@Injectable()
+export class WebClockService {
+  constructor(private readonly databaseService: DatabaseService) {}
+
+  private get db() {
+    return this.databaseService.db;
+  }
+
+  /** The person, their branch area and the web punch mode of the rule set that applies to them. */
+  private async context(organizationId: string, employeeId: string) {
+    const [emp] = await this.db
+      .select({
+        id: employees.id,
+        status: employees.status,
+        departmentId: employees.department_id,
+        branchName: branches.name,
+        timeZone: branches.timezone,
+        lat: branches.latitude,
+        lng: branches.longitude,
+        radiusM: branches.geofence_radius_m,
+        allowedIps: branches.allowed_ips,
+      })
+      .from(employees)
+      .innerJoin(branches, eq(branches.id, employees.branch_id))
+      .where(and(eq(employees.id, employeeId), eq(employees.organization_id, organizationId)))
+      .limit(1);
+    if (!emp) throw new NotFoundException("Your employee record was not found.");
+
+    const [sets, deptLinks, personLinks, groups] = await Promise.all([
+      this.db
+        .select({
+          id: rule_sets.id,
+          name: rule_sets.name,
+          scope: rule_sets.scope,
+          isActive: rule_sets.is_active,
+          employeeGroupId: rule_sets.employee_group_id,
+          createdAt: rule_sets.created_at,
+          webPunch: rule_sets.web_punch,
+        })
+        .from(rule_sets)
+        .where(eq(rule_sets.organization_id, organizationId)),
+      this.db
+        .select({ ruleSetId: rule_set_departments.rule_set_id })
+        .from(rule_set_departments)
+        .where(
+          and(eq(rule_set_departments.organization_id, organizationId), eq(rule_set_departments.department_id, emp.departmentId))
+        ),
+      this.db
+        .select({ ruleSetId: rule_set_employees.rule_set_id })
+        .from(rule_set_employees)
+        .where(and(eq(rule_set_employees.organization_id, organizationId), eq(rule_set_employees.employee_id, employeeId))),
+      this.db
+        .select({ groupId: employee_group_members.employee_group_id })
+        .from(employee_group_members)
+        .where(
+          and(eq(employee_group_members.organization_id, organizationId), eq(employee_group_members.employee_id, employeeId))
+        ),
+    ]);
+    const deptSets = new Set(deptLinks.map((l) => l.ruleSetId));
+    const personSets = new Set(personLinks.map((l) => l.ruleSetId));
+    const ruleSet = resolveRuleSet(
+      sets.map((s) => ({
+        ...s,
+        createdAt: s.createdAt.toISOString(),
+        departmentIds: deptSets.has(s.id) ? [emp.departmentId] : [],
+        employeeIds: personSets.has(s.id) ? [employeeId] : [],
+      })),
+      { employeeId, departmentId: emp.departmentId, groupIds: groups.map((g) => g.groupId) }
+    );
+    const area: BranchArea = { lat: emp.lat, lng: emp.lng, radiusM: emp.radiusM, allowedIps: emp.allowedIps };
+    // A person who has left or is inactive cannot punch from the app.
+    const mode: WebPunchMode = emp.status === "ACTIVE" ? (ruleSet?.webPunch ?? "OFF") : "OFF";
+    return { emp, area, mode, ruleSetName: ruleSet?.name ?? null };
+  }
+
+  private async lastPunchToday(organizationId: string, employeeId: string, timeZone: string) {
+    const [last] = await this.db
+      .select({ at: punches.punched_at, state: punches.punch_state, source: punches.source })
+      .from(punches)
+      .where(
+        and(
+          eq(punches.organization_id, organizationId),
+          eq(punches.employee_id, employeeId),
+          sql`${punches.punched_at} > now() - interval '36 hours'`
+        )
+      )
+      .orderBy(desc(punches.punched_at), desc(punches.id))
+      .limit(1);
+    if (!last || localDateOf(last.at, timeZone) !== localDateOf(new Date(), timeZone)) return null;
+    return last;
+  }
+
+  async status(organizationId: string, employeeId: string): Promise<ClockStatus> {
+    const { emp, area, mode, ruleSetName } = await this.context(organizationId, employeeId);
+    const last = await this.lastPunchToday(organizationId, employeeId, emp.timeZone);
+    return {
+      mode,
+      ruleSetName,
+      branchName: emp.branchName,
+      timeZone: emp.timeZone,
+      areaReady: area.lat !== null && area.lng !== null,
+      radiusM: area.radiusM,
+      lastPunch: last ? { at: last.at.toISOString(), state: last.state, source: last.source } : null,
+      next: last && last.state === "CHECK_IN" ? "CHECK_OUT" : "CHECK_IN",
+    };
+  }
+
+  async clock(
+    organizationId: string,
+    userId: string,
+    employeeId: string,
+    input: { state: ClockState; lat?: number; lng?: number; accuracyM?: number },
+    client: { ip: string | null; userAgent: string | null }
+  ) {
+    const { emp, area, mode } = await this.context(organizationId, employeeId);
+    const position =
+      input.lat !== undefined && input.lng !== undefined
+        ? { lat: input.lat, lng: input.lng, accuracyM: input.accuracyM ?? 0 }
+        : null;
+    const decision = decideWebPunch(mode, area, position, client.ip);
+    if (!decision.ok) throw new ForbiddenException({ message: decision.message, reason: decision.reason, distanceM: decision.distanceM });
+
+    const now = new Date();
+    return this.db.transaction(async (tx) => {
+      // One web punch a minute: a double tap or a retry does not make two punches.
+      // Serialised per person so two parallel taps cannot both pass the check.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"web-punch:" + employeeId}))`);
+      const [recent] = await tx
+        .select({ id: punches.id })
+        .from(punches)
+        .where(
+          and(
+            eq(punches.organization_id, organizationId),
+            eq(punches.employee_id, employeeId),
+            eq(punches.source, "WEB"),
+            sql`${punches.punched_at} > ${new Date(now.getTime() - WEB_PUNCH_GAP_SECONDS * 1000)}`
+          )
+        )
+        .limit(1);
+      if (recent) {
+        throw new HttpException("You punched less than a minute ago. Wait a moment before punching again.", HttpStatus.TOO_MANY_REQUESTS);
+      }
+
+      const location = position
+        ? { lat: position.lat, lng: position.lng, accuracyM: Math.round(position.accuracyM), distanceM: decision.distanceM }
+        : null;
+      const [punch] = await tx
+        .insert(punches)
+        .values({
+          organization_id: organizationId,
+          employee_id: employeeId,
+          punched_at: now,
+          punch_state: input.state,
+          source: "WEB",
+          raw_payload: { mode, location, ip: client.ip, userAgent: client.userAgent?.slice(0, 300) ?? null },
+        })
+        .returning({ id: punches.id });
+
+      const localDate = localDateOf(now, emp.timeZone);
+      await enqueueRecalcDays(
+        tx,
+        punchRecalcDates(localDate).map((work_date) => ({ organization_id: organizationId, employee_id: employeeId, work_date }))
+      );
+      await tx.insert(audit_logs).values({
+        organization_id: organizationId,
+        user_id: userId,
+        action: "WEB_PUNCH",
+        entity: "punches",
+        entity_id: String(punch.id),
+        details: { state: input.state, mode, distanceM: decision.distanceM },
+      });
+      return {
+        message: input.state === "CHECK_IN" ? "Clocked in." : "Clocked out.",
+        punchedAt: now.toISOString(),
+        state: input.state,
+        distanceM: decision.distanceM,
+      };
+    });
+  }
+}

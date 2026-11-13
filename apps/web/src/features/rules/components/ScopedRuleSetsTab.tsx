@@ -4,10 +4,11 @@ import type { RuleSetSummary } from "@biometric/shared";
 import { useGroupOverlaps, useRuleSet, useRuleSetList } from "../hooks/useRuleSets";
 import { RuleSetEditor, type RuleAccess } from "./RuleSetEditor";
 import { RuleSetFormDialog } from "./RuleSetFormDialog";
+import type { AddableScope } from "../services/rules.service";
 import type { BranchFocus } from "./RulesView";
 
 interface ScopedRuleSetsTabProps {
-  scope: "DEPARTMENT" | "GROUP";
+  scope: AddableScope;
   access: RuleAccess;
   globalId: string | undefined;
   branch: BranchFocus;
@@ -17,11 +18,15 @@ interface ScopedRuleSetsTabProps {
 const coversText = (rs: RuleSetSummary, branch: BranchFocus) =>
   rs.scope === "GROUP"
     ? (rs.employeeGroupName ?? "Group removed")
-    : rs.departments
+    : rs.scope === "EMPLOYEE"
+      ? rs.employees.map((p) => p.name).join(", ") || "Nobody"
+      : rs.departments
         .map((d) => (branch || !d.branchName ? d.name : `${d.name} (${d.branchName})`))
         .join(", ") || "No departments";
 
-/** Department or group rule sets: a list on the left, the chosen one's editor on the right. */
+const NOUN: Record<AddableScope, string> = { DEPARTMENT: "department", GROUP: "group", EMPLOYEE: "personal" };
+
+/** Department, group or personal rule sets: a list on the left, the chosen one's editor on the right. */
 export const ScopedRuleSetsTab: React.FC<ScopedRuleSetsTabProps> = ({ scope, access, globalId, branch }) => {
   const ruleSets = useRuleSetList(scope);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -31,10 +36,12 @@ export const ScopedRuleSetsTab: React.FC<ScopedRuleSetsTabProps> = ({ scope, acc
   const overlaps = useGroupOverlaps(scope === "GROUP");
 
   // With a branch picked, the Department tab lists only rule sets covering at least one of its
-  // departments. Groups can mix people from any branch, so every group rule set stays listed.
+  // departments, and the Personal tab only sets with someone from it. Groups can mix people
+  // from any branch, so every group rule set stays listed.
   const items = useMemo(() => {
     const all = ruleSets.data ?? [];
     if (!branch || scope === "GROUP") return all;
+    if (scope === "EMPLOYEE") return all.filter((rs) => rs.employees.some((p) => p.branchName === branch.name));
     return all.filter((rs) => rs.departments.some((d) => d.branchId === branch.id));
   }, [ruleSets.data, branch, scope]);
   const overlapItems = useMemo(() => {
@@ -47,7 +54,7 @@ export const ScopedRuleSetsTab: React.FC<ScopedRuleSetsTabProps> = ({ scope, acc
     if (items.length && !items.some((r) => r.id === selectedId)) setSelectedId(items[0].id);
   }, [items, selectedId]);
 
-  const noun = scope === "DEPARTMENT" ? "department" : "group";
+  const noun = NOUN[scope];
   const addButton = access.canCreate && (
     <Button size="sm" onClick={() => setAdding(true)} disabled={!globalId}>
       <Plus className="h-3.5 w-3.5" />
@@ -88,11 +95,13 @@ export const ScopedRuleSetsTab: React.FC<ScopedRuleSetsTabProps> = ({ scope, acc
       {items.length === 0 ? (
         <EmptyState
           icon={Layers}
-          title={branch && scope === "DEPARTMENT" ? `No department rule sets in ${branch.name}` : `No ${noun} rule sets`}
+          title={branch && scope !== "GROUP" ? `No ${noun} rule sets in ${branch.name}` : `No ${noun} rule sets`}
           description={
             scope === "DEPARTMENT"
               ? `Everyone${branch ? ` in ${branch.name}` : ""} follows the Global rules. Add a department rule set when some departments work differently.`
-              : "Add a group rule set when a hand-picked team works differently from its departments."
+              : scope === "EMPLOYEE"
+                ? "Add personal rules when one person works differently from everyone around them, for example a field salesperson or someone on reduced hours."
+                : "Add a group rule set when a hand-picked team works differently from its departments."
           }
           action={addButton || undefined}
         />

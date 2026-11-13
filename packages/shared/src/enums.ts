@@ -77,6 +77,7 @@ export const RuleScope = {
   GLOBAL: "GLOBAL",
   DEPARTMENT: "DEPARTMENT",
   GROUP: "GROUP",
+  EMPLOYEE: "EMPLOYEE",
 } as const;
 export type RuleScope = (typeof RuleScope)[keyof typeof RuleScope];
 
@@ -127,8 +128,16 @@ export const PunchSource = {
   DEVICE_PULL: "DEVICE_PULL",
   DEVICE_PUSH: "DEVICE_PUSH",
   MANUAL: "MANUAL",
+  WEB: "WEB",
 } as const;
 export type PunchSource = (typeof PunchSource)[keyof typeof PunchSource];
+
+export const WebPunchMode = {
+  OFF: "OFF",
+  BRANCH_AREA: "BRANCH_AREA",
+  ANYWHERE: "ANYWHERE",
+} as const;
+export type WebPunchMode = (typeof WebPunchMode)[keyof typeof WebPunchMode];
 
 export const DayStatus = {
   PRESENT: "PRESENT",
