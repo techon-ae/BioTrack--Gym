@@ -60,7 +60,7 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
         ? { title: "My Shifts", description: "Which shift you work on each day, with weekends and holidays." }
         : {
             title: "Shifts",
-            description: "Set up working hours step by step: breaks, time tables, shifts, then who works them.",
+            description: "Breaks, timetables, shifts, who works them, and the resulting calendar.",
           };
     case "my-attendance":
       return { title: "My Attendance", description: "Your days, hours worked and late arrivals, month by month." };

@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Button, DataTable, Search, type ColumnDef, type ServerPagination } from "@biometric/ui";
+import { AvatarChip, Button, DataTable, Search, type ColumnDef, type ServerPagination } from "@biometric/ui";
 import type { AttendanceRecord } from "@biometric/shared";
 import type { AttendanceSort } from "../services/attendance.service";
 import { formatDay } from "../lib/dates";
@@ -39,7 +39,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
       list.push({
         id: "date",
         header: header("date", "Date"),
-        cell: ({ row }) => <span className="whitespace-nowrap font-medium text-slate-900">{formatDay(row.original.workDate)}</span>,
+        cell: ({ row }) => <span className="whitespace-nowrap text-[13px] text-ink">{formatDay(row.original.workDate)}</span>,
       });
     }
     if (showEmployee) {
@@ -48,8 +48,8 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
         header: header("name", "Employee"),
         cell: ({ row }) => (
           <div className="min-w-0">
-            <span className="block truncate font-medium text-slate-900">{row.original.employeeName}</span>
-            <span className="block truncate text-xs text-slate-500">
+            <AvatarChip name={row.original.employeeName} />
+            <span className="mt-0.5 block truncate pl-1 text-[11px] text-ink-3">
               {row.original.employeeCode}
               {row.original.departmentName ? `, ${row.original.departmentName}` : ""}
             </span>
@@ -89,7 +89,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
             size="sm"
             onClick={() => onExplain(row.original)}
             aria-label={`How ${showEmployee ? `${row.original.employeeName}'s day` : "the day"} on ${formatDay(row.original.workDate)} was worked out`}
-            className="h-7 gap-1 px-2 text-xs text-blue-700 hover:bg-blue-50"
+            className="h-7 gap-1 px-2 text-[13px] text-primary hover:bg-primary-soft"
           >
             <Search className="h-3.5 w-3.5" aria-hidden="true" />
             Why?

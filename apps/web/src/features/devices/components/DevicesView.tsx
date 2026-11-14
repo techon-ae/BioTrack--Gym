@@ -1,30 +1,24 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
+import { Cpu, Edit3, KeyRound, Trash2 } from "lucide-react";
 import {
-  Cpu,
-  Network,
-  Building2,
-  Plus,
-  Edit3,
-  Trash2,
-  UserPlus,
-  Clock,
-  Layers,
+  Badge,
+  DataTable,
+  FilterBar,
+  FilterSelect,
+  RowMenu,
+  SearchField,
+  StatCard,
+  StatusBadge,
   Wifi,
-  KeyRound,
-} from "lucide-react";
-import { DataTable, type ColumnDef, Badge, Card } from "@biometric/ui";
+  type ColumnDef,
+  type RowMenuItem,
+} from "@biometric/ui";
 import type { DeviceItem, DeviceType } from "../services/devices.service";
 
 export const DEVICE_TYPE_LABEL: Record<DeviceType, string> = {
   REGISTRATION: "Registration",
   ATTENDANCE: "Attendance",
   BOTH: "Registration & Attendance",
-};
-
-const TYPE_BADGE: Record<DeviceType, "info" | "success" | "purple"> = {
-  REGISTRATION: "info",
-  ATTENDANCE: "success",
-  BOTH: "purple",
 };
 
 // A device counts as online if it has been seen within this window.
@@ -52,192 +46,135 @@ interface DevicesViewProps {
   onRotateSecret: (device: DeviceItem) => void;
 }
 
-export const DevicesView: React.FC<DevicesViewProps> = ({
-  devices,
-  canUpdate,
-  canDelete,
-  isLoading,
-  onEdit,
-  onDelete,
-  onRotateSecret,
-}) => {
-  const columns = useMemo<ColumnDef<DeviceItem>[]>(
-    () => [
+export const DevicesView: React.FC<DevicesViewProps> = ({ devices, canUpdate, canDelete, isLoading, onEdit, onDelete, onRotateSecret }) => {
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+
+  const columns = useMemo<ColumnDef<DeviceItem>[]>(() => {
+    const base: ColumnDef<DeviceItem>[] = [
       {
         accessorKey: "name",
         header: "Device",
         cell: ({ row }) => (
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-              <Cpu className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="font-bold text-slate-900 text-sm block">{row.original.name}</span>
-              <span className="text-[11px] text-slate-400 font-mono">
-                S/N: {row.original.serialNumber}
-              </span>
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+              <Cpu className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <span className="block truncate text-[13px] font-medium text-ink">{row.original.name}</span>
+              <span className="block font-mono text-[11px] text-ink-3">S/N {row.original.serialNumber}</span>
             </div>
           </div>
         ),
       },
       {
         accessorKey: "ipAddress",
-        header: "Device IP",
-        cell: ({ row }) => (
-          <div className="flex items-center gap-1.5 text-xs text-slate-700 font-mono font-medium">
-            <Network className="w-3.5 h-3.5 text-slate-400" />
-            <span>{row.original.ipAddress || "—"}</span>
-          </div>
-        ),
+        header: "IP address",
+        cell: ({ row }) => <span className="font-mono text-[13px] text-ink-2">{row.original.ipAddress || "Not set"}</span>,
       },
-      {
-        accessorKey: "branchName",
-        header: "Branch",
-        cell: ({ row }) => (
-          <div className="flex items-center gap-1.5 text-xs text-slate-700 font-medium">
-            <Building2 className="w-3.5 h-3.5 text-indigo-500" />
-            <span>{row.original.branchName}</span>
-          </div>
-        ),
-      },
+      { accessorKey: "branchName", header: "Branch", cell: ({ row }) => <span className="text-[13px] text-ink">{row.original.branchName}</span> },
       {
         accessorKey: "deviceType",
-        header: "Device Type",
-        cell: ({ row }) => (
-          <Badge variant={TYPE_BADGE[row.original.deviceType]}>
-            {DEVICE_TYPE_LABEL[row.original.deviceType]}
-          </Badge>
-        ),
+        header: "Type",
+        cell: ({ row }) => <Badge variant="neutral">{DEVICE_TYPE_LABEL[row.original.deviceType]}</Badge>,
       },
       {
         id: "connection",
         header: "Connection",
         cell: ({ row }) => {
-          const status = getConnectionStatus(row.original.lastSeenAt);
+          const device = row.original;
+          const status = getConnectionStatus(device.lastSeenAt);
           return (
-            <div title={row.original.lastSeenAt ? `Last seen ${new Date(row.original.lastSeenAt).toLocaleString()}` : "No heartbeat received yet"}>
-              <Badge variant={status.variant}>
-                <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${status.dot}`} />
-                {status.label}
-              </Badge>
-              <span className="block text-[10px] text-slate-500 mt-0.5">
-                {row.original.connectionMode === "PULL" ? "Server pulls" : "Device pushes"}
-              </span>
-              {row.original.lastSyncError && (
-                <span className="block text-[10px] text-rose-600 mt-0.5 max-w-[180px] truncate" title={row.original.lastSyncError}>
-                  {row.original.lastSyncError}
+            <div title={device.lastSeenAt ? `Last seen ${new Date(device.lastSeenAt).toLocaleString()}` : "No heartbeat received yet"}>
+              <StatusBadge status={status.label === "Never connected" ? "PENDING" : status.label} label={status.label} />
+              <span className="mt-0.5 block text-[11px] text-ink-3">{device.connectionMode === "PULL" ? "Server reads the device" : "Device sends punches"}</span>
+              {device.lastSyncError && (
+                <span className="mt-0.5 block max-w-[200px] truncate text-[11px] text-bad" title={device.lastSyncError}>
+                  {device.lastSyncError}
                 </span>
               )}
             </div>
           );
         },
       },
-      ...(canUpdate || canDelete
-        ? ([
-            {
-              id: "actions",
-              header: "Actions",
-              cell: ({ row }) => (
-                <div className="flex items-center gap-2">
-                  {canUpdate && (<>
-                  <button
-                    type="button"
-                    onClick={() => onEdit(row.original)}
-                    title="Edit device"
-                    className="p-1.5 bg-white hover:bg-blue-50 text-blue-600 rounded-md border border-blue-200 transition-colors shadow-2xs"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onRotateSecret(row.original)}
-                    title="Issue a new device secret"
-                    className="p-1.5 bg-white hover:bg-amber-50 text-amber-600 rounded-md border border-amber-200 transition-colors shadow-2xs"
-                  >
-                    <KeyRound className="w-3.5 h-3.5" />
-                  </button>
-                  </>)}
-                  {canDelete && (<button
-                    type="button"
-                    onClick={() => onDelete(row.original)}
-                    title="Delete device"
-                    className="p-1.5 bg-white hover:bg-rose-50 text-rose-600 rounded-md border border-rose-200 transition-colors shadow-2xs"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>)}
-                </div>
-              ),
-            },
-          ] as ColumnDef<DeviceItem>[])
-        : []),
-    ],
-    [canUpdate, canDelete, onEdit, onDelete, onRotateSecret]
-  );
+    ];
+    if (!canUpdate && !canDelete) return base;
+    return [
+      ...base,
+      {
+        id: "actions",
+        header: "",
+        enableSorting: false,
+        cell: ({ row }) => {
+          const device = row.original;
+          const items: RowMenuItem[] = [
+            ...(canUpdate
+              ? [
+                  { label: "Edit device", icon: Edit3, onSelect: () => onEdit(device) },
+                  { label: "Issue a new secret", icon: KeyRound, onSelect: () => onRotateSecret(device) },
+                ]
+              : []),
+            ...(canDelete ? [{ label: "Delete device", icon: Trash2, tone: "danger" as const, separated: canUpdate, onSelect: () => onDelete(device) }] : []),
+          ];
+          return (
+            <div className="flex justify-end">
+              <RowMenu items={items} label={`Actions for ${device.name}`} />
+            </div>
+          );
+        },
+      },
+    ];
+  }, [canUpdate, canDelete, onEdit, onDelete, onRotateSecret]);
 
-  const registrationCount = devices.filter(
-    (d) => d.deviceType === "REGISTRATION" || d.deviceType === "BOTH"
-  ).length;
-  const attendanceCount = devices.filter(
-    (d) => d.deviceType === "ATTENDANCE" || d.deviceType === "BOTH"
-  ).length;
+  const online = devices.filter((d) => getConnectionStatus(d.lastSeenAt).label === "Online").length;
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return devices.filter((d) => {
+      const state = getConnectionStatus(d.lastSeenAt).label;
+      const matchesStatus = statusFilter === "ALL" || (statusFilter === "ONLINE" ? state === "Online" : state !== "Online");
+      const matchesSearch = !q || [d.name, d.serialNumber, d.ipAddress ?? "", d.branchName].some((v) => v.toLowerCase().includes(q));
+      return matchesStatus && matchesSearch;
+    });
+  }, [devices, search, statusFilter]);
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-4 bg-white border border-blue-100 shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-xs text-slate-400 font-semibold uppercase">Total Devices</span>
-            <span className="text-2xl font-bold text-slate-900 block mt-0.5">{devices.length}</span>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-            <Cpu className="w-5 h-5" />
-          </div>
-        </Card>
-
-        <Card className="p-4 bg-white border border-blue-100 shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-xs text-slate-400 font-semibold uppercase">Online Now</span>
-            <span className="text-2xl font-bold text-emerald-600 block mt-0.5">
-              {devices.filter((d) => getConnectionStatus(d.lastSeenAt).label === "Online").length}
-              <span className="text-sm text-slate-400 font-semibold"> / {devices.length}</span>
-            </span>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <Wifi className="w-5 h-5" />
-          </div>
-        </Card>
-
-        <Card className="p-4 bg-white border border-blue-100 shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-xs text-slate-400 font-semibold uppercase">Capabilities</span>
-            <span className="text-sm font-bold text-slate-800 block mt-1.5">
-              <UserPlus className="w-3.5 h-3.5 text-blue-500 inline mr-1 -mt-0.5" />
-              {registrationCount} Registration
-              <span className="text-slate-300 mx-1.5">|</span>
-              <Clock className="w-3.5 h-3.5 text-emerald-500 inline mr-1 -mt-0.5" />
-              {attendanceCount} Attendance
-            </span>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-            <Layers className="w-5 h-5" />
-          </div>
-        </Card>
-
-        <Card className="p-4 bg-white border border-blue-100 shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-xs text-slate-400 font-semibold uppercase">Quick Action</span>
-            <span className="text-xs text-slate-500 block mt-1">Register a biometric terminal</span>
-          </div>
-        </Card>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard label="Total devices" value={devices.length} icon={Cpu} />
+        <StatCard
+          label="Online now"
+          value={
+            <>
+              {online}
+              <span className="text-base font-medium text-ink-3"> / {devices.length}</span>
+            </>
+          }
+          hint="Seen in the last 5 minutes"
+          icon={Wifi}
+          tone="bg-ok-soft text-ok"
+        />
+        <StatCard
+          label="Offline"
+          value={devices.length - online}
+          hint="Not seen for more than 5 minutes"
+          icon={Cpu}
+          tone="bg-bad-soft text-bad"
+        />
       </div>
+
+      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search devices..." />}>
+        <FilterSelect label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="ALL">All statuses</option>
+          <option value="ONLINE">Online</option>
+          <option value="OFFLINE">Offline</option>
+        </FilterSelect>
+      </FilterBar>
 
       <DataTable
         columns={columns}
-        data={devices}
+        data={visible}
         pageSize={10}
-        emptyMessage={
-          isLoading ? "Loading devices..." : "No devices registered under this organization yet."
-        }
+        emptyMessage={isLoading ? "Loading devices..." : "No devices registered under this organization yet."}
       />
     </div>
   );

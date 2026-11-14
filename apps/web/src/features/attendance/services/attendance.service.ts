@@ -11,6 +11,8 @@ export interface AttendanceFilters {
   departmentId?: string | null;
   /** Only absent, missing check-out, late or left-early days. */
   attention?: boolean;
+  /** Only days the person arrived late. */
+  late?: boolean;
   /** e.g. "in:desc" (see AttendanceSort). */
   sort?: AttendanceSort | null;
   /** Part of a name or employee code. */
@@ -43,7 +45,7 @@ const json = (data: unknown) => JSON.stringify(data);
 
 export const attendanceApi = {
   list: (f: AttendanceFilters) =>
-    apiClient<AttendancePage>(`/attendance?${query({ ...f, attention: f.attention ? "true" : null })}`),
+    apiClient<AttendancePage>(`/attendance?${query({ ...f, attention: f.attention ? "true" : null, late: f.late ? "true" : null })}`),
   departments: (branchId?: string | null) =>
     apiClient<ComboboxOption[]>(`/attendance/departments?${query({ branchId })}`),
   mine: (f: Pick<AttendanceFilters, "from" | "to" | "status" | "page" | "pageSize">) =>

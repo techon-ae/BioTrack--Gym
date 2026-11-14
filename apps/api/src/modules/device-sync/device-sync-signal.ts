@@ -8,6 +8,7 @@ import { Global, Injectable, Module } from "@nestjs/common";
 @Injectable()
 export class DeviceSyncSignal {
   private listener: ((organizationId: string) => void) | null = null;
+  private removalListener: ((organizationId: string, branchId: string, pin: string) => void) | null = null;
 
   onRequest(listener: (organizationId: string) => void) {
     this.listener = listener;
@@ -15,6 +16,15 @@ export class DeviceSyncSignal {
 
   request(organizationId: string) {
     this.listener?.(organizationId);
+  }
+
+  onRemoval(listener: (organizationId: string, branchId: string, pin: string) => void) {
+    this.removalListener = listener;
+  }
+
+  /** A person was deleted: take their User ID off the terminals of their branch. */
+  personRemoved(organizationId: string, branchId: string, pin: string) {
+    this.removalListener?.(organizationId, branchId, pin);
   }
 }
 

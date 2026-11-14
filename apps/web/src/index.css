@@ -1,7 +1,64 @@
 @import "tailwindcss";
 @source "../../../packages/ui/src";
 
+/*
+ * Design tokens. The whole look comes from these: change the accent here and the app follows.
+ * The Tailwind "blue" shades the older screens use are pointed at the same tokens.
+ */
 @theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  /* Accent */
+  --color-primary: #111114;
+  --color-primary-hover: #2a2a30;
+  --color-primary-soft: #eceef1;
+  --color-primary-border: #d5d9df;
+
+  /* Pastel accents used by gradients and chips */
+  --color-lime: #b6f25b;
+  --color-violet-soft: #c9b8ff;
+  --color-pink-soft: #ffb3d4;
+  --color-sky-soft: #a8e4f5;
+
+  /* Surfaces and lines */
+  --color-page: #dfe3e8;
+  --color-surface: #ffffff;
+  --color-panel: #eceef1;
+  --color-line: #e3e6ea;
+  --color-row-hover: #f4f5f7;
+
+  /* Text */
+  --color-ink: #111827;
+  --color-ink-2: #6b7280;
+  --color-ink-3: #9ca3af;
+
+  /* Status pills: soft background, coloured text, thin border */
+  --color-ok-soft: #ecfdf5;
+  --color-ok: #047857;
+  --color-ok-border: #a7f3d0;
+  --color-warn-soft: #fffbeb;
+  --color-warn: #b45309;
+  --color-warn-border: #fde68a;
+  --color-bad-soft: #fef2f2;
+  --color-bad: #b91c1c;
+  --color-bad-border: #fecaca;
+  --color-info-soft: #eff6ff;
+  --color-info: #1d4ed8;
+  --color-info-border: #bfdbfe;
+
+  /* Older screens use blue-*: keep them on the accent */
+  --color-blue-50: var(--color-primary-soft);
+  --color-blue-200: var(--color-primary-border);
+  --color-blue-500: var(--color-primary);
+  --color-blue-600: var(--color-primary);
+  --color-blue-700: var(--color-primary-hover);
+
+  --radius-control: 9999px; /* buttons and inputs: pills */
+  --radius-panel: 1.5rem; /* cards and containers: 24px */
+
+  --shadow-card: 0 1px 2px rgb(17 17 20 / 0.04), 0 8px 24px -12px rgb(17 17 20 / 0.12);
+  --shadow-float: 0 2px 4px rgb(17 17 20 / 0.06), 0 18px 40px -16px rgb(17 17 20 / 0.28);
+
   --animate-nav-group-open: nav-group-open 160ms ease-out;
   --animate-nav-group-close: nav-group-close 130ms ease-in;
 
@@ -29,7 +86,40 @@
 }
 
 @layer base {
-  body, button, input, select, textarea {
-    font-family: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  html {
+    font-family: var(--font-sans);
+  }
+  body,
+  button,
+  input,
+  select,
+  textarea {
+    font-family: var(--font-sans);
+  }
+  body {
+    background-color: var(--color-page);
+    color: var(--color-ink);
+    font-size: 14px;
+  }
+  ::selection {
+    background: var(--color-lime);
+    color: var(--color-ink);
+  }
+}
+
+@layer components {
+  /* Soft frosted tile with a pastel wash, like the highlighted cards in the reference. */
+  .tile-glass {
+    background-image: linear-gradient(135deg, rgb(201 184 255 / 0.55), rgb(168 228 245 / 0.55) 55%, rgb(255 255 255 / 0.7));
+    box-shadow: var(--shadow-card), inset 0 1px 0 rgb(255 255 255 / 0.8);
+    backdrop-filter: blur(8px);
+  }
+  /* Dark floating panel with a dotted texture. */
+  .tile-dark {
+    background-color: #0c0c10;
+    background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px);
+    background-size: 10px 10px;
+    color: #fff;
+    box-shadow: var(--shadow-float);
   }
 }

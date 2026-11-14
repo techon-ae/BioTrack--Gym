@@ -161,6 +161,16 @@ export function useEmployees({
     [employeesQuery.data],
   );
   const total = employeesQuery.data?.total ?? 0;
+
+  // Today's shift of the people on this page. Shown beside them, so a failure just leaves the column empty.
+  const pageIds = useMemo(() => pageItems.map((e) => e.id), [pageItems]);
+  const shiftsQuery = useQuery({
+    queryKey: ["shifts", "today", pageIds],
+    queryFn: () => employeesApi.getTodayShifts(pageIds),
+    enabled: enabled && pageIds.length > 0,
+    staleTime: 60_000,
+  });
+  const shiftsByEmployee = useMemo(() => new Map((shiftsQuery.data ?? []).map((s) => [s.employeeId, s])), [shiftsQuery.data]);
   /** Every employee (capped), for pickers and cross-references. */
   const employees = useMemo<EmployeeRecord[]>(
     () => optionsQuery.data ?? [],
@@ -274,6 +284,19 @@ export function useEmployees({
     }
     editMutation.mutate({ id: editing.id, values: editForm });
   };
+
+  // ----- Delete employee -----
+  const [deleting, setDeleting] = useState<EmployeeRecord | null>(null);
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => employeesApi.deleteEmployee(id),
+    onSuccess: (res) => {
+      toast.success(res.message);
+      setDeleting(null);
+      refreshEmployees();
+    },
+    // The server explains why (history, linked login); keep the dialog open so the reason stays visible.
+    onError: (err) => toast.error(errorMessage(err, "Could not delete the employee.")),
+  });
 
   // ----- Transfer employee -----
   const [isTransferOpen, setIsTransferOpen] = useState(false);
@@ -403,6 +426,7 @@ export function useEmployees({
     /** Props for <EmployeesView />. */
     employeesView: {
       employees: pageItems,
+      shiftsByEmployee,
       pagination: {
         page,
         pageSize: EMPLOYEES_PAGE_SIZE,
@@ -431,6 +455,7 @@ export function useEmployees({
         onSearchChange("");
       },
       onOpenEdit: openEdit,
+      onRequestDelete: setDeleting,
       onOpenTransfer: openTransfer,
       onOpenTerminate: openTerminate,
       onReactivate: (emp: EmployeeRecord) => reactivateMutation.mutate(emp),
@@ -454,6 +479,13 @@ export function useEmployees({
       designationsList: designations,
       onSubmit: submitRegister,
       isLoading: registerMutation.isPending,
+    },
+    /** Props for <DeleteEmployeeModal />. */
+    deleteModal: {
+      employee: deleting,
+      onClose: () => setDeleting(null),
+      onConfirm: () => deleting && deleteMutation.mutate(deleting.id),
+      isLoading: deleteMutation.isPending,
     },
     /** Props for <EditEmployeeModal />. */
     editModal: {

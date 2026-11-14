@@ -19,7 +19,7 @@ interface Props {
   next?: NextStep;
 }
 
-/** Step 1 (optional): named breaks such as Lunch, later attached to time tables. */
+/** Step 1 (optional): named breaks such as Lunch, later attached to timetables. */
 export const BreaksSection: React.FC<Props> = ({ breaks, timeTables, isLoading, onChanged, rights, next }) => {
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -92,7 +92,7 @@ export const BreaksSection: React.FC<Props> = ({ breaks, timeTables, isLoading, 
           <span className="text-sm text-slate-400">Not used yet</span>
         ) : (
           <span className="text-sm text-slate-700" title={used.map((t) => t.name).join(", ")}>
-            {used.length === 1 ? used[0].name : `${used.length} time tables`}
+            {used.length === 1 ? used[0].name : `${used.length} timetables`}
           </span>
         );
       },
@@ -106,7 +106,6 @@ export const BreaksSection: React.FC<Props> = ({ breaks, timeTables, isLoading, 
       <SectionPanel
         id="breaks-title"
         title="Breaks"
-        description="Optional. Fixed breaks such as lunch. Attach them to time tables in the next step, and they are taken off worked time."
         actions={
           <SectionActions addLabel="Add break" onAdd={openAdd} canCreate={rights.canCreate} next={next} hasItems={breaks.length > 0} />
         }
@@ -125,7 +124,7 @@ export const BreaksSection: React.FC<Props> = ({ breaks, timeTables, isLoading, 
             <EmptyState
               icon={Coffee}
               title="No breaks yet"
-              description="Breaks are optional. Add one if people take a fixed break, or go straight to time tables."
+              description="Breaks are optional. Add one if people take a fixed break at the same time each day, or skip ahead to Timetable."
               action={
                 rights.canCreate ? (
                   <Button variant="primary" size="sm" onClick={openAdd} className="gap-1.5">
@@ -219,7 +218,7 @@ export const BreaksSection: React.FC<Props> = ({ breaks, timeTables, isLoading, 
             </>
           ) : (
             <>
-              <strong className="text-slate-800">{deleting?.name}</strong> is not used by any time table.
+              <strong className="text-slate-800">{deleting?.name}</strong> is not used by any timetable.
             </>
           )
         }

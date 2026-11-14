@@ -11,11 +11,13 @@ import { pageCopy } from "../../dashboard/page-copy";
 import { FilterChip } from "../../dashboard/components/FilterChip";
 
 // Modular Subcomponents
-import { DashboardHeader } from "../../dashboard/components/DashboardHeader";
+import { AppTopBar } from "../../dashboard/components/AppTopBar";
+import { FALLBACK_META, PAGE_META } from "../../dashboard/page-meta";
 import { DashboardSidebar } from "../../dashboard/components/DashboardSidebar";
 import { OverviewView } from "../../dashboard/components/OverviewView";
 import { toLivePunch } from "../../dashboard/lib/live-punch";
 import { useTodayPunches } from "../../punches/hooks/useTodayPunches";
+import { useTodayAttendance } from "../../attendance/hooks/useTodayAttendance";
 import { EmployeeDashboardView } from "../../dashboard/components/EmployeeDashboardView";
 import { PunchesView } from "../../punches/components/PunchesView";
 import { usePunches } from "../../punches/hooks/usePunches";
@@ -30,6 +32,7 @@ import { EmployeeGroupsView } from "../../employees/components/EmployeeGroupsVie
 import { RegisterEmployeeModal } from "../../employees/components/RegisterEmployeeModal";
 import { TransferEmployeeModal } from "../../employees/components/TransferEmployeeModal";
 import { EditEmployeeModal } from "../../employees/components/EditEmployeeModal";
+import { DeleteEmployeeModal } from "../../employees/components/DeleteEmployeeModal";
 import { TerminateEmployeeModal } from "../../employees/components/TerminateEmployeeModal";
 import { CreateGroupModal } from "../../employees/components/CreateGroupModal";
 import { SettingsHubView, type SettingsSubTab } from "../../users/components/SettingsHubView";
@@ -187,6 +190,11 @@ export const DashboardPage: React.FC = () => {
     branchId: selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null,
   });
   const livePunches = useMemo(() => today.recent.map(toLivePunch), [today.recent]);
+  // "Present" comes from the attendance rules: someone who punched in and left early is not present.
+  const todayAttendance = useTodayAttendance({
+    enabled: activeTab === "dashboard" && !employeePortal && can("daily_attendance", "read"),
+    branchId: selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null,
+  });
 
   useEffect(() => {
     authApi.checkHealth().catch(() => {});
@@ -207,10 +215,11 @@ export const DashboardPage: React.FC = () => {
     return {
       totalEmployees,
       present: today.presentCount,
+      attendance: todayAttendance,
       punchCount: today.punchCount,
       branchLabel: branchObj?.name || (selectedBranch !== "ALL" ? selectedBranch : "all branches"),
     };
-  }, [selectedBranch, branchesList, employees.employees.length, today.presentCount, today.punchCount]);
+  }, [selectedBranch, branchesList, employees.employees.length, today.presentCount, today.punchCount, todayAttendance]);
 
   const page = pageCopy(activeTab, {
     employeePortal,
@@ -224,25 +233,95 @@ export const DashboardPage: React.FC = () => {
   // =========================================================================
   if (!PAGE_IDS.has(activeTab)) return <Navigate to="/dashboard" replace />;
 
-  return (
-    <div className="h-dvh overflow-hidden bg-slate-100/60 flex flex-col font-sans">
-      {/* 1. TOP HEADER */}
-      <DashboardHeader
-        isSidebarCollapsed={isSidebarCollapsed}
-        onToggleSidebar={toggleSidebar}
-        branchesList={branchesList}
-        selectedBranch={selectedBranch}
-        onSelectBranch={setSelectedBranch}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        soundEnabled={soundEnabled}
-        onToggleSound={toggleSound}
-        user={user}
-        onLogout={logout}
-      />
+  const meta = PAGE_META[activeTab] ?? FALLBACK_META;
+  const crumbs = [{ label: meta.section }, ...(page.title !== meta.section ? [{ label: page.title }] : [])];
+  // The page's main action sits in the top bar, beside the breadcrumb.
+  const pageActions = !isSettingsTab ? (
+      isTabPermitted && (<>
+        {activeTab === "branches" && can("branches", "create") ? (
+          <Button
+            variant="primary"
+            onClick={() => org.openCreateBranch()}
+            className="gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add branch
+          </Button>
+        ) : activeTab === "departments" && can("departments", "create") ? (
+          <Button
+            variant="primary"
+            onClick={() => org.openCreateDept()}
+            className="gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add department
+          </Button>
+        ) : activeTab === "designations" && can("designations", "create") ? (
+          <Button
+            variant="primary"
+            onClick={() => org.openCreateDesig()}
+            className="gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add designation
+          </Button>
+        ) : activeTab === "employees" && can("employees", "create") ? (
+          <Button
+            variant="primary"
+            onClick={() => employees.openRegister()}
+            className="gap-1.5"
+          >
+            <UserPlus className="w-3.5 h-3.5" />
+            Register employee
+          </Button>
+        ) : activeTab === "groups" && can("employee_groups", "create") ? (
+          <Button
+            variant="primary"
+            onClick={() => employees.openCreateGroup()}
+            className="gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add group
+          </Button>
+        ) : activeTab === "devices" && can("devices", "create") ? (
+          <Button
+            variant="primary"
+            onClick={devices.openCreate}
+            className="gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add device
+          </Button>
+        ) : activeTab === "messages" && canSendMessages ? (
+          <Button
+            variant="primary"
+            onClick={messages.openCreate}
+            className="gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            New broadcast
+          </Button>
+        ) : activeTab === "dashboard" && !employeePortal ? (
+          <>
+            {can("employees", "create") && (
+              <Button
+                variant="primary"
+                onClick={() => employees.openRegister()}
+                className="gap-1.5"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                Register employee
+              </Button>
+            )}
+          </>
+        ) : null}
+      </>)
+  ) : undefined;
 
-      {/* 2. BODY CONTAINER: SIDEBAR + CONTENT */}
-      <div className="flex-1 min-h-0 flex overflow-hidden">
+
+  return (
+    <div className="h-dvh overflow-hidden bg-page bg-gradient-to-br from-[#e6e9ee] via-[#dfe3e8] to-[#d8dde4] flex font-sans">
+      {/* 1. SIDEBAR */}
         <DashboardSidebar
           user={user}
           isSidebarCollapsed={isSidebarCollapsed}
@@ -258,306 +337,234 @@ export const DashboardPage: React.FC = () => {
           usersCount={navCounts.users}
           devicesCount={navCounts.devices}
           pendingRequests={pendingRequests}
+          branchesList={branchesList}
+          onSelectBranch={setSelectedBranch}
+          onLogout={logout}
         />
 
-        {/* 3. MAIN CONTENT VIEW */}
-        <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain p-6 lg:p-8 space-y-6">
-          {!isSettingsTab && (
-            <PageHeader
-              title={page.title}
-              description={page.description}
-              badges={
-                <>
-                  {selectedBranch !== "ALL" && (
-                    <FilterChip
-                      icon={Building}
-                      label={`Branch: ${selectedBranch}`}
-                      clearLabel="Show all branches"
-                      onClear={() => setSelectedBranch("ALL")}
-                    />
-                  )}
-                  {searchQuery.trim() && (
-                    <FilterChip
-                      icon={Search}
-                      label={`Search: "${searchQuery.trim()}"`}
-                      clearLabel="Clear search"
-                      onClear={() => setSearchQuery("")}
-                    />
-                  )}
-                </>
-              }
-              actions={
-              isTabPermitted && (<>
-                {activeTab === "branches" && can("branches", "create") ? (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => org.openCreateBranch()}
-                    className="text-xs shadow-xs flex items-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add branch
-                  </Button>
-                ) : activeTab === "departments" && can("departments", "create") ? (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => org.openCreateDept()}
-                    className="text-xs shadow-xs flex items-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add department
-                  </Button>
-                ) : activeTab === "designations" && can("designations", "create") ? (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => org.openCreateDesig()}
-                    className="text-xs shadow-xs flex items-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add designation
-                  </Button>
-                ) : activeTab === "employees" && can("employees", "create") ? (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => employees.openRegister()}
-                    className="text-xs shadow-xs flex items-center gap-1.5"
-                  >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    Register employee
-                  </Button>
-                ) : activeTab === "groups" && can("employee_groups", "create") ? (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => employees.openCreateGroup()}
-                    className="text-xs shadow-xs flex items-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add group
-                  </Button>
-                ) : activeTab === "devices" && can("devices", "create") ? (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={devices.openCreate}
-                    className="text-xs shadow-xs flex items-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add device
-                  </Button>
-                ) : activeTab === "messages" && canSendMessages ? (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={messages.openCreate}
-                    className="text-xs shadow-xs flex items-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    New broadcast
-                  </Button>
-                ) : activeTab === "dashboard" && !employeePortal ? (
-                  <>
-                    {can("employees", "create") && (
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        onClick={() => employees.openRegister()}
-                        className="text-xs shadow-xs flex items-center gap-1.5"
-                      >
-                        <UserPlus className="w-3.5 h-3.5" />
-                        Register employee
-                      </Button>
-                    )}
-                  </>
-                ) : null}
-              </>)
-              }
-            />
-          )}
+      {/* 2. CONTENT: one white panel on the grey page */}
+      <div className="flex-1 min-w-0 p-3 lg:p-4">
+        <div className="h-full flex flex-col overflow-hidden rounded-[32px] border border-white/70 bg-panel shadow-float">
+          <AppTopBar
+            crumbs={crumbs}
+            onHome={() => handleTabChange("dashboard")}
+            showSearch={!employeePortal}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            soundEnabled={soundEnabled}
+            onToggleSound={toggleSound}
+            actions={pageActions}
+          />
 
-          {/* VIEW ROUTING */}
-          {!isTabPermitted ? (
-            <Card className="mx-auto my-12 max-w-lg border border-slate-200 bg-white">
-              <EmptyState
-                icon={Lock}
-                title={`You don't have access to ${page.title}`}
-                description="Your role does not include this page. Ask your company admin if you need it."
-                action={
-                  <Button variant="outline" size="sm" onClick={() => handleTabChange("dashboard")} className="text-xs">
-                    Go to dashboard
-                  </Button>
-                }
-              />
-            </Card>
-          ) : (
-            <>
-              {activeTab === "dashboard" && (
-                employeePortal ? (
-                  <EmployeeDashboardView user={user} onNavigateTab={handleTabChange} />
-                ) : (
-                  <OverviewView
-                    stats={stats}
-                    userName={user?.name || user?.username}
-                    devices={devices.devices}
-                    onViewDevices={() => setActiveTab("devices")}
-                    punches={livePunches}
-                    canViewDevices={can("devices", "read")}
-                    canViewPunches={can("punches", "read") || Boolean(user?.employeeId)}
-                    canCreateBranch={can("branches", "create")}
-                    canCreateDept={can("departments", "create")}
-                    canCreateDesig={can("designations", "create")}
-                    onOpenCreateBranch={() => org.openCreateBranch()}
-                    onOpenCreateDept={() => org.openCreateDept()}
-                    onOpenCreateDesig={() => org.openCreateDesig()}
-                    onViewAllPunches={() => setActiveTab("punches")}
-                  />
-                )
-              )}
-
-              {activeTab === "punches" && (
-                <PunchesView
-                  punches={punchLog.punches}
-                  total={punchLog.total}
-                  isLoading={punchLog.isLoading}
-                  mine={!canViewAllPunches}
-                  pagination={punchLog.pagination}
-                  onBackToDashboard={() => setActiveTab("dashboard")}
-                  canAddPunch={canViewAllPunches && can("manual_logs", "create") && can("manual_logs", "update")}
-                />
-              )}
-
-              {activeTab === "branches" && (
-                <BranchesView
-                  branches={org.filteredBranches}
-                  canEdit={can("branches", "update")}
-                />
-              )}
-
-              {activeTab === "departments" && (
-                <DepartmentsView
-                  departments={org.filteredDepartments}
-                />
-              )}
-
-              {activeTab === "designations" && (
-                <DesignationsView
-                  designations={org.filteredDesignations}
-                />
-              )}
-
-              {activeTab === "employees" && (
-                <EmployeesView {...employees.employeesView} canUpdate={can("employees", "update")} />
-              )}
-
-              {activeTab === "groups" && (
-                <EmployeeGroupsView
-                  {...employees.groupsView}
-                  canUpdate={can("employee_groups", "update")}
-                  canDelete={can("employee_groups", "delete")}
-                />
-              )}
-
-              {activeTab === "devices" && (
-                <DevicesView
-                  devices={devices.devices}
-                  canUpdate={can("devices", "update")}
-                  canDelete={can("devices", "delete")}
-                  isLoading={devices.isLoading}
-                  onEdit={devices.openEdit}
-                  onDelete={devices.requestDelete}
-                  onRotateSecret={devices.rotateSecret}
-                />
-              )}
-
-              {activeTab === "shifts" && !employeePortal && <ShiftsView can={can} branchId={activeBranchObj?.id ?? null} />}
-
-              {activeTab === "daily" &&
-                (employeePortal ? (
-                  <MyAttendanceView />
-                ) : (
-                  <AttendanceView
-                    can={can}
-                    search={searchQuery}
-                    branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
-                  />
-                ))}
-
-              {/* Own days for staff linked to an employee record (the portal uses "daily"). */}
-              {activeTab === "my-attendance" && user?.employeeId && <MyAttendanceView />}
-
-              {activeTab === "alerts" && !employeePortal && can("policy_rules", "read") && (
-                <AlertsView onOpenRules={() => handleTabChange("rules")} />
-              )}
-
-              {activeTab === "reports" && !employeePortal && can("reports", "read") && (
-                <ReportsView
-                  can={can}
-                  search={searchQuery}
-                  branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
-                />
-              )}
-
-              {activeTab === "rules" && (
-                <RulesView
-                  can={can}
-                  userRole={role}
-                  branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
-                />
-              )}
-
-              {(activeTab === "requests" || activeTab === "my-requests") && (
-                <RequestsView key={activeTab} can={can} mine={activeTab === "my-requests"} />
-              )}
-
-              {/* 1. SETTINGS & SECURITY HUB (AREA B & G) */}
-              {(activeTab === "settings" ||
-                activeTab === "users" ||
-                activeTab === "permissions" ||
-                activeTab === "audit" ||
-                activeTab === "profile") && (
-                <SettingsHubView
-                  userRole={role}
-                  can={can}
-                  activeSubTab={
-                    activeTab === "settings"
-                      ? "overview"
-                      : (activeTab as SettingsSubTab)
+          <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain p-6 lg:p-8 space-y-6">
+              {!isSettingsTab && (
+                <PageHeader
+                  icon={meta.icon}
+                  title={page.title}
+                  description={page.description}
+                  badges={
+                    <>
+                      {selectedBranch !== "ALL" && (
+                        <FilterChip
+                          icon={Building}
+                          label={`Branch: ${selectedBranch}`}
+                          clearLabel="Show all branches"
+                          onClear={() => setSelectedBranch("ALL")}
+                        />
+                      )}
+                      {searchQuery.trim() && (
+                        <FilterChip
+                          icon={Search}
+                          label={`Search: "${searchQuery.trim()}"`}
+                          clearLabel="Clear search"
+                          onClear={() => setSearchQuery("")}
+                        />
+                      )}
+                    </>
                   }
-                  onSubTabChange={(t) => handleTabChange(t === "overview" ? "settings" : t)}
-                  users={users.filteredUsers}
-                  onOpenCreateUser={() => users.openCreate()}
-                  onToggleUserStatus={users.toggleStatus}
-                  onOpenPage={handleTabChange}
                 />
               )}
 
-              {activeTab === "messages" && canViewMessages && (
-                <MessagesView
-                  messages={messages.messages}
-                  summary={messages.summary}
-                  pagination={messages.pagination}
-                  isLoading={messages.isLoading}
-                  canDelete={canDeleteMessages}
-                  onView={messages.openDetail}
-                  onDelete={messages.requestDelete}
-                />
-              )}
+              {/* VIEW ROUTING */}
+              {!isTabPermitted ? (
+                <Card className="mx-auto my-12 max-w-lg border border-slate-200 bg-white">
+                  <EmptyState
+                    icon={Lock}
+                    title={`You don't have access to ${page.title}`}
+                    description="Your role does not include this page. Ask your company admin if you need it."
+                    action={
+                      <Button variant="outline" size="sm" onClick={() => handleTabChange("dashboard")} className="text-xs">
+                        Go to dashboard
+                      </Button>
+                    }
+                  />
+                </Card>
+              ) : (
+                <>
+                  {activeTab === "dashboard" && (
+                    employeePortal ? (
+                      <EmployeeDashboardView user={user} onNavigateTab={handleTabChange} />
+                    ) : (
+                      <OverviewView
+                        stats={stats}
+                        userName={user?.name || user?.username}
+                        devices={devices.devices}
+                        onViewDevices={() => setActiveTab("devices")}
+                        punches={livePunches}
+                        canViewDevices={can("devices", "read")}
+                        canViewPunches={can("punches", "read") || Boolean(user?.employeeId)}
+                        canCreateBranch={can("branches", "create")}
+                        canCreateDept={can("departments", "create")}
+                        canCreateDesig={can("designations", "create")}
+                        onOpenCreateBranch={() => org.openCreateBranch()}
+                        onOpenCreateDept={() => org.openCreateDept()}
+                        onOpenCreateDesig={() => org.openCreateDesig()}
+                        onViewAllPunches={() => setActiveTab("punches")}
+                      />
+                    )
+                  )}
 
-              {activeTab === "pins" && (
-                <PinsView
-                  can={can}
-                  search={searchQuery}
-                  branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
-                />
-              )}
+                  {activeTab === "punches" && (
+                    <PunchesView
+                      punches={punchLog.punches}
+                      total={punchLog.total}
+                      isLoading={punchLog.isLoading}
+                      mine={!canViewAllPunches}
+                      pagination={punchLog.pagination}
+                          canAddPunch={canViewAllPunches && can("manual_logs", "create") && can("manual_logs", "update")}
+                    />
+                  )}
 
-              {activeTab === "shifts" && employeePortal && <MyShiftsView />}
-            </>
-          )}
-        </main>
+                  {activeTab === "branches" && (
+                    <BranchesView
+                      branches={org.filteredBranches}
+                      canEdit={can("branches", "update")}
+                    />
+                  )}
+
+                  {activeTab === "departments" && (
+                    <DepartmentsView
+                      departments={org.filteredDepartments}
+                    />
+                  )}
+
+                  {activeTab === "designations" && (
+                    <DesignationsView
+                      designations={org.filteredDesignations}
+                    />
+                  )}
+
+                  {activeTab === "employees" && (
+                    <EmployeesView {...employees.employeesView} canUpdate={can("employees", "update")} canDelete={can("employees", "delete")} />
+                  )}
+
+                  {activeTab === "groups" && (
+                    <EmployeeGroupsView
+                      {...employees.groupsView}
+                      canUpdate={can("employee_groups", "update")}
+                      canDelete={can("employee_groups", "delete")}
+                    />
+                  )}
+
+                  {activeTab === "devices" && (
+                    <DevicesView
+                      devices={devices.devices}
+                      canUpdate={can("devices", "update")}
+                      canDelete={can("devices", "delete")}
+                      isLoading={devices.isLoading}
+                      onEdit={devices.openEdit}
+                      onDelete={devices.requestDelete}
+                      onRotateSecret={devices.rotateSecret}
+                    />
+                  )}
+
+                  {activeTab === "shifts" && !employeePortal && <ShiftsView can={can} branchId={activeBranchObj?.id ?? null} />}
+
+                  {activeTab === "daily" &&
+                    (employeePortal ? (
+                      <MyAttendanceView />
+                    ) : (
+                      <AttendanceView
+                        can={can}
+                        search={searchQuery}
+                        branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
+                      />
+                    ))}
+
+                  {/* Own days for staff linked to an employee record (the portal uses "daily"). */}
+                  {activeTab === "my-attendance" && user?.employeeId && <MyAttendanceView />}
+
+                  {activeTab === "alerts" && !employeePortal && can("policy_rules", "read") && (
+                    <AlertsView onOpenRules={() => handleTabChange("rules")} />
+                  )}
+
+                  {activeTab === "reports" && !employeePortal && can("reports", "read") && (
+                    <ReportsView
+                      can={can}
+                      search={searchQuery}
+                      branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
+                    />
+                  )}
+
+                  {activeTab === "rules" && (
+                    <RulesView
+                      can={can}
+                      userRole={role}
+                      branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
+                    />
+                  )}
+
+                  {(activeTab === "requests" || activeTab === "my-requests") && (
+                    <RequestsView key={activeTab} can={can} mine={activeTab === "my-requests"} />
+                  )}
+
+                  {/* 1. SETTINGS & SECURITY HUB (AREA B & G) */}
+                  {(activeTab === "settings" ||
+                    activeTab === "users" ||
+                    activeTab === "permissions" ||
+                    activeTab === "audit" ||
+                    activeTab === "profile") && (
+                    <SettingsHubView
+                      userRole={role}
+                      can={can}
+                      activeSubTab={
+                        activeTab === "settings"
+                          ? "overview"
+                          : (activeTab as SettingsSubTab)
+                      }
+                      onSubTabChange={(t) => handleTabChange(t === "overview" ? "settings" : t)}
+                      users={users.filteredUsers}
+                      onOpenCreateUser={() => users.openCreate()}
+                      onToggleUserStatus={users.toggleStatus}
+                      onOpenPage={handleTabChange}
+                    />
+                  )}
+
+                  {activeTab === "messages" && canViewMessages && (
+                    <MessagesView
+                      messages={messages.messages}
+                      summary={messages.summary}
+                      pagination={messages.pagination}
+                      isLoading={messages.isLoading}
+                      canDelete={canDeleteMessages}
+                      onView={messages.openDetail}
+                      onDelete={messages.requestDelete}
+                    />
+                  )}
+
+                  {activeTab === "pins" && (
+                    <PinsView
+                      can={can}
+                      search={searchQuery}
+                      branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
+                    />
+                  )}
+
+                  {activeTab === "shifts" && employeePortal && <MyShiftsView />}
+                </>
+              )}
+          </main>
+        </div>
       </div>
 
       {/* 4. MODALS (DIALOGS) */}
@@ -570,6 +577,7 @@ export const DashboardPage: React.FC = () => {
       <RegisterEmployeeModal {...employees.registerModal} />
 
       <EditEmployeeModal {...employees.editModal} />
+      <DeleteEmployeeModal {...employees.deleteModal} />
       <TransferEmployeeModal {...employees.transferModal} />
 
       <TerminateEmployeeModal {...employees.terminateModal} />

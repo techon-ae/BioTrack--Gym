@@ -1,5 +1,5 @@
 import React from "react";
-import { cn } from "@biometric/ui";
+import { cn, StatusBadge as UiStatusBadge } from "@biometric/ui";
 import { DAY_STATUS_LABEL, type DayStatus } from "@biometric/shared";
 
 /** One colour per status, used by the badges, the summary chips and the legend. Text is always shown too. */
@@ -44,23 +44,18 @@ export const STATUS_STYLE: Record<DayStatus, { dot: string; badge: string; hint:
 /** The order statuses are listed in: what needs attention first. */
 export const STATUS_ORDER: DayStatus[] = ["ABSENT", "INCOMPLETE", "HALF_DAY", "PRESENT", "LEAVE", "HOLIDAY", "WEEKEND"];
 
-export const StatusBadge: React.FC<{ status: DayStatus; provisional?: boolean; className?: string }> = ({
-  status,
-  provisional,
-  className,
-}) => (
-  <span
+export const StatusBadge: React.FC<{ status: DayStatus; provisional?: boolean; className?: string }> = ({ status, provisional, className }) => (
+  <UiStatusBadge
+    status={status}
+    className={className}
     title={provisional ? `${STATUS_STYLE[status].hint} The day is still running, so this can change.` : STATUS_STYLE[status].hint}
-    className={cn(
-      "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset",
-      STATUS_STYLE[status].badge,
-      className
-    )}
-  >
-    <span className={cn("h-1.5 w-1.5 rounded-full", STATUS_STYLE[status].dot)} aria-hidden="true" />
-    {DAY_STATUS_LABEL[status]}
-    {provisional && <span className="font-normal opacity-75">(so far)</span>}
-  </span>
+    label={
+      <>
+        {DAY_STATUS_LABEL[status]}
+        {provisional && <span className="ml-1 font-normal opacity-75">(so far)</span>}
+      </>
+    }
+  />
 );
 
 /** "7h 45m"; a dash for zero when `dashWhenZero`. */

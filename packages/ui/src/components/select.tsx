@@ -21,7 +21,7 @@ export const Select: React.FC<SelectProps> = ({
 
   const selectStyles = dark
     ? "bg-slate-950 border-slate-700 text-slate-100 focus:border-blue-500 focus:ring-blue-500"
-    : "bg-white border-slate-300 text-slate-900 focus:ring-blue-500 focus:border-blue-500";
+    : "bg-white border-transparent text-ink focus:ring-primary/15";
 
   return (
     <div className="w-full">
@@ -29,8 +29,8 @@ export const Select: React.FC<SelectProps> = ({
         <label
           htmlFor={selectId}
           className={cn(
-            "block text-xs font-semibold uppercase tracking-wider mb-1.5",
-            dark ? "text-slate-300" : "text-slate-700"
+            "block text-xs font-medium mb-1.5",
+            dark ? "text-slate-300" : "text-ink-2"
           )}
         >
           {label}
@@ -39,7 +39,7 @@ export const Select: React.FC<SelectProps> = ({
       <select
         id={selectId}
         className={cn(
-          "w-full px-3.5 py-2.5 border rounded-lg text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1",
+          "w-full h-10 px-4 border rounded-full text-sm shadow-card transition-colors focus:outline-none focus:ring-2",
           selectStyles,
           className
         )}

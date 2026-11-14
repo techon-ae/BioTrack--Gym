@@ -17,7 +17,7 @@ import {
   asc,
   inArray,
 } from "@biometric/db";
-import { findBreakProblems, type NamedBreakWindow, type WorkingHours } from "@biometric/shared";
+import { findBreakProblems, timeTableWindowProblem, type NamedBreakWindow, type WorkingHours } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { ShiftAuditService } from "./shift-audit.service";
 import {
@@ -32,6 +32,9 @@ import {
 
 /** Postgres returns TIME as HH:MM:SS; the API speaks HH:MM. */
 const hhmm = (t: string) => t.slice(0, 5);
+const hhmmOrNull = (t: string | null) => (t ? t.slice(0, 5) : null);
+/** An empty box clears a punch window. */
+const windowValue = (v: string | undefined | null) => (v ? v : null);
 
 @Injectable()
 export class ShiftsService {
@@ -68,6 +71,12 @@ export class ShiftsService {
         "A time table that crosses midnight must end before it starts (e.g. 22:00 to 06:00)."
       );
     }
+  }
+
+  /** The punch windows must fit around the shift (see timeTableWindowProblem). */
+  private assertPunchWindows(tt: Parameters<typeof timeTableWindowProblem>[0]) {
+    const problem = timeTableWindowProblem(tt);
+    if (problem) throw new BadRequestException(problem);
   }
 
   private normalizePeriodItems(
@@ -300,6 +309,10 @@ export class ShiftsService {
       startTime: hhmm(t.start_time),
       endTime: hhmm(t.end_time),
       crossesMidnight: t.crosses_midnight,
+      checkInStart: hhmmOrNull(t.checkin_start),
+      checkInEnd: hhmmOrNull(t.checkin_end),
+      checkOutStart: hhmmOrNull(t.checkout_start),
+      checkOutEnd: hhmmOrNull(t.checkout_end),
       breaks: links
         .filter((l) => l.timeTableId === t.id)
         .map((l) => ({ id: l.id, name: l.name, startTime: hhmm(l.start), endTime: hhmm(l.end) })),
@@ -318,6 +331,15 @@ export class ShiftsService {
     const name = dto.name.trim();
     const crosses = dto.crossesMidnight ?? false;
     this.assertTimeTableRange(dto.startTime, dto.endTime, crosses);
+    this.assertPunchWindows({
+      startTime: dto.startTime,
+      endTime: dto.endTime,
+      crossesMidnight: crosses,
+      checkInStart: dto.checkInStart,
+      checkInEnd: dto.checkInEnd,
+      checkOutStart: dto.checkOutStart,
+      checkOutEnd: dto.checkOutEnd,
+    });
     await this.assertUniqueName(time_tables, "time table", organizationId, name);
     const attached = await this.loadBreaks(organizationId, dto.breakIds);
     this.assertBreaksFit(
@@ -334,6 +356,10 @@ export class ShiftsService {
           start_time: dto.startTime,
           end_time: dto.endTime,
           crosses_midnight: crosses,
+          checkin_start: windowValue(dto.checkInStart),
+          checkin_end: windowValue(dto.checkInEnd),
+          checkout_start: windowValue(dto.checkOutStart),
+          checkout_end: windowValue(dto.checkOutEnd),
         })
         .returning({ id: time_tables.id });
       if (dto.breakIds.length > 0) {
@@ -374,6 +400,15 @@ export class ShiftsService {
     const endTime = dto.endTime ?? existing.endTime;
     const crosses = dto.crossesMidnight ?? existing.crossesMidnight;
     this.assertTimeTableRange(startTime, endTime, crosses);
+    // A window that was not sent keeps its value; an empty one clears it.
+    const pick = (sent: string | undefined, current: string | null) => (sent === undefined ? current : windowValue(sent));
+    const windows = {
+      checkInStart: pick(dto.checkInStart, existing.checkInStart),
+      checkInEnd: pick(dto.checkInEnd, existing.checkInEnd),
+      checkOutStart: pick(dto.checkOutStart, existing.checkOutStart),
+      checkOutEnd: pick(dto.checkOutEnd, existing.checkOutEnd),
+    };
+    this.assertPunchWindows({ startTime, endTime, crossesMidnight: crosses, ...windows });
     if (dto.name !== undefined) {
       await this.assertUniqueName(time_tables, "time table", organizationId, name, id);
     }
@@ -389,6 +424,10 @@ export class ShiftsService {
           start_time: startTime,
           end_time: endTime,
           crosses_midnight: crosses,
+          checkin_start: windows.checkInStart,
+          checkin_end: windows.checkInEnd,
+          checkout_start: windows.checkOutStart,
+          checkout_end: windows.checkOutEnd,
           updated_at: new Date(),
         })
         .where(and(eq(time_tables.id, id), eq(time_tables.organization_id, organizationId)));
@@ -456,6 +495,10 @@ export class ShiftsService {
         startTime: time_tables.start_time,
         endTime: time_tables.end_time,
         crossesMidnight: time_tables.crosses_midnight,
+        checkInStart: time_tables.checkin_start,
+        checkInEnd: time_tables.checkin_end,
+        checkOutStart: time_tables.checkout_start,
+        checkOutEnd: time_tables.checkout_end,
       })
       .from(shifts)
       .innerJoin(time_tables, eq(shifts.time_table_id, time_tables.id))
@@ -487,6 +530,10 @@ export class ShiftsService {
         startTime: hhmm(r.startTime),
         endTime: hhmm(r.endTime),
         crossesMidnight: r.crossesMidnight,
+        checkInStart: hhmmOrNull(r.checkInStart),
+        checkInEnd: hhmmOrNull(r.checkInEnd),
+        checkOutStart: hhmmOrNull(r.checkOutStart),
+        checkOutEnd: hhmmOrNull(r.checkOutEnd),
         weeks: mine
           .filter((i) => i.week_no !== null)
           .map((i) => i.week_no as number)

@@ -46,6 +46,11 @@ export class ListAttendanceQueryDto extends DateRangeQueryDto {
   @IsIn(["true", "false"])
   attention?: "true" | "false";
 
+  @ApiPropertyOptional({ description: "true: only days the person arrived late (after the grace)" })
+  @IsOptional()
+  @IsIn(["true", "false"])
+  late?: "true" | "false";
+
   @ApiPropertyOptional({ enum: SORTS, description: "Field and direction, e.g. in:desc" })
   @IsOptional()
   @IsIn(SORTS)

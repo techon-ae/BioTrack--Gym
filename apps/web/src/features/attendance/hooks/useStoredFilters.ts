@@ -33,6 +33,7 @@ function read(): Stored {
         search: "",
         departmentId: typeof f.departmentId === "string" ? f.departmentId : "",
         attention: f.attention === true,
+        late: f.late === true,
       },
       sort: SORTS.includes(raw?.sort as AttendanceSort) ? (raw!.sort as AttendanceSort) : fallback.sort,
     };

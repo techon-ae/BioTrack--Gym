@@ -1,24 +1,29 @@
 import React, { useMemo } from "react";
+import { ArrowRightLeft, Pencil, RefreshCw, Trash2, UserX } from "lucide-react";
 import {
-  Building,
-  Users2,
-  Activity,
-  Search,
-  ArrowRightLeft,
-  Pencil,
-  UserX,
-  RefreshCw,
-  Tag,
-} from "lucide-react";
-import { DataTable, type ColumnDef, type ServerPagination, Avatar, Badge, Button } from "@biometric/ui";
+  AvatarChip,
+  Button,
+  DataTable,
+  FilterBar,
+  FilterSelect,
+  RowMenu,
+  SearchField,
+  StatusBadge,
+  type ColumnDef,
+  type RowMenuItem,
+  type ServerPagination,
+} from "@biometric/ui";
 import { API_BASE_URL } from "@/lib/api-client";
 import type { EmployeeRecord } from "@biometric/shared";
+import type { TodayShift } from "../services/employees.service";
 import type { BranchItem, DepartmentItem } from "../../organization/services/organization.service";
 
 interface EmployeesViewProps {
   /** The current page of employees (filtering and paging happen on the server). */
   employees: EmployeeRecord[];
   pagination: ServerPagination;
+  /** Today's shift of each person on this page (missing until it loads). */
+  shiftsByEmployee: Map<string, TodayShift>;
   branchesList: BranchItem[];
   departmentsList: DepartmentItem[];
   branchFilter: string;
@@ -31,16 +36,22 @@ interface EmployeesViewProps {
   onSearchTextChange: (text: string) => void;
   onResetFilters: () => void;
   onOpenEdit: (emp: EmployeeRecord) => void;
+  /** Asks to delete someone who never worked (the server refuses anyone with history). */
+  onRequestDelete: (emp: EmployeeRecord) => void;
   onOpenTransfer: (emp: EmployeeRecord) => void;
   onOpenTerminate: (emp: EmployeeRecord) => void;
   onReactivate: (emp: EmployeeRecord) => void;
-  /** Transfer, terminate and reactivate need the employees update right; without it there is no Actions column. */
+  /** Edit, transfer, terminate and reactivate need the employees update right; without it there is no actions column. */
   canUpdate: boolean;
+  canDelete?: boolean;
 }
+
+const STATUS_LABEL: Record<EmployeeRecord["status"], string> = { ACTIVE: "Active", INACTIVE: "Inactive", TERMINATED: "Ended" };
 
 export const EmployeesView: React.FC<EmployeesViewProps> = ({
   employees,
   pagination,
+  shiftsByEmployee,
   branchesList,
   departmentsList,
   branchFilter,
@@ -53,265 +64,172 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   onSearchTextChange,
   onResetFilters,
   onOpenEdit,
+  onRequestDelete,
   onOpenTransfer,
   onOpenTerminate,
   onReactivate,
   canUpdate,
+  canDelete = false,
 }) => {
-  const employeeColumns = useMemo<ColumnDef<EmployeeRecord>[]>(
-    () => (
-      [
+  const columns = useMemo<ColumnDef<EmployeeRecord>[]>(() => {
+    const base: ColumnDef<EmployeeRecord>[] = [
       {
         accessorKey: "employeeCode",
         header: "Employee ID",
         cell: ({ row }) => (
-          <div className="flex flex-col">
-            <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200/80 w-fit">
-              {row.original.employeeCode}
-            </span>
-            <span className="text-[10px] text-slate-400 mt-0.5">
-              User ID: <strong className="font-mono text-slate-700">{row.original.devicePin}</strong>
-            </span>
+          <div>
+            <span className="font-mono text-[13px] font-semibold text-ink">{row.original.employeeCode}</span>
+            <span className="block text-[11px] text-ink-3">User ID {row.original.devicePin}</span>
           </div>
         ),
       },
       {
         accessorKey: "firstName",
-        header: "Full Name & Contact",
-        cell: ({ row }) => (
-          <div className="flex items-center gap-3">
-            {row.original.photoUpdatedAt ? (
-              <img
-                src={`${API_BASE_URL}/employees/${row.original.id}/photo?v=${new Date(row.original.photoUpdatedAt).getTime()}`}
-                alt=""
-                className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
-                loading="lazy"
-              />
-            ) : (
-              <Avatar name={`${row.original.firstName} ${row.original.lastName || ""}`} />
-            )}
-            <div>
-              <div className="font-semibold text-slate-900 text-sm">
-                {row.original.firstName} {row.original.lastName || ""}
-              </div>
-              <div className="text-xs text-slate-500">{row.original.email || "No email"}</div>
-              {(row.original.mobile || row.original.phone) && (
-                <div className="text-[11px] text-slate-400 font-mono">{row.original.mobile || row.original.phone}</div>
-              )}
+        header: "Employee",
+        cell: ({ row }) => {
+          const emp = row.original;
+          const photo = emp.photoUpdatedAt ? `${API_BASE_URL}/employees/${emp.id}/photo?v=${new Date(emp.photoUpdatedAt).getTime()}` : null;
+          return (
+            <div className="min-w-0">
+              <AvatarChip name={`${emp.firstName} ${emp.lastName ?? ""}`.trim()} src={photo} />
+              <span className="mt-0.5 block truncate pl-1 text-[11px] text-ink-3">{emp.email || emp.mobile || emp.phone || "No contact"}</span>
             </div>
-          </div>
-        ),
+          );
+        },
       },
       {
-        accessorKey: "branchName",
-        header: "Branch & Department",
+        accessorKey: "departmentName",
+        header: "Department",
         cell: ({ row }) => (
           <div>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/80">
-              <Building className="w-3 h-3" />
-              {row.original.branchName || "Unassigned"}
-            </span>
-            <span className="text-xs text-slate-600 block mt-1 font-medium">
-              {row.original.departmentName || "Unassigned"}
-            </span>
+            <span className="text-[13px] text-ink">{row.original.departmentName || "Unassigned"}</span>
+            <span className="block text-[11px] text-ink-3">{row.original.branchName || "No branch"}</span>
           </div>
         ),
       },
       {
         accessorKey: "designationName",
         header: "Designation",
-        cell: ({ row }) => (
-          <div className="flex items-center gap-1.5 text-xs text-slate-700 font-medium">
-            <Tag className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-            <span>{row.original.designationName || "Unassigned"}</span>
-          </div>
-        ),
+        cell: ({ row }) => <span className="text-[13px] text-ink-2">{row.original.designationName || "Not set"}</span>,
+      },
+      {
+        id: "shift",
+        header: "Shift today",
+        enableSorting: false,
+        cell: ({ row }) => {
+          const today = shiftsByEmployee.get(row.original.id);
+          if (!today) return <span className="text-ink-3">-</span>;
+          if (!today.employed) return <span className="text-[13px] text-ink-3">Not employed</span>;
+          if (today.dayType === "WEEKEND") return <span className="text-[13px] text-ink-2">Weekend</span>;
+          if (today.dayType === "HOLIDAY") return <span className="text-[13px] text-ink-2">{today.holidayName ?? "Holiday"}</span>;
+          if (!today.shift) return <span className="text-[13px] font-medium text-warn">No shift</span>;
+          return (
+            <div>
+              <span className="text-[13px] text-ink">{today.shift.name}</span>
+              <span className="block text-[11px] text-ink-3 tabular-nums">
+                {today.shift.startTime} to {today.shift.endTime}
+                {today.conflict && <span className="ml-1 font-medium text-warn">(clash)</span>}
+              </span>
+            </div>
+          );
+        },
       },
       {
         accessorKey: "joinDate",
-        header: "Dates",
+        header: "Joined",
         cell: ({ row }) => (
-          <div className="text-xs text-slate-600 space-y-0.5">
-            <div>
-              <span className="text-[10px] text-slate-400 uppercase font-semibold">Join:</span>{" "}
-              {row.original.joinDate || "N/A"}
-            </div>
-            {row.original.endDate && (
-              <div className="text-rose-600 font-medium">
-                <span className="text-[10px] text-rose-400 uppercase font-semibold">End:</span>{" "}
-                {row.original.endDate}
-              </div>
-            )}
+          <div className="text-[13px] text-ink-2">
+            {row.original.joinDate || "N/A"}
+            {row.original.endDate && <span className="block text-[11px] text-bad">Ended {row.original.endDate}</span>}
           </div>
         ),
       },
       {
         accessorKey: "status",
         header: "Status",
-        cell: ({ row }) => {
-          const status = row.original.status;
-          return status === "ACTIVE" ? (
-            <Badge variant="success">Active</Badge>
-          ) : status === "INACTIVE" ? (
-            <Badge variant="warning">Inactive</Badge>
-          ) : (
-            <Badge variant="danger">Ended</Badge>
-          );
-        },
+        cell: ({ row }) => <StatusBadge status={row.original.status} label={STATUS_LABEL[row.original.status]} />,
       },
+    ];
+    if (!canUpdate && !canDelete) return base;
+    return [
+      ...base,
       {
         id: "actions",
-        header: "Actions",
+        header: "",
+        enableSorting: false,
         cell: ({ row }) => {
           const emp = row.original;
+          const items: RowMenuItem[] = [
+            ...(canUpdate
+              ? ([
+                  { label: "Edit details", icon: Pencil, onSelect: () => onOpenEdit(emp) },
+                  { label: "Transfer", icon: ArrowRightLeft, onSelect: () => onOpenTransfer(emp) },
+                  emp.status !== "TERMINATED"
+                    ? { label: "End employment", icon: UserX, tone: "danger", separated: true, onSelect: () => onOpenTerminate(emp) }
+                    : { label: "Reactivate", icon: RefreshCw, separated: true, onSelect: () => onReactivate(emp) },
+                ] as RowMenuItem[])
+              : []),
+            ...(canDelete ? [{ label: "Delete employee", icon: Trash2, tone: "danger" as const, separated: canUpdate, onSelect: () => onRequestDelete(emp) }] : []),
+          ];
           return (
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => onOpenEdit(emp)}
-                title="Edit employee"
-                className="p-1.5 bg-white hover:bg-slate-50 text-slate-600 rounded-md border border-slate-200 transition-colors shadow-2xs"
-              >
-                <Pencil className="w-3.5 h-3.5" />
-              </button>
-              <button
-                onClick={() => onOpenTransfer(emp)}
-                title="Transfer employee"
-                className="p-1.5 bg-white hover:bg-blue-50 text-blue-600 rounded-md border border-blue-200 transition-colors shadow-2xs"
-              >
-                <ArrowRightLeft className="w-3.5 h-3.5" />
-              </button>
-              {emp.status !== "TERMINATED" ? (
-                <button
-                  onClick={() => onOpenTerminate(emp)}
-                  title="End employment"
-                  className="p-1.5 bg-white hover:bg-rose-50 text-rose-600 rounded-md border border-rose-200 transition-colors shadow-2xs"
-                >
-                  <UserX className="w-3.5 h-3.5" />
-                </button>
-              ) : (
-                <button
-                  onClick={() => onReactivate(emp)}
-                  title="Reactivate"
-                  className="p-1.5 bg-white hover:bg-emerald-50 text-emerald-600 rounded-md border border-emerald-200 transition-colors shadow-2xs"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                </button>
-              )}
+            <div className="flex justify-end">
+              <RowMenu items={items} label={`Actions for ${emp.firstName}`} />
             </div>
           );
         },
       },
-      ] as ColumnDef<EmployeeRecord>[]
-    ).filter((col) => canUpdate || col.id !== "actions"),
-    [onOpenEdit, onOpenTransfer, onOpenTerminate, onReactivate, canUpdate]
-  );
+    ];
+  }, [shiftsByEmployee, canUpdate, canDelete, onOpenEdit, onRequestDelete, onOpenTransfer, onOpenTerminate, onReactivate]);
+
+  const branchValue =
+    branchesList.find((b) => b.name.toLowerCase() === branchFilter.toLowerCase())?.name ?? branchFilter;
+  const filtered = branchFilter !== "ALL" || deptFilter !== "ALL" || statusFilter !== "ALL" || searchText;
 
   return (
-    <div className="space-y-4">
-      {/* Filter Bar */}
-      <div className="bg-white p-4 rounded-xl border border-blue-100/90 shadow-xs flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-        <div className="flex flex-wrap items-center gap-2.5 flex-1">
-          {/* Branch filter */}
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-slate-500 font-semibold flex items-center gap-1">
-              <Building className="w-3.5 h-3.5 text-blue-600" />
-              Branch:
+    <div className="space-y-5">
+      <FilterBar
+        right={
+          <>
+            <span className="text-[13px] text-ink-2">
+              <strong className="font-semibold text-ink">{pagination.total}</strong> employees
             </span>
-            <select
-              value={
-                branchesList.some((b) => b.name.toLowerCase() === branchFilter.toLowerCase())
-                  ? branchesList.find((b) => b.name.toLowerCase() === branchFilter.toLowerCase())?.name
-                  : branchFilter
-              }
-              onChange={(e) => onBranchFilterChange(e.target.value)}
-              className="bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
-            >
-              <option value="ALL">All Branches ({branchesList.length})</option>
-              {branchesList.map((b) => (
-                <option key={b.id} value={b.name}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
+            {filtered && (
+              <Button variant="ghost" size="sm" onClick={onResetFilters}>
+                Reset
+              </Button>
+            )}
+            <SearchField value={searchText} onValueChange={onSearchTextChange} placeholder="Search code, name, ID..." />
+          </>
+        }
+      >
+        <FilterSelect label="Branch" value={branchValue} onChange={(e) => onBranchFilterChange(e.target.value)}>
+          <option value="ALL">All branches</option>
+          {branchesList.map((b) => (
+            <option key={b.id} value={b.name}>
+              {b.name}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect label="Department" value={deptFilter} onChange={(e) => onDeptFilterChange(e.target.value)}>
+          <option value="ALL">All departments</option>
+          {departmentsList
+            .filter((d) => branchFilter === "ALL" || d.branchId === branchFilter || d.branchName.toLowerCase() === branchFilter.toLowerCase())
+            .map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name} {branchFilter === "ALL" ? `(${d.branchName})` : ""}
+              </option>
+            ))}
+        </FilterSelect>
+        <FilterSelect label="Status" value={statusFilter} onChange={(e) => onStatusFilterChange(e.target.value)}>
+          <option value="ALL">All statuses</option>
+          <option value="ACTIVE">Active</option>
+          <option value="INACTIVE">Inactive</option>
+          <option value="TERMINATED">Ended</option>
+        </FilterSelect>
+      </FilterBar>
 
-          {/* Department filter */}
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-slate-500 font-semibold flex items-center gap-1">
-              <Users2 className="w-3.5 h-3.5 text-indigo-600" />
-              Dept:
-            </span>
-            <select
-              value={deptFilter}
-              onChange={(e) => onDeptFilterChange(e.target.value)}
-              className="bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
-            >
-              <option value="ALL">All Departments</option>
-              {departmentsList
-                .filter((d) => {
-                  if (branchFilter === "ALL") return true;
-                  return (
-                    d.branchId === branchFilter ||
-                    d.branchName.toLowerCase() === branchFilter.toLowerCase()
-                  );
-                })
-                .map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name} {branchFilter === "ALL" ? `(${d.branchName})` : ""}
-                  </option>
-                ))}
-            </select>
-          </div>
-
-          {/* Status filter */}
-          <div className="flex items-center gap-1.5 text-xs">
-            <span className="text-slate-500 font-semibold flex items-center gap-1">
-              <Activity className="w-3.5 h-3.5 text-emerald-600" />
-              Status:
-            </span>
-            <select
-              value={statusFilter}
-              onChange={(e) => onStatusFilterChange(e.target.value)}
-              className="bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
-            >
-              <option value="ALL">All statuses</option>
-              <option value="ACTIVE">Active</option>
-              <option value="INACTIVE">Inactive</option>
-              <option value="TERMINATED">Ended</option>
-            </select>
-          </div>
-
-          {/* Search input */}
-          <div className="relative min-w-[200px] flex-1 max-w-xs">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search code, name, PIN..."
-              value={searchText}
-              onChange={(e) => onSearchTextChange(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg pl-8 pr-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            />
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-xs text-slate-500 font-medium">
-            Showing <strong className="text-slate-900">{employees.length}</strong> employees
-          </span>
-          {(branchFilter !== "ALL" ||
-            deptFilter !== "ALL" ||
-            statusFilter !== "ALL" ||
-            searchText) && (
-            <Button variant="outline" size="sm" onClick={onResetFilters} className="text-xs">
-              Reset
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* TanStack DataTable */}
       <DataTable
-        columns={employeeColumns}
+        columns={columns}
         data={employees}
         serverPagination={pagination}
         emptyMessage="No employees found matching filter criteria."
@@ -319,4 +237,3 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
     </div>
   );
 };
-

@@ -120,7 +120,7 @@ export const AssignShiftDialog: React.FC<{
       onOpenChange={onOpenChange}
       size="md"
       title="Assign shift"
-      description="Choose the shift, who works it, and from when."
+      description="Pick the shift, say who works it, and from which day. The first day cannot be in the past."
       onSubmit={submit}
       submitLabel="Assign shift"
       loadingLabel="Assigning..."

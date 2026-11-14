@@ -11,8 +11,8 @@ export const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "inline-flex h-10 items-center justify-center rounded-xl p-1 text-slate-500",
-      dark ? "bg-slate-900 border border-slate-800" : "bg-slate-100",
+      "inline-flex h-11 items-center justify-center rounded-full p-1 text-slate-500",
+      dark ? "bg-slate-900 border border-slate-800" : "bg-white/60",
       className
     )}
     {...props}
@@ -27,10 +27,10 @@ export const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "inline-flex items-center justify-center whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold ring-offset-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+      "inline-flex items-center justify-center whitespace-nowrap rounded-full px-4 py-1.5 text-xs font-semibold ring-offset-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
       dark
         ? "text-slate-400 data-[state=active]:bg-blue-600 data-[state=active]:text-white data-[state=active]:shadow-xs"
-        : "data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-xs",
+        : "data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:shadow-card",
       className
     )}
     {...props}

@@ -1,0 +1,60 @@
+import {
+  Bell,
+  BarChart3,
+  Binary,
+  Building2,
+  CalendarCheck,
+  Clock,
+  Cpu,
+  FolderKanban,
+  History,
+  LayoutDashboard,
+  MessageSquare,
+  Settings,
+  ShieldCheck,
+  Sliders,
+  Tag,
+  Timer,
+  Users,
+  Users2,
+  UserCog,
+  Zap,
+  FileText,
+  type LucideIcon,
+} from "lucide-react";
+
+export interface PageMeta {
+  /** Group the page sits in (the middle crumb of the breadcrumb). */
+  section: string;
+  /** Icon of the page-header tile. */
+  icon: LucideIcon;
+}
+
+/** Where each page lives and which icon it wears. The sidebar uses the same sections. */
+export const PAGE_META: Record<string, PageMeta> = {
+  dashboard: { section: "Overview", icon: LayoutDashboard },
+  punches: { section: "Overview", icon: Zap },
+  branches: { section: "Organization", icon: Building2 },
+  departments: { section: "Organization", icon: Users2 },
+  designations: { section: "Organization", icon: Tag },
+  employees: { section: "Workforce", icon: Users },
+  groups: { section: "Workforce", icon: FolderKanban },
+  pins: { section: "Workforce", icon: Binary },
+  devices: { section: "Devices", icon: Cpu },
+  messages: { section: "Devices", icon: MessageSquare },
+  shifts: { section: "Attendance", icon: Clock },
+  daily: { section: "Attendance", icon: CalendarCheck },
+  "my-attendance": { section: "Attendance", icon: CalendarCheck },
+  rules: { section: "Attendance", icon: Sliders },
+  alerts: { section: "Attendance", icon: Bell },
+  reports: { section: "Attendance", icon: BarChart3 },
+  requests: { section: "Approvals", icon: FileText },
+  "my-requests": { section: "Approvals", icon: Timer },
+  settings: { section: "Settings", icon: Settings },
+  users: { section: "Settings", icon: UserCog },
+  permissions: { section: "Settings", icon: ShieldCheck },
+  audit: { section: "Settings", icon: History },
+  profile: { section: "Settings", icon: Building2 },
+};
+
+export const FALLBACK_META: PageMeta = { section: "Overview", icon: LayoutDashboard };

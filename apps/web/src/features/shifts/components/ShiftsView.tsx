@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
-import { CalendarDays, toast } from "@biometric/ui";
+import { Tabs, TabsList, TabsTrigger, toast } from "@biometric/ui";
 import type { ModuleKey } from "@biometric/shared";
 import type { CanFn } from "../../auth/lib/permissions";
 import { useShiftSetup } from "../hooks/useShiftSetup";
@@ -9,7 +9,6 @@ import { TimeTablesSection } from "./TimeTablesSection";
 import { ShiftsSection } from "./ShiftsSection";
 import { AssignmentsSection } from "./AssignmentsSection";
 import { PreviewSection } from "./PreviewSection";
-import { ShiftStepper, type StepView } from "./ShiftStepper";
 import type { SectionRights } from "./section";
 
 type Step = "breaks" | "timeTables" | "shifts" | "assignments" | "preview";
@@ -17,10 +16,10 @@ type Step = "breaks" | "timeTables" | "shifts" | "assignments" | "preview";
 const STEP_ORDER: Step[] = ["breaks", "timeTables", "shifts", "assignments", "preview"];
 const STEP_LABEL: Record<Step, string> = {
   breaks: "Breaks",
-  timeTables: "Time tables",
+  timeTables: "Timetable",
   shifts: "Shifts",
-  assignments: "Assignments",
-  preview: "Preview",
+  assignments: "Assign people",
+  preview: "Calendar",
 };
 
 /** Each step is its own permission module; Preview reads assignments. */
@@ -35,7 +34,7 @@ const STEP_MODULE: Record<Step, ModuleKey> = {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * Working hours, step by step: breaks (optional), time tables, shifts, who works them,
+ * A work schedule, step by step: breaks (optional), timetable, shifts (hours plus days), who works them,
  * and a calendar to check the result. Only the steps this person may read are shown.
  */
 export const ShiftsView: React.FC<{
@@ -74,44 +73,28 @@ export const ShiftsView: React.FC<{
   /** A step that must be filled in first, as a link from an empty step (only if this person can open it). */
   const stepLink = (s: Step) => (steps.includes(s) ? { label: STEP_LABEL[s], go: () => setStep(s) } : undefined);
 
-  const status: Record<Step, StepView> = {
-    breaks: {
-      id: "breaks",
-      label: STEP_LABEL.breaks,
-      status: breaks.length ? plural(breaks.length, "break", "breaks") : "Optional",
-      done: breaks.length > 0,
-    },
-    timeTables: {
-      id: "timeTables",
-      label: STEP_LABEL.timeTables,
-      status: timeTables.length ? plural(timeTables.length, "time table", "time tables") : "None yet",
-      done: timeTables.length > 0,
-    },
-    shifts: {
-      id: "shifts",
-      label: STEP_LABEL.shifts,
-      status: shifts.length ? plural(shifts.length, "shift", "shifts") : "None yet",
-      done: shifts.length > 0,
-    },
-    assignments: {
-      id: "assignments",
-      label: STEP_LABEL.assignments,
-      status: assignmentCount ? plural(assignmentCount, "assignment", "assignments") : "None yet",
-      done: assignmentCount > 0,
-    },
-    // Preview is only looked at, never filled in, so it has a calendar instead of a number or tick.
-    preview: {
-      id: "preview",
-      label: STEP_LABEL.preview,
-      status: assignmentCount ? "Ready to check" : "After assignments",
-      done: false,
-      icon: CalendarDays,
-    },
+  /** The number shown on each tab; the calendar has none (it is only looked at). */
+  const countOf: Record<Step, number | null> = {
+    breaks: breaks.length,
+    timeTables: timeTables.length,
+    shifts: shifts.length,
+    assignments: assignmentCount,
+    preview: null,
   };
-
   return (
     <div className="space-y-6">
-      <ShiftStepper steps={steps.map((s) => status[s])} current={current} onSelect={(id) => setStep(id as Step)} />
+      <Tabs value={current} onValueChange={(v) => setStep(v as Step)}>
+        <TabsList aria-label="Shift setup" className="h-auto flex-wrap justify-start">
+          {steps.map((s) => (
+            <TabsTrigger key={s} value={s} className="gap-1.5 px-3.5 py-2 text-[13px]">
+              {STEP_LABEL[s]}
+              {countOf[s] !== null && (
+                <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink-2">{countOf[s]}</span>
+              )}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       {current === "breaks" && (
         <BreaksSection breaks={breaks} timeTables={timeTables} isLoading={isLoading} onChanged={reload} rights={rightsFor("breaks")} next={nextOf("breaks")} />

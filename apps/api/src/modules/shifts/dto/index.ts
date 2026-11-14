@@ -66,6 +66,26 @@ export class CreateTimeTableDto {
   @IsBoolean()
   crossesMidnight?: boolean;
 
+  @ApiPropertyOptional({ example: "08:00", description: "Earliest punch that counts as a check-in. Empty = no limit." })
+  @IsOptional()
+  @Matches(OPTIONAL_TIME_RE, { message: TIME_MSG })
+  checkInStart?: string;
+
+  @ApiPropertyOptional({ example: "10:00", description: "Latest punch that counts as a check-in. Empty = no limit." })
+  @IsOptional()
+  @Matches(OPTIONAL_TIME_RE, { message: TIME_MSG })
+  checkInEnd?: string;
+
+  @ApiPropertyOptional({ example: "16:00", description: "Earliest punch that counts as a check-out. Empty = no limit." })
+  @IsOptional()
+  @Matches(OPTIONAL_TIME_RE, { message: TIME_MSG })
+  checkOutStart?: string;
+
+  @ApiPropertyOptional({ example: "19:00", description: "Latest punch that counts as a check-out. Empty = no limit." })
+  @IsOptional()
+  @Matches(OPTIONAL_TIME_RE, { message: TIME_MSG })
+  checkOutEnd?: string;
+
   @ApiProperty({ type: [String], description: "Break time ids attached to this time table" })
   @IsArray()
   @ArrayUnique()

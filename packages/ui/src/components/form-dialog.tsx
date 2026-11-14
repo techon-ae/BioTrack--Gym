@@ -85,7 +85,7 @@ export const FormDialog: React.FC<FormDialogProps> = ({
         <div
           className={cn(
             "flex items-center justify-between gap-4 px-6 py-3.5 border-t",
-            dark ? "border-slate-800 bg-slate-900" : "border-slate-200 bg-white"
+            dark ? "border-slate-800 bg-slate-900" : "border-white bg-white"
           )}
         >
           <div className={cn("text-[11px] leading-snug min-w-0", dark ? "text-slate-400" : "text-slate-500")}>{footerNote}</div>

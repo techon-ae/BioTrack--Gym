@@ -117,8 +117,7 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, rights, next, setu
     <div className="space-y-5">
       <SectionPanel
         id="assignments-title"
-        title="Assignments"
-        description="Give shifts to departments, groups or single employees. The most specific one wins: employee, then group, then department."
+        title="Assign people"
         actions={
           <SectionActions
             addLabel="Assign shift"
@@ -138,8 +137,8 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, rights, next, setu
                 setSearchText(e.target.value);
                 setPage(1);
               }}
-              placeholder="Search shift, department, group or employee"
-              aria-label="Search assignments"
+              placeholder="Search by shift, department, group or person"
+              aria-label="Search who works which shift"
               className="pl-9"
             />
           </div>
@@ -166,8 +165,8 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, rights, next, setu
           ) : (
             <EmptyState
               icon={UsersRound}
-              title="No one has a shift yet"
-              description={noShifts ? "Add a shift first, then assign it here." : "Assign a shift to a department, a group or employees."}
+              title="No one has been given a shift yet"
+              description={noShifts ? "Add a shift first, then come back here to say who works it." : "Choose a shift, then who works it: a department, a group, or people."}
               action={
                 noShifts ? (
                   setupFirst && (

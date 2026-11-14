@@ -144,6 +144,20 @@ export class ShiftsController {
   }
 
   // Preview (declared before ":id" routes)
+  @RequirePermission(["employees", "read"])
+  @Get("today")
+  @ApiOperation({
+    summary: "Today's shift of each listed employee (for the employee list)",
+    description: "Pass up to 100 employee ids, comma separated. Only people within the caller's data access are returned.",
+  })
+  shiftsToday(@CurrentUser() user: UserResponseDto, @Query("ids") ids = "") {
+    const list = ids.split(",").map((id) => id.trim()).filter(Boolean);
+    if (list.length > 100 || list.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) {
+      throw new BadRequestException("Pass up to 100 valid employee ids.");
+    }
+    return this.previewService.shiftsToday(this.orgId(user), scopeOf(user), list);
+  }
+
   @RequirePermission(["shift_assignments", "read"])
   @Get("preview")
   @ApiOperation({

@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from "react";
-import { FormField, Input } from "@biometric/ui";
+import React, { useEffect, useRef, useState } from "react";
+import { Button, FormField, Input } from "@biometric/ui";
 import { pinProblem } from "@biometric/shared";
 import { usePinCheck, useSuggestedPin } from "../hooks/usePins";
 
@@ -13,8 +13,9 @@ interface DevicePinFieldProps {
 }
 
 /**
- * The User ID of a person being added (it is both employee code and device ID): pre-filled with the next free number, checked as it is
- * typed (format, already taken, machines in the branch that cannot take it).
+ * The User ID of a person being added (it is both employee code and device ID). It is generated: the next free
+ * number is filled in and locked. "Enter my own" unlocks it, and then it is checked as it is typed (format,
+ * already taken, machines in the branch that cannot take it).
  */
 export const DevicePinField: React.FC<DevicePinFieldProps> = ({ open, value, branchId, onChange }) => {
   const suggestion = useSuggestedPin(open);
@@ -22,8 +23,13 @@ export const DevicePinField: React.FC<DevicePinFieldProps> = ({ open, value, bra
 
   // Fill in the suggestion once per opening, and only into an empty field (never over typing).
   const filled = useRef(false);
+  // Locked while the number is generated; unlocked to type one's own.
+  const [manual, setManual] = useState(false);
   useEffect(() => {
-    if (!open) filled.current = false;
+    if (!open) {
+      filled.current = false;
+      setManual(false);
+    }
   }, [open]);
   useEffect(() => {
     // Wait for the fresh answer: a cached one may be the PIN just given to the last person added.
@@ -52,18 +58,43 @@ export const DevicePinField: React.FC<DevicePinFieldProps> = ({ open, value, bra
       htmlFor="register-pin"
       required
       error={blocking}
-      hint={"The employee code and the ID this person is enrolled under on the device. The next free number is filled in."}
+      hint={
+        manual
+          ? "Digits only (up to 9) for the devices in use. It must not belong to anyone else."
+          : "Generated automatically: the next free number. It is also the employee code and the ID on the device."
+      }
     >
-      <Input
-        id="register-pin"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="e.g. 1050"
-        inputMode="numeric"
-        autoComplete="off"
-        className="font-mono tracking-wider"
-        required
-      />
+      <div className="flex gap-2">
+        <Input
+          id="register-pin"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={suggestion.isFetching ? "Generating..." : "e.g. 1050"}
+          inputMode="numeric"
+          autoComplete="off"
+          readOnly={!manual}
+          className={`font-mono tracking-wider ${manual ? "" : "bg-slate-50 text-ink-2"}`}
+          required
+        />
+        {manual ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-9 shrink-0"
+            onClick={() => {
+              setManual(false);
+              if (suggestion.data) onChange(suggestion.data.pin);
+            }}
+          >
+            Auto
+          </Button>
+        ) : (
+          <Button type="button" variant="outline" size="sm" className="h-9 shrink-0" onClick={() => setManual(true)}>
+            Enter my own
+          </Button>
+        )}
+      </div>
     </FormField>
   );
 };

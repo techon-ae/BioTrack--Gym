@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { shiftsApi } from "../services/shifts.service";
 
 /**
- * The three setup lists of the Shifts page (breaks, time tables, shifts), plus how many
+ * The three setup lists of the Shifts page (breaks, timetables, shifts), plus how many
  * assignments exist (for the step bar). They are small and shared by several steps, so they live
  * in one place, refresh when the tab comes back into view, and reload together after any change.
  * A list the person may not read is not asked for.

@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useState } from "react";
 import {
   Button,
-  Card,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -73,6 +72,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ can, branch, sea
       branchId: branch?.id ?? null,
       departmentId: filters.departmentId || null,
       attention: filters.attention,
+      late: filters.late,
       search: searchText || null,
       sort,
       page,
@@ -105,6 +105,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ can, branch, sea
   const chips: FilterChip[] = [
     status && { key: "status", label: DAY_STATUS_LABEL[status], onClear: () => changeStatus(null) },
     filters.attention && { key: "attention", label: "Needs attention", onClear: () => changeFilters({ ...filters, attention: false }) },
+    filters.late && { key: "late", label: "Late comers", onClear: () => changeFilters({ ...filters, late: false }) },
     filters.departmentId && {
       key: "dept",
       label: departmentName ?? "One department",
@@ -133,7 +134,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ can, branch, sea
 
   return (
     <div className="space-y-5">
-      <Card className="border border-slate-200 bg-white p-4">
+      <div>
         <AttendanceFilters
           value={filters}
           onChange={changeFilters}
@@ -158,7 +159,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ can, branch, sea
             )
           }
         />
-      </Card>
+      </div>
 
       <AttendanceOverview
         page={problem ? undefined : list.data}

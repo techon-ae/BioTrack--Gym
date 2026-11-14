@@ -37,8 +37,17 @@ export interface LivePunchItem {
 interface OverviewViewProps {
   stats: {
     totalEmployees: number;
-    /** Distinct employees with an IN punch in the current feed. */
+    /** Different people who have punched today (not the same as present: they may have left early). */
     present: number;
+    /** Today's results by the attendance rules; null when the person may not read attendance. */
+    attendance: {
+      present: number;
+      halfDay: number;
+      incomplete: number;
+      absent: number;
+      leave: number;
+      lateDays: number;
+    } | null;
     punchCount: number;
     branchLabel: string;
   };
@@ -103,6 +112,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
   const total = stats.totalEmployees;
   const presentPct = total > 0 ? Math.min(100, Math.round((stats.present / total) * 100)) : 0;
+  // By the attendance rules when we have them; otherwise just who has punched.
+  const segments = stats.attendance
+    ? [
+        { label: "Present", count: stats.attendance.present, color: "bg-emerald-500", hint: "Worked the day" },
+        { label: "Half day", count: stats.attendance.halfDay, color: "bg-amber-400", hint: "Came late or left early past the half-day limit" },
+        { label: "At work, no check-out", count: stats.attendance.incomplete, color: "bg-sky-400", hint: "Punched in but no check-out yet" },
+        { label: "Leave", count: stats.attendance.leave, color: "bg-violet-400", hint: "Approved leave" },
+        { label: "Absent", count: stats.attendance.absent, color: "bg-rose-500", hint: "Did not work the day" },
+      ].filter((seg) => seg.count > 0 || seg.label === "Present")
+    : [{ label: "Checked in", count: stats.present, color: "bg-emerald-500", hint: "Has punched today" }];
   const quickActions = [
     { label: "New branch", icon: Building2, onClick: onOpenCreateBranch, allowed: canCreateBranch },
     { label: "New department", icon: Users2, onClick: onOpenCreateDept, allowed: canCreateDept },
@@ -133,9 +152,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           tone="bg-blue-50 text-blue-600"
         />
         <StatCard
-          label="Present today"
-          value={stats.present}
-          hint={total > 0 ? `${presentPct}% of workforce` : "No employees yet"}
+          label={stats.attendance ? "Present today" : "Checked in today"}
+          value={stats.attendance ? stats.attendance.present : stats.present}
+          hint={
+            total === 0
+              ? "No employees yet"
+              : stats.attendance
+                ? `${stats.present} punched in${stats.attendance.lateDays > 0 ? `, ${stats.attendance.lateDays} late` : ""}`
+                : `${presentPct}% of workforce`
+          }
           icon={UserCheck}
           tone="bg-emerald-50 text-emerald-600"
         />
@@ -166,8 +191,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         ) : (
           <StatCard
             label="Not yet in"
-            value={Math.max(0, total - stats.present)}
-            hint="No punch recorded yet"
+            value={Math.max(0, total - (stats.attendance?.present ?? stats.present))}
+            hint={stats.attendance ? "Not present yet" : "No punch recorded yet"}
             icon={Inbox}
             tone="bg-amber-50 text-amber-600"
           />
@@ -175,32 +200,32 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </div>
 
       {/* Attendance progress */}
-      <Card className="p-5 bg-white border border-slate-200 ">
+      <Card className="p-5 bg-white border border-line">
         <div className="flex items-center justify-between text-sm">
-          <span className="font-medium text-slate-900">Attendance progress</span>
-          <span className="text-slate-500 tabular-nums">
-            {stats.present} of {total} checked in
+          <span className="font-medium text-ink">Attendance progress</span>
+          <span className="text-ink-2 tabular-nums">
+            {stats.attendance ? `${stats.attendance.present} present of ${total}` : `${stats.present} of ${total} checked in`}
           </span>
         </div>
         <div
-          className="mt-3 h-2.5 rounded-full bg-slate-100 overflow-hidden"
+          className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-slate-100"
           role="progressbar"
-          aria-valuenow={presentPct}
+          aria-valuenow={segments[0]?.count ?? 0}
           aria-valuemin={0}
-          aria-valuemax={100}
+          aria-valuemax={total}
         >
-          <div
-            className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-            style={{ width: `${presentPct}%` }}
-          />
+          {segments.map((seg) => (
+            <div key={seg.label} className={`h-full transition-all duration-500 ${seg.color}`} style={{ width: `${total > 0 ? (seg.count / total) * 100 : 0}%` }} />
+          ))}
         </div>
-        <div className="mt-3 flex items-center gap-5 text-xs text-slate-500">
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-ink-2">
+          {segments.map((seg) => (
+            <span key={seg.label} className="flex items-center gap-1.5" title={seg.hint}>
+              <span className={`h-2 w-2 rounded-full ${seg.color}`} /> {seg.label} ({seg.count})
+            </span>
+          ))}
           <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" /> Present ({stats.present})
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-slate-200" /> Not yet in (
-            {Math.max(0, total - stats.present)})
+            <span className="h-2 w-2 rounded-full bg-slate-200" /> Not yet in ({Math.max(0, total - segments.reduce((n, seg) => n + seg.count, 0))})
           </span>
         </div>
       </Card>

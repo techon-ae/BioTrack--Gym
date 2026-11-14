@@ -201,7 +201,15 @@ export class AttendanceInputsService {
             name: s.name,
             rule: { periodType: s.periodType, weeks: s.weeks, weekdays: s.weekdays },
             day: {
-              timeTable: { startTime: s.startTime, endTime: s.endTime, crossesMidnight: s.crossesMidnight },
+              timeTable: {
+                startTime: s.startTime,
+                endTime: s.endTime,
+                crossesMidnight: s.crossesMidnight,
+                checkInStart: s.checkInStart,
+                checkInEnd: s.checkInEnd,
+                checkOutStart: s.checkOutStart,
+                checkOutEnd: s.checkOutEnd,
+              },
               breaks: breaksOf.get(s.timeTableId) ?? [],
             },
           },
@@ -230,7 +238,15 @@ export class AttendanceInputsService {
       return {
         shiftId: rec.shift_id,
         shiftName: rec.shift_name,
-        timeTable: { startTime: hhmm(rec.start_time), endTime: hhmm(rec.end_time), crossesMidnight: rec.crosses_midnight ?? false },
+        timeTable: {
+          startTime: hhmm(rec.start_time),
+          endTime: hhmm(rec.end_time),
+          crossesMidnight: rec.crosses_midnight ?? false,
+          checkInStart: rec.checkin_start ? hhmm(rec.checkin_start) : null,
+          checkInEnd: rec.checkin_end ? hhmm(rec.checkin_end) : null,
+          checkOutStart: rec.checkout_start ? hhmm(rec.checkout_start) : null,
+          checkOutEnd: rec.checkout_end ? hhmm(rec.checkout_end) : null,
+        },
         breaks: rec.breaks.map((b) => ({ startTime: hhmm(b.startTime), endTime: hhmm(b.endTime) })),
       };
     }

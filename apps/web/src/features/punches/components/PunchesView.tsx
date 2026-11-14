@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { Building, Cpu, Fingerprint, ScanFace, CreditCard, Zap, UserX } from "lucide-react";
-import { DataTable, type ColumnDef, type ServerPagination, Badge, Button, Plus } from "@biometric/ui";
+import { Cpu, Fingerprint, ScanFace, CreditCard, UserX } from "lucide-react";
+import { AvatarChip, Badge, Button, DataTable, FilterBar, Plus, type ColumnDef, type ServerPagination } from "@biometric/ui";
 import type { PunchItem } from "../services/punches.service";
 import { AddPunchDialog } from "./AddPunchDialog";
 
@@ -11,30 +11,23 @@ interface PunchesViewProps {
   /** True when only the signed-in user's own punches are shown. */
   mine: boolean;
   pagination: ServerPagination;
-  onBackToDashboard: () => void;
   /** Can add a missed punch directly (manual logs: add and approve). */
   canAddPunch?: boolean;
 }
 
 const STATE_LABEL: Record<string, string> = {
-  CHECK_IN: "Clock In",
-  CHECK_OUT: "Clock Out",
-  BREAK_OUT: "Break Out",
-  BREAK_IN: "Break In",
-  OT_IN: "Overtime In",
-  OT_OUT: "Overtime Out",
+  CHECK_IN: "Clock in",
+  CHECK_OUT: "Clock out",
+  BREAK_OUT: "Break out",
+  BREAK_IN: "Break in",
+  OT_IN: "Overtime in",
+  OT_OUT: "Overtime out",
   UNKNOWN: "Punch",
 };
 
-export const PunchesView: React.FC<PunchesViewProps> = ({
-  punches,
-  total,
-  isLoading,
-  mine,
-  pagination,
-  onBackToDashboard,
-  canAddPunch = false,
-}) => {
+const VERIFY_ICON = { FACE: ScanFace, FINGERPRINT: Fingerprint } as const;
+
+export const PunchesView: React.FC<PunchesViewProps> = ({ punches, total, isLoading, mine, pagination, canAddPunch = false }) => {
   const [adding, setAdding] = useState(false);
   const columns = useMemo<ColumnDef<PunchItem>[]>(
     () => [
@@ -44,56 +37,46 @@ export const PunchesView: React.FC<PunchesViewProps> = ({
         cell: ({ row }) =>
           row.original.employeeName ? (
             <div>
-              <span className="font-semibold text-slate-900 block text-sm">{row.original.employeeName}</span>
-              {row.original.pin && <span className="font-mono text-xs text-slate-500">PIN {row.original.pin}</span>}
+              <AvatarChip name={row.original.employeeName} />
+              {row.original.pin && <span className="mt-0.5 block pl-1 font-mono text-[11px] text-ink-3">ID {row.original.pin}</span>}
             </div>
           ) : (
-            <div title="No employee has this PIN yet. The punch is kept and links when the PIN is registered.">
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700">
-                <UserX className="w-3.5 h-3.5" />
+            <div title="No employee has this User ID yet. The punch is kept and links when the ID is registered.">
+              <span className="inline-flex items-center gap-1 text-[13px] font-medium text-warn">
+                <UserX className="h-3.5 w-3.5" />
                 Unmatched
               </span>
-              <span className="font-mono text-xs text-slate-500 block">PIN {row.original.pin}</span>
+              <span className="block font-mono text-[11px] text-ink-3">ID {row.original.pin}</span>
             </div>
           ),
       },
       {
         id: "branch",
         header: "Branch",
-        cell: ({ row }) =>
-          row.original.branchName ? (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200">
-              <Building className="w-3 h-3" />
-              {row.original.branchName}
-            </span>
-          ) : (
-            <span className="text-xs text-slate-400">-</span>
-          ),
+        cell: ({ row }) => <span className="text-[13px] text-ink">{row.original.branchName ?? "-"}</span>,
       },
       {
         id: "device",
-        header: "Terminal / Reader",
+        header: "Terminal",
         cell: ({ row }) =>
           row.original.source === "WEB" ? (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
               <Badge variant="info">App</Badge>
               {row.original.location ? (
                 <a
                   href={`https://maps.google.com/?q=${row.original.location.lat},${row.original.location.lng}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-medium text-blue-700 hover:underline"
+                  className="font-medium text-primary hover:underline"
                 >
-                  {row.original.location.distanceM !== null
-                    ? `${row.original.location.distanceM} m from branch`
-                    : "Open on map"}
+                  {row.original.location.distanceM !== null ? `${row.original.location.distanceM} m from branch` : "Open on map"}
                 </a>
               ) : (
-                <span className="text-slate-500">No location</span>
+                <span className="text-ink-2">No location</span>
               )}
             </div>
           ) : row.original.source === "MANUAL" ? (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
               <Badge variant="info">Manual log</Badge>
               {row.original.requestStatus === "REVOKED" && (
                 <span title="The approval was revoked, so this punch no longer counts.">
@@ -101,11 +84,11 @@ export const PunchesView: React.FC<PunchesViewProps> = ({
                 </span>
               )}
               {row.original.requestStatus === "PENDING" && <Badge variant="warning">Waiting for approval</Badge>}
-              {row.original.addedBy && <span className="w-full text-slate-500">Added by {row.original.addedBy}</span>}
+              {row.original.addedBy && <span className="w-full text-[11px] text-ink-3">Added by {row.original.addedBy}</span>}
             </div>
           ) : (
-            <div className="flex items-center gap-1.5 text-xs text-slate-700">
-              <Cpu className="w-3.5 h-3.5 text-slate-400" />
+            <div className="flex items-center gap-1.5 text-[13px] text-ink-2">
+              <Cpu className="h-3.5 w-3.5 text-ink-3" />
               <span>{row.original.deviceName ?? "-"}</span>
             </div>
           ),
@@ -115,12 +98,12 @@ export const PunchesView: React.FC<PunchesViewProps> = ({
         header: "Verification",
         cell: ({ row }) => {
           const mode = row.original.verifyMode;
-          if (!mode) return <span className="text-xs text-slate-400">-</span>;
-          const Icon = mode === "FACE" ? ScanFace : mode === "FINGERPRINT" ? Fingerprint : CreditCard;
+          if (!mode) return <span className="text-ink-3">-</span>;
+          const Icon = VERIFY_ICON[mode as keyof typeof VERIFY_ICON] ?? CreditCard;
           return (
-            <div className="flex items-center gap-1.5 text-xs text-slate-700 font-medium">
-              <Icon className="w-3.5 h-3.5 text-blue-600" />
-              <span>{mode}</span>
+            <div className="flex items-center gap-1.5 text-[13px] text-ink-2">
+              <Icon className="h-3.5 w-3.5 text-ink-3" />
+              <span className="capitalize">{mode.toLowerCase()}</span>
             </div>
           );
         },
@@ -128,44 +111,39 @@ export const PunchesView: React.FC<PunchesViewProps> = ({
       {
         id: "state",
         header: "Direction",
-        cell: ({ row }) => (
-          <span className="inline-flex px-2 py-0.5 rounded text-xs font-bold bg-slate-50 text-slate-700 border border-slate-200">
-            {STATE_LABEL[row.original.state] ?? row.original.state}
-          </span>
-        ),
+        cell: ({ row }) => <Badge variant="neutral">{STATE_LABEL[row.original.state] ?? row.original.state}</Badge>,
       },
       {
         id: "time",
-        header: "Timestamp",
-        cell: ({ row }) => (
-          <span className="font-mono text-xs font-semibold text-slate-800">
-            {new Date(row.original.punchedAt).toLocaleString()}
-          </span>
-        ),
+        header: "Time",
+        cell: ({ row }) => <span className="whitespace-nowrap text-[13px] font-semibold text-ink tabular-nums">{new Date(row.original.punchedAt).toLocaleString()}</span>,
       },
     ],
-    [],
+    []
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
-        <span className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
-          <Zap className="w-4 h-4 text-blue-600" />
-          {isLoading ? "Loading punches..." : mine ? `${total} of your punches (refreshes every 30 s)` : `${total} punches collected from devices (refreshes every 30 s)`}
-        </span>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={onBackToDashboard} className="text-xs">
-            &larr; Back to Dashboard Hub
-          </Button>
-          {canAddPunch && (
-            <Button size="sm" onClick={() => setAdding(true)} className="gap-1.5 text-xs">
+    <div className="space-y-5">
+      <FilterBar
+        right={
+          canAddPunch ? (
+            <Button variant="outline" size="sm" onClick={() => setAdding(true)} className="gap-1.5">
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Add punch
             </Button>
+          ) : undefined
+        }
+      >
+        <span className="text-[13px] text-ink-2">
+          {isLoading ? (
+            "Loading punches..."
+          ) : (
+            <>
+              <strong className="font-semibold text-ink">{total}</strong> {mine ? "of your punches" : "punches from devices"}, updating live
+            </>
           )}
-        </div>
-      </div>
+        </span>
+      </FilterBar>
 
       <DataTable
         columns={columns}

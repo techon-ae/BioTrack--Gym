@@ -11,7 +11,7 @@ import {
 } from "@tanstack/react-table";
 import { ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { cn } from "../utils";
-import { Button } from "../index";
+import { Pagination } from "./pagination";
 
 /** Server-side paging: the parent owns the page and passes only the current page of rows as `data`. */
 export interface ServerPagination {
@@ -96,24 +96,24 @@ export function DataTable<TData, TValue>({
   });
 
   return (
-    <div className={cn("space-y-4", className)}>
+    <div className={cn("space-y-5", className)}>
       <div
         className={cn(
-          "rounded-xl border overflow-hidden",
-          dark ? "border-slate-800 bg-slate-900" : "border-slate-200 bg-white"
+          "rounded-3xl border overflow-hidden shadow-card",
+          dark ? "border-slate-800 bg-slate-900" : "border-white bg-white"
         )}
       >
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full text-left border-collapse text-[13px]">
             <thead>
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr
                   key={headerGroup.id}
                   className={cn(
-                    "border-b font-semibold uppercase tracking-wider",
+                    "border-b text-[12px] font-medium",
                     dark
                       ? "border-slate-800 bg-slate-950/80 text-slate-400"
-                      : "border-slate-200 bg-slate-50 text-slate-600"
+                      : "border-line bg-slate-50/60 text-ink-2"
                   )}
                 >
                   {headerGroup.headers.map((header) => {
@@ -124,9 +124,9 @@ export function DataTable<TData, TValue>({
                       <th
                         key={header.id}
                         className={cn(
-                          "py-3 px-4 select-none transition-colors",
+                          "h-11 px-4 select-none transition-colors whitespace-nowrap",
                           canSort
-                            ? "cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white"
+                            ? "cursor-pointer hover:text-ink"
                             : ""
                         )}
                         onClick={header.column.getToggleSortingHandler()}
@@ -162,7 +162,7 @@ export function DataTable<TData, TValue>({
             <tbody
               className={cn(
                 "divide-y",
-                dark ? "divide-slate-800 text-slate-200" : "divide-slate-100 text-slate-800"
+                dark ? "divide-slate-800 text-slate-200" : "divide-line text-ink"
               )}
             >
               {table.getRowModel().rows?.length ? (
@@ -171,11 +171,11 @@ export function DataTable<TData, TValue>({
                     key={row.id}
                     className={cn(
                       "transition-colors",
-                      dark ? "hover:bg-slate-800/50" : "hover:bg-slate-50/80"
+                      dark ? "hover:bg-slate-800/50" : "hover:bg-row-hover"
                     )}
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className="py-3.5 px-4">
+                      <td key={cell.id} className="h-14 px-4 align-middle">
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()
@@ -199,35 +199,12 @@ export function DataTable<TData, TValue>({
         </div>
       </div>
 
-      {/* Pagination Controls */}
-      {table.getPageCount() > 1 && (
-        <div className="flex items-center justify-between px-2 text-xs text-slate-500">
-          <span>
-            Page {table.getState().pagination.pageIndex + 1} of{" "}
-            {table.getPageCount()} ({serverPagination ? serverPagination.total : data.length} total items)
-          </span>
-          <div className="flex items-center space-x-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => table.previousPage()}
-              disabled={!table.getCanPreviousPage()}
-              className="text-xs"
-            >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => table.nextPage()}
-              disabled={!table.getCanNextPage()}
-              className="text-xs"
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
+      <Pagination
+        page={table.getState().pagination.pageIndex + 1}
+        pageCount={table.getPageCount()}
+        onPageChange={(page) => table.setPageIndex(page - 1)}
+        className="pt-2 pb-1"
+      />
     </div>
   );
 }

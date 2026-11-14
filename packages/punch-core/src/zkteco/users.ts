@@ -93,17 +93,80 @@ const pinOf = (record: Buffer) => record.subarray(PIN_AT, PIN_AT + PIN_LEN).toSt
 
 export interface ZkWriteResult {
   added: string[];
+  /** People already on the terminal whose name, card or privilege was changed to match. */
+  updated: string[];
   failed: { pin: string; reason: string }[];
 }
 
+const nameOf = (record: Buffer) => record.subarray(NAME_AT, NAME_AT + NAME_LEN).toString("utf8").split("\0")[0].trim();
+
 /**
- * Puts the given people on the terminal. People whose PIN is already there are left alone
- * (their name, card and templates on the terminal are never overwritten), so running this
- * again is harmless. Needs a TCP connection.
+ * The record of a person already on the terminal, with the name, card and privilege of `user`
+ * put in; every other byte (uid, password, flags) stays as the terminal has it. Null when nothing
+ * would change. A blank `name` or a missing card never clears what the terminal holds.
+ */
+export function patchZkUser(current: Buffer, user: ZkUserToWrite): Buffer | null {
+  const next = Buffer.from(current);
+  if (user.name && nameOf(current) !== user.name) {
+    next.fill(0, NAME_AT, NAME_AT + NAME_LEN);
+    next.write(user.name, NAME_AT, NAME_LEN - 1, "utf8");
+  }
+  if (user.cardNumber && current.readUInt32LE(CARD_AT) !== user.cardNumber) next.writeUInt32LE(user.cardNumber, CARD_AT);
+  // Any non-zero privilege already lets the person into the menu: only a change of kind is written.
+  if (user.isAdmin !== undefined && (current[2] !== NORMAL_USER_ROLE) !== user.isAdmin) next[2] = user.isAdmin ? ADMIN_ROLE : NORMAL_USER_ROLE;
+  return next.equals(current) ? null : next;
+}
+
+const CMD_DELETE_USER = 18;
+
+export interface ZkRemoveResult {
+  removed: string[];
+  /** PINs that were not on the terminal (nothing to do). */
+  missing: string[];
+}
+
+/**
+ * Takes people off the terminal by PIN, with their fingerprints and faces (the terminal removes
+ * those with the user). PINs that are not there are reported, not treated as errors.
+ */
+export function removeZkUsers(target: PullTarget, pins: string[]): Promise<ZkRemoveResult> {
+  return withZkConnection(target, "Removing users", async (zk) => {
+    const result: ZkRemoveResult = { removed: [], missing: [] };
+    if (pins.length === 0) return result;
+    if (zk.connectionType !== "tcp") throw new Error("Removing users needs a TCP connection to the terminal.");
+
+    const tcp = zk.zklibTcp;
+    const { userCounts } = await tcp.getInfo();
+    await tcp.freeData();
+    const { records } = splitRawUsers(userCounts > 0 ? (await tcp.readWithBuffer(REQUEST_DATA.GET_USERS)).data : Buffer.alloc(4), userCounts);
+    await tcp.freeData().catch(() => undefined);
+    const uidOf = new Map(records.map((r) => [pinOf(r), r.readUInt16LE(0)]));
+
+    for (const pin of pins) {
+      const uid = uidOf.get(pin);
+      if (uid === undefined) {
+        result.missing.push(pin);
+        continue;
+      }
+      const data = Buffer.alloc(2);
+      data.writeUInt16LE(uid, 0);
+      const reply = await tcp.executeCmd(CMD_DELETE_USER, data);
+      if (reply.length >= 2 && reply.readUInt16LE(0) === CMD_ACK_OK) result.removed.push(pin);
+      else throw new Error(`The terminal refused to remove PIN ${pin}.`);
+    }
+    if (result.removed.length > 0) await tcp.executeCmd(CMD_REFRESHDATA, "");
+    return result;
+  });
+}
+
+/**
+ * Makes the terminal match the given people: new ones are added, ones already there get their
+ * name, card and privilege brought up to date (fingerprints and faces are stored apart from the
+ * record and are not touched). Running it again changes nothing. Needs a TCP connection.
  */
 export function writeZkUsers(target: PullTarget, users: ZkUserToWrite[]): Promise<ZkWriteResult> {
   return withZkConnection(target, "Writing users", async (zk) => {
-    const result: ZkWriteResult = { added: [], failed: [] };
+    const result: ZkWriteResult = { added: [], updated: [], failed: [] };
     if (users.length === 0) return result;
     if (zk.connectionType !== "tcp") throw new Error("Writing users needs a TCP connection to the terminal.");
 
@@ -113,12 +176,21 @@ export function writeZkUsers(target: PullTarget, users: ZkUserToWrite[]): Promis
     const { records } = splitRawUsers(userCounts > 0 ? (await tcp.readWithBuffer(REQUEST_DATA.GET_USERS)).data : Buffer.alloc(4), userCounts);
     await tcp.freeData().catch(() => undefined);
 
-    const taken = new Set(records.map(pinOf));
+    const byPin = new Map(records.map((r) => [pinOf(r), r]));
+    const taken = new Set(byPin.keys());
     const flagsFrom = records.find((r) => r[2] === NORMAL_USER_ROLE) ?? records[0];
     let nextUid = records.reduce((max, r) => Math.max(max, r.readUInt16LE(0)), 0);
 
     for (const user of users) {
-      if (taken.has(user.pin)) continue;
+      const existing = byPin.get(user.pin);
+      if (existing) {
+        const patched = patchZkUser(existing, user);
+        if (!patched) continue;
+        const reply = await tcp.executeCmd(CMD_USER_WRQ, patched);
+        if (reply.length >= 2 && reply.readUInt16LE(0) === CMD_ACK_OK) result.updated.push(user.pin);
+        else result.failed.push({ pin: user.pin, reason: "The terminal refused the change." });
+        continue;
+      }
       if (nextUid >= MAX_UID) {
         result.failed.push({ pin: user.pin, reason: "The terminal has no free user slot." });
         continue;
@@ -132,7 +204,7 @@ export function writeZkUsers(target: PullTarget, users: ZkUserToWrite[]): Promis
         result.failed.push({ pin: user.pin, reason: "The terminal refused the user." });
       }
     }
-    if (result.added.length > 0) await tcp.executeCmd(CMD_REFRESHDATA, "");
+    if (result.added.length > 0 || result.updated.length > 0) await tcp.executeCmd(CMD_REFRESHDATA, "");
     return result;
   });
 }

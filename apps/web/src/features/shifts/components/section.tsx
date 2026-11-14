@@ -22,7 +22,8 @@ export const SectionPanel: React.FC<{
   /** id of the heading, for aria-labelledby. */
   id: string;
   title: string;
-  description: string;
+  /** Optional one-line note under the title. */
+  description?: string;
   actions?: React.ReactNode;
   toolbar?: React.ReactNode;
   children: React.ReactNode;
@@ -33,7 +34,7 @@ export const SectionPanel: React.FC<{
         <h2 id={id} className="text-base font-semibold text-slate-900">
           {title}
         </h2>
-        <p className="mt-0.5 max-w-2xl text-sm text-slate-500">{description}</p>
+        {description && <p className="mt-0.5 max-w-2xl text-sm text-slate-600">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -66,7 +67,7 @@ export const SectionActions: React.FC<{
   </>
 );
 
-/** Time at work, break time and worked time for a set of working hours, updated as they change. */
+/** Time at work, break time and worked time for a set of timetable, updated as they change. */
 export const HoursSummary: React.FC<{ total: number; breaks: number }> = ({ total, breaks }) => (
   <dl className="grid grid-cols-3 divide-x divide-slate-200 rounded-lg bg-slate-50 py-2.5 text-center" aria-live="polite">
     <div>

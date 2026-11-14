@@ -50,6 +50,12 @@ export const time_tables = pgTable(
     start_time: time("start_time", { precision: 0 }).notNull(),
     end_time: time("end_time", { precision: 0 }).notNull(),
     crosses_midnight: boolean("crosses_midnight").default(false).notNull(),
+    // Punch windows (all optional). A check-in counts from checkin_start to checkin_end, a check-out
+    // from checkout_start to checkout_end; any other punch around the shift is ignored.
+    checkin_start: time("checkin_start", { precision: 0 }),
+    checkin_end: time("checkin_end", { precision: 0 }),
+    checkout_start: time("checkout_start", { precision: 0 }),
+    checkout_end: time("checkout_end", { precision: 0 }),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -198,6 +204,11 @@ export const roster_days = pgTable(
     start_time: time("start_time", { precision: 0 }),
     end_time: time("end_time", { precision: 0 }),
     crosses_midnight: boolean("crosses_midnight"),
+    // The timetable's punch windows as they were when the day was locked.
+    checkin_start: time("checkin_start", { precision: 0 }),
+    checkin_end: time("checkin_end", { precision: 0 }),
+    checkout_start: time("checkout_start", { precision: 0 }),
+    checkout_end: time("checkout_end", { precision: 0 }),
     breaks: jsonb("breaks")
       .$type<{ name: string; startTime: string; endTime: string }[]>()
       .default(sql`'[]'::jsonb`)

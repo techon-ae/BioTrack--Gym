@@ -34,16 +34,16 @@ export const DialogContent = React.forwardRef<
         ref={ref}
         style={style}
         className={cn(
-          "pointer-events-auto relative w-full max-w-lg my-auto gap-4 rounded-2xl border p-6 shadow-2xl duration-200 animate-in fade-in-0 zoom-in-95",
+          "pointer-events-auto relative w-full max-w-lg my-auto gap-4 rounded-[28px] border p-6 shadow-float duration-200 animate-in fade-in-0 zoom-in-95",
           dark
             ? "bg-slate-900 border-slate-800 text-slate-100"
-            : "bg-white border-slate-200 text-slate-900",
+            : "bg-white border-white text-slate-900",
           className
         )}
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-md p-1 opacity-70 transition-opacity hover:opacity-100 focus:outline-none text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-full p-1.5 opacity-70 transition-opacity hover:opacity-100 focus:outline-none text-slate-400 hover:text-slate-600 hover:bg-slate-100">
           <X className="w-4 h-4" />
           <span className="sr-only">Close</span>
         </DialogPrimitive.Close>

@@ -113,6 +113,22 @@ export class EmployeesController {
     return this.photos.save(this.getOrgId(user), id, file);
   }
 
+  @Delete(":id")
+  @RequirePermission(["employees", "delete"])
+  @ApiOperation({
+    summary: "Delete an employee who never worked",
+    description:
+      "Only allowed when there are no attendance days, requests or locked roster days and no linked login. Anyone with history is ended instead. Also removes them from the branch's devices.",
+  })
+  @ApiResponse({ status: 409, description: "Has history or a linked login" })
+  async deleteEmployee(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) id: string) {
+    await this.assertVisible(user, id);
+    const orgId = this.getOrgId(user);
+    const removed = await this.employeesService.deleteEmployee(orgId, id, user.id);
+    this.deviceSync.personRemoved(orgId, removed.branchId, removed.devicePin);
+    return { message: `Employee ${removed.employeeCode} deleted.` };
+  }
+
   @Get(":id/photo")
   @RequirePermission(["employees", "read"])
   @ApiOperation({ summary: "An employee's photo (image bytes)" })

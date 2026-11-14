@@ -26,11 +26,11 @@ interface Props {
   onChanged: () => void;
   rights: SectionRights;
   next?: NextStep;
-  /** The Time tables step, offered when there are none yet. */
+  /** The Timetable step, offered when there are none yet. */
   setupFirst?: NextStep;
 }
 
-/** Step 3: a time table plus the days it repeats on. */
+/** Step 3: a timetable plus the days it repeats on. */
 export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, onChanged, rights, next, setupFirst }) => {
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -56,7 +56,7 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
   const chosen = timeTables.find((t) => t.id === form.timeTableId);
   const picked = form.periodType === "WEEKLY" ? form.weeks : form.weekdays;
   const errors = {
-    timeTable: !form.timeTableId ? "Choose the working hours." : undefined,
+    timeTable: !form.timeTableId ? "Choose the timetable." : undefined,
     days: picked.length === 0 ? (form.periodType === "WEEKLY" ? "Pick at least one week." : "Pick at least one day.") : undefined,
   };
 
@@ -143,7 +143,6 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
       <SectionPanel
         id="shifts-title"
         title="Shifts"
-        description="A shift is a time table and the days it repeats on, such as General hours, Monday to Friday."
         actions={
           <SectionActions
             addLabel="Add shift"
@@ -171,8 +170,8 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
             title="No shifts yet"
             description={
               noTimeTables
-                ? "A shift needs working hours. Add a time table first."
-                : "Pick a time table and the days it repeats on."
+                ? "A shift needs a timetable. Add a timetable first."
+                : "Pick a timetable and the days of the week it applies."
             }
             action={
               noTimeTables ? (
@@ -200,7 +199,7 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
         onOpenChange={setOpen}
         size="md"
         title={editingId ? "Edit shift" : "Add shift"}
-        description="Choose the working hours and the days they repeat on."
+        description="Choose a timetable and the days it repeats on."
         onSubmit={submit}
         submitLabel={editingId ? "Save changes" : "Add shift"}
         isLoading={saving}
@@ -220,14 +219,14 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
         </FormField>
 
         <FormField
-          label="Working hours"
+          label="Timetable"
           htmlFor="shift-timetable"
           required
           error={showErrors ? errors.timeTable : undefined}
-          hint={chosen ? undefined : "The time table this shift follows."}
+          hint={chosen ? undefined : "The timetable this shift follows."}
         >
           <Select id="shift-timetable" value={form.timeTableId} onChange={(e) => setForm({ ...form, timeTableId: e.target.value })}>
-            <option value="">Choose a time table</option>
+            <option value="">Choose a timetable</option>
             {timeTables.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name} ({t.startTime} to {t.endTime})

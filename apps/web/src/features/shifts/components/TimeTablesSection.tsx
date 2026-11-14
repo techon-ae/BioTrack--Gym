@@ -11,7 +11,7 @@ import { SectionActions, SectionPanel, type NextStep, type SectionRights } from 
 interface Props {
   timeTables: TimeTableItem[];
   breaks: BreakItem[];
-  /** To show which shifts use each time table (it cannot be deleted while one does). */
+  /** To show which shifts use each timetable (it cannot be deleted while one does). */
   shifts: ShiftItem[];
   isLoading: boolean;
   onChanged: () => void;
@@ -22,7 +22,7 @@ interface Props {
 const workedMinutes = (t: TimeTableItem) =>
   spanMinutes(t.startTime, t.endTime) - t.breaks.reduce((sum, b) => sum + spanMinutes(b.startTime, b.endTime), 0);
 
-/** Step 2: working hours (start, end) with the breaks taken during them. */
+/** Step 2: timetable (start, end) with the breaks taken during them. */
 export const TimeTablesSection: React.FC<Props> = ({ timeTables, breaks, shifts, isLoading, onChanged, rights, next }) => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<TimeTableItem | null>(null);
@@ -39,7 +39,7 @@ export const TimeTablesSection: React.FC<Props> = ({ timeTables, breaks, shifts,
     setEditing(t);
     setDialogOpen(true);
   };
-  /** A time table a shift still uses cannot be deleted: say so straight away instead of failing. */
+  /** A timetable a shift still uses cannot be deleted: say so straight away instead of failing. */
   const askDelete = (t: TimeTableItem) => {
     const users = usedBy(t);
     if (users.length > 0) {
@@ -58,7 +58,7 @@ export const TimeTablesSection: React.FC<Props> = ({ timeTables, breaks, shifts,
       setDeleting(null);
       onChanged();
     } catch (err) {
-      toast.error(errorMessage(err, "Could not delete the time table."));
+      toast.error(errorMessage(err, "Could not delete the timetable."));
     } finally {
       setIsDeleting(false);
     }
@@ -67,7 +67,7 @@ export const TimeTablesSection: React.FC<Props> = ({ timeTables, breaks, shifts,
   const columns: TableColumn<TimeTableItem>[] = [
     {
       key: "name",
-      header: "Time table",
+      header: "Timetable",
       cell: (r) => (
         <div className="min-w-0">
           <span className="block truncate text-sm font-semibold text-slate-900">{r.name}</span>
@@ -117,11 +117,10 @@ export const TimeTablesSection: React.FC<Props> = ({ timeTables, breaks, shifts,
     <>
       <SectionPanel
         id="timetables-title"
-        title="Time tables"
-        description="Working hours, such as 09:00 to 18:00, with the breaks taken during them. Each shift follows one time table."
+        title="Timetables"
         actions={
           <SectionActions
-            addLabel="Add time table"
+            addLabel="Add timetable"
             onAdd={openAdd}
             canCreate={rights.canCreate}
             next={next}
@@ -143,13 +142,13 @@ export const TimeTablesSection: React.FC<Props> = ({ timeTables, breaks, shifts,
           empty={
             <EmptyState
               icon={Clock}
-              title="No time tables yet"
-              description="Add the working hours people follow, for example General 09:00 to 18:00."
+              title="No timetable yet"
+              description="Start here. Add the hours people work, for example General 09:00 to 18:00."
               action={
                 rights.canCreate && (
                   <Button variant="primary" size="sm" onClick={openAdd} className="gap-1.5">
                     <Plus className="h-4 w-4" aria-hidden="true" />
-                    Add time table
+                    Add timetable
                   </Button>
                 )
               }
@@ -163,13 +162,13 @@ export const TimeTablesSection: React.FC<Props> = ({ timeTables, breaks, shifts,
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title="Delete time table?"
+        title="Delete timetable?"
         description={
           <>
             <strong className="text-slate-800">{deleting?.name}</strong> is not used by any shift. Its breaks stay in the break list.
           </>
         }
-        confirmLabel="Delete time table"
+        confirmLabel="Delete timetable"
         onConfirm={confirmDelete}
         isLoading={isDeleting}
       />

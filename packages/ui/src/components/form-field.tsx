@@ -30,8 +30,8 @@ export const FormField: React.FC<FormFieldProps> = ({
     <label
       htmlFor={htmlFor}
       className={cn(
-        "block text-xs font-semibold uppercase tracking-wider mb-1.5",
-        dark ? "text-slate-300" : "text-slate-700"
+        "block text-xs font-medium mb-1.5",
+        dark ? "text-slate-300" : "text-ink-2"
       )}
     >
       {label}

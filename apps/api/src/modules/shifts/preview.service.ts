@@ -10,6 +10,7 @@ import {
   rule_set_employees,
   holidays,
   roster_days,
+  organizations,
   eq,
   and,
   asc,
@@ -21,6 +22,7 @@ import {
   addDays,
   dayTypeFor,
   findCompetingAssignments,
+  localDateOf,
   resolveAssignment,
   resolveRuleSet,
   shiftAppliesOn,
@@ -250,6 +252,48 @@ export class PreviewService {
       ruleSetFor: (ctx: EmployeeContext): RuleSet | null => resolveRuleSet(book.ruleSets, ctx),
       daysFor,
     };
+  }
+
+  /**
+   * Today's shift of each listed person, for the employee list. Same rules as the calendar
+   * (assignments, weekends, holidays, employment dates), limited to people in the viewer's data access.
+   */
+  async shiftsToday(organizationId: string, scope: ResolvedScope, employeeIds: string[]) {
+    const ids = [...new Set(employeeIds)].slice(0, 100);
+    if (ids.length === 0) return [];
+    const [org] = await this.db.select({ tz: organizations.default_timezone }).from(organizations).where(eq(organizations.id, organizationId));
+    const date = localDateOf(new Date(), org?.tz || "Asia/Dubai");
+    const emps = await this.db
+      .select({
+        id: employees.id,
+        code: employees.employee_code,
+        first: employees.first_name,
+        last: employees.last_name,
+        departmentId: employees.department_id,
+        departmentName: departments.name,
+        branchName: branches.name,
+        joinDate: employees.join_date,
+        endDate: employees.end_date,
+      })
+      .from(employees)
+      .innerJoin(departments, eq(departments.id, employees.department_id))
+      .innerJoin(branches, eq(branches.id, departments.branch_id))
+      .where(and(eq(employees.organization_id, organizationId), inArray(employees.id, ids), employeeWhere(scope)));
+    const { rows, shiftOf } = await this.buildRows(organizationId, emps, [date]);
+    return rows.map((r) => {
+      const cell = r.cells[0];
+      const day = r.days[0];
+      const shift = cell ? shiftOf(cell.shiftId) : null;
+      return {
+        employeeId: r.employeeId,
+        date,
+        shift: shift ? { name: shift.name, startTime: shift.startTime, endTime: shift.endTime } : null,
+        dayType: day.dayType,
+        holidayName: day.holidayName,
+        employed: day.employed,
+        conflict: cell?.conflict ?? false,
+      };
+    });
   }
 
   async preview(organizationId: string, scope: ResolvedScope, q: PreviewQueryDto) {

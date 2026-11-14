@@ -13,8 +13,8 @@ export const Card: React.FC<CardProps> = ({
   ...props
 }) => {
   const variantStyles = {
-    default: "bg-white border-slate-200/80 text-slate-900 shadow-sm",
-    dark: "bg-slate-900 border-slate-800 text-slate-100 shadow-xl",
+    default: "bg-white border-white text-ink shadow-card",
+    dark: "bg-[#0c0c10] border-transparent text-slate-100 shadow-float",
     plain: "bg-transparent border-transparent",
   };
 
@@ -23,7 +23,7 @@ export const Card: React.FC<CardProps> = ({
   return (
     <div
       className={cn(
-        "rounded-xl border",
+        "rounded-3xl border",
         hasPadding ? "" : "p-6",
         variantStyles[variant],
         className

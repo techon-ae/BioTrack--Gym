@@ -22,7 +22,7 @@ export function compactRange(start: string, end: string): string {
 }
 
 /**
- * A 24-hour day with the working hours on it, and the breaks taken out of them. Night work
+ * A 24-hour day with the timetable on it, and the breaks taken out of them. Night work
  * that ends the next day wraps around midnight and is drawn in violet, as everywhere else.
  * "lg" adds hour marks underneath (used while editing).
  */

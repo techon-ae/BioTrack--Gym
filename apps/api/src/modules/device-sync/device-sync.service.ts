@@ -1,6 +1,6 @@
 import { HttpException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { and, branches, departments, devices, employees, eq, inArray, organizations, runWithTenant, sql } from "@biometric/db";
-import { readZkUsers, syncZkClock, writeZkUsers, type ZkDeviceUser } from "@biometric/punch-core";
+import { readZkUsers, removeZkUsers, syncZkClock, writeZkUsers, type ZkDeviceUser } from "@biometric/punch-core";
 import { deviceName, pinDeviceProblem, pinProblem } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { EmployeesService } from "../employees/employees.service";
@@ -65,6 +65,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     this.signal.onRequest((organizationId) => this.requestOrganization(organizationId));
+    this.signal.onRemoval((organizationId, branchId, pin) => void this.removeFromDevices(organizationId, branchId, pin));
     const seconds = Number(process.env.DEVICE_USER_SYNC_SECONDS ?? 60);
     if (!Number.isFinite(seconds) || seconds <= 0) return;
     setTimeout(() => void this.syncAll(), 20_000).unref();
@@ -75,6 +76,27 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
     for (const handle of this.pending.values()) clearTimeout(handle);
+  }
+
+  /**
+   * A deleted employee must also leave the terminals of their branch; otherwise the next sync
+   * would find them there and make them an employee again. Best effort: a terminal that cannot be
+   * reached is logged, and the person can be removed on its screen.
+   */
+  private async removeFromDevices(organizationId: string, branchId: string, pin: string) {
+    try {
+      const list = (await this.pullDevices(organizationId)).filter((d) => d.branchId === branchId);
+      for (const device of list) {
+        try {
+          const result = await removeZkUsers({ ip: device.ip, port: device.port }, [pin]);
+          if (result.removed.length > 0) this.log.log(`Removed PIN ${pin} from ${device.ip}`);
+        } catch (err) {
+          this.log.warn(`Could not remove PIN ${pin} from ${device.ip}: ${err instanceof Error ? err.message : err}. Remove it on the terminal.`);
+        }
+      }
+    } catch (err) {
+      this.log.warn(`Could not remove PIN ${pin} from the terminals: ${err instanceof Error ? err.message : err}`);
+    }
   }
 
   private requestOrganization(organizationId: string) {
@@ -144,11 +166,11 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
 
     await this.importMissingEmployees(device, onDevice);
 
-    const devicePins = new Set(onDevice.map((u) => u.pin));
-    const missing = await this.employeesMissingFrom(device, devicePins);
-    if (missing.length === 0) return;
-    const result = await writeZkUsers(target, missing);
+    const wanted = await this.employeesFor(device, new Set(onDevice.map((u) => u.pin)));
+    if (wanted.length === 0) return;
+    const result = await writeZkUsers(target, wanted);
     if (result.added.length > 0) this.log.log(`Added ${result.added.length} employee(s) to ${device.ip}: ${result.added.join(", ")}`);
+    if (result.updated.length > 0) this.log.log(`Updated ${result.updated.length} employee(s) on ${device.ip}: ${result.updated.join(", ")}`);
     for (const f of result.failed) this.reportOnce(`write:${device.id}:${f.pin}`, `Could not add PIN ${f.pin} to ${device.ip}: ${f.reason}`);
   }
 
@@ -213,8 +235,8 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Software -> terminal: active employees of the terminal's branch whose PIN is not on it. */
-  private async employeesMissingFrom(device: SyncDevice, devicePins: Set<string>) {
+  /** Software -> terminal: every active employee of the terminal's branch. New ones are added, existing ones brought up to date. */
+  private async employeesFor(device: SyncDevice, devicePins: Set<string>) {
     const rows = await this.db
       .select({
         pin: employees.device_pin,
@@ -232,6 +254,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
         )
       );
     const absent = rows.filter((r) => !devicePins.has(r.pin));
+    const all = rows;
     for (const r of absent) {
       const problem = pinDeviceProblem(r.pin, device.protocol);
       if (problem) {
@@ -241,11 +264,12 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
         );
       }
     }
-    return absent
+    return all
       .filter((r) => pinDeviceProblem(r.pin, device.protocol) === null)
       .map((r) => ({
         pin: r.pin,
-        name: displayName(r.first, r.last),
+        // A person made from a nameless device user keeps that blank on the terminal.
+        name: displayName(r.first, r.last) === `Device user ${r.pin}` ? "" : displayName(r.first, r.last),
         cardNumber: r.cardNo ? Number(r.cardNo) : null,
         isAdmin: r.privilege === "ADMIN",
       }));

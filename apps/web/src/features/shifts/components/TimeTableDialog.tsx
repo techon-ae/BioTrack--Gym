@@ -12,14 +12,14 @@ type Form = Omit<TimeTablePayload, "crossesMidnight">;
 const EMPTY: Form = { name: "", startTime: "09:00", endTime: "18:00", breakIds: [] };
 
 /**
- * Add or edit working hours. Night work is read from the times (an end before the start
+ * Add or edit timetable. Night work is read from the times (an end before the start
  * finishes the next day), the day bar and the hours summary follow every change, and breaks
  * that cannot fit are greyed out with the reason written underneath.
  */
 export const TimeTableDialog: React.FC<{
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The time table being edited, or null to add one. */
+  /** The timetable being edited, or null to add one. */
   editing: TimeTableItem | null;
   breaks: BreakItem[];
   onSaved: () => void;
@@ -85,7 +85,7 @@ export const TimeTableDialog: React.FC<{
       onOpenChange(false);
       onSaved();
     } catch (err) {
-      toast.error(errorMessage(err, "Could not save the time table."));
+      toast.error(errorMessage(err, "Could not save the timetable."));
     } finally {
       setSaving(false);
     }
@@ -96,10 +96,10 @@ export const TimeTableDialog: React.FC<{
       open={open}
       onOpenChange={onOpenChange}
       size="md"
-      title={editing ? "Edit time table" : "Add time table"}
-      description="Set the working hours and pick the breaks taken during them."
+      title={editing ? "Edit timetable" : "Add timetable"}
+      description="Give the hours a name, set when the day starts and ends, and tick the breaks taken during it."
       onSubmit={submit}
-      submitLabel={editing ? "Save changes" : "Add time table"}
+      submitLabel={editing ? "Save changes" : "Add timetable"}
       isLoading={saving}
     >
       <FormSection columns={1}>
@@ -134,7 +134,7 @@ export const TimeTableDialog: React.FC<{
 
       <FormField
         label="Breaks"
-        hint={breaks.length === 0 ? "No breaks yet. Add them in step 1 and attach them later." : "Pick the breaks taken during these hours."}
+        hint={breaks.length === 0 ? "No breaks yet. You can add them in the Breaks step and tick them here later." : "Pick the breaks taken during these hours."}
       >
         {breaks.length > 0 && (
           <ToggleGroup

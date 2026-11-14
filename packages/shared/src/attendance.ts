@@ -94,7 +94,7 @@ export interface TraceStep {
   text: string;
 }
 
-export type PunchIgnoredReason = "DUPLICATE" | "NOT_APPROVED" | "OTHER_DAY";
+export type PunchIgnoredReason = "DUPLICATE" | "NOT_APPROVED" | "OTHER_DAY" | "OUTSIDE_WINDOW";
 
 export interface PunchVerdict {
   id: number;
@@ -154,6 +154,12 @@ export const SKIP_REASON_LABEL: Record<SkipReason, string> = {
 // ── Small helpers ───────────────────────────────────────────────────
 
 const MINUTE = 60_000;
+
+/**
+ * A later punch counts as a check-out only when it comes at least this long after the check-in.
+ * A second scan a minute or two after checking in (a re-scan, a test) is not someone leaving.
+ */
+const MIN_STAY_MINUTES = 5;
 
 /** Whole minutes in a span of milliseconds, never negative. */
 const minutesOf = (ms: number): number => Math.max(0, Math.floor(ms / MINUTE));
@@ -370,7 +376,9 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   const trace: TraceStep[] = [];
   const tolerance = i.tolerance ?? DEFAULT_TOLERANCE;
   const windows = knownWindows(i, tolerance);
-  const { used, verdicts } = sortPunches(i, windows);
+  const sorted = sortPunches(i, windows);
+  let used = sorted.used;
+  const verdicts = sorted.verdicts;
   const tz = i.timeZone;
   const skip = (reason: SkipReason): AttendanceOutcome => {
     trace.push({ step: "STATUS", text: `No result is saved: ${SKIP_REASON_LABEL[reason].toLowerCase()}.` });
@@ -436,6 +444,35 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
     text: requestNotes.length ? `Approved requests: ${requestNotes.join(", ")}.` : "No approved requests for this day.",
   });
 
+  // 3b. Punch windows of the timetable. A check-in must come by "check-in end"; a check-out only counts
+  // from "check-out start". A punch that can be neither is ignored, and without a valid check-in the day
+  // has no punches at all.
+  const lateEnoughForOut = (p: AttendancePunch) => !window?.checkOutStart || p.at.getTime() >= window.checkOutStart.getTime();
+  const earlyEnoughForIn = (p: AttendancePunch) => !window?.checkInEnd || p.at.getTime() <= window.checkInEnd.getTime();
+  const tt = shift?.timeTable;
+  if (window && (window.checkInEnd || window.checkOutStart || tt?.checkInStart || tt?.checkOutEnd) && used.length > 0) {
+    const ignore = (p: AttendancePunch) => {
+      const v = verdicts.find((x) => x.id === p.id);
+      if (v) {
+        v.used = false;
+        v.reason = "OUTSIDE_WINDOW";
+      }
+    };
+    // Punches before check-in start or after check-out end are ignored only when those limits are set.
+    const inside = (p: AttendancePunch) =>
+      (!tt?.checkInStart || p.at.getTime() >= window.earliest.getTime()) && (!tt?.checkOutEnd || p.at.getTime() <= window.latest.getTime());
+    const inWindow = used.filter((p) => inside(p) && (earlyEnoughForIn(p) || lateEnoughForOut(p)));
+    used.filter((p) => !inWindow.includes(p)).forEach(ignore);
+    const hasCheckIn = inWindow.some(earlyEnoughForIn);
+    if (!hasCheckIn) {
+      inWindow.forEach(ignore);
+      trace.push({ step: "PUNCHES", text: "No punch came inside the check-in window, so the day has no check-in." });
+      used = [];
+    } else {
+      used = inWindow;
+    }
+  }
+
   // 4. Punches.
   const ignored = verdicts.filter((v) => !v.used && v.reason !== "OTHER_DAY").length;
   trace.push({
@@ -448,8 +485,17 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   });
 
   // 5. Times. Presence = punches, plus approved training inside the shift.
-  const firstIn = used[0]?.at ?? null;
-  const lastOut = used.length >= 2 ? used[used.length - 1].at : null;
+  const checkInPunch = used.find(earlyEnoughForIn) ?? null;
+  const firstIn = checkInPunch?.at ?? null;
+  const checkOutPunch = [...used].reverse().find((p) => p !== checkInPunch && lateEnoughForOut(p)) ?? null;
+  const lastPunch = checkOutPunch && firstIn && checkOutPunch.at.getTime() > firstIn.getTime() ? checkOutPunch.at : null;
+  const lastOut = lastPunch && firstIn && lastPunch.getTime() - firstIn.getTime() >= MIN_STAY_MINUTES * MINUTE ? lastPunch : null;
+  if (lastPunch && !lastOut && firstIn) {
+    trace.push({
+      step: "PUNCHES",
+      text: `The last punch (${localTimeOf(lastPunch, tz)}) is under ${MIN_STAY_MINUTES} min after the check-in, so it is not counted as a check-out.`,
+    });
+  }
   const punchSpan: [number, number] | null = firstIn && lastOut ? [firstIn.getTime(), lastOut.getTime()] : null;
   const brk = punchSpan ? breakMinutes(i, used, punchSpan) : { minutes: 0, from: "none" };
   let worked = punchSpan ? Math.max(0, minutesOf(punchSpan[1] - punchSpan[0]) - brk.minutes) : 0;
@@ -526,17 +572,20 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   if (i.dayType === "HOLIDAY") return row("HOLIDAY", `${i.holidayName ?? "Holiday"}.`);
   if (i.dayType === "WEEKEND") return row("WEEKEND", "weekend day.");
   if (leave) return row("LEAVE", "approved leave covers this day.", { leaveId: leave.id });
-  if (!shift) {
-    if (used.length === 0) return skip("NO_SHIFT");
-    return row("PRESENT", "punched in on a day with no shift.");
-  }
-  const hasPresence = used.length > 0 || training.length > 0;
-  if (!hasPresence) return open ? skip("NOT_STARTED") : row("ABSENT", "no punches on a working day.");
-  if (used.length === 1 && training.length === 0) {
+  // Checked in but no check-out: never "present", on a day with a shift or without one.
+  const noCheckout = used.length > 0 && lastOut === null && training.length === 0;
+  const missingCheckout = (): AttendanceOutcome => {
     if (open) return row("INCOMPLETE", "checked in, not checked out yet.");
     const result = i.rules?.missingCheckoutResult ?? "INCOMPLETE";
     return row(result, result === "ABSENT" ? "checked in but never checked out; the rules count that as absent." : "checked in but never checked out.");
+  };
+  if (!shift) {
+    if (used.length === 0) return skip("NO_SHIFT");
+    return noCheckout ? missingCheckout() : row("PRESENT", "punched in and out on a day with no shift.");
   }
+  const hasPresence = used.length > 0 || training.length > 0;
+  if (!hasPresence) return open ? skip("NOT_STARTED") : row("ABSENT", "no punches on a working day.");
+  if (noCheckout) return missingCheckout();
 
   const r = i.rules;
   if (r?.lateFullDayFromMin != null && late >= r.lateFullDayFromMin) {

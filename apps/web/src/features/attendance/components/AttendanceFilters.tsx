@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, FormField, Input, Search, Select, ToggleGroup, ToggleGroupItem, cn } from "@biometric/ui";
+import { AlertTriangle, Clock, FormField, Input, Search, Select, ToggleGroup, ToggleGroupItem, cn } from "@biometric/ui";
 import { useAttendanceDepartments } from "../hooks/useAttendance";
 import { PRESET_LABEL, presetRange, today, type RangePreset } from "../lib/dates";
 
@@ -12,6 +12,8 @@ export interface FilterState {
   departmentId: string;
   /** Only absent, missing check-out, late or left-early days. */
   attention: boolean;
+  /** Only days the person arrived late. */
+  late: boolean;
 }
 
 export const emptyFilters = (): FilterState => ({
@@ -20,6 +22,7 @@ export const emptyFilters = (): FilterState => ({
   search: "",
   departmentId: "",
   attention: false,
+  late: false,
 });
 
 interface AttendanceFiltersProps {
@@ -110,6 +113,20 @@ export const AttendanceFilters: React.FC<AttendanceFiltersProps> = ({ value, onC
         >
           <AlertTriangle className={cn("h-4 w-4", value.attention ? "text-amber-600" : "text-slate-400")} aria-hidden="true" />
           Needs attention
+        </button>
+        <button
+          type="button"
+          aria-pressed={value.late}
+          onClick={() => set({ late: !value.late })}
+          title="Only people who arrived late"
+          className={cn(
+            "inline-flex h-10 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1",
+            value.late ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+          )}
+        >
+          <Clock className={cn("h-4 w-4", value.late ? "text-amber-600" : "text-slate-400")} aria-hidden="true" />
+          Late comers
         </button>
       </div>
 

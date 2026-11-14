@@ -13,6 +13,11 @@ import {
   designation_branches,
   employees,
   employee_photos,
+  audit_logs,
+  daily_attendances,
+  requests,
+  roster_days,
+  users,
   eq,
   and,
   sql,
@@ -556,6 +561,53 @@ export class EmployeesService {
       .orderBy(sql`${employees.created_at} DESC, ${employees.id} DESC`)
       .limit(window.limit)
       .offset(window.offset);
+  }
+
+  /**
+   * Deletes an employee who never worked (no attendance days, requests or locked roster days) and
+   * has no login linked. Anyone with history must be ended instead, so payroll records are never
+   * lost. Their punches stay in the log, unmatched. Returns what the caller needs to clean up.
+   */
+  async deleteEmployee(organizationId: string, employeeId: string, actorUserId: string) {
+    return this.databaseService.db.transaction(async (tx) => {
+      const [emp] = await tx
+        .select({ id: employees.id, code: employees.employee_code, pin: employees.device_pin, branchId: employees.branch_id, firstName: employees.first_name, lastName: employees.last_name })
+        .from(employees)
+        .where(and(eq(employees.id, employeeId), eq(employees.organization_id, organizationId)))
+        .for("update");
+      if (!emp) throw new NotFoundException("Employee not found in this organization");
+
+      const countOf = async (table: typeof daily_attendances | typeof requests | typeof roster_days | typeof users, column: unknown) => {
+        const [row] = await tx
+          .select({ n: sql<number>`count(*)::int` })
+          .from(table as typeof daily_attendances)
+          .where(eq(column as typeof daily_attendances.employee_id, employeeId));
+        return row.n;
+      };
+      const days = await countOf(daily_attendances, daily_attendances.employee_id);
+      const reqs = await countOf(requests, requests.employee_id);
+      const roster = await countOf(roster_days, roster_days.employee_id);
+      if (days + reqs + roster > 0) {
+        throw new ConflictException(
+          "This employee has attendance history, so deleting would erase payroll records. Use End employment instead."
+        );
+      }
+      const logins = await countOf(users, users.employee_id);
+      if (logins > 0) {
+        throw new ConflictException("A login account is linked to this employee. Unlink or delete the account first (Settings > Accounts).");
+      }
+
+      await tx.delete(employees).where(eq(employees.id, employeeId));
+      await tx.insert(audit_logs).values({
+        organization_id: organizationId,
+        user_id: actorUserId,
+        action: "EMPLOYEE_DELETED",
+        entity: "employees",
+        entity_id: employeeId,
+        details: { employeeCode: emp.code, devicePin: emp.pin, name: [emp.firstName, emp.lastName].filter(Boolean).join(" ") },
+      });
+      return { employeeCode: emp.code, devicePin: emp.pin, branchId: emp.branchId };
+    });
   }
 
   /** One page of employees plus the total number of matches. */

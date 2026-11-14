@@ -24,10 +24,8 @@ export const LiveClock: React.FC = () => {
   }, []);
 
   return (
-    <div className="hidden xl:flex items-baseline gap-2 pr-2 mr-1 border-r border-slate-200 text-slate-500">
-      <span className="text-sm font-semibold text-slate-800 tabular-nums">
-        {now.toLocaleTimeString("en-US", TIME_FORMAT)}
-      </span>
+    <div className="flex items-baseline gap-2 text-ink-2">
+      <span className="text-[13px] font-medium text-ink tabular-nums">{now.toLocaleTimeString("en-US", TIME_FORMAT)}</span>
       <span className="text-xs">{now.toLocaleDateString("en-US", DATE_FORMAT)}</span>
     </div>
   );

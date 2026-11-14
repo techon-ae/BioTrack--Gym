@@ -103,7 +103,8 @@ export class AttendanceService {
       q.branchId ? eq(daily_attendances.branch_id, q.branchId) : undefined,
       q.departmentId ? eq(daily_attendances.department_id, q.departmentId) : undefined,
       nameOrCode(q.search),
-      q.attention === "true" ? NEEDS_ATTENTION : undefined
+      q.attention === "true" ? NEEDS_ATTENTION : undefined,
+      q.late === "true" ? sql`${daily_attendances.late_minutes} > 0` : undefined
     );
     const where = and(base, q.status ? eq(daily_attendances.status, q.status) : undefined);
 

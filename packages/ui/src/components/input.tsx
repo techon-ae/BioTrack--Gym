@@ -24,7 +24,7 @@ export const Input: React.FC<InputProps> = ({
 
   const labelColor = dark
     ? "text-slate-300"
-    : "text-slate-700";
+    : "text-ink-2";
 
   const inputStyles = dark
     ? error
@@ -32,7 +32,7 @@ export const Input: React.FC<InputProps> = ({
       : "bg-slate-950 border-slate-700 text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:ring-blue-500"
     : error
       ? "bg-white border-rose-400 text-rose-900 placeholder:text-slate-400 focus:ring-rose-400"
-      : "bg-white border-slate-300 text-slate-900 placeholder:text-slate-400 focus:ring-blue-500 focus:border-blue-500";
+      : "bg-white border-transparent text-ink placeholder:text-ink-3 focus:ring-primary/15";
 
   return (
     <div className="w-full">
@@ -40,7 +40,7 @@ export const Input: React.FC<InputProps> = ({
         <label
           htmlFor={inputId}
           className={cn(
-            "block text-xs font-semibold uppercase tracking-wider mb-1.5",
+            "block text-xs font-medium mb-1.5",
             labelColor,
             labelClassName
           )}
@@ -51,7 +51,7 @@ export const Input: React.FC<InputProps> = ({
       <input
         id={inputId}
         className={cn(
-          "w-full px-3.5 py-2.5 border rounded-lg text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1",
+          "w-full h-10 px-4 border rounded-full text-sm shadow-card transition-colors focus:outline-none focus:ring-2",
           inputStyles,
           className
         )}

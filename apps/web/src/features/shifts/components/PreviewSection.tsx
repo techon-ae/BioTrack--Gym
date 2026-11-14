@@ -19,7 +19,7 @@ const PAGE_SIZE = 50;
  */
 export const PreviewSection: React.FC<{
   branchId?: string | null;
-  /** Opens the Assignments step (from a day with no shift or a clash). */
+  /** Opens the Assign people step (from a day with no shift or a clash). */
   onOpenAssignments?: () => void;
 }> = ({ branchId: headerBranch = null, onOpenAssignments }) => {
   const today = useMemo(todayIso, []);
@@ -88,8 +88,7 @@ export const PreviewSection: React.FC<{
   return (
     <SectionPanel
       id="preview-title"
-      title="Preview"
-      description="Who works which shift on each day, from assignments, shifts, weekends and holidays. Nothing here is saved."
+      title="Calendar"
       toolbar={toolbar}
     >
       <div className="space-y-3 border-b border-slate-100 px-5 py-3">

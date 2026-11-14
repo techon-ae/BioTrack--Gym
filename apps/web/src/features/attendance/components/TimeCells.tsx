@@ -82,9 +82,9 @@ export const SortHeader: React.FC<{
       onClick={() => onSort(`${field}:${next}`)}
       aria-label={`Sort by ${label.toLowerCase()}${active ? `, now ${dir === "asc" ? "ascending" : "descending"}` : ""}`}
       className={cn(
-        "-mx-1 inline-flex items-center gap-1 rounded px-1 uppercase tracking-wider hover:text-slate-900",
+        "-mx-1 inline-flex items-center gap-1 rounded px-1 hover:text-ink",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
-        active && "text-slate-900"
+        active && "text-ink"
       )}
     >
       {label}
