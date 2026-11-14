@@ -9,6 +9,7 @@ import {
   Matches,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { EmployeeProfileDto } from "./employee-profile.dto";
 
 export enum EmployeeStatusInput {
   ACTIVE = "ACTIVE",
@@ -16,7 +17,7 @@ export enum EmployeeStatusInput {
   TERMINATED = "TERMINATED",
 }
 
-export class CreateEmployeeDto {
+export class CreateEmployeeDto extends EmployeeProfileDto {
   @ApiProperty({ example: "EMP-00101", description: "Unique employee identification code" })
   @IsString()
   @IsNotEmpty({ message: "Employee code is required" })

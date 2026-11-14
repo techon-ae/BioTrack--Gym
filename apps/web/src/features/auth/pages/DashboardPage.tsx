@@ -1,19 +1,21 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { canReadAny, REQUEST_MODULES, usePermissions } from "../hooks/usePermissions";
 import { authApi } from "../services/auth.service";
 import { useUiStore } from "../../../stores/useUiStore";
 import { Role, STRUCTURE_LIST_READERS } from "@biometric/shared";
-import { Button, Card, ConfirmDialog, EmptyState, PageHeader, toast } from "@biometric/ui";
-import { Plus, UserPlus, Zap, Building, Search, Lock } from "lucide-react";
+import { Button, Card, ConfirmDialog, EmptyState, PageHeader } from "@biometric/ui";
+import { Plus, UserPlus, Building, Search, Lock } from "lucide-react";
 import { pageCopy } from "../../dashboard/page-copy";
 import { FilterChip } from "../../dashboard/components/FilterChip";
 
 // Modular Subcomponents
 import { DashboardHeader } from "../../dashboard/components/DashboardHeader";
 import { DashboardSidebar } from "../../dashboard/components/DashboardSidebar";
-import { OverviewView, type LivePunchItem } from "../../dashboard/components/OverviewView";
+import { OverviewView } from "../../dashboard/components/OverviewView";
+import { toLivePunch } from "../../dashboard/lib/live-punch";
+import { useTodayPunches } from "../../punches/hooks/useTodayPunches";
 import { EmployeeDashboardView } from "../../dashboard/components/EmployeeDashboardView";
 import { PunchesView } from "../../punches/components/PunchesView";
 import { usePunches } from "../../punches/hooks/usePunches";
@@ -178,49 +180,16 @@ export const DashboardPage: React.FC = () => {
     branchId: selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null,
   });
 
-  // Live Simulated Punches
-  const [punches, setPunches] = useState<LivePunchItem[]>([]);
+  // Today's real punches for the dashboard (live: refetched the moment a terminal sends one).
+  const today = useTodayPunches({
+    enabled: activeTab === "dashboard" && !employeePortal && can("punches", "read"),
+    branchId: selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null,
+  });
+  const livePunches = useMemo(() => today.recent.map(toLivePunch), [today.recent]);
 
   useEffect(() => {
     authApi.checkHealth().catch(() => {});
   }, []);
-
-  // Filtered Punches (Branch + Search Query + Role Scope)
-  const filteredPunches = useMemo(() => {
-    return punches.filter((punch) => {
-      // Role Scoping: EMPLOYEE sees only their own punches
-      if (role === Role.EMPLOYEE) {
-        const empCode = (user?.employeeCode || (user as any)?.employeeId || "").toLowerCase();
-        const empName = (user?.name || user?.username || "").toLowerCase();
-        const isSelf =
-          (empCode && punch.employeeCode.toLowerCase().includes(empCode)) ||
-          (empName && punch.employeeName.toLowerCase().includes(empName)) ||
-          punch.employeeName.toLowerCase().includes("john");
-        if (!isSelf) return false;
-      }
-
-      // Role Scoping: BRANCH_ADMIN locked to assigned branch
-      if (role === Role.BRANCH_ADMIN && user?.branchId) {
-        const matchesBranchAdmin =
-          punch.branchName.toLowerCase().includes("abu dhabi") ||
-          (user.branchName && punch.branchName.toLowerCase().includes(user.branchName.toLowerCase()));
-        if (!matchesBranchAdmin) return false;
-      }
-
-      const matchesBranch =
-        selectedBranch === "ALL" ||
-        punch.branchName.toLowerCase().includes(selectedBranch.toLowerCase()) ||
-        (activeBranchObj && punch.branchName.toLowerCase().includes(activeBranchObj.name.toLowerCase()));
-      const q = searchQuery.trim().toLowerCase();
-      const matchesSearch =
-        !q ||
-        punch.employeeName.toLowerCase().includes(q) ||
-        punch.employeeCode.toLowerCase().includes(q) ||
-        punch.department.toLowerCase().includes(q) ||
-        punch.device.toLowerCase().includes(q);
-      return matchesBranch && matchesSearch;
-    });
-  }, [punches, selectedBranch, activeBranchObj, searchQuery, role, user]);
 
   // Dashboard stats come from real data only (employee counts, the punch feed).
   const stats = useMemo(() => {
@@ -234,16 +203,13 @@ export const DashboardPage: React.FC = () => {
       ? branchObj.employeeCount || 0
       : branchesList.reduce((acc, b) => acc + (b.employeeCount || 0), 0) ||
         employees.employees.length;
-    const present = new Set(
-      filteredPunches.filter((p) => p.type === "IN").map((p) => p.employeeCode)
-    ).size;
     return {
       totalEmployees,
-      present,
-      punchCount: filteredPunches.length,
+      present: today.presentCount,
+      punchCount: today.punchCount,
       branchLabel: branchObj?.name || (selectedBranch !== "ALL" ? selectedBranch : "all branches"),
     };
-  }, [selectedBranch, branchesList, employees.employees.length, filteredPunches]);
+  }, [selectedBranch, branchesList, employees.employees.length, today.presentCount, today.punchCount]);
 
   const page = pageCopy(activeTab, {
     employeePortal,
@@ -255,37 +221,6 @@ export const DashboardPage: React.FC = () => {
   // =========================================================================
   // HANDLERS
   // =========================================================================
-  const handleSimulatePunch = () => {
-    const modes: ("FACE" | "FINGERPRINT" | "CARD")[] = ["FACE", "FINGERPRINT", "CARD"];
-    const employeesPool = [
-      { name: "Tariq Al-Mansoor", code: "EMP-2001", dept: "Regional Operations", branchName: "Abu Dhabi Hub", device: "Abu Dhabi Hub - Terminal 01" },
-      { name: "Fatima Zahra", code: "EMP-2004", dept: "Finance & Accounts", branchName: "Abu Dhabi Hub", device: "Abu Dhabi Hub - Face Terminal" },
-      { name: "Aditya Verma", code: "EMP-1042", dept: "Technology & Operations", branchName: "Global Tech Center", device: "Tech Center - Main Turnstile 01" },
-      { name: "Rahul Mehrotra", code: "EMP-1044", dept: "Human Resources", branchName: "Global Tech Center", device: "Tech Center - Main Turnstile 02" },
-    ];
-    const picked = employeesPool[Math.floor(Math.random() * employeesPool.length)];
-    const mode = modes[Math.floor(Math.random() * modes.length)];
-    const type: "IN" | "OUT" = Math.random() > 0.3 ? "IN" : "OUT";
-    const nowStr = new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    const newPunch: LivePunchItem = {
-      id: "p-" + Date.now(),
-      employeeName: picked.name,
-      employeeCode: picked.code,
-      department: picked.dept,
-      branchName: picked.branchName,
-      device: picked.device,
-      mode,
-      type,
-      time: nowStr,
-    };
-    setPunches((prev) => [newPunch, ...prev.slice(0, 24)]);
-    if (soundEnabled) {
-      toast.success(`Biometric Punch Verified: ${newPunch.employeeName}`, {
-        description: `${newPunch.type === "IN" ? "Clock In" : "Clock Out"} via ${newPunch.mode} • ${newPunch.branchName}`,
-      });
-    }
-  };
-
   if (!PAGE_IDS.has(activeTab)) return <Navigate to="/dashboard" replace />;
 
   return (
@@ -424,18 +359,6 @@ export const DashboardPage: React.FC = () => {
                   </Button>
                 ) : activeTab === "dashboard" && !employeePortal ? (
                   <>
-                    {/* Demo helper: only in local development, never shown to real users. */}
-                    {import.meta.env.DEV && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={handleSimulatePunch}
-                        className="text-xs bg-white text-slate-700 shadow-xs flex items-center gap-1.5"
-                      >
-                        <Zap className="w-3.5 h-3.5 text-blue-600 fill-blue-600" />
-                        Simulate punch
-                      </Button>
-                    )}
                     {can("employees", "create") && (
                       <Button
                         variant="primary"
@@ -479,7 +402,7 @@ export const DashboardPage: React.FC = () => {
                     userName={user?.name || user?.username}
                     devices={devices.devices}
                     onViewDevices={() => setActiveTab("devices")}
-                    punches={filteredPunches}
+                    punches={livePunches}
                     canViewDevices={can("devices", "read")}
                     canViewPunches={can("punches", "read") || Boolean(user?.employeeId)}
                     canCreateBranch={can("branches", "create")}

@@ -9,8 +9,9 @@ import {
 } from "class-validator";
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { EmployeeStatusInput } from "./create-employee.dto";
+import { EmployeeProfileDto } from "./employee-profile.dto";
 
-export class UpdateEmployeeDto {
+export class UpdateEmployeeDto extends EmployeeProfileDto {
   @ApiPropertyOptional({ example: "Sarah", description: "First name" })
   @IsOptional()
   @IsString()

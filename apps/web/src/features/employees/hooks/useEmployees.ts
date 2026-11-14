@@ -239,7 +239,7 @@ export function useEmployees({
     mutationFn: (vars: { id: string; endDate: string }) =>
       employeesApi.updateEmployee(vars.id, { status: "TERMINATED", endDate: vars.endDate }),
     onSuccess: () => {
-      toast.warning("Employee terminated. Device PIN released.");
+      toast.warning("Employee terminated. User ID released.");
       setIsTerminateOpen(false);
       refreshEmployees();
     },

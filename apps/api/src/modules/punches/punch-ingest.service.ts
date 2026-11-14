@@ -5,6 +5,7 @@ import { findDeviceBySerial, storePunches } from "@biometric/punch-core";
 import type { DeviceContext, IngestResult } from "@biometric/punch-core";
 import { DatabaseService } from "../../database/database.service";
 import { PushPunchesDto } from "./dto/push-punches.dto";
+import { PunchEventsService } from "./punch-events.service";
 
 // Compared when the serial is unknown, so a wrong serial and a wrong secret take equal time.
 const DUMMY_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8.GtUeQY6mbq4uYvGQmZ4mQvO5y1eC";
@@ -22,7 +23,10 @@ export class PunchIngestService {
   /** key = hash of (device, stored secret hash, presented secret); a rotated secret changes the key. */
   private readonly verified = new Map<string, number>();
 
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly punchEvents: PunchEventsService
+  ) {}
 
   private get db() {
     return this.databaseService.db;
@@ -66,6 +70,7 @@ export class PunchIngestService {
     if (result.rejected.length === result.received) {
       throw new BadRequestException("No punch in the request had a valid time.");
     }
+    if (result.saved > 0) this.punchEvents.punchesSaved(device.organizationId);
     return result;
   }
 }

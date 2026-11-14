@@ -62,6 +62,15 @@ export interface EmployeeRecord {
   lastName?: string | null;
   email?: string | null;
   phone?: string | null;
+  mobile?: string | null;
+  gender?: "MALE" | "FEMALE" | "OTHER" | null;
+  birthDate?: string | null;
+  passportNo?: string | null;
+  /** Card number the terminal reads (digits). */
+  cardNo?: string | null;
+  devicePrivilege?: "USER" | "ADMIN";
+  /** When the photo was last changed (null = no photo); use it to refresh a cached image. */
+  photoUpdatedAt?: string | Date | null;
   branchId: string;
   branchName?: string;
   departmentId: string;

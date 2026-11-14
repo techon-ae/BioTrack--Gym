@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { punchesApi, PUNCHES_PAGE_SIZE } from "../services/punches.service";
+import { usePunchesLive } from "./usePunchesLive";
 
 interface UsePunchesOptions {
   /** Only fetch when the user may read collected punches. */
@@ -16,6 +17,9 @@ interface UsePunchesOptions {
 /** Collected punches, newest first, paged on the server (the table can grow very large). */
 export function usePunches({ enabled, branchId, mine }: UsePunchesOptions) {
   const [page, setPage] = useState(1);
+
+  // New punches show up as they happen; the interval below is only the backup.
+  usePunchesLive(enabled);
 
   // A different branch is a different list: go back to its first page.
   useEffect(() => setPage(1), [branchId]);

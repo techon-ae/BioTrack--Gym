@@ -14,10 +14,15 @@ export interface ZkDeviceUser {
 export interface ZkUserToWrite {
   pin: string;
   name: string;
+  /** Card the terminal should read for this person. */
+  cardNumber?: number | null;
+  /** True = may open the terminal menu (privilege 14); default is a normal user. */
+  isAdmin?: boolean;
 }
 
 /** ZKTeco privilege byte: 0 = normal user, 14 = super admin (other values are admin levels). */
 const NORMAL_USER_ROLE = 0;
+const ADMIN_ROLE = 14;
 
 /** Reads the user list stored on the terminal (enrolled PINs and names). */
 export function readZkUsers(target: PullTarget): Promise<ZkDeviceUser[]> {
@@ -58,9 +63,10 @@ const MAX_UID = 65535;
 export function encodeZkUser(uid: number, user: ZkUserToWrite, flagsFrom?: Buffer): Buffer {
   const record = Buffer.alloc(USER_RECORD_SIZE);
   record.writeUInt16LE(uid, 0);
-  record[2] = NORMAL_USER_ROLE;
+  record[2] = user.isAdmin ? ADMIN_ROLE : NORMAL_USER_ROLE;
   record.write(user.name, NAME_AT, NAME_LEN - 1, "utf8");
   if (flagsFrom && flagsFrom.length === USER_RECORD_SIZE) flagsFrom.copy(record, FLAGS_AT, FLAGS_AT, FLAGS_END);
+  if (user.cardNumber) record.writeUInt32LE(user.cardNumber, CARD_AT);
   record.write(user.pin, PIN_AT, PIN_LEN - 1, "ascii");
   return record;
 }

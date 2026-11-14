@@ -16,6 +16,9 @@ declare module "node-zklib" {
   }
 
   interface ZKLibTCP {
+    socket: import("net").Socket | null;
+    sessionId: number;
+    replyId: number;
     getInfo(): Promise<{ userCounts: number; logCounts: number; logCapacity: number }>;
     freeData(): Promise<unknown>;
     /** Resolves with the raw reply: `data` is a 4-byte length header followed by the payload. */
@@ -34,6 +37,10 @@ declare module "node-zklib" {
     getUsers(): Promise<{ data: UserRecord[] }>;
     disconnect(): Promise<void>;
   }
+}
+
+declare module "node-zklib/utils" {
+  export function createTCPHeader(command: number, sessionId: number, replyId: number, data: Buffer | string): Buffer;
 }
 
 declare module "node-zklib/constants" {

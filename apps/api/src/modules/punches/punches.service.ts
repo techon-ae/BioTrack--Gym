@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { punches, devices, employees, branches, requests, users, eq, and, desc, sql } from "@biometric/db";
+import { punches, devices, employees, branches, departments, requests, users, eq, and, desc, sql } from "@biometric/db";
 import type { ResolvedScope } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { employeeWhere } from "../../common/scope/scope-filter";
@@ -21,9 +21,78 @@ const validDate = (value?: string) => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 
+/** A manual punch has no device: its branch is the employee's. */
+const PUNCH_BRANCH = sql`coalesce(${devices.branch_id}, ${employees.branch_id})`;
+
 @Injectable()
 export class PunchesService {
   constructor(private readonly databaseService: DatabaseService) {}
+
+  /** Which punches the person's data access allows (null/ALL = everything of the company). */
+  private scopeCondition(scope: ResolvedScope | null) {
+    if (!scope || scope.kind === "ALL") return undefined;
+    if (scope.kind === "BRANCHES") {
+      return scope.branchIds?.length
+        ? sql`${PUNCH_BRANCH} in (${sql.join(scope.branchIds.map((id) => sql`${id}::uuid`), sql`, `)})`
+        : sql`false`;
+    }
+    return employeeWhere(scope);
+  }
+
+  /**
+   * Today's numbers for the dashboard, in each branch's own time zone: how many punches, how
+   * many different people punched, and the latest few. A manual punch counts only while its
+   * request is approved.
+   */
+  async today(organizationId: string, branchId: string | undefined, scope: ResolvedScope | null, recentCount = 10) {
+    const branch = branchId && UUID.test(branchId) ? branchId : undefined;
+    const db = this.databaseService.db;
+    const where = and(
+      eq(punches.organization_id, organizationId),
+      this.scopeCondition(scope),
+      branch ? sql`${PUNCH_BRANCH} = ${branch}` : undefined,
+      sql`(${punches.punched_at} AT TIME ZONE ${branches.timezone})::date = (now() AT TIME ZONE ${branches.timezone})::date`,
+      sql`(${punches.request_id} IS NULL OR ${requests.status} = 'APPROVED')`
+    );
+    const [[counts], recent] = await Promise.all([
+      db
+        .select({
+          punchCount: sql<number>`count(*)::int`,
+          presentCount: sql<number>`count(distinct ${punches.employee_id})::int`,
+        })
+        .from(punches)
+        .leftJoin(devices, eq(punches.device_id, devices.id))
+        .leftJoin(employees, eq(punches.employee_id, employees.id))
+        .leftJoin(branches, sql`${branches.id} = ${PUNCH_BRANCH}`)
+        .leftJoin(requests, eq(punches.request_id, requests.id))
+        .where(where),
+      db
+        .select({
+          id: punches.id,
+          pin: punches.device_pin,
+          punchedAt: punches.punched_at,
+          state: punches.punch_state,
+          verifyMode: punches.verify_mode,
+          employeeName: sql<string | null>`nullif(concat_ws(' ', ${employees.first_name}, ${employees.last_name}), '')`,
+          employeeCode: employees.employee_code,
+          departmentName: departments.name,
+          deviceName: devices.name,
+          branchName: branches.name,
+          timeZone: branches.timezone,
+        })
+        .from(punches)
+        .leftJoin(devices, eq(punches.device_id, devices.id))
+        .leftJoin(employees, eq(punches.employee_id, employees.id))
+        .leftJoin(departments, eq(employees.department_id, departments.id))
+        .leftJoin(branches, sql`${branches.id} = ${PUNCH_BRANCH}`)
+        .leftJoin(requests, eq(punches.request_id, requests.id))
+        .where(where)
+        .orderBy(desc(punches.punched_at), desc(punches.id))
+        .limit(recentCount),
+    ]);
+
+    return { punchCount: counts?.punchCount ?? 0, presentCount: counts?.presentCount ?? 0, recent };
+  }
 
   /**
    * `scope` is the person's data access (null for "my own punches", already limited by employee).
@@ -45,16 +114,8 @@ export class PunchesService {
     const to = validDate(filters.to);
     const db = this.databaseService.db;
 
-    // A manual punch has no device: its branch is the employee's.
-    const punchBranch = sql`coalesce(${devices.branch_id}, ${employees.branch_id})`;
-    const inScope =
-      !scope || scope.kind === "ALL"
-        ? undefined
-        : scope.kind === "BRANCHES"
-          ? scope.branchIds?.length
-            ? sql`${punchBranch} in (${sql.join(scope.branchIds.map((id) => sql`${id}::uuid`), sql`, `)})`
-            : sql`false`
-          : employeeWhere(scope);
+    const punchBranch = PUNCH_BRANCH;
+    const inScope = this.scopeCondition(scope);
     const where = and(
       eq(punches.organization_id, organizationId),
       inScope,

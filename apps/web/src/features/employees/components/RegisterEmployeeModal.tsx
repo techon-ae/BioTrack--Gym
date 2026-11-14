@@ -52,30 +52,18 @@ export const RegisterEmployeeModal: React.FC<RegisterEmployeeModalProps> = ({
         <DialogHeader>
           <DialogTitle>Register employee</DialogTitle>
           <DialogDescription>
-            Add a person to your payroll. Punches already made with their device PIN on or after the join date are linked to them automatically.
+            Add a person to your payroll. Punches already made with their User ID on or after the join date are linked to them automatically.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={onSubmit} className="space-y-4 pt-2">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Employee Code *
-              </label>
-              <Input
-                value={employeeData.employeeCode}
-                onChange={(e) => onDataChange({ ...employeeData, employeeCode: e.target.value })}
-                placeholder="e.g. EMP-1050"
-                required
-              />
-            </div>
-            <DevicePinField
-              open={open}
-              value={employeeData.devicePin}
-              branchId={employeeData.branchId}
-              onChange={(devicePin) => onDataChange({ ...employeeData, devicePin })}
-            />
-          </div>
+          {/* One number: the employee code, and the ID the person is enrolled under on the device. */}
+          <DevicePinField
+            open={open}
+            value={employeeData.devicePin}
+            branchId={employeeData.branchId}
+            onChange={(userId) => onDataChange({ ...employeeData, devicePin: userId, employeeCode: userId })}
+          />
 
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -202,7 +190,7 @@ export const RegisterEmployeeModal: React.FC<RegisterEmployeeModalProps> = ({
           </div>
 
           <p className="text-[11px] text-blue-700 bg-blue-50 p-2.5 rounded-lg border border-blue-200/80 leading-relaxed">
-            <strong>Biometric Auto-Linking:</strong> Any punch logs received with PIN{" "}
+            <strong>Biometric Auto-Linking:</strong> Any punch logs received with User ID{" "}
             <span className="font-mono font-bold">{employeeData.devicePin || "..."}</span> on or after{" "}
             {employeeData.joinDate || "join date"} will be automatically mapped to this employee profile.
           </p>

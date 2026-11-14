@@ -29,6 +29,12 @@ const PUNCH_STATES: Record<number, PunchStateValue> = {
   5: "OT_OUT",
 };
 
+/** Verify type byte of a record or live event, as the app names it. */
+export const verifyModeOf = (code: number): VerifyModeValue => VERIFY_MODES[code] ?? "OTHER";
+
+/** Punch state byte of a record or live event, as the app names it. */
+export const punchStateOf = (code: number): PunchStateValue => PUNCH_STATES[code] ?? "UNKNOWN";
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** Decodes the device's packed time into "YYYY-MM-DD HH:mm:ss" without any time-zone shift. */
@@ -74,8 +80,8 @@ export function decodeAttendanceLogs(buffer: Buffer, logCount: number): DevicePu
     punches.push({
       pin,
       time,
-      state: PUNCH_STATES[stateCode] ?? "UNKNOWN",
-      verifyMode: VERIFY_MODES[verifyCode] ?? "OTHER",
+      state: punchStateOf(stateCode),
+      verifyMode: verifyModeOf(verifyCode),
       raw: { userSn: record.readUInt16LE(0), pin, time, verifyCode, stateCode },
     });
   }

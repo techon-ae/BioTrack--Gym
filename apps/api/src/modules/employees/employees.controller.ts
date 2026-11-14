@@ -10,9 +10,14 @@ import {
   UseGuards,
   UnauthorizedException,
   ForbiddenException,
+  StreamableFile,
+  UploadedFile,
+  UseInterceptors,
   NotFoundException,
   ParseUUIDPipe,
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { EMPLOYEE_PHOTO_MAX_BYTES } from "@biometric/shared";
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiCookieAuth, ApiQuery } from "@nestjs/swagger";
 import { employeeInScope } from "@biometric/shared";
 import { scopeOf } from "../../common/scope/scope-filter";
@@ -23,6 +28,7 @@ import { RequirePermission } from "../../common/decorators/access.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { EmployeesService } from "./employees.service";
 import { EmployeeGroupsService } from "./employee-groups.service";
+import { EmployeePhotoService, type UploadedPhoto } from "./employee-photo.service";
 import { DeviceSyncSignal } from "../device-sync/device-sync-signal";
 import {
   CreateEmployeeDto,
@@ -45,6 +51,7 @@ export class EmployeesController {
   constructor(
     private readonly employeesService: EmployeesService,
     private readonly groupsService: EmployeeGroupsService,
+    private readonly photos: EmployeePhotoService,
     private readonly deviceSync: DeviceSyncSignal,
   ) {}
 
@@ -91,6 +98,37 @@ export class EmployeesController {
     const employee = await this.employeesService.createEmployee(this.getOrgId(user), dto);
     this.deviceSync.request(this.getOrgId(user)); // put them on the branch's terminals
     return employee;
+  }
+
+  @Post(":id/photo")
+  @RequirePermission(["employees", "update"])
+  @UseInterceptors(FileInterceptor("photo", { limits: { fileSize: EMPLOYEE_PHOTO_MAX_BYTES } }))
+  @ApiOperation({ summary: "Set an employee's photo (JPEG or PNG, max 1 MB; multipart field \"photo\")" })
+  async setPhoto(
+    @CurrentUser() user: UserResponseDto,
+    @Param("id", ParseUUIDPipe) id: string,
+    @UploadedFile() file?: UploadedPhoto
+  ) {
+    await this.assertVisible(user, id);
+    return this.photos.save(this.getOrgId(user), id, file);
+  }
+
+  @Get(":id/photo")
+  @RequirePermission(["employees", "read"])
+  @ApiOperation({ summary: "An employee's photo (image bytes)" })
+  async getPhoto(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) id: string) {
+    await this.assertVisible(user, id);
+    const photo = await this.photos.get(this.getOrgId(user), id);
+    return new StreamableFile(photo.data, { type: photo.contentType, disposition: "inline" });
+  }
+
+  @Delete(":id/photo")
+  @RequirePermission(["employees", "update"])
+  @ApiOperation({ summary: "Remove an employee's photo" })
+  async removePhoto(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) id: string) {
+    await this.assertVisible(user, id);
+    await this.photos.remove(this.getOrgId(user), id);
+    return { message: "Photo removed." };
   }
 
   @Get()

@@ -10,6 +10,7 @@ import {
   ScanFace,
   Fingerprint,
   CreditCard,
+  KeyRound,
   ArrowRight,
   ArrowDownLeft,
   ArrowUpRight,
@@ -27,8 +28,9 @@ export interface LivePunchItem {
   department: string;
   branchName: string;
   device: string;
-  mode: "FINGERPRINT" | "FACE" | "CARD";
-  type: "IN" | "OUT";
+  mode: "FINGERPRINT" | "FACE" | "CARD" | "PASSWORD" | "OTHER";
+  /** IN / OUT when the terminal says which; PUNCH when it does not (many terminals never do). */
+  type: "IN" | "OUT" | "PUNCH";
   time: string;
 }
 
@@ -60,6 +62,8 @@ const MODE_META = {
   FACE: { icon: ScanFace, label: "Face" },
   FINGERPRINT: { icon: Fingerprint, label: "Fingerprint" },
   CARD: { icon: CreditCard, label: "Card" },
+  PASSWORD: { icon: KeyRound, label: "Password" },
+  OTHER: { icon: Fingerprint, label: "Other" },
 } as const;
 
 function greeting(): string {
@@ -241,6 +245,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 const mode = MODE_META[punch.mode];
                 const ModeIcon = mode.icon;
                 const isIn = punch.type === "IN";
+                const isOut = punch.type === "OUT";
                 return (
                   <li
                     key={punch.id}
@@ -267,15 +272,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     </span>
                     <span
                       className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full shrink-0 ${
-                        isIn ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"
+                        isIn
+                          ? "bg-emerald-50 text-emerald-700"
+                          : isOut
+                            ? "bg-amber-50 text-amber-700"
+                            : "bg-slate-100 text-slate-600"
                       }`}
                     >
-                      {isIn ? (
-                        <ArrowDownLeft className="w-3 h-3" />
-                      ) : (
-                        <ArrowUpRight className="w-3 h-3" />
-                      )}
-                      {isIn ? "In" : "Out"}
+                      {isIn && <ArrowDownLeft className="w-3 h-3" />}
+                      {isOut && <ArrowUpRight className="w-3 h-3" />}
+                      {isIn ? "In" : isOut ? "Out" : "Punch"}
                     </span>
                     <span className="text-xs text-slate-500 tabular-nums w-20 text-right shrink-0">
                       {punch.time}

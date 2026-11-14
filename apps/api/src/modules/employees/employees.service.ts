@@ -12,11 +12,13 @@ import {
   designation_departments,
   designation_branches,
   employees,
+  employee_photos,
   eq,
   and,
   sql,
 } from "@biometric/db";
 import { pinProblem, type ResolvedScope } from "@biometric/shared";
+import { profileForCreate, profileForUpdate } from "./employee-profile";
 import { DatabaseService } from "../../database/database.service";
 import { RECENT_DAYS, RecalcQueueService } from "../attendance-queue/recalc-queue.service";
 import { DeviceUsersService } from "../device-users/device-users.service";
@@ -227,6 +229,7 @@ export class EmployeesService {
           last_name: dto.lastName?.trim() || null,
           email: dto.email?.trim().toLowerCase() || null,
           phone: dto.phone?.trim() || null,
+          ...profileForCreate(dto),
           branch_id: dto.branchId,
           department_id: dto.departmentId,
           designation_id: dto.designationId || null,
@@ -450,6 +453,7 @@ export class EmployeesService {
               : emp.email,
           phone:
             dto.phone !== undefined ? (dto.phone ? dto.phone.trim() : null) : emp.phone,
+          ...profileForUpdate(dto, emp),
           branch_id: targetBranchId,
           department_id: targetDeptId,
           designation_id: targetDesigId,
@@ -523,6 +527,13 @@ export class EmployeesService {
         lastName: employees.last_name,
         email: employees.email,
         phone: employees.phone,
+        mobile: employees.mobile,
+        gender: employees.gender,
+        birthDate: employees.birth_date,
+        passportNo: employees.passport_no,
+        cardNo: employees.card_no,
+        devicePrivilege: employees.device_privilege,
+        photoUpdatedAt: employee_photos.updated_at,
         branchId: employees.branch_id,
         branchName: branches.name,
         departmentId: employees.department_id,
@@ -539,6 +550,7 @@ export class EmployeesService {
       .innerJoin(branches, eq(employees.branch_id, branches.id))
       .innerJoin(departments, eq(employees.department_id, departments.id))
       .leftJoin(designations, eq(employees.designation_id, designations.id))
+      .leftJoin(employee_photos, eq(employee_photos.employee_id, employees.id))
       .where(and(...conditions))
       // id breaks ties so pages never overlap or skip rows
       .orderBy(sql`${employees.created_at} DESC, ${employees.id} DESC`)
@@ -600,6 +612,13 @@ export class EmployeesService {
         lastName: employees.last_name,
         email: employees.email,
         phone: employees.phone,
+        mobile: employees.mobile,
+        gender: employees.gender,
+        birthDate: employees.birth_date,
+        passportNo: employees.passport_no,
+        cardNo: employees.card_no,
+        devicePrivilege: employees.device_privilege,
+        photoUpdatedAt: employee_photos.updated_at,
         branchId: employees.branch_id,
         branchName: branches.name,
         departmentId: employees.department_id,
@@ -616,6 +635,7 @@ export class EmployeesService {
       .innerJoin(branches, eq(employees.branch_id, branches.id))
       .innerJoin(departments, eq(employees.department_id, departments.id))
       .leftJoin(designations, eq(employees.designation_id, designations.id))
+      .leftJoin(employee_photos, eq(employee_photos.employee_id, employees.id))
       .where(
         and(
           eq(employees.id, employeeId),

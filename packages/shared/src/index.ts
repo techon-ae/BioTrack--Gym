@@ -13,3 +13,4 @@ export * from "./geo.js";
 export * from "./reports.js";
 
 export * from "./permissions.js";
+export * from "./employee-profile.js";

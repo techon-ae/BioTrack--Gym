@@ -56,6 +56,8 @@ export function useDevices({
     queryKey: devicesKeys.all,
     queryFn: devicesApi.getDevices,
     enabled,
+    // Online / offline is judged from "last seen", which moves every minute.
+    refetchInterval: enabled ? 30_000 : false,
   });
 
   useEffect(() => {

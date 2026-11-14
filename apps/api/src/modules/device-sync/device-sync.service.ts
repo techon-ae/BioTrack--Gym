@@ -1,6 +1,6 @@
 import { HttpException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { and, departments, devices, employees, eq, inArray, organizations, runWithTenant, sql } from "@biometric/db";
-import { readZkUsers, writeZkUsers, type ZkDeviceUser } from "@biometric/punch-core";
+import { and, branches, departments, devices, employees, eq, inArray, organizations, runWithTenant, sql } from "@biometric/db";
+import { readZkUsers, syncZkClock, writeZkUsers, type ZkDeviceUser } from "@biometric/punch-core";
 import { deviceName, pinDeviceProblem, pinProblem } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { EmployeesService } from "../employees/employees.service";
@@ -12,13 +12,15 @@ export const UNASSIGNED_DEPARTMENT = "Unassigned";
 /** After an employee change, wait this long for more changes before touching the terminals. */
 const REQUEST_DELAY_MS = 2000;
 
-interface SyncDevice {
+export interface SyncDevice {
   id: string;
   organizationId: string;
   branchId: string;
   ip: string;
   port: number;
   protocol: string;
+  /** Time zone of the terminal's branch, used to keep its clock right. */
+  timezone: string;
 }
 
 /** "Jane" + "Mary Doe" -> "Jane Mary Doe", as the terminal will show it. */
@@ -85,7 +87,8 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     this.pending.set(organizationId, handle);
   }
 
-  private pullDevices(organizationId?: string): Promise<SyncDevice[]> {
+  /** PULL terminals the server connects to (of one company when given). */
+  pullDevices(organizationId?: string): Promise<SyncDevice[]> {
     return this.db
       .select({
         id: devices.id,
@@ -94,9 +97,11 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
         ip: sql<string>`${devices.ip_address}`,
         port: devices.port,
         protocol: devices.protocol,
+        timezone: branches.timezone,
       })
       .from(devices)
       .innerJoin(organizations, eq(devices.organization_id, organizations.id))
+      .innerJoin(branches, eq(devices.branch_id, branches.id))
       .where(
         and(
           eq(devices.connection_mode, "PULL"),
@@ -133,6 +138,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
 
   private async syncDevice(device: SyncDevice) {
     const target = { ip: device.ip, port: device.port };
+    await this.keepClockRight(device);
     const onDevice = await readZkUsers(target);
     this.reported.delete(`device:${device.id}`);
 
@@ -144,6 +150,16 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     const result = await writeZkUsers(target, missing);
     if (result.added.length > 0) this.log.log(`Added ${result.added.length} employee(s) to ${device.ip}: ${result.added.join(", ")}`);
     for (const f of result.failed) this.reportOnce(`write:${device.id}:${f.pin}`, `Could not add PIN ${f.pin} to ${device.ip}: ${f.reason}`);
+  }
+
+  /** A terminal that lost power falls back to the year 2000; every punch would then get a useless date. */
+  private async keepClockRight(device: SyncDevice) {
+    try {
+      const clock = await syncZkClock({ ip: device.ip, port: device.port }, device.timezone);
+      if (clock.changed) this.log.warn(`Terminal ${device.ip} clock was ${clock.before}; set to ${device.timezone} time`);
+    } catch (err) {
+      this.reportOnce(`clock:${device.id}`, `Could not check the clock of ${device.ip}: ${err instanceof Error ? err.message : err}`);
+    }
   }
 
   private reportOnce(key: string, message: string) {
@@ -183,6 +199,8 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
           ...splitDeviceName(user.name, user.pin),
           employeeCode: user.pin,
           devicePin: user.pin,
+          cardNo: user.cardNumber ? String(user.cardNumber) : undefined,
+          devicePrivilege: user.isDeviceAdmin ? "ADMIN" : "USER",
           branchId: device.branchId,
           departmentId,
         });
@@ -198,7 +216,13 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
   /** Software -> terminal: active employees of the terminal's branch whose PIN is not on it. */
   private async employeesMissingFrom(device: SyncDevice, devicePins: Set<string>) {
     const rows = await this.db
-      .select({ pin: employees.device_pin, first: employees.first_name, last: employees.last_name })
+      .select({
+        pin: employees.device_pin,
+        first: employees.first_name,
+        last: employees.last_name,
+        cardNo: employees.card_no,
+        privilege: employees.device_privilege,
+      })
       .from(employees)
       .where(
         and(
@@ -209,6 +233,11 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
       );
     return rows
       .filter((r) => !devicePins.has(r.pin) && pinDeviceProblem(r.pin, device.protocol) === null)
-      .map((r) => ({ pin: r.pin, name: displayName(r.first, r.last) }));
+      .map((r) => ({
+        pin: r.pin,
+        name: displayName(r.first, r.last),
+        cardNumber: r.cardNo ? Number(r.cardNo) : null,
+        isAdmin: r.privilege === "ADMIN",
+      }));
   }
 }

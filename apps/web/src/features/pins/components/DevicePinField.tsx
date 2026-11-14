@@ -13,7 +13,7 @@ interface DevicePinFieldProps {
 }
 
 /**
- * The PIN of a person being added: pre-filled with the next free number, checked as it is
+ * The User ID of a person being added (it is both employee code and device ID): pre-filled with the next free number, checked as it is
  * typed (format, already taken, machines in the branch that cannot take it).
  */
 export const DevicePinField: React.FC<DevicePinFieldProps> = ({ open, value, branchId, onChange }) => {
@@ -42,11 +42,11 @@ export const DevicePinField: React.FC<DevicePinFieldProps> = ({ open, value, bra
 
   return (
     <FormField
-      label="Device PIN"
+      label="User ID"
       htmlFor="register-pin"
       required
       error={error}
-      hint={warning ?? "The number this person is known by on the machines. The next free one is filled in."}
+      hint={warning ?? "The employee code and the ID this person is enrolled under on the device. The next free number is filled in."}
     >
       <Input
         id="register-pin"
