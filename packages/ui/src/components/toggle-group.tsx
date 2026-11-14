@@ -24,7 +24,7 @@ export const ToggleGroup = React.forwardRef<
       ref={ref}
       className={cn(
         variant === "segmented"
-          ? "inline-flex max-w-full flex-wrap gap-0.5 rounded-lg bg-slate-100 p-1"
+          ? "inline-flex max-w-full flex-wrap gap-1 rounded-full bg-white p-1.5 shadow-card"
           : "flex flex-wrap gap-1.5",
         className
       )}
@@ -47,7 +47,7 @@ export const ToggleGroupItem = React.forwardRef<
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1",
         "disabled:cursor-not-allowed disabled:opacity-70",
         variant === "segmented"
-          ? "rounded-md px-3 py-1.5 text-sm text-slate-600 hover:text-slate-900 data-[state=on]:bg-white data-[state=on]:text-slate-900 data-[state=on]:shadow-sm"
+          ? "rounded-full px-4 py-2 text-xs font-semibold text-ink-2 hover:bg-slate-100 hover:text-ink data-[state=on]:bg-gradient-to-b data-[state=on]:from-[#5b8cff] data-[state=on]:to-primary data-[state=on]:text-white data-[state=on]:shadow-glow"
           : cn(
               "rounded-lg border text-xs",
               dark

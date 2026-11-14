@@ -148,6 +148,7 @@ export const PunchesView: React.FC<PunchesViewProps> = ({ punches, total, isLoad
       <DataTable
         columns={columns}
         data={punches}
+        isLoading={isLoading}
         serverPagination={pagination}
         emptyMessage="No punches collected yet. They appear here as soon as a registered device sends them."
       />

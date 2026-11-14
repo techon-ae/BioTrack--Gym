@@ -12,6 +12,7 @@ import {
 import { ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { cn } from "../utils";
 import { Pagination } from "./pagination";
+import { Skeleton } from "./skeleton";
 
 /** Server-side paging: the parent owns the page and passes only the current page of rows as `data`. */
 export interface ServerPagination {
@@ -34,6 +35,8 @@ interface DataTableProps<TData, TValue> {
   onGlobalFilterChange?: (value: string) => void;
   /** When set, paging is done by the server instead of in the browser. */
   serverPagination?: ServerPagination;
+  /** Shows shimmering placeholder rows. Left out, it turns on while `emptyMessage` starts with "Loading". */
+  isLoading?: boolean;
 }
 
 export function DataTable<TData, TValue>({
@@ -46,7 +49,9 @@ export function DataTable<TData, TValue>({
   globalFilter: controlledGlobalFilter,
   onGlobalFilterChange,
   serverPagination,
+  isLoading: isLoadingProp,
 }: DataTableProps<TData, TValue>) {
+  const isLoading = isLoadingProp ?? /^loading/i.test(emptyMessage);
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [internalGlobalFilter, setInternalGlobalFilter] = React.useState("");
 
@@ -104,17 +109,17 @@ export function DataTable<TData, TValue>({
           dark ? "border-slate-800 bg-slate-900" : "border-white bg-white"
         )}
       >
-        <div className="overflow-auto max-h-[max(22rem,calc(100dvh-24rem))]">
-          <table className="w-full text-left border-collapse text-[13px]">
-            <thead className="sticky top-0 z-10">
+        <div className="overflow-auto px-3 max-h-[max(22rem,calc(100dvh-24rem))]">
+          <table className="w-full text-left border-separate border-spacing-0 text-[13px]">
+            <thead className={cn("sticky top-0 z-10", dark ? "bg-slate-900" : "bg-white")}>
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr
                   key={headerGroup.id}
                   className={cn(
-                    "text-[12px] font-medium shadow-[inset_0_-1px_0_var(--color-line)]",
+                    "text-[11px] font-semibold",
                     dark
-                      ? "bg-slate-950 text-slate-400"
-                      : "bg-white text-ink-2 uppercase tracking-wide text-[11px]"
+                      ? "text-slate-400"
+                      : "text-ink-2 uppercase tracking-wider"
                   )}
                 >
                   {headerGroup.headers.map((header) => {
@@ -125,7 +130,8 @@ export function DataTable<TData, TValue>({
                       <th
                         key={header.id}
                         className={cn(
-                          "h-11 px-4 select-none transition-colors whitespace-nowrap",
+                          "h-11 px-4 select-none transition-colors whitespace-nowrap border-y-4 bg-clip-padding first:rounded-l-full last:rounded-r-full first:pl-5",
+                          dark ? "border-slate-900 bg-slate-800" : "border-white bg-slate-100/80",
                           canSort
                             ? "cursor-pointer hover:text-ink"
                             : ""
@@ -145,9 +151,9 @@ export function DataTable<TData, TValue>({
                           {canSort && (
                             <span className="shrink-0">
                               {isSorted === "asc" ? (
-                                <ArrowUp className="w-3.5 h-3.5 text-blue-600 font-bold" />
+                                <ArrowUp className="w-3.5 h-3.5 text-primary" />
                               ) : isSorted === "desc" ? (
-                                <ArrowDown className="w-3.5 h-3.5 text-blue-600 font-bold" />
+                                <ArrowDown className="w-3.5 h-3.5 text-primary" />
                               ) : (
                                 <ArrowUpDown className="w-3 h-3 text-slate-400 opacity-60 hover:opacity-100" />
                               )}
@@ -162,21 +168,37 @@ export function DataTable<TData, TValue>({
             </thead>
             <tbody
               className={cn(
-                "divide-y",
-                dark ? "divide-slate-800 text-slate-200" : "divide-line text-ink"
+                "[&>tr:last-child>td]:border-b-0",
+                dark ? "text-slate-200" : "text-ink"
               )}
             >
-              {table.getRowModel().rows?.length ? (
+              {isLoading ? (
+                Array.from({ length: 8 }, (_, r) => (
+                  <tr key={`sk-${r}`}>
+                    {columns.map((_c, c) => (
+                      <td key={c} className="h-14 px-4 align-middle">
+                        <Skeleton className={cn("h-4", ["w-3/4", "w-1/2", "w-2/3", "w-5/6"][(r + c) % 4])} />
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              ) : table.getRowModel().rows?.length ? (
                 table.getRowModel().rows.map((row) => (
                   <tr
                     key={row.id}
                     className={cn(
-                      "transition-colors",
-                      dark ? "hover:bg-slate-800/50" : "hover:bg-row-hover"
+                      "group transition-colors",
+                      ""
                     )}
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <td key={cell.id} className="h-14 px-4 align-middle">
+                      <td
+                        key={cell.id}
+                        className={cn(
+                          "h-[60px] px-4 align-middle border-b transition-colors first:rounded-l-2xl last:rounded-r-2xl first:pl-5",
+                          dark ? "border-slate-800 group-hover:bg-slate-800/50" : "border-slate-100 group-hover:bg-primary-soft/60"
+                        )}
+                      >
                         {flexRender(
                           cell.column.columnDef.cell,
                           cell.getContext()

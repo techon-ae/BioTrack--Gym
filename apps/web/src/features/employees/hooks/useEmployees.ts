@@ -426,6 +426,7 @@ export function useEmployees({
     /** Props for <EmployeesView />. */
     employeesView: {
       employees: pageItems,
+      isLoading: employeesQuery.isLoading,
       shiftsByEmployee,
       pagination: {
         page,

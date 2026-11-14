@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
-import { Tabs, TabsList, TabsTrigger, toast } from "@biometric/ui";
+import { Tabs, TabsList, TabsTrigger, TabsCount, toast } from "@biometric/ui";
 import type { ModuleKey } from "@biometric/shared";
 import type { CanFn } from "../../auth/lib/permissions";
 import { useShiftSetup } from "../hooks/useShiftSetup";
@@ -89,7 +89,7 @@ export const ShiftsView: React.FC<{
             <TabsTrigger key={s} value={s} className="gap-1.5 px-3.5 py-2 text-[13px]">
               {STEP_LABEL[s]}
               {countOf[s] !== null && (
-                <span className="rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ink-2">{countOf[s]}</span>
+                <TabsCount>{countOf[s]}</TabsCount>
               )}
             </TabsTrigger>
           ))}

@@ -1,7 +1,7 @@
 import React from "react";
 import { Users, Shield, ShieldCheck, Building2, LayoutGrid, Plus, Lock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, Button, EmptyState } from "@biometric/ui";
+import { Card, Button, EmptyState, Tabs, TabsList, TabsTrigger, TabsCount } from "@biometric/ui";
 import { UsersView } from "./UsersView";
 import { SettingsOverview } from "./SettingsOverview";
 import { WorkspaceProfile } from "./WorkspaceProfile";
@@ -167,43 +167,21 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
       </div>
 
       {/* Only the tab strip stays pinned while the page scrolls */}
-      <div className="sticky -top-6 z-20 -mx-6 h-12 border-b border-slate-200 bg-white px-6 lg:-top-8 lg:-mx-8 lg:px-8">
-        <div
-          role="tablist"
-          aria-label="Settings sections"
-          className="flex h-full items-stretch gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {sections.map((sec) => {
-            const isCurrent = activeSubTab === sec.id;
-            const SecIcon = sec.icon;
-            return (
-              <button
-                key={sec.id}
-                type="button"
-                role="tab"
-                aria-selected={isCurrent}
-                onClick={() => onSubTabChange(sec.id)}
-                className={`flex shrink-0 items-center gap-2 border-b-2 px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${
-                  isCurrent
-                    ? "border-blue-600 text-blue-700"
-                    : "border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900"
-                }`}
-              >
-                <SecIcon className="h-4 w-4" aria-hidden="true" />
-                <span>{sec.shortLabel ?? sec.label}</span>
-                {sec.badge && (
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
-                      isCurrent ? "bg-blue-100 text-blue-700" : "bg-slate-200/70 text-slate-600"
-                    }`}
-                  >
-                    {sec.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+      <div className="sticky -top-6 z-20 -mx-6 bg-panel/90 px-6 py-2 backdrop-blur lg:-top-8 lg:-mx-8 lg:px-8">
+        <Tabs value={activeSubTab} onValueChange={(v) => onSubTabChange(v as SettingsSubTab)}>
+          <TabsList aria-label="Settings sections" className="h-auto max-w-full justify-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {sections.map((sec) => {
+              const SecIcon = sec.icon;
+              return (
+                <TabsTrigger key={sec.id} value={sec.id} className="gap-2 px-4 text-[13px]">
+                  <SecIcon className="h-4 w-4" aria-hidden="true" />
+                  <span>{sec.shortLabel ?? sec.label}</span>
+                  {sec.badge && <TabsCount>{sec.badge}</TabsCount>}
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+        </Tabs>
       </div>
 
       {activeSubTab === "overview" && (

@@ -59,8 +59,18 @@
   --shadow-glow: 0 0 0 1px rgb(47 107 255 / 0.25), 0 6px 22px -4px rgb(47 107 255 / 0.6);
   --shadow-float: 0 2px 4px rgb(17 17 20 / 0.06), 0 18px 40px -16px rgb(17 17 20 / 0.28);
 
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
   --animate-nav-group-open: nav-group-open 160ms ease-out;
   --animate-nav-group-close: nav-group-close 130ms ease-in;
+
+  @keyframes shimmer {
+    0% {
+      background-position: 200% 0;
+    }
+    100% {
+      background-position: -200% 0;
+    }
+  }
 
   @keyframes nav-group-open {
     from {
@@ -127,4 +137,13 @@
 /* Glowing accent: every primary-filled control gets a soft blue halo. */
 .bg-primary {
   box-shadow: var(--shadow-glow);
+}
+
+/* Scrollbars stay out of the way: thin, invisible until you hover the scrolling area. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+*:hover {
+  scrollbar-color: rgb(148 163 184 / 0.55) transparent;
 }

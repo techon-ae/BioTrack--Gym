@@ -8,6 +8,7 @@ import { SuperAdminProtectedRoute } from "./features/super-admin/components/Supe
 import { SuperAdminLoginPage } from "./features/super-admin/pages/SuperAdminLoginPage";
 
 import { Toaster } from "@biometric/ui";
+import { PageSkeleton } from "./features/dashboard/components/PageSkeleton";
 
 // The two large dashboards load on demand, so the login screens stay light.
 const DashboardPage = React.lazy(() =>
@@ -19,11 +20,7 @@ const SuperAdminDashboardPage = React.lazy(() =>
   })),
 );
 
-const PageFallback: React.FC = () => (
-  <div className="min-h-screen flex items-center justify-center text-sm text-slate-400">
-    Loading...
-  </div>
-);
+const PageFallback = PageSkeleton;
 
 export const App: React.FC = () => {
   return (

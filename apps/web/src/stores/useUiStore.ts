@@ -36,7 +36,7 @@ export const useUiStore = create<UiState>()(
       selectedBranch: "ALL",
       setSelectedBranch: (branch) => set({ selectedBranch: branch }),
 
-      isSidebarCollapsed: false,
+      isSidebarCollapsed: true,
       toggleSidebar: () =>
         set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
       setSidebarCollapsed: (collapsed) => set({ isSidebarCollapsed: collapsed }),
@@ -63,6 +63,9 @@ export const useUiStore = create<UiState>()(
     }),
     {
       name: "biometric-mphasis-ui-store",
+      version: 2,
+      // v2: the sidebar starts as the slim icon rail for everyone once; people can still expand it.
+      migrate: (state) => ({ ...(state as object), isSidebarCollapsed: true }),
       partialize: (state) => ({
         selectedBranch: state.selectedBranch,
         isSidebarCollapsed: state.isSidebarCollapsed,

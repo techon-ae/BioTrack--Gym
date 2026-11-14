@@ -21,6 +21,7 @@ import type { BranchItem, DepartmentItem } from "../../organization/services/org
 interface EmployeesViewProps {
   /** The current page of employees (filtering and paging happen on the server). */
   employees: EmployeeRecord[];
+  isLoading?: boolean;
   pagination: ServerPagination;
   /** Today's shift of each person on this page (missing until it loads). */
   shiftsByEmployee: Map<string, TodayShift>;
@@ -50,6 +51,7 @@ const STATUS_LABEL: Record<EmployeeRecord["status"], string> = { ACTIVE: "Active
 
 export const EmployeesView: React.FC<EmployeesViewProps> = ({
   employees,
+  isLoading,
   pagination,
   shiftsByEmployee,
   branchesList,
@@ -231,6 +233,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
       <DataTable
         columns={columns}
         data={employees}
+        isLoading={isLoading}
         serverPagination={pagination}
         emptyMessage="No employees found matching filter criteria."
       />
