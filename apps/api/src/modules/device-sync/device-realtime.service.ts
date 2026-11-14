@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { devices, eq } from "@biometric/db";
+import { devices, eq, inArray } from "@biometric/db";
 import { loadDeviceContext, openZkRealtime, storePunches, type DeviceContext, type DevicePunch, type ZkRealtimeLink } from "@biometric/punch-core";
 import { DatabaseService } from "../../database/database.service";
 import { PunchEventsService } from "../punches/punch-events.service";
@@ -9,6 +9,8 @@ import { DeviceSyncService, type SyncDevice } from "./device-sync.service";
 const REFRESH_MS = 15_000;
 const RETRY_BASE_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
+/** A device with an open live link is marked "seen" this often, so the app shows it online only while the link is up. */
+const HEARTBEAT_MS = 20_000;
 
 interface Link {
   device: SyncDevice;
@@ -36,6 +38,7 @@ export class DeviceRealtimeService implements OnModuleInit, OnModuleDestroy {
   private readonly links = new Map<string, Link>();
   private readonly reported = new Set<string>();
   private timer: NodeJS.Timeout | null = null;
+  private heartbeat: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly databaseService: DatabaseService,
@@ -55,12 +58,25 @@ export class DeviceRealtimeService implements OnModuleInit, OnModuleDestroy {
     setTimeout(() => void this.refresh(), 10_000).unref();
     this.timer = setInterval(() => void this.refresh(), REFRESH_MS);
     this.timer.unref();
+    this.heartbeat = setInterval(() => void this.touchLive(), HEARTBEAT_MS);
+    this.heartbeat.unref();
   }
 
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+    if (this.heartbeat) clearInterval(this.heartbeat);
     for (const state of this.links.values()) state.link?.close();
     this.links.clear();
+  }
+
+  private async touchLive() {
+    const ids = [...this.links.entries()].filter(([, s]) => s.link).map(([id]) => id);
+    if (ids.length === 0) return;
+    try {
+      await this.db.update(devices).set({ last_seen_at: new Date() }).where(inArray(devices.id, ids));
+    } catch (err) {
+      this.log.warn(`Could not record device heartbeat: ${err instanceof Error ? err.message : err}`);
+    }
   }
 
   private async refresh() {

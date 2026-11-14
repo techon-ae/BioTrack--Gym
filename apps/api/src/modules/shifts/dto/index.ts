@@ -20,6 +20,8 @@ import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+// Same as TIME_RE, but an empty string is allowed ("no limit").
+const OPTIONAL_TIME_RE = /^(([01]\d|2[0-3]):[0-5]\d)?$/;
 const TIME_MSG = "Time must be in 24-hour HH:MM format";
 
 export const PERIOD_TYPES = ["WEEKLY", "DAILY"] as const;

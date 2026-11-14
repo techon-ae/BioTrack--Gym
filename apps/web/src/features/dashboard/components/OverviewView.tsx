@@ -1,3 +1,4 @@
+import { useNow } from "@/lib/useNow";
 import React from "react";
 import {
   Users,
@@ -102,6 +103,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   canCreateDept = true,
   canCreateDesig = true,
 }) => {
+  useNow(10_000);
   const onlineDevices = devices.filter(
     (d) => getConnectionStatus(d.lastSeenAt).label === "Online"
   ).length;

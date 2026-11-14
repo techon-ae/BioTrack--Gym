@@ -1,3 +1,4 @@
+import { useNow } from "@/lib/useNow";
 import React, { useMemo, useState } from "react";
 import { Cpu, Edit3, KeyRound, Trash2 } from "lucide-react";
 import {
@@ -22,7 +23,7 @@ export const DEVICE_TYPE_LABEL: Record<DeviceType, string> = {
 };
 
 // A device counts as online if it has been seen within this window.
-const ONLINE_WINDOW_MS = 5 * 60 * 1000;
+const ONLINE_WINDOW_MS = 100 * 1000;
 
 export function getConnectionStatus(lastSeenAt?: string | null): {
   label: string;
@@ -47,6 +48,7 @@ interface DevicesViewProps {
 }
 
 export const DevicesView: React.FC<DevicesViewProps> = ({ devices, canUpdate, canDelete, isLoading, onEdit, onDelete, onRotateSecret }) => {
+  useNow(10_000);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
 
