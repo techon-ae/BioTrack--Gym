@@ -372,9 +372,6 @@ importers:
       dotenv:
         specifier: ^16
         version: 16.6.1
-      node-zklib:
-        specifier: 1.3.0
-        version: 1.3.0
     devDependencies:
       '@biometric/config':
         specifier: workspace:*
@@ -430,6 +427,9 @@ importers:
       '@biometric/shared':
         specifier: workspace:*
         version: link:../shared
+      node-zklib:
+        specifier: 1.3.0
+        version: 1.3.0
     devDependencies:
       '@biometric/config':
         specifier: workspace:*

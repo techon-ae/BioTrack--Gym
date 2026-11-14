@@ -1,0 +1,214 @@
+import { HttpException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
+import { and, departments, devices, employees, eq, inArray, organizations, runWithTenant, sql } from "@biometric/db";
+import { readZkUsers, writeZkUsers, type ZkDeviceUser } from "@biometric/punch-core";
+import { deviceName, pinDeviceProblem, pinProblem } from "@biometric/shared";
+import { DatabaseService } from "../../database/database.service";
+import { EmployeesService } from "../employees/employees.service";
+import { DeviceSyncSignal } from "./device-sync-signal";
+
+/** Department that employees found on a device are put in until HR moves them. */
+export const UNASSIGNED_DEPARTMENT = "Unassigned";
+
+/** After an employee change, wait this long for more changes before touching the terminals. */
+const REQUEST_DELAY_MS = 2000;
+
+interface SyncDevice {
+  id: string;
+  organizationId: string;
+  branchId: string;
+  ip: string;
+  port: number;
+  protocol: string;
+}
+
+/** "Jane" + "Mary Doe" -> "Jane Mary Doe", as the terminal will show it. */
+const displayName = (first: string, last: string | null) => deviceName([first, last].filter(Boolean).join(" "));
+
+/** "Jane Mary Doe" -> first "Jane", last "Mary Doe"; an empty name falls back to the PIN. */
+export function splitDeviceName(name: string, pin: string): { firstName: string; lastName?: string } {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { firstName: `Device user ${pin}` };
+  const [firstName, ...rest] = parts;
+  return rest.length > 0 ? { firstName, lastName: rest.join(" ") } : { firstName };
+}
+
+/**
+ * Keeps terminals that the server reads (PULL mode) and the employee list in step, both ways:
+ *  - people on a terminal that have no employee yet become employees (department "Unassigned");
+ *  - active employees of the terminal's branch that are not on it are added to it.
+ * It never deletes or overwrites anything on a terminal, and never removes an employee.
+ *
+ * It runs on a timer (DEVICE_USER_SYNC_SECONDS, default 60, 0 = timer off) and right after an
+ * employee is added or changed. Running it twice, or from several API copies, is harmless:
+ * adding a person that already exists is skipped.
+ */
+@Injectable()
+export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
+  private readonly log = new Logger(DeviceSyncService.name);
+  private timer: NodeJS.Timeout | null = null;
+  private readonly busy = new Set<string>();
+  private readonly pending = new Map<string, NodeJS.Timeout>();
+  /** Problems already logged, so a person who cannot be imported is not reported every minute. */
+  private readonly reported = new Set<string>();
+
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly employeesService: EmployeesService,
+    private readonly signal: DeviceSyncSignal
+  ) {}
+
+  private get db() {
+    return this.databaseService.db;
+  }
+
+  onModuleInit() {
+    this.signal.onRequest((organizationId) => this.requestOrganization(organizationId));
+    const seconds = Number(process.env.DEVICE_USER_SYNC_SECONDS ?? 60);
+    if (!Number.isFinite(seconds) || seconds <= 0) return;
+    setTimeout(() => void this.syncAll(), 20_000).unref();
+    this.timer = setInterval(() => void this.syncAll(), seconds * 1000);
+    this.timer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+    for (const handle of this.pending.values()) clearTimeout(handle);
+  }
+
+  private requestOrganization(organizationId: string) {
+    clearTimeout(this.pending.get(organizationId));
+    const handle = setTimeout(() => {
+      this.pending.delete(organizationId);
+      void this.syncAll(organizationId);
+    }, REQUEST_DELAY_MS);
+    handle.unref();
+    this.pending.set(organizationId, handle);
+  }
+
+  private pullDevices(organizationId?: string): Promise<SyncDevice[]> {
+    return this.db
+      .select({
+        id: devices.id,
+        organizationId: devices.organization_id,
+        branchId: devices.branch_id,
+        ip: sql<string>`${devices.ip_address}`,
+        port: devices.port,
+        protocol: devices.protocol,
+      })
+      .from(devices)
+      .innerJoin(organizations, eq(devices.organization_id, organizations.id))
+      .where(
+        and(
+          eq(devices.connection_mode, "PULL"),
+          eq(devices.protocol, "ZKTECO_PULL"),
+          eq(devices.is_active, true),
+          sql`${devices.ip_address} IS NOT NULL`,
+          inArray(organizations.status, ["TRIAL", "ACTIVE"]),
+          organizationId ? eq(devices.organization_id, organizationId) : undefined
+        )
+      );
+  }
+
+  /** Syncs every PULL terminal (of one company when given). One failing terminal never stops the rest. */
+  async syncAll(organizationId?: string) {
+    let list: SyncDevice[];
+    try {
+      list = await this.pullDevices(organizationId);
+    } catch (err) {
+      this.log.warn(`Could not list devices to sync: ${err instanceof Error ? err.message : err}`);
+      return;
+    }
+    for (const device of list) {
+      if (this.busy.has(device.id)) continue;
+      this.busy.add(device.id);
+      try {
+        await runWithTenant(device.organizationId, () => this.syncDevice(device));
+      } catch (err) {
+        this.reportOnce(`device:${device.id}`, `Employee sync with ${device.ip}:${device.port} failed: ${err instanceof Error ? err.message : err}`);
+      } finally {
+        this.busy.delete(device.id);
+      }
+    }
+  }
+
+  private async syncDevice(device: SyncDevice) {
+    const target = { ip: device.ip, port: device.port };
+    const onDevice = await readZkUsers(target);
+    this.reported.delete(`device:${device.id}`);
+
+    await this.importMissingEmployees(device, onDevice);
+
+    const devicePins = new Set(onDevice.map((u) => u.pin));
+    const missing = await this.employeesMissingFrom(device, devicePins);
+    if (missing.length === 0) return;
+    const result = await writeZkUsers(target, missing);
+    if (result.added.length > 0) this.log.log(`Added ${result.added.length} employee(s) to ${device.ip}: ${result.added.join(", ")}`);
+    for (const f of result.failed) this.reportOnce(`write:${device.id}:${f.pin}`, `Could not add PIN ${f.pin} to ${device.ip}: ${f.reason}`);
+  }
+
+  private reportOnce(key: string, message: string) {
+    if (this.reported.has(key)) return;
+    this.reported.add(key);
+    this.log.warn(message);
+  }
+
+  /** Every PIN that already belongs to an employee of the company, leavers included. */
+  private async knownPins(organizationId: string): Promise<Set<string>> {
+    const rows = await this.db.select({ pin: employees.device_pin }).from(employees).where(eq(employees.organization_id, organizationId));
+    return new Set(rows.map((r) => r.pin));
+  }
+
+  private async unassignedDepartment(organizationId: string, branchId: string): Promise<string> {
+    await this.db
+      .insert(departments)
+      .values({ organization_id: organizationId, branch_id: branchId, name: UNASSIGNED_DEPARTMENT })
+      .onConflictDoNothing();
+    const [row] = await this.db
+      .select({ id: departments.id })
+      .from(departments)
+      .where(and(eq(departments.organization_id, organizationId), eq(departments.branch_id, branchId), eq(departments.name, UNASSIGNED_DEPARTMENT)));
+    return row.id;
+  }
+
+  /** Terminal -> software: each person on the terminal that nobody owns becomes an employee. */
+  private async importMissingEmployees(device: SyncDevice, onDevice: ZkDeviceUser[]) {
+    const known = await this.knownPins(device.organizationId);
+    const fresh = onDevice.filter((u) => !known.has(u.pin) && pinProblem(u.pin) === null);
+    if (fresh.length === 0) return;
+
+    const departmentId = await this.unassignedDepartment(device.organizationId, device.branchId);
+    for (const user of fresh) {
+      try {
+        await this.employeesService.createEmployee(device.organizationId, {
+          ...splitDeviceName(user.name, user.pin),
+          employeeCode: user.pin,
+          devicePin: user.pin,
+          branchId: device.branchId,
+          departmentId,
+        });
+        this.log.log(`Imported PIN ${user.pin} (${user.name || "no name"}) from ${device.ip} as an employee`);
+      } catch (err) {
+        // Plan limit, duplicate code and similar: per person, so report and go on.
+        if (!(err instanceof HttpException)) throw err;
+        this.reportOnce(`import:${device.organizationId}:${user.pin}`, `Could not import PIN ${user.pin} from ${device.ip}: ${err.message}`);
+      }
+    }
+  }
+
+  /** Software -> terminal: active employees of the terminal's branch whose PIN is not on it. */
+  private async employeesMissingFrom(device: SyncDevice, devicePins: Set<string>) {
+    const rows = await this.db
+      .select({ pin: employees.device_pin, first: employees.first_name, last: employees.last_name })
+      .from(employees)
+      .where(
+        and(
+          eq(employees.organization_id, device.organizationId),
+          eq(employees.branch_id, device.branchId),
+          eq(employees.status, "ACTIVE")
+        )
+      );
+    return rows
+      .filter((r) => !devicePins.has(r.pin) && pinDeviceProblem(r.pin, device.protocol) === null)
+      .map((r) => ({ pin: r.pin, name: displayName(r.first, r.last) }));
+  }
+}

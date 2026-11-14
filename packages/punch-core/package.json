@@ -16,7 +16,8 @@
   },
   "dependencies": {
     "@biometric/db": "workspace:*",
-    "@biometric/shared": "workspace:*"
+    "@biometric/shared": "workspace:*",
+    "node-zklib": "1.3.0"
   },
   "devDependencies": {
     "@biometric/config": "workspace:*",

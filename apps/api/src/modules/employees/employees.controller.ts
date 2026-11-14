@@ -23,6 +23,7 @@ import { RequirePermission } from "../../common/decorators/access.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { EmployeesService } from "./employees.service";
 import { EmployeeGroupsService } from "./employee-groups.service";
+import { DeviceSyncSignal } from "../device-sync/device-sync-signal";
 import {
   CreateEmployeeDto,
   UpdateEmployeeDto,
@@ -44,6 +45,7 @@ export class EmployeesController {
   constructor(
     private readonly employeesService: EmployeesService,
     private readonly groupsService: EmployeeGroupsService,
+    private readonly deviceSync: DeviceSyncSignal,
   ) {}
 
   private getOrgId(user: UserResponseDto): string {
@@ -86,7 +88,9 @@ export class EmployeesController {
     @Body() dto: CreateEmployeeDto
   ) {
     this.assertPlacementInScope(user, dto.branchId, dto.departmentId);
-    return this.employeesService.createEmployee(this.getOrgId(user), dto);
+    const employee = await this.employeesService.createEmployee(this.getOrgId(user), dto);
+    this.deviceSync.request(this.getOrgId(user)); // put them on the branch's terminals
+    return employee;
   }
 
   @Get()
@@ -207,6 +211,8 @@ export class EmployeesController {
         this.assertPlacementInScope(user, dto.branchId ?? current.branchId, dto.departmentId ?? current.departmentId);
       }
     }
-    return this.employeesService.updateEmployee(orgId, id, dto);
+    const updated = await this.employeesService.updateEmployee(orgId, id, dto);
+    this.deviceSync.request(orgId);
+    return updated;
   }
 }

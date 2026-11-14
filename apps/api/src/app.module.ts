@@ -19,6 +19,8 @@ import { PinsModule } from "./modules/pins/pins.module";
 import { AlertsModule } from "./modules/alerts/alerts.module";
 import { ReportsModule } from "./modules/reports/reports.module";
 import { DevicePushModule } from "./modules/device-push/device-push.module";
+import { DeviceSyncModule } from "./modules/device-sync/device-sync.module";
+import { DeviceSyncSignalModule } from "./modules/device-sync/device-sync-signal";
 import { AppController } from "./app.controller";
 import { DatabaseExceptionFilter } from "./common/filters/database-exception.filter";
 import { TenantContextInterceptor } from "./common/interceptors/tenant-context.interceptor";
@@ -52,6 +54,8 @@ import { TenantContextInterceptor } from "./common/interceptors/tenant-context.i
     AlertsModule,
     ReportsModule,
     DevicePushModule,
+    DeviceSyncSignalModule,
+    DeviceSyncModule,
   ],
   controllers: [AppController],
   providers: [

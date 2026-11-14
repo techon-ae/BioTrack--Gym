@@ -128,9 +128,10 @@ export class PullScheduler {
       }
 
       // Stamp with the START time so punches made while we were downloading are re-read next time.
+      // A pull that answered proves the device is reachable, so it counts as seen even with no new punches.
       await this.db
         .update(devices)
-        .set({ last_sync_at: startedAt, last_sync_error: skipped > 0 ? `${skipped} punch(es) skipped: invalid time from device` : null,
+        .set({ last_sync_at: startedAt, last_seen_at: new Date(), last_sync_error: skipped > 0 ? `${skipped} punch(es) skipped: invalid time from device` : null,
           pull_lease_until: null })
         .where(eq(devices.id, device.id));
       return { saved, failed: false };

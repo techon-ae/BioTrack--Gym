@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { canReadAny, REQUEST_MODULES, usePermissions } from "../hooks/usePermissions";
 import { authApi } from "../services/auth.service";
@@ -55,24 +56,22 @@ import { useUsers } from "../../users/hooks/useUsers";
 import { CreateUserModal } from "../../users/components/CreateUserModal";
 
 
+/** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
+const PAGE_IDS = new Set([
+  "dashboard", "punches", "branches", "departments", "designations", "employees", "groups", "pins",
+  "devices", "messages", "shifts", "daily", "my-attendance", "rules", "alerts", "reports",
+  "requests", "my-requests", "settings", "users", "permissions", "audit", "profile",
+]);
+
 export const DashboardPage: React.FC = () => {
   const { user, logout } = useAuth();
-  const [activeTab, setActiveTab] = useState<string>("dashboard");
-  const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab>("overview");
-
-  const handleTabChange = (tab: string) => {
-    setActiveTab(tab);
-    if (tab === "settings") {
-      setSettingsSubTab("overview");
-    } else if (
-      tab === "users" ||
-      tab === "permissions" ||
-      tab === "audit" ||
-      tab === "profile"
-    ) {
-      setSettingsSubTab(tab as SettingsSubTab);
-    }
-  };
+  // The page is chosen by the URL (/employees, /devices, ...), so every page has its own link,
+  // and the browser back/forward buttons and a refresh keep you where you were.
+  const navigate = useNavigate();
+  const { tab: routeTab } = useParams<{ tab: string }>();
+  const activeTab = routeTab ?? "dashboard";
+  const setActiveTab = (tab: string) => navigate(`/${tab}`);
+  const handleTabChange = setActiveTab;
 
   const isSettingsTab =
     activeTab === "settings" ||
@@ -286,6 +285,8 @@ export const DashboardPage: React.FC = () => {
       });
     }
   };
+
+  if (!PAGE_IDS.has(activeTab)) return <Navigate to="/dashboard" replace />;
 
   return (
     <div className="h-dvh overflow-hidden bg-slate-100/60 flex flex-col font-sans">
@@ -598,7 +599,7 @@ export const DashboardPage: React.FC = () => {
                   can={can}
                   activeSubTab={
                     activeTab === "settings"
-                      ? settingsSubTab
+                      ? "overview"
                       : (activeTab as SettingsSubTab)
                   }
                   onSubTabChange={(t) => handleTabChange(t === "overview" ? "settings" : t)}

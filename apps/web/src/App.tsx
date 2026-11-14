@@ -47,7 +47,9 @@ export const App: React.FC = () => {
               {/* Client Biometric Portal Routes */}
               <Route path="/login" element={<LoginPage />} />
               <Route element={<ProtectedRoute />}>
-                <Route path="/" element={<DashboardPage />} />
+                <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                {/* One URL per page: /employees, /devices, /daily, ... (the tab id is the path) */}
+                <Route path="/:tab" element={<DashboardPage />} />
               </Route>
 
               {/* Fallback */}

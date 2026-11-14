@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { createDbConnection } from "@biometric/db";
 import { PullScheduler } from "./pull-scheduler";
-import { ZktecoPullDriver } from "./zkteco-pull.driver";
+import { ZktecoPullDriver } from "@biometric/punch-core";
 
 /**
  * Entry point of the pull worker (`node dist/index.js`). Same database as the API, but it
