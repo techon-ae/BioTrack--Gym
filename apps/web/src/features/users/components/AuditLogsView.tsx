@@ -14,7 +14,7 @@ import {
   X,
   Laptop,
 } from "lucide-react";
-import { Badge, Button, Card, FormDialog, Input } from "@biometric/ui";
+import { Badge, Button, Card, DataTable, FormDialog, Input, type ColumnDef } from "@biometric/ui";
 import { type AuditLogItem } from "@biometric/shared";
 import { usersApi } from "../services/users.service";
 import { localToday } from "@/lib/local-date";
@@ -174,6 +174,94 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
     );
   };
 
+  const columns = useMemo<ColumnDef<AuditLogItem>[]>(
+    () => [
+      {
+        id: "timestamp",
+        header: "Timestamp",
+        accessorFn: (log) => log.createdAt,
+        cell: ({ row }) => {
+          const d = new Date(row.original.createdAt);
+          return (
+            <div className="flex items-center gap-2 whitespace-nowrap">
+              <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <div>
+                <span className="font-semibold text-slate-900 block font-mono text-xs">
+                  {d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                </span>
+                <span className="text-[10px] text-slate-400">
+                  {d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                </span>
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        id: "actor",
+        header: "Actor / Origin",
+        accessorFn: (log) => log.username ?? "",
+        cell: ({ row }) => (
+          <div>
+            <span className="font-bold text-slate-900 text-xs block font-mono">{row.original.username || "System Daemon"}</span>
+            {row.original.userRole ? (
+              <Badge variant="neutral" size="sm" className="text-[10px]">
+                {row.original.userRole}
+              </Badge>
+            ) : (
+              <span className="text-[10px] text-slate-400 italic">Automated</span>
+            )}
+          </div>
+        ),
+      },
+      {
+        id: "action",
+        header: "Action Executed",
+        accessorFn: (log) => log.action,
+        cell: ({ row }) => getActionBadge(row.original.action),
+      },
+      {
+        id: "entity",
+        header: "Target Entity",
+        accessorFn: (log) => log.entity,
+        cell: ({ row }) => (
+          <div className="flex items-center gap-1.5">
+            <Terminal className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <div>
+              <span className="font-mono text-slate-700 text-xs font-semibold block">{row.original.entity}</span>
+              {row.original.entityId && (
+                <span className="text-[10px] font-mono text-slate-400 truncate max-w-[120px] block">ID: {row.original.entityId}</span>
+              )}
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: "ip",
+        header: "Client IP",
+        accessorFn: (log) => log.ipAddress ?? "",
+        cell: ({ row }) => (
+          <div className="flex items-center gap-1 text-slate-600 font-mono text-[11px] whitespace-nowrap">
+            <Laptop className="w-3.5 h-3.5 text-slate-400" />
+            <span>{row.original.ipAddress || "Internal Socket"}</span>
+          </div>
+        ),
+      },
+      {
+        id: "details",
+        header: "Details Payload",
+        enableSorting: false,
+        cell: ({ row }) => (
+          <Button variant="ghost" size="sm" onClick={() => setSelectedLog(row.original)} className="text-xs gap-1">
+            <FileCode className="w-3.5 h-3.5" />
+            Inspect
+          </Button>
+        ),
+      },
+    ],
+    [],
+  );
+
   return (
     <div className="space-y-6">
       {/* 1. Header & Summary Stats */}
@@ -304,121 +392,12 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
       </Card>
 
       {/* 3. Audit Log Entries Table */}
-      <Card className="p-0 bg-white border border-slate-200/80 rounded-xl shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-semibold text-[11px] tracking-wider">
-                <th className="py-3 px-4">Timestamp</th>
-                <th className="py-3 px-4">Actor / Origin</th>
-                <th className="py-3 px-4">Action Executed</th>
-                <th className="py-3 px-4">Target Entity</th>
-                <th className="py-3 px-4">Client IP</th>
-                <th className="py-3 px-4 text-right">Details Payload</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredLogs.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="text-center py-12 text-slate-400">
-                    <ShieldCheck className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                    <p className="font-semibold text-slate-600 text-sm">No audit events match your filter</p>
-                    <p className="text-xs text-slate-400 mt-1">Try resetting the search query or category filter</p>
-                  </td>
-                </tr>
-              ) : (
-                filteredLogs.map((log) => {
-                  const dateObj = new Date(log.createdAt);
-                  const formattedDate = dateObj.toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                  });
-                  const formattedTime = dateObj.toLocaleTimeString("en-US", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    second: "2-digit",
-                  });
-
-                  return (
-                    <tr key={log.id} className="hover:bg-slate-50/70 transition-colors">
-                      {/* Timestamp */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <div>
-                            <span className="font-semibold text-slate-900 block font-mono text-xs">
-                              {formattedTime}
-                            </span>
-                            <span className="text-[10px] text-slate-400">{formattedDate}</span>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Actor */}
-                      <td className="py-3.5 px-4">
-                        <div>
-                          <span className="font-bold text-slate-900 text-xs block font-mono">
-                            {log.username || "System Daemon"}
-                          </span>
-                          {log.userRole ? (
-                            <Badge variant="neutral" size="sm" className="text-[10px]">
-                              {log.userRole}
-                            </Badge>
-                          ) : (
-                            <span className="text-[10px] text-slate-400 italic">Automated</span>
-                          )}
-                        </div>
-                      </td>
-
-                      {/* Action */}
-                      <td className="py-3.5 px-4">{getActionBadge(log.action)}</td>
-
-                      {/* Entity */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5">
-                          <Terminal className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <div>
-                            <span className="font-mono text-slate-700 text-xs font-semibold block">
-                              {log.entity}
-                            </span>
-                            {log.entityId && (
-                              <span className="text-[10px] font-mono text-slate-400 truncate max-w-[120px] block">
-                                ID: {log.entityId}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* IP Address */}
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="flex items-center gap-1 text-slate-600 font-mono text-[11px]">
-                          <Laptop className="w-3.5 h-3.5 text-slate-400" />
-                          <span>{log.ipAddress || "Internal Socket"}</span>
-                        </div>
-                      </td>
-
-                      {/* Details Button */}
-                      <td className="py-3.5 px-4 text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSelectedLog(log)}
-                          className="text-xs gap-1 text-blue-600 hover:text-blue-800"
-                        >
-                          <FileCode className="w-3.5 h-3.5" />
-                          Inspect
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      <DataTable
+        columns={columns}
+        data={filteredLogs}
+        pageSize={25}
+        emptyMessage="No audit events match your filter. Try resetting the search query or category filter."
+      />
 
       {/* 4. Details Inspector Modal */}
       {selectedLog && (

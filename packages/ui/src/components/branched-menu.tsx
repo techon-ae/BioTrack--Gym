@@ -169,7 +169,7 @@ export const BranchedMenu: React.FC<BranchedMenuProps> = ({
                 heads.current[i] = el;
               }}
               type="button"
-              className="group/head m-0 flex w-full cursor-pointer items-center gap-2.5 rounded-lg border border-transparent bg-transparent px-2.5 py-[9px] text-left font-medium outline-none [color:var(--bm-muted)] [font-size:var(--bm-font)] [-webkit-tap-highlight-color:transparent] [transition:color_200ms_ease,background-color_200ms_ease] hover:bg-row-hover hover:[color:var(--bm-ink)] group-data-[open]/section:[color:var(--bm-ink)] data-[active]:[color:var(--bm-ink)] data-[holds]:border-line data-[holds]:bg-white data-[holds]:shadow-sm data-[holds]:[color:var(--bm-ink)] focus-visible:ring-2 focus-visible:ring-primary/30"
+              className="group/head m-0 flex w-full cursor-pointer items-center gap-2.5 rounded-full border border-transparent bg-transparent px-3 py-[9px] text-left font-medium outline-none [color:var(--bm-muted)] [font-size:var(--bm-font)] [-webkit-tap-highlight-color:transparent] [transition:color_200ms_ease,background-color_200ms_ease] hover:bg-row-hover hover:[color:var(--bm-ink)] group-data-[open]/section:[color:var(--bm-ink)] data-[active]:[color:var(--bm-ink)] data-[holds]:border-white data-[holds]:bg-white data-[holds]:shadow-card data-[holds]:[color:var(--bm-ink)] focus-visible:ring-2 focus-visible:ring-primary/30"
               aria-expanded={kids ? isOpen : undefined}
               aria-current={leafActive ? "page" : undefined}
               data-active={leafActive ? "" : undefined}
@@ -220,7 +220,7 @@ export const BranchedMenu: React.FC<BranchedMenuProps> = ({
                       <button
                         key={kid.value}
                         type="button"
-                        className="m-0 box-border flex cursor-pointer items-center gap-2 rounded-lg border border-transparent bg-transparent py-0 pl-2.5 pr-2 text-left outline-none [height:var(--bm-row)] [margin-left:calc(var(--bm-indent)-8px)] [width:calc(100%-var(--bm-indent)+8px)] [color:var(--bm-muted)] [-webkit-tap-highlight-color:transparent] [transition:color_200ms_ease,background-color_200ms_ease] hover:bg-row-hover hover:[color:var(--bm-ink)] data-[active]:border-line data-[active]:bg-white data-[active]:font-medium data-[active]:shadow-sm data-[active]:[color:var(--bm-accent)] focus-visible:ring-2 focus-visible:ring-primary/30"
+                        className="m-0 box-border flex cursor-pointer items-center gap-2 rounded-full border border-transparent bg-transparent py-0 pl-2.5 pr-2 text-left outline-none [height:var(--bm-row)] [margin-left:calc(var(--bm-indent)-8px)] [width:calc(100%-var(--bm-indent)+8px)] [color:var(--bm-muted)] [-webkit-tap-highlight-color:transparent] [transition:color_200ms_ease,background-color_200ms_ease] hover:bg-row-hover hover:[color:var(--bm-ink)] data-[active]:border-transparent data-[active]:bg-primary data-[active]:font-medium data-[active]:shadow-card data-[active]:[color:#fff] focus-visible:ring-2 focus-visible:ring-primary/30"
                         aria-current={kid.value === active ? "page" : undefined}
                         data-active={kid.value === active ? "" : undefined}
                         tabIndex={isOpen ? 0 : -1}
@@ -233,7 +233,7 @@ export const BranchedMenu: React.FC<BranchedMenuProps> = ({
                         ) : null}
                         <span className="min-w-0 flex-1 truncate whitespace-nowrap">{kid.label}</span>
                         {kid.badge ? (
-                          <span className="ml-auto flex-none rounded-md bg-slate-100 px-1.5 text-[11px] font-medium tabular-nums text-ink-2">
+                          <span className="ml-auto flex-none rounded-full bg-white px-2 text-[11px] font-medium tabular-nums text-ink-2">
                             {kid.badge}
                           </span>
                         ) : null}

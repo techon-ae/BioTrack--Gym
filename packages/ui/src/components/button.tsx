@@ -32,7 +32,7 @@ export const Button: React.FC<ButtonProps> = ({
     secondary:
       "bg-white/70 text-ink hover:bg-white active:scale-[0.98]",
     outline:
-      "border border-white bg-white text-ink shadow-card hover:bg-row-hover",
+      "border border-slate-300 bg-white text-ink shadow-sm hover:bg-row-hover hover:border-slate-400",
     danger:
       "bg-bad text-white hover:bg-red-800 active:bg-red-900",
     ghost:

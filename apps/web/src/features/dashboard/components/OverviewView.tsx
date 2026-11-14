@@ -83,7 +83,7 @@ function greeting(): string {
 }
 
 const Card: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className = "", ...rest }) => (
-  <div className={`rounded-xl ${className}`} {...rest} />
+  <div className={`rounded-3xl ${className}`} {...rest} />
 );
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
@@ -149,7 +149,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           value={stats.totalEmployees}
           hint="Registered workforce"
           icon={Users}
-          tone="bg-blue-50 text-blue-600"
+          featured
+          tone="bg-primary-soft text-primary"
         />
         <StatCard
           label={stats.attendance ? "Present today" : "Checked in today"}
@@ -162,14 +163,14 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 : `${presentPct}% of workforce`
           }
           icon={UserCheck}
-          tone="bg-emerald-50 text-emerald-600"
+          tone="bg-primary-soft text-primary"
         />
         <StatCard
           label="Punches today"
           value={stats.punchCount}
           hint="Clock-ins and clock-outs"
           icon={Activity}
-          tone="bg-violet-50 text-violet-600"
+          tone="bg-violet-soft text-primary"
         />
         {canViewDevices ? (
           <StatCard
@@ -186,7 +187,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             }
             hint={devices.length > 0 ? "Seen in the last 5 minutes" : "No devices registered"}
             icon={Cpu}
-            tone="bg-amber-50 text-amber-600"
+            tone="bg-sky-soft text-primary"
           />
         ) : (
           <StatCard
@@ -194,13 +195,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             value={Math.max(0, total - (stats.attendance?.present ?? stats.present))}
             hint={stats.attendance ? "Not present yet" : "No punch recorded yet"}
             icon={Inbox}
-            tone="bg-amber-50 text-amber-600"
+            tone="bg-sky-soft text-primary"
           />
         )}
       </div>
 
       {/* Attendance progress */}
-      <Card className="p-5 bg-white border border-line">
+      <Card className="p-5 bg-white border border-white shadow-card">
         <div className="flex items-center justify-between text-sm">
           <span className="font-medium text-ink">Attendance progress</span>
           <span className="text-ink-2 tabular-nums">
@@ -235,7 +236,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         <Card
           className={`${
             hasSidePanel ? "xl:col-span-2" : "xl:col-span-3"
-          } bg-white border border-slate-200  overflow-hidden`}
+          } bg-white border border-white shadow-card  overflow-hidden`}
         >
           <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
             <div className="flex items-center gap-2.5">
@@ -321,7 +322,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         {hasSidePanel && (
           <div className="space-y-6">
             {canViewDevices && (
-              <Card className="bg-white border border-slate-200  overflow-hidden">
+              <Card className="bg-white border border-white shadow-card  overflow-hidden">
                 <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
                   <h3 className="font-semibold text-slate-900 text-sm">Device health</h3>
                   <Button
@@ -381,7 +382,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             )}
 
             {quickActions.length > 0 && (
-              <Card className="bg-white border border-slate-200  p-5">
+              <Card className="bg-white border border-white shadow-card  p-5">
                 <h3 className="font-semibold text-slate-900 text-sm mb-3">Quick setup</h3>
                 <div className="space-y-1.5">
                   {quickActions.map(({ label, icon: Icon, onClick }) => (

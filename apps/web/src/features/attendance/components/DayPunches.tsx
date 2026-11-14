@@ -7,6 +7,7 @@ const IGNORED: Record<PunchIgnoredReason, string> = {
   DUPLICATE: "Ignored: tapped again within a minute",
   NOT_APPROVED: "Ignored: its request is not approved",
   OTHER_DAY: "Counted on another day",
+  OUTSIDE_WINDOW: "Ignored: outside the shift window",
 };
 
 const SOURCE: Record<string, string> = { DEVICE_PULL: "Machine", DEVICE_PUSH: "Machine", MANUAL: "Manual punch" };

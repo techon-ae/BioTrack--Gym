@@ -9,13 +9,12 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
   /* Accent */
-  --color-primary: #111114;
-  --color-primary-hover: #2a2a30;
-  --color-primary-soft: #eceef1;
-  --color-primary-border: #d5d9df;
+  --color-primary: #2f6bff;
+  --color-primary-hover: #4d83ff;
+  --color-primary-soft: #e8efff;
+  --color-primary-border: #c3d4ff;
 
   /* Pastel accents used by gradients and chips */
-  --color-lime: #b6f25b;
   --color-violet-soft: #c9b8ff;
   --color-pink-soft: #ffb3d4;
   --color-sky-soft: #a8e4f5;
@@ -57,6 +56,7 @@
   --radius-panel: 1.5rem; /* cards and containers: 24px */
 
   --shadow-card: 0 1px 2px rgb(17 17 20 / 0.04), 0 8px 24px -12px rgb(17 17 20 / 0.12);
+  --shadow-glow: 0 0 0 1px rgb(47 107 255 / 0.25), 0 6px 22px -4px rgb(47 107 255 / 0.6);
   --shadow-float: 0 2px 4px rgb(17 17 20 / 0.06), 0 18px 40px -16px rgb(17 17 20 / 0.28);
 
   --animate-nav-group-open: nav-group-open 160ms ease-out;
@@ -102,7 +102,7 @@
     font-size: 14px;
   }
   ::selection {
-    background: var(--color-lime);
+    background: var(--color-primary-border);
     color: var(--color-ink);
   }
 }
@@ -116,10 +116,15 @@
   }
   /* Dark floating panel with a dotted texture. */
   .tile-dark {
-    background-color: #0c0c10;
-    background-image: radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px);
-    background-size: 10px 10px;
+    background-color: #2f6bff;
+    background-image: radial-gradient(rgb(255 255 255 / 0.14) 1px, transparent 1px), linear-gradient(135deg, #1f4fe0 0%, #2f6bff 55%, #6a9bff 100%);
+    background-size: 10px 10px, 100% 100%;
     color: #fff;
-    box-shadow: var(--shadow-float);
+    box-shadow: 0 0 0 1px rgb(47 107 255 / 0.3), 0 14px 40px -8px rgb(47 107 255 / 0.65), inset 0 1px 0 rgb(255 255 255 / 0.35);
   }
+}
+
+/* Glowing accent: every primary-filled control gets a soft blue halo. */
+.bg-primary {
+  box-shadow: var(--shadow-glow);
 }

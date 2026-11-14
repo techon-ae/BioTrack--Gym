@@ -1,3 +1,4 @@
+import { BrandMark } from "@/components/BrandMark";
 import React, { useEffect, useState, useMemo } from "react";
 import {
   LayoutDashboard,
@@ -21,7 +22,6 @@ import {
   Sliders,
   Bell,
   BarChart3,
-  Fingerprint,
   PanelLeftClose,
   Plus,
   Minus,
@@ -484,19 +484,19 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             onClick={onToggleSidebar}
             title="Expand sidebar"
             aria-label="Expand sidebar"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white"
+            className="flex h-8 w-8 items-center justify-center rounded-full"
           >
-            <Fingerprint className="h-[18px] w-[18px]" />
+            <BrandMark className="h-9 w-9" />
           </button>
         ) : (
           <>
             <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-white">
-                <Fingerprint className="h-[18px] w-[18px]" />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center">
+                <BrandMark className="h-9 w-9" />
               </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold leading-tight text-ink">Biometric</p>
-                <p className="truncate text-[11px] leading-tight text-ink-3">Attendance platform</p>
+                <p className="truncate text-sm font-semibold leading-tight text-ink">Tempo</p>
+                <p className="truncate text-[11px] leading-tight text-ink-3">Biometric attendance</p>
               </div>
             </div>
             {onToggleSidebar && !isNarrow && (
@@ -548,7 +548,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       )}
 
       {/* Navigation */}
-      <div className="flex-1 overflow-y-auto px-3 py-1 [scrollbar-width:thin]">
+      <div className="flex-1 overflow-y-auto px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {isSidebarCollapsed ? (
           <div className="space-y-0.5">
             {filteredNavSections.map((sec) => (
@@ -630,7 +630,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               }`}
               title={`${user?.username} (${roleDisplay.label})`}
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-800 text-xs font-semibold text-white">{initials}</span>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white">{initials}</span>
               {!isSidebarCollapsed && (
                 <>
                   <span className="min-w-0 flex-1">

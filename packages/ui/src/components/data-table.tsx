@@ -97,23 +97,24 @@ export function DataTable<TData, TValue>({
 
   return (
     <div className={cn("space-y-5", className)}>
+      {/* One card: header row stays at the top, rows scroll, pagination stays at the bottom. */}
       <div
         className={cn(
-          "rounded-3xl border overflow-hidden shadow-card",
+          "flex flex-col rounded-3xl border overflow-hidden shadow-card",
           dark ? "border-slate-800 bg-slate-900" : "border-white bg-white"
         )}
       >
-        <div className="overflow-x-auto">
+        <div className="overflow-auto max-h-[max(22rem,calc(100dvh-24rem))]">
           <table className="w-full text-left border-collapse text-[13px]">
-            <thead>
+            <thead className="sticky top-0 z-10">
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr
                   key={headerGroup.id}
                   className={cn(
-                    "border-b text-[12px] font-medium",
+                    "text-[12px] font-medium shadow-[inset_0_-1px_0_var(--color-line)]",
                     dark
-                      ? "border-slate-800 bg-slate-950/80 text-slate-400"
-                      : "border-line bg-slate-50/60 text-ink-2"
+                      ? "bg-slate-950 text-slate-400"
+                      : "bg-white text-ink-2 uppercase tracking-wide text-[11px]"
                   )}
                 >
                   {headerGroup.headers.map((header) => {
@@ -197,14 +198,15 @@ export function DataTable<TData, TValue>({
             </tbody>
           </table>
         </div>
-      </div>
 
-      <Pagination
-        page={table.getState().pagination.pageIndex + 1}
-        pageCount={table.getPageCount()}
-        onPageChange={(page) => table.setPageIndex(page - 1)}
-        className="pt-2 pb-1"
-      />
+        <div className={cn("shrink-0 border-t px-4 py-2.5", dark ? "border-slate-800 bg-slate-950" : "border-line bg-white")}>
+          <Pagination
+            page={table.getState().pagination.pageIndex + 1}
+            pageCount={table.getPageCount()}
+            onPageChange={(page) => table.setPageIndex(page - 1)}
+          />
+        </div>
+      </div>
     </div>
   );
 }

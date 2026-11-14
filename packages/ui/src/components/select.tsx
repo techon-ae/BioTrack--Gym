@@ -21,7 +21,7 @@ export const Select: React.FC<SelectProps> = ({
 
   const selectStyles = dark
     ? "bg-slate-950 border-slate-700 text-slate-100 focus:border-blue-500 focus:ring-blue-500"
-    : "bg-white border-transparent text-ink focus:ring-primary/15";
+    : "bg-white border-line text-ink focus:ring-primary/20 focus:border-primary";
 
   return (
     <div className="w-full">
@@ -39,7 +39,7 @@ export const Select: React.FC<SelectProps> = ({
       <select
         id={selectId}
         className={cn(
-          "w-full h-10 px-4 border rounded-full text-sm shadow-card transition-colors focus:outline-none focus:ring-2",
+          "w-full h-10 px-4 border rounded-xl text-sm transition-colors focus:outline-none focus:ring-2",
           selectStyles,
           className
         )}

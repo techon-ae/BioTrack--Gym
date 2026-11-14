@@ -28,7 +28,7 @@ export const FilterSelect: React.FC<FilterSelectProps> = ({ label, className, ch
   <label className={cn("relative inline-flex items-center", className)}>
     {label && <span className="sr-only">{label}</span>}
     <select
-      className="h-8 appearance-none rounded-full border border-transparent bg-white shadow-card pl-4 pr-8 text-[13px] font-medium text-ink hover:bg-row-hover transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+      className="h-8 appearance-none rounded-xl border border-line bg-white pl-4 pr-8 text-[13px] font-medium text-ink hover:bg-row-hover transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
       {...props}
     >
       {children}
@@ -51,7 +51,7 @@ export const SearchField: React.FC<SearchFieldProps> = ({ value, onValueChange, 
       value={value}
       onChange={(e) => onValueChange(e.target.value)}
       placeholder={placeholder}
-      className="h-9 w-52 rounded-full border border-transparent bg-white shadow-card pl-9 pr-3 text-[13px] text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+      className="h-9 w-52 rounded-xl border border-line bg-white pl-9 pr-3 text-[13px] text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
       {...props}
     />
   </div>

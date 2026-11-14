@@ -19,7 +19,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({ title, description, icon
   <div className={cn("flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4", className)}>
     <div className="flex items-center gap-4 min-w-0">
       {Icon && (
-        <span className="hidden sm:flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-soft via-sky-soft to-lime text-primary shadow-card">
+        <span className="hidden sm:flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-soft via-sky-soft to-primary-soft text-primary shadow-card">
           <Icon className="h-6 w-6" />
         </span>
       )}

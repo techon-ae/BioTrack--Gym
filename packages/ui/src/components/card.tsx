@@ -14,7 +14,7 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   const variantStyles = {
     default: "bg-white border-white text-ink shadow-card",
-    dark: "bg-[#0c0c10] border-transparent text-slate-100 shadow-float",
+    dark: "tile-dark border-transparent",
     plain: "bg-transparent border-transparent",
   };
 

@@ -19,11 +19,11 @@ export const Badge: React.FC<BadgeProps> = ({
   };
 
   const variants = {
-    success: "bg-ok-soft text-ok border border-ok-border font-medium",
-    warning: "bg-warn-soft text-warn border border-warn-border font-medium",
-    danger: "bg-bad-soft text-bad border border-bad-border font-medium",
-    info: "bg-info-soft text-info border border-info-border font-medium",
-    neutral: "bg-white text-ink-2 border border-line font-medium",
+    success: "bg-ok-soft text-ok border border-transparent font-medium",
+    warning: "bg-warn-soft text-warn border border-transparent font-medium",
+    danger: "bg-bad-soft text-bad border border-transparent font-medium",
+    info: "bg-info-soft text-info border border-transparent font-medium",
+    neutral: "bg-white text-ink-2 border border-transparent shadow-sm font-medium",
     purple: "bg-purple-50 text-purple-700 border border-purple-200 font-medium",
   };
 
