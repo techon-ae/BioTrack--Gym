@@ -1,13 +1,5 @@
 import React from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  Input,
-  Button,
-} from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Input } from "@biometric/ui";
 
 interface CreateBranchModalProps {
   open: boolean;
@@ -22,85 +14,50 @@ interface CreateBranchModalProps {
   isLoading: boolean;
 }
 
-export const CreateBranchModal: React.FC<CreateBranchModalProps> = ({
-  open,
-  onOpenChange,
-  branchData,
-  onDataChange,
-  onSubmit,
-  isLoading,
-}) => {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dark={false} className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Add branch</DialogTitle>
-          <DialogDescription>
-            The branch uses your company's time zone. A Branch Admin login for it is created at the same time.
-          </DialogDescription>
-        </DialogHeader>
+export const CreateBranchModal: React.FC<CreateBranchModalProps> = ({ open, onOpenChange, branchData, onDataChange, onSubmit, isLoading }) => (
+  <FormDialog
+    open={open}
+    onOpenChange={onOpenChange}
+    size="sm"
+    title="Add branch"
+    description="The branch uses your company's time zone. A Branch Admin login for it is created at the same time."
+    onSubmit={onSubmit}
+    submitLabel="Add branch"
+    loadingLabel="Adding..."
+    isLoading={isLoading}
+  >
+    <FormSection title="Branch" columns={1}>
+      <FormField label="Branch Name" htmlFor="branch-name" required>
+        <Input
+          id="branch-name"
+          value={branchData.name}
+          onChange={(e) => onDataChange({ ...branchData, name: e.target.value })}
+          placeholder="e.g. Dubai Internet City Hub"
+          required
+        />
+      </FormField>
+    </FormSection>
 
-        <form onSubmit={onSubmit} className="space-y-4 pt-2">
-          <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1">
-              Branch Name *
-            </label>
-            <Input
-              value={branchData.name}
-              onChange={(e) => onDataChange({ ...branchData, name: e.target.value })}
-              placeholder="e.g. Dubai Internet City Hub"
-              required
-            />
-          </div>
-
-          <div className="pt-2 border-t border-slate-100">
-            <span className="text-xs font-bold text-slate-900 block mb-2">
-              Branch Admin Credentials
-            </span>
-            <div className="space-y-3">
-              <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">
-                  Admin Username *
-                </label>
-                <Input
-                  value={branchData.username}
-                  onChange={(e) => onDataChange({ ...branchData, username: e.target.value })}
-                  placeholder="e.g. branchadmin_dubai"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">
-                  Admin Password *
-                </label>
-                <Input
-                  type="password"
-                  value={branchData.password}
-                  onChange={(e) => onDataChange({ ...branchData, password: e.target.value })}
-                  placeholder="Secure Branch Password"
-                  required
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <Button
-              variant="outline"
-              size="sm"
-              type="button"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button variant="primary" size="sm" type="submit" disabled={isLoading}>
-              {isLoading ? "Adding..." : "Add branch"}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-};
-
+    <FormSection title="Branch Admin login" columns={1}>
+      <FormField label="Admin Username" htmlFor="branch-admin-username" required>
+        <Input
+          id="branch-admin-username"
+          value={branchData.username}
+          onChange={(e) => onDataChange({ ...branchData, username: e.target.value })}
+          placeholder="e.g. branchadmin_dubai"
+          required
+        />
+      </FormField>
+      <FormField label="Admin Password" htmlFor="branch-admin-password" required>
+        <Input
+          id="branch-admin-password"
+          type="password"
+          value={branchData.password}
+          onChange={(e) => onDataChange({ ...branchData, password: e.target.value })}
+          placeholder="Secure Branch Password"
+          required
+        />
+      </FormField>
+    </FormSection>
+  </FormDialog>
+);

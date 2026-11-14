@@ -1,23 +1,11 @@
 import React, { useState } from "react";
 import { errorMessage } from "@/lib/error-message";
 import { Coffee, Plus } from "lucide-react";
-import {
-  Button,
-  ConfirmDialog,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  EmptyState,
-  FormField,
-  Input,
-  toast,
-} from "@biometric/ui";
+import { Button, ConfirmDialog, EmptyState, FormDialog, FormField, FormSection, Input, toast } from "@biometric/ui";
 import { shiftsApi, type BreakItem, type BreakPayload, type TimeTableItem } from "../services/shifts.service";
 import { DayBar } from "./DayBar";
 import { AlignedTable, TimeRange, formatDuration, spanMinutes, type TableColumn } from "./shared";
-import { FormFooter, SectionActions, SectionPanel, type NextStep, type SectionRights } from "./section";
+import { SectionActions, SectionPanel, type NextStep, type SectionRights } from "./section";
 
 const EMPTY: BreakPayload = { name: "", startTime: "13:00", endTime: "14:00" };
 
@@ -155,67 +143,69 @@ export const BreaksSection: React.FC<Props> = ({ breaks, timeTables, isLoading, 
         />
       </SectionPanel>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent dark={false} className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{editingId ? "Edit break" : "Add break"}</DialogTitle>
-            <DialogDescription>A fixed time off work, such as lunch. It is taken off the hours worked.</DialogDescription>
-          </DialogHeader>
-          <form onSubmit={submit} className="space-y-5 pt-2">
-            <FormField label="Name" htmlFor="break-name" required>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        size="sm"
+        title={editingId ? "Edit break" : "Add break"}
+        description="A fixed time off work, such as lunch. It is taken off the hours worked."
+        onSubmit={submit}
+        submitLabel={editingId ? "Save changes" : "Add break"}
+        isLoading={saving}
+      >
+        <FormSection columns={1}>
+        <FormField label="Name" htmlFor="break-name" required>
+          <Input
+            id="break-name"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            placeholder="Lunch"
+            required
+            minLength={2}
+            maxLength={100}
+            autoFocus
+          />
+        </FormField>
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Starts" htmlFor="break-start" required>
               <Input
-                id="break-name"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="Lunch"
+                id="break-start"
+                type="time"
+                value={form.startTime}
+                onChange={(e) => setForm({ ...form, startTime: e.target.value })}
                 required
-                minLength={2}
-                maxLength={100}
-                autoFocus
               />
             </FormField>
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <FormField label="Starts" htmlFor="break-start" required>
-                  <Input
-                    id="break-start"
-                    type="time"
-                    value={form.startTime}
-                    onChange={(e) => setForm({ ...form, startTime: e.target.value })}
-                    required
-                  />
-                </FormField>
-                <FormField label="Ends" htmlFor="break-end" required>
-                  <Input
-                    id="break-end"
-                    type="time"
-                    value={form.endTime}
-                    onChange={(e) => setForm({ ...form, endTime: e.target.value })}
-                    required
-                    aria-invalid={Boolean(timeError)}
-                  />
-                </FormField>
-              </div>
-              {timeError ? (
-                <p className="text-xs font-medium text-rose-600" role="alert">
-                  {timeError}
+            <FormField label="Ends" htmlFor="break-end" required>
+              <Input
+                id="break-end"
+                type="time"
+                value={form.endTime}
+                onChange={(e) => setForm({ ...form, endTime: e.target.value })}
+                required
+                aria-invalid={Boolean(timeError)}
+              />
+            </FormField>
+          </div>
+          {timeError ? (
+            <p className="text-xs font-medium text-rose-600" role="alert">
+              {timeError}
+            </p>
+          ) : (
+            form.startTime &&
+            form.endTime && (
+              <div className="space-y-1.5 rounded-lg bg-slate-50 px-3 py-3">
+                <p className="text-xs text-slate-600" aria-live="polite">
+                  Lasts <span className="font-semibold text-slate-900">{formatDuration(spanMinutes(form.startTime, form.endTime))}</span>
                 </p>
-              ) : (
-                form.startTime &&
-                form.endTime && (
-                  <div className="space-y-1.5 rounded-lg bg-slate-50 px-3 py-3">
-                    <p className="text-xs text-slate-600" aria-live="polite">
-                      Lasts <span className="font-semibold text-slate-900">{formatDuration(spanMinutes(form.startTime, form.endTime))}</span>
-                    </p>
-                    <DayBar start={form.startTime} end={form.endTime} size="lg" />
-                  </div>
-                )
-              )}
-            </div>
-            <FormFooter onCancel={() => setOpen(false)} saving={saving} submitLabel={editingId ? "Save changes" : "Add break"} />
-          </form>
-        </DialogContent>
-      </Dialog>
+                <DayBar start={form.startTime} end={form.endTime} size="lg" />
+              </div>
+            )
+          )}
+        </div>
+        </FormSection>
+      </FormDialog>
 
       <ConfirmDialog
         open={!!deleting}

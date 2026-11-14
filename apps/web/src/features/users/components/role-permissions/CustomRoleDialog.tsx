@@ -1,15 +1,5 @@
 import React, { useEffect, useState } from "react";
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  FormField,
-  Input,
-} from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Input } from "@biometric/ui";
 import type { CustomRoleItem } from "@biometric/shared";
 
 export interface CustomRoleFormData {
@@ -51,55 +41,39 @@ export const CustomRoleDialog: React.FC<CustomRoleDialogProps> = ({
   const nameError = touched && !name.trim() ? "Give the role a name." : undefined;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{role ? `Rename ${role.name}` : "Add a role"}</DialogTitle>
-          <DialogDescription>
-            {role
-              ? "Its permissions are changed on the page below."
-              : "Name the role, then tick what it can do in each module. Whose data each person sees is chosen on their account."}
-          </DialogDescription>
-        </DialogHeader>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      size="sm"
+      title={role ? `Rename ${role.name}` : "Add a role"}
+      description={
+        role
+          ? "Its permissions are changed on the page below."
+          : "Name the role, then tick what it can do in each module. Whose data each person sees is chosen on their account."
+      }
+      onSubmit={(e) => {
+        e.preventDefault();
+        setTouched(true);
+        if (name.trim()) onSubmit({ name: name.trim(), description: description.trim() });
+      }}
+      submitLabel={role ? "Save" : "Add role"}
+      isLoading={isSaving}
+    >
+      <FormSection columns={1}>
+        <FormField label="Role name" htmlFor="custom-role-name" required error={nameError}>
+          <Input id="custom-role-name" value={name} maxLength={60} placeholder="Shift Supervisor" onChange={(e) => setName(e.target.value)} />
+        </FormField>
 
-        <form
-          className="mt-4 space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setTouched(true);
-            if (name.trim()) onSubmit({ name: name.trim(), description: description.trim() });
-          }}
-        >
-          <FormField label="Role name" htmlFor="custom-role-name" required error={nameError}>
-            <Input
-              id="custom-role-name"
-              value={name}
-              maxLength={60}
-              placeholder="Shift Supervisor"
-              onChange={(e) => setName(e.target.value)}
-            />
-          </FormField>
-
-          <FormField label="What it is for" htmlFor="custom-role-description" hint="Optional, shown next to the role.">
-            <Input
-              id="custom-role-description"
-              value={description}
-              maxLength={200}
-              placeholder="Runs the night shift and approves its overtime"
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </FormField>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" isLoading={isSaving}>
-              {role ? "Save" : "Add role"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        <FormField label="What it is for" htmlFor="custom-role-description" hint="Optional, shown next to the role.">
+          <Input
+            id="custom-role-description"
+            value={description}
+            maxLength={200}
+            placeholder="Runs the night shift and approves its overtime"
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </FormField>
+      </FormSection>
+    </FormDialog>
   );
 };

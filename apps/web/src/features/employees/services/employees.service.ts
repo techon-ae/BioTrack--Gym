@@ -8,6 +8,12 @@ export interface CreateEmployeePayload {
   lastName?: string;
   email?: string;
   phone?: string;
+  mobile?: string;
+  gender?: string;
+  birthDate?: string;
+  passportNo?: string;
+  cardNo?: string;
+  devicePrivilege?: string;
   branchId: string;
   departmentId: string;
   designationId?: string;
@@ -20,6 +26,12 @@ export interface UpdateEmployeePayload {
   lastName?: string;
   email?: string;
   phone?: string;
+  mobile?: string;
+  gender?: string;
+  birthDate?: string;
+  passportNo?: string;
+  cardNo?: string;
+  devicePrivilege?: string;
   branchId?: string;
   departmentId?: string;
   designationId?: string | null;
@@ -84,6 +96,17 @@ export const employeesApi = {
       method: "POST",
       body: JSON.stringify(payload),
     });
+  },
+
+  /** Sets the employee photo (a small JPEG made in the browser). */
+  uploadPhoto(id: string, photo: Blob) {
+    const body = new FormData();
+    body.append("photo", photo, "photo.jpg");
+    return apiClient<{ photoUpdatedAt: string }>(`/employees/${id}/photo`, { method: "POST", body });
+  },
+
+  deletePhoto(id: string) {
+    return apiClient<{ message: string }>(`/employees/${id}/photo`, { method: "DELETE" });
   },
 
   updateEmployee(id: string, payload: UpdateEmployeePayload) {

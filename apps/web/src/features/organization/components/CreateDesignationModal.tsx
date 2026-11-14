@@ -1,13 +1,5 @@
 import React from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  Input,
-  Button,
-} from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Input } from "@biometric/ui";
 import type { BranchItem, DepartmentItem } from "../services/organization.service";
 
 interface CreateDesignationModalProps {
@@ -29,6 +21,28 @@ interface CreateDesignationModalProps {
   isLoading: boolean;
 }
 
+/** A box of checkboxes for picking several of a short list. */
+const CheckList: React.FC<{
+  items: { id: string; label: React.ReactNode }[];
+  selected: string[];
+  onChange: (selected: string[]) => void;
+  maxHeight: string;
+}> = ({ items, selected, onChange, maxHeight }) => (
+  <div className={`space-y-1.5 p-2 bg-slate-50 border border-slate-200 rounded-lg overflow-y-auto ${maxHeight}`}>
+    {items.map((item) => (
+      <label key={item.id} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={selected.includes(item.id)}
+          onChange={(e) => onChange(e.target.checked ? [...selected, item.id] : selected.filter((id) => id !== item.id))}
+          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+        />
+        <span>{item.label}</span>
+      </label>
+    ))}
+  </div>
+);
+
 export const CreateDesignationModal: React.FC<CreateDesignationModalProps> = ({
   open,
   onOpenChange,
@@ -38,122 +52,54 @@ export const CreateDesignationModal: React.FC<CreateDesignationModalProps> = ({
   departmentsList,
   onSubmit,
   isLoading,
-}) => {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dark={false} className="max-w-md max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Add designation</DialogTitle>
-          <DialogDescription>
-            A job title. Choose the branches and departments that can use it; without any, nobody can be given it.
-          </DialogDescription>
-        </DialogHeader>
+}) => (
+  <FormDialog
+    open={open}
+    onOpenChange={onOpenChange}
+    size="md"
+    title="Add designation"
+    description="A job title. Choose the branches and departments that can use it; without any, nobody can be given it."
+    onSubmit={onSubmit}
+    submitLabel="Add designation"
+    loadingLabel="Adding..."
+    isLoading={isLoading}
+  >
+    <FormSection columns={1}>
+      <FormField label="Designation Name" htmlFor="designation-name" required>
+        <Input
+          id="designation-name"
+          value={desigData.name}
+          onChange={(e) => onDataChange({ ...desigData, name: e.target.value })}
+          placeholder="e.g. Lead Network Systems Architect"
+          required
+        />
+      </FormField>
+    </FormSection>
 
-        <form onSubmit={onSubmit} className="space-y-4 pt-2">
-          <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1">
-              Designation Name *
-            </label>
-            <Input
-              value={desigData.name}
-              onChange={(e) => onDataChange({ ...desigData, name: e.target.value })}
-              placeholder="e.g. Lead Network Systems Architect"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1">
-              Select Usable Branches (At least 1)
-            </label>
-            <div className="space-y-1.5 p-2 bg-slate-50 border border-slate-200 rounded-lg max-h-32 overflow-y-auto">
-              {branchesList.map((b) => {
-                const isChecked = desigData.branchIds.includes(b.id);
-                return (
-                  <label
-                    key={b.id}
-                    className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          onDataChange({
-                            ...desigData,
-                            branchIds: [...desigData.branchIds, b.id],
-                          });
-                        } else {
-                          onDataChange({
-                            ...desigData,
-                            branchIds: desigData.branchIds.filter((id) => id !== b.id),
-                          });
-                        }
-                      }}
-                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                    />
-                    <span>{b.name}</span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1">
-              Select Usable Departments (At least 1)
-            </label>
-            <div className="space-y-1.5 p-2 bg-slate-50 border border-slate-200 rounded-lg max-h-36 overflow-y-auto">
-              {departmentsList.map((d) => {
-                const isChecked = desigData.departmentIds.includes(d.id);
-                return (
-                  <label
-                    key={d.id}
-                    className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          onDataChange({
-                            ...desigData,
-                            departmentIds: [...desigData.departmentIds, d.id],
-                          });
-                        } else {
-                          onDataChange({
-                            ...desigData,
-                            departmentIds: desigData.departmentIds.filter((id) => id !== d.id),
-                          });
-                        }
-                      }}
-                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                    />
-                    <span>
-                      {d.name} <span className="text-slate-400">({d.branchName})</span>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <Button
-              variant="outline"
-              size="sm"
-              type="button"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button variant="primary" size="sm" type="submit" disabled={isLoading}>
-              {isLoading ? "Adding..." : "Add designation"}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-};
-
+    <FormSection title="Where it can be used" columns={1}>
+      <FormField label="Usable branches (at least 1)">
+        <CheckList
+          items={branchesList.map((b) => ({ id: b.id, label: b.name }))}
+          selected={desigData.branchIds}
+          onChange={(branchIds) => onDataChange({ ...desigData, branchIds })}
+          maxHeight="max-h-36"
+        />
+      </FormField>
+      <FormField label="Usable departments (at least 1)">
+        <CheckList
+          items={departmentsList.map((d) => ({
+            id: d.id,
+            label: (
+              <>
+                {d.name} <span className="text-slate-400">({d.branchName})</span>
+              </>
+            ),
+          }))}
+          selected={desigData.departmentIds}
+          onChange={(departmentIds) => onDataChange({ ...desigData, departmentIds })}
+          maxHeight="max-h-40"
+        />
+      </FormField>
+    </FormSection>
+  </FormDialog>
+);

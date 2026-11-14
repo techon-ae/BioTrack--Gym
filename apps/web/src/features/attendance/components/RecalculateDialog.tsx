@@ -2,12 +2,9 @@ import React, { useEffect, useState } from "react";
 import {
   Button,
   Combobox,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
+  FormDialog,
   FormField,
+  FormSection,
   Input,
   Select,
   ToggleGroup,
@@ -109,131 +106,122 @@ export const RecalculateDialog: React.FC<RecalculateDialogProps> = ({ open, onOp
     });
   };
 
+  const dialogBody =
+    stage.step === "running" ? (
+      <RecalculateProgress queued={stage.queued} onClose={() => onOpenChange(false)} />
+    ) : stage.step === "confirm" ? (
+      <p className="text-sm text-slate-700">
+        This works out <span className="font-semibold">{stage.days.toLocaleString()} employee-days</span> for {whoText}. It runs in the background and
+        can take a few minutes. Pages update by themselves as days finish.
+      </p>
+    ) : (
+      <>
+    <div className="grid grid-cols-2 gap-3">
+      <FormField label="From" htmlFor="recalc-from" required>
+        <Input id="recalc-from" type="date" value={from} max={max} onChange={(e) => setFrom(e.target.value)} />
+      </FormField>
+      <FormField label="To" htmlFor="recalc-to" required>
+        <Input id="recalc-to" type="date" value={to} max={max} onChange={(e) => setTo(e.target.value)} />
+      </FormField>
+    </div>
+    <div className="flex flex-wrap gap-2 text-xs">
+      {[
+        { label: "Yesterday", from: shiftDays(max, -1), to: shiftDays(max, -1) },
+        { label: "Last 7 days", from: shiftDays(max, -6), to: max },
+        { label: "Last 30 days", from: shiftDays(max, -29), to: max },
+      ].map((p) => (
+        <Button
+          key={p.label}
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setFrom(p.from);
+            setTo(p.to);
+          }}
+          className="h-7 px-2.5 text-xs"
+        >
+          {p.label}
+        </Button>
+      ))}
+    </div>
+
+    <FormField label="Whose days">
+      <ToggleGroup
+        type="single"
+        value={who}
+        onValueChange={(v) => v && setWho(v as Who)}
+        aria-label="Whose days"
+        variant="segmented"
+      >
+        <ToggleGroupItem value="everyone">{branch ? `Everyone in ${branch.name}` : "Everyone I can see"}</ToggleGroupItem>
+        <ToggleGroupItem value="department">One department</ToggleGroupItem>
+        <ToggleGroupItem value="employee">One employee</ToggleGroupItem>
+      </ToggleGroup>
+    </FormField>
+
+    {who === "department" && (
+      <FormField label="Department" htmlFor="recalc-department" required>
+        <Select id="recalc-department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+          <option value="">Choose a department</option>
+          {(departments.data ?? []).map((d) => (
+            <option key={d.value} value={d.value}>
+              {d.label}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+    )}
+
+    {who === "employee" && (
+      <FormField label="Employee" htmlFor="recalc-employee" required>
+        <Combobox
+          id="recalc-employee"
+          options={search.results}
+          value={employee.id}
+          selectedLabel={employee.label}
+          onChange={(id, option) => setEmployee({ id, label: option?.label ?? "" })}
+          onSearchChange={search.onSearchChange}
+          isLoading={search.isLoading}
+          placeholder="Search by name or code..."
+          emptyText="No one you can see matches."
+        />
+      </FormField>
+    )}
+
+    <p className="text-xs text-slate-500" aria-live="polite">
+      {problem ??
+        `${days} day${days === 1 ? "" : "s"} for ${whoText} will be worked out again in the background. Days older than the recalculation window (62 days by default) are skipped; open one in the day check to redo it.`}
+    </p>
+      </>
+    );
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dark={false} className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Recalculate attendance</DialogTitle>
-          <DialogDescription>
-            Days update by themselves after punches, shifts, rules and requests change. Use this only for changes the app
-            cannot see: a fix made directly in the database, a change to how days are calculated, or a day that kept failing.
-          </DialogDescription>
-        </DialogHeader>
-
-        {stage.step === "running" ? (
-          <RecalculateProgress queued={stage.queued} onClose={() => onOpenChange(false)} />
-        ) : stage.step === "confirm" ? (
-          <div className="space-y-4 pt-2">
-            <p className="text-sm text-slate-700">
-              This works out <span className="font-semibold">{stage.days.toLocaleString()} employee-days</span> for {whoText}.
-              It runs in the background and can take a few minutes. Pages update by themselves as days finish.
-            </p>
-            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-              <Button variant="outline" size="sm" type="button" onClick={() => setStage({ step: "form" })}>
-                Back
-              </Button>
-              <Button variant="primary" size="sm" type="button" onClick={start} isLoading={recalculate.isPending}>
-                Recalculate {stage.days.toLocaleString()} days
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={submit} className="space-y-4 pt-2">
-            <div className="grid grid-cols-2 gap-3">
-              <FormField label="From" htmlFor="recalc-from" required>
-                <Input id="recalc-from" type="date" value={from} max={max} onChange={(e) => setFrom(e.target.value)} />
-              </FormField>
-              <FormField label="To" htmlFor="recalc-to" required>
-                <Input id="recalc-to" type="date" value={to} max={max} onChange={(e) => setTo(e.target.value)} />
-              </FormField>
-            </div>
-            <div className="flex flex-wrap gap-2 text-xs">
-              {[
-                { label: "Yesterday", from: shiftDays(max, -1), to: shiftDays(max, -1) },
-                { label: "Last 7 days", from: shiftDays(max, -6), to: max },
-                { label: "Last 30 days", from: shiftDays(max, -29), to: max },
-              ].map((p) => (
-                <Button
-                  key={p.label}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setFrom(p.from);
-                    setTo(p.to);
-                  }}
-                  className="h-7 px-2.5 text-xs"
-                >
-                  {p.label}
-                </Button>
-              ))}
-            </div>
-
-            <FormField label="Whose days">
-              <ToggleGroup
-                type="single"
-                value={who}
-                onValueChange={(v) => v && setWho(v as Who)}
-                aria-label="Whose days"
-                variant="segmented"
-              >
-                <ToggleGroupItem value="everyone">{branch ? `Everyone in ${branch.name}` : "Everyone I can see"}</ToggleGroupItem>
-                <ToggleGroupItem value="department">One department</ToggleGroupItem>
-                <ToggleGroupItem value="employee">One employee</ToggleGroupItem>
-              </ToggleGroup>
-            </FormField>
-
-            {who === "department" && (
-              <FormField label="Department" htmlFor="recalc-department" required>
-                <Select id="recalc-department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
-                  <option value="">Choose a department</option>
-                  {(departments.data ?? []).map((d) => (
-                    <option key={d.value} value={d.value}>
-                      {d.label}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
-            )}
-
-            {who === "employee" && (
-              <FormField label="Employee" htmlFor="recalc-employee" required>
-                <Combobox
-                  id="recalc-employee"
-                  options={search.results}
-                  value={employee.id}
-                  selectedLabel={employee.label}
-                  onChange={(id, option) => setEmployee({ id, label: option?.label ?? "" })}
-                  onSearchChange={search.onSearchChange}
-                  isLoading={search.isLoading}
-                  placeholder="Search by name or code..."
-                  emptyText="No one you can see matches."
-                />
-              </FormField>
-            )}
-
-            <p className="text-xs text-slate-500" aria-live="polite">
-              {problem ??
-                `${days} day${days === 1 ? "" : "s"} for ${whoText} will be worked out again in the background. Days older than the recalculation window (62 days by default) are skipped; open one in the day check to redo it.`}
-            </p>
-
-            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-              <Button variant="outline" size="sm" type="button" onClick={() => onOpenChange(false)}>
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                type="submit"
-                disabled={!!problem}
-                isLoading={estimate.isPending || recalculate.isPending}
-              >
-                Recalculate
-              </Button>
-            </div>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      size="md"
+      title="Recalculate attendance"
+      description="Days update by themselves after punches, shifts, rules and requests change. Use this only for changes the app cannot see: a fix made directly in the database, a change to how days are calculated, or a day that kept failing."
+      hideFooter={stage.step === "running"}
+      onSubmit={stage.step === "form" ? submit : undefined}
+      submitLabel="Recalculate"
+      submitDisabled={!!problem}
+      isLoading={estimate.isPending || recalculate.isPending}
+      footer={
+        stage.step === "confirm" ? (
+          <>
+            <Button variant="outline" size="sm" type="button" onClick={() => setStage({ step: "form" })}>
+              Back
+            </Button>
+            <Button variant="primary" size="sm" type="button" onClick={start} isLoading={recalculate.isPending}>
+              Recalculate {stage.days.toLocaleString()} days
+            </Button>
+          </>
+        ) : undefined
+      }
+    >
+      <FormSection columns={1}>{dialogBody}</FormSection>
+    </FormDialog>
   );
 };

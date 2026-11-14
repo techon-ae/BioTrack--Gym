@@ -1,13 +1,5 @@
 import React from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  Input,
-  Button,
-} from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Input } from "@biometric/ui";
 import type { EmployeeRecord } from "@biometric/shared";
 
 interface TerminateEmployeeModalProps {
@@ -28,61 +20,42 @@ export const TerminateEmployeeModal: React.FC<TerminateEmployeeModalProps> = ({
   onEndDateChange,
   onSubmit,
   isLoading,
-}) => {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dark={false} className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>End employment</DialogTitle>
-          <DialogDescription>
-            Record termination for{" "}
-            <strong>
-              {employee?.firstName} {employee?.lastName}
-            </strong>{" "}
-            ({employee?.employeeCode}).
-          </DialogDescription>
-        </DialogHeader>
+}) => (
+  <FormDialog
+    open={open}
+    onOpenChange={onOpenChange}
+    size="sm"
+    title="End employment"
+    description={
+      <>
+        Record termination for{" "}
+        <strong>
+          {employee?.firstName} {employee?.lastName}
+        </strong>{" "}
+        ({employee?.employeeCode}).
+      </>
+    }
+    onSubmit={onSubmit}
+    submitLabel="End employment"
+    loadingLabel="Ending..."
+    submitVariant="danger"
+    isLoading={isLoading}
+  >
+    <FormSection columns={1}>
+      <FormField label="Effective End Date" htmlFor="terminate-end-date" required>
+        <Input id="terminate-end-date" type="date" value={endDate} onChange={(e) => onEndDateChange(e.target.value)} required />
+      </FormField>
 
-        <form onSubmit={onSubmit} className="space-y-4 pt-2">
-          <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1">
-              Effective End Date *
-            </label>
-            <Input
-              type="date"
-              value={endDate}
-              onChange={(e) => onEndDateChange(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="text-[11px] text-rose-800 bg-rose-50 p-3 rounded-lg border border-rose-200 space-y-1">
-            <p className="font-semibold">Termination Lifecycle Rules:</p>
-            <ul className="list-disc pl-4 space-y-0.5">
-              <li>End date cannot be prior to join date ({employee?.joinDate || "N/A"}).</li>
-              <li>No absent days will be generated after the end date.</li>
-              <li>
-                User ID (<strong>{employee?.devicePin}</strong>) will be released and can be reused by new employees.
-              </li>
-            </ul>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <Button
-              variant="outline"
-              size="sm"
-              type="button"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button variant="danger" size="sm" type="submit" disabled={isLoading}>
-              {isLoading ? "Ending..." : "End employment"}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-};
-
+      <div className="text-[11px] text-rose-800 bg-rose-50 p-3 rounded-lg border border-rose-200 space-y-1">
+        <p className="font-semibold">Termination Lifecycle Rules:</p>
+        <ul className="list-disc pl-4 space-y-0.5">
+          <li>End date cannot be prior to join date ({employee?.joinDate || "N/A"}).</li>
+          <li>No absent days will be generated after the end date.</li>
+          <li>
+            User ID (<strong>{employee?.devicePin}</strong>) will be released and can be reused by new employees.
+          </li>
+        </ul>
+      </div>
+    </FormSection>
+  </FormDialog>
+);

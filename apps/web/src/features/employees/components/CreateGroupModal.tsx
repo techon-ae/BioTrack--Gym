@@ -1,13 +1,5 @@
 import React from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  Input,
-  Button,
-} from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Input } from "@biometric/ui";
 import type { EmployeeRecord } from "@biometric/shared";
 
 interface CreateGroupModalProps {
@@ -36,100 +28,68 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
   isLoading,
   isEdit,
 }) => {
+  const toggle = (id: string, checked: boolean) =>
+    onDataChange({
+      ...groupData,
+      memberIds: checked ? [...groupData.memberIds, id] : groupData.memberIds.filter((m) => m !== id),
+    });
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dark={false} className="max-w-md max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? "Edit group" : "Add group"}</DialogTitle>
-          <DialogDescription>
-            A named list of people from any department. Use it to give a shift or rule to everyone in it at once.
-          </DialogDescription>
-        </DialogHeader>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      size="md"
+      title={isEdit ? "Edit group" : "Add group"}
+      description="A named list of people from any department. Use it to give a shift or rule to everyone in it at once."
+      onSubmit={onSubmit}
+      submitLabel={isEdit ? "Save changes" : "Add group"}
+      loadingLabel="Saving..."
+      isLoading={isLoading}
+    >
+      <FormSection columns={1}>
+        <FormField label="Group Name" htmlFor="group-name" required>
+          <Input
+            id="group-name"
+            value={groupData.name}
+            onChange={(e) => onDataChange({ ...groupData, name: e.target.value })}
+            placeholder="e.g. Weekend Support Roster"
+            required
+          />
+        </FormField>
 
-        <form onSubmit={onSubmit} className="space-y-4 pt-2">
-          <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1">
-              Group Name *
-            </label>
-            <Input
-              value={groupData.name}
-              onChange={(e) => onDataChange({ ...groupData, name: e.target.value })}
-              placeholder="e.g. Weekend Support Roster"
-              required
-            />
-          </div>
+        <FormField label="Description" htmlFor="group-description">
+          <Input
+            id="group-description"
+            value={groupData.description}
+            onChange={(e) => onDataChange({ ...groupData, description: e.target.value })}
+            placeholder="Brief summary of group purpose..."
+          />
+        </FormField>
 
-          <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1">
-              Description
-            </label>
-            <Input
-              value={groupData.description}
-              onChange={(e) => onDataChange({ ...groupData, description: e.target.value })}
-              placeholder="Brief summary of group purpose..."
-            />
+        <FormField label={`Members (${groupData.memberIds.length} selected)`}>
+          <div className="space-y-1.5 p-2 bg-slate-50 border border-slate-200 rounded-lg max-h-56 overflow-y-auto">
+            {employeesList
+              .filter((e) => e.status !== "TERMINATED")
+              .map((emp) => (
+                <label
+                  key={emp.id}
+                  className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer p-1 hover:bg-white rounded transition-colors"
+                >
+                  <input
+                    type="checkbox"
+                    checked={groupData.memberIds.includes(emp.id)}
+                    onChange={(e) => toggle(emp.id, e.target.checked)}
+                    className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span className="font-medium text-slate-800">
+                    {emp.firstName} {emp.lastName || ""}
+                  </span>
+                  <span className="text-[11px] text-slate-400 font-mono">({emp.employeeCode})</span>
+                </label>
+              ))}
           </div>
-
-          <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1">
-              Select Members ({groupData.memberIds.length} Selected)
-            </label>
-            <div className="space-y-1.5 p-2 bg-slate-50 border border-slate-200 rounded-lg max-h-48 overflow-y-auto">
-              {employeesList
-                .filter((e) => e.status !== "TERMINATED")
-                .map((emp) => {
-                  const isChecked = groupData.memberIds.includes(emp.id);
-                  return (
-                    <label
-                      key={emp.id}
-                      className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer p-1 hover:bg-white rounded transition-colors"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            onDataChange({
-                              ...groupData,
-                              memberIds: [...groupData.memberIds, emp.id],
-                            });
-                          } else {
-                            onDataChange({
-                              ...groupData,
-                              memberIds: groupData.memberIds.filter((id) => id !== emp.id),
-                            });
-                          }
-                        }}
-                        className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                      />
-                      <span className="font-medium text-slate-800">
-                        {emp.firstName} {emp.lastName || ""}
-                      </span>
-                      <span className="text-[11px] text-slate-400 font-mono">
-                        ({emp.employeeCode})
-                      </span>
-                    </label>
-                  );
-                })}
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <Button
-              variant="outline"
-              size="sm"
-              type="button"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button variant="primary" size="sm" type="submit" disabled={isLoading}>
-              {isLoading ? "Saving..." : isEdit ? "Save changes" : "Add group"}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+        </FormField>
+      </FormSection>
+    </FormDialog>
   );
 };
-

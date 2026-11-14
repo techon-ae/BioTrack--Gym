@@ -1,20 +1,22 @@
 import React from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  Input,
-  Button,
-} from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Input, Select } from "@biometric/ui";
 import type { BranchItem, DepartmentItem, DesignationItem } from "../../organization/services/organization.service";
 import { DevicePinField } from "../../pins/components/DevicePinField";
+import { EmployeePhotoField } from "./EmployeePhotoField";
+import {
+  BirthdayField,
+  CardField,
+  GenderField,
+  MobileField,
+  PassportField,
+  PrivilegeField,
+  type EmployeeProfileValues,
+} from "./EmployeeProfileFields";
 
 interface RegisterEmployeeModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  employeeData: {
+  employeeData: EmployeeProfileValues & {
     employeeCode: string;
     devicePin: string;
     firstName: string;
@@ -28,6 +30,9 @@ interface RegisterEmployeeModalProps {
     status: "ACTIVE" | "INACTIVE";
   };
   onDataChange: (data: any) => void;
+  /** The chosen photo (already shrunk), or null. */
+  photo: Blob | null;
+  onPhotoChange: (photo: Blob | null) => void;
   branchesList: BranchItem[];
   departmentsList: DepartmentItem[];
   designationsList: DesignationItem[];
@@ -40,177 +45,130 @@ export const RegisterEmployeeModal: React.FC<RegisterEmployeeModalProps> = ({
   onOpenChange,
   employeeData,
   onDataChange,
+  photo,
+  onPhotoChange,
   branchesList,
   departmentsList,
   designationsList,
   onSubmit,
   isLoading,
 }) => {
+  const set = (patch: Partial<typeof employeeData>) => onDataChange({ ...employeeData, ...patch });
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dark={false} className="max-w-lg max-h-[88vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Register employee</DialogTitle>
-          <DialogDescription>
-            Add a person to your payroll. Punches already made with their User ID on or after the join date are linked to them automatically.
-          </DialogDescription>
-        </DialogHeader>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Register employee"
+      description="Add a person to your payroll. Punches already made with their User ID on or after the join date are linked to them automatically."
+      size="xl"
+      onSubmit={onSubmit}
+      submitLabel="Register employee"
+      loadingLabel="Registering..."
+      isLoading={isLoading}
+      footerNote={
+        <>
+          Punches with User ID <span className="font-mono font-bold text-slate-700">{employeeData.devicePin || "..."}</span> from{" "}
+          {employeeData.joinDate || "the join date"} on are linked to this person.
+        </>
+      }
+    >
+      <FormSection title="Identity">
+        <EmployeePhotoField photo={photo} onChange={onPhotoChange} />
+        {/* One number: the employee code, and the ID the person is enrolled under on the device. */}
+        <DevicePinField
+          open={open}
+          value={employeeData.devicePin}
+          branchId={employeeData.branchId}
+          onChange={(userId) => set({ devicePin: userId, employeeCode: userId })}
+        />
+      </FormSection>
 
-        <form onSubmit={onSubmit} className="space-y-4 pt-2">
-          {/* One number: the employee code, and the ID the person is enrolled under on the device. */}
-          <DevicePinField
-            open={open}
-            value={employeeData.devicePin}
-            branchId={employeeData.branchId}
-            onChange={(userId) => onDataChange({ ...employeeData, devicePin: userId, employeeCode: userId })}
+      <FormSection title="Personal">
+        <FormField label="First Name" htmlFor="register-first-name" required>
+          <Input
+            id="register-first-name"
+            value={employeeData.firstName}
+            onChange={(e) => set({ firstName: e.target.value })}
+            placeholder="e.g. Liam"
+            required
           />
+        </FormField>
+        <FormField label="Last Name" htmlFor="register-last-name">
+          <Input id="register-last-name" value={employeeData.lastName} onChange={(e) => set({ lastName: e.target.value })} placeholder="e.g. Vance" />
+        </FormField>
+        <GenderField values={employeeData} onChange={set} />
+        <BirthdayField values={employeeData} onChange={set} />
+        <PassportField values={employeeData} onChange={set} />
+      </FormSection>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                First Name *
-              </label>
-              <Input
-                value={employeeData.firstName}
-                onChange={(e) => onDataChange({ ...employeeData, firstName: e.target.value })}
-                placeholder="e.g. Liam"
-                required
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Last Name
-              </label>
-              <Input
-                value={employeeData.lastName}
-                onChange={(e) => onDataChange({ ...employeeData, lastName: e.target.value })}
-                placeholder="e.g. Vance"
-              />
-            </div>
-          </div>
+      <FormSection title="Contact">
+        <FormField label="Work Email" htmlFor="register-email">
+          <Input
+            id="register-email"
+            type="email"
+            value={employeeData.email}
+            onChange={(e) => set({ email: e.target.value })}
+            placeholder="liam.vance@mphasis.com"
+          />
+        </FormField>
+        <FormField label="Phone" htmlFor="register-phone">
+          <Input id="register-phone" value={employeeData.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+91 98765 00000" />
+        </FormField>
+        <MobileField values={employeeData} onChange={set} />
+      </FormSection>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Work Email</label>
-              <Input
-                type="email"
-                value={employeeData.email}
-                onChange={(e) => onDataChange({ ...employeeData, email: e.target.value })}
-                placeholder="liam.vance@mphasis.com"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Phone</label>
-              <Input
-                value={employeeData.phone}
-                onChange={(e) => onDataChange({ ...employeeData, phone: e.target.value })}
-                placeholder="+91 98765 00000"
-              />
-            </div>
-          </div>
+      <FormSection title="Work">
+        <Select
+          label="Branch *"
+          value={employeeData.branchId}
+          required
+          onChange={(e) => {
+            const branchId = e.target.value;
+            const firstDepartment = departmentsList.find((d) => d.branchId === branchId);
+            set({ branchId, departmentId: firstDepartment?.id ?? "" });
+          }}
+        >
+          <option value="">Select branch...</option>
+          {branchesList.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </Select>
+        <Select
+          label="Department *"
+          value={employeeData.departmentId}
+          required
+          disabled={!employeeData.branchId}
+          onChange={(e) => set({ departmentId: e.target.value })}
+        >
+          <option value="">{employeeData.branchId ? "Select department..." : "Pick a branch first"}</option>
+          {departmentsList
+            .filter((d) => d.branchId === employeeData.branchId)
+            .map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+        </Select>
+        <Select label="Designation (Job Title)" value={employeeData.designationId} onChange={(e) => set({ designationId: e.target.value })}>
+          <option value="">No designation / assign later</option>
+          {designationsList.map((des) => (
+            <option key={des.id} value={des.id}>
+              {des.name}
+            </option>
+          ))}
+        </Select>
+        <FormField label="Join Date" htmlFor="register-join-date">
+          <Input id="register-join-date" type="date" value={employeeData.joinDate} onChange={(e) => set({ joinDate: e.target.value })} />
+        </FormField>
+      </FormSection>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Branch *</label>
-              <select
-                value={employeeData.branchId}
-                onChange={(e) => {
-                  const branchId = e.target.value;
-                  const availableDepts = departmentsList.filter((d) => d.branchId === branchId);
-                  onDataChange({
-                    ...employeeData,
-                    branchId,
-                    departmentId: availableDepts[0]?.id || "",
-                  });
-                }}
-                className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-3 py-2 font-medium"
-                required
-              >
-                <option value="">Select Branch...</option>
-                {branchesList.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Department * (Belongs to Branch)
-              </label>
-              <select
-                value={employeeData.departmentId}
-                onChange={(e) => onDataChange({ ...employeeData, departmentId: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-3 py-2 font-medium"
-                required
-                disabled={!employeeData.branchId}
-              >
-                <option value="">
-                  {employeeData.branchId ? "Select Department..." : "Pick Branch First"}
-                </option>
-                {departmentsList
-                  .filter((d) => d.branchId === employeeData.branchId)
-                  .map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Designation (Job Title)
-              </label>
-              <select
-                value={employeeData.designationId}
-                onChange={(e) => onDataChange({ ...employeeData, designationId: e.target.value })}
-                className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-3 py-2 font-medium"
-              >
-                <option value="">No designation / Assign later</option>
-                {designationsList.map((des) => (
-                  <option key={des.id} value={des.id}>
-                    {des.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">Join Date</label>
-              <Input
-                type="date"
-                value={employeeData.joinDate}
-                onChange={(e) => onDataChange({ ...employeeData, joinDate: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <p className="text-[11px] text-blue-700 bg-blue-50 p-2.5 rounded-lg border border-blue-200/80 leading-relaxed">
-            <strong>Biometric Auto-Linking:</strong> Any punch logs received with User ID{" "}
-            <span className="font-mono font-bold">{employeeData.devicePin || "..."}</span> on or after{" "}
-            {employeeData.joinDate || "join date"} will be automatically mapped to this employee profile.
-          </p>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <Button
-              variant="outline"
-              size="sm"
-              type="button"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            <Button variant="primary" size="sm" type="submit" disabled={isLoading}>
-              {isLoading ? "Registering..." : "Register employee"}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <FormSection title="Device" hint="Used when the person is added to a terminal">
+        <CardField values={employeeData} onChange={set} />
+        <PrivilegeField values={employeeData} onChange={set} />
+      </FormSection>
+    </FormDialog>
   );
 };
-

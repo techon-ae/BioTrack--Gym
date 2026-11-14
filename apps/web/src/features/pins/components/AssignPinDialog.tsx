@@ -1,14 +1,5 @@
 import React, { useEffect, useState } from "react";
-import {
-  Button,
-  Combobox,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  FormField,
-} from "@biometric/ui";
+import { Combobox, FormDialog, FormField, FormSection } from "@biometric/ui";
 import type { UnknownPin } from "@biometric/shared";
 import { useDebounced, usePinList, usePinMutations } from "../hooks/usePins";
 import { PinText } from "./parts";
@@ -48,50 +39,45 @@ export const AssignPinDialog: React.FC<AssignPinDialogProps> = ({ target, onClos
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent dark={false} className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Give this PIN to an employee</DialogTitle>
-          <DialogDescription>
-            {target ? (
-              <>
-                {target.deviceName ?? "A machine"} sent <PinText pin={target.pin} className="text-xs" /> {target.punches}{" "}
-                time{target.punches === 1 ? "" : "s"}, but nobody here has that PIN. Pick who it is.
-              </>
-            ) : null}
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={submit} className="space-y-4 pt-2">
-          <FormField label="Employee" htmlFor="assign-employee" required>
-            <Combobox
-              id="assign-employee"
-              options={options}
-              value={picked.id}
-              selectedLabel={picked.label}
-              onChange={(id, option) => setPicked({ id, label: option?.label ?? "" })}
-              onSearchChange={setText}
-              isLoading={people.isFetching}
-              placeholder="Search by name, code or PIN..."
-              emptyText="No one you can see matches."
-            />
-          </FormField>
-          {pickedRow && (
-            <p className="text-xs leading-relaxed text-slate-500">
-              {pickedRow.employeeName} will change from PIN {pickedRow.pin} to PIN {target?.pin}. Their earlier punches with
-              PIN {target?.pin} will count for them, and those days are worked out again.
-            </p>
-          )}
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-            <Button variant="outline" size="sm" type="button" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button variant="primary" size="sm" type="submit" disabled={!picked.id} isLoading={assign.isPending}>
-              Give PIN
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      size="sm"
+      title="Give this PIN to an employee"
+      description={
+        target ? (
+          <>
+            {target.deviceName ?? "A machine"} sent <PinText pin={target.pin} className="text-xs" /> {target.punches} time
+            {target.punches === 1 ? "" : "s"}, but nobody here has that PIN. Pick who it is.
+          </>
+        ) : null
+      }
+      onSubmit={submit}
+      submitLabel="Give PIN"
+      isLoading={assign.isPending}
+      submitDisabled={!picked.id}
+    >
+      <FormSection columns={1}>
+        <FormField label="Employee" htmlFor="assign-employee" required>
+          <Combobox
+            id="assign-employee"
+            options={options}
+            value={picked.id}
+            selectedLabel={picked.label}
+            onChange={(id, option) => setPicked({ id, label: option?.label ?? "" })}
+            onSearchChange={setText}
+            isLoading={people.isFetching}
+            placeholder="Search by name, code or PIN..."
+            emptyText="No one you can see matches."
+          />
+        </FormField>
+        {pickedRow && (
+          <p className="text-xs leading-relaxed text-slate-500">
+            {pickedRow.employeeName} will change from PIN {pickedRow.pin} to PIN {target?.pin}. Their earlier punches with PIN {target?.pin} will
+            count for them, and those days are worked out again.
+          </p>
+        )}
+      </FormSection>
+    </FormDialog>
   );
 };

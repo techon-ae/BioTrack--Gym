@@ -1,14 +1,9 @@
 import React, { useEffect, useState } from "react";
 import {
-  Button,
   Combobox,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  FormDialog,
   FormField,
+  FormSection,
   Input,
   Select,
   Switch,
@@ -118,155 +113,149 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle>
-            {forceApprove ? "Add punch" : `${mine ? "Request" : "Add"} ${REQUEST_TYPE_LABEL[type].toLowerCase()}`}
-          </DialogTitle>
-          <DialogDescription>
-            {forceApprove
-              ? "For a punch the machine missed. It counts straight away as a manual punch, the log shows who added it, and it can be revoked from Requests."
-              : INTRO[type]}{" "}
-            Times are the employee's branch time.
-          </DialogDescription>
-        </DialogHeader>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      size="md"
+      title={forceApprove ? "Add punch" : `${mine ? "Request" : "Add"} ${REQUEST_TYPE_LABEL[type].toLowerCase()}`}
+      description={
+        <>
+          {forceApprove
+            ? "For a punch the machine missed. It counts straight away as a manual punch, the log shows who added it, and it can be revoked from Requests."
+            : INTRO[type]}{" "}
+          Times are the employee's branch time.
+        </>
+      }
+      onSubmit={submit}
+      submitLabel={forceApprove ? "Add punch" : mine ? "Send for approval" : form.autoApprove ? "Add and approve" : "Add request"}
+      isLoading={isSaving}
+    >
+      <FormSection columns={1}>
+      {!mine && (
+        <FormField label="Employee" htmlFor="req-employee" required hint="Type a name or employee code.">
+          <Combobox
+            id="req-employee"
+            options={employees.results}
+            value={form.employeeId}
+            selectedLabel={form.employeeLabel}
+            onChange={(employeeId, option) => set({ employeeId, employeeLabel: option?.label ?? "" })}
+            onSearchChange={employees.onSearchChange}
+            isLoading={employees.isLoading}
+            placeholder="Search employees..."
+            emptyText="No employees you can add requests for."
+          />
+        </FormField>
+      )}
 
-        <form onSubmit={submit} className="mt-4 space-y-4">
-          {!mine && (
-            <FormField label="Employee" htmlFor="req-employee" required hint="Type a name or employee code.">
-              <Combobox
-                id="req-employee"
-                options={employees.results}
-                value={form.employeeId}
-                selectedLabel={form.employeeLabel}
-                onChange={(employeeId, option) => set({ employeeId, employeeLabel: option?.label ?? "" })}
-                onSearchChange={employees.onSearchChange}
-                isLoading={employees.isLoading}
-                placeholder="Search employees..."
-                emptyText="No employees you can add requests for."
-              />
-            </FormField>
-          )}
-
-          {type === "MANUAL_LOG" && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Date and time of the punch" htmlFor="req-punch-time" required>
-                <Input
-                  id="req-punch-time"
-                  type="datetime-local"
-                  value={form.punchTime}
-                  onChange={(e) => set({ punchTime: e.target.value })}
-                />
-              </FormField>
-              <FormField label="Punch" htmlFor="req-punch-state" required>
-                <Select
-                  id="req-punch-state"
-                  value={form.punchState}
-                  onChange={(e) => set({ punchState: e.target.value as PunchState })}
-                >
-                  {MANUAL_PUNCH_STATES.map((s) => (
-                    <option key={s} value={s}>
-                      {PUNCH_STATE_LABEL[s]}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
-            </div>
-          )}
-
-          {type === "LEAVE" && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="First day" htmlFor="req-start-date" required>
-                <Input
-                  id="req-start-date"
-                  type="date"
-                  value={form.startDate}
-                  onChange={(e) => {
-                    const startDate = e.target.value;
-                    set({ startDate, endDate: !form.endDate || form.endDate < startDate ? startDate : form.endDate });
-                  }}
-                />
-              </FormField>
-              <FormField label="Last day" htmlFor="req-end-date" required hint="Same as the first day for one day.">
-                <Input
-                  id="req-end-date"
-                  type="date"
-                  min={form.startDate}
-                  value={form.endDate}
-                  onChange={(e) => set({ endDate: e.target.value })}
-                />
-              </FormField>
-            </div>
-          )}
-
-          {(type === "OVERTIME" || type === "TRAINING") && (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Starts" htmlFor="req-start-at" required>
-                <Input
-                  id="req-start-at"
-                  type="datetime-local"
-                  value={form.startAt}
-                  onChange={(e) => set({ startAt: e.target.value })}
-                />
-              </FormField>
-              <FormField label="Ends" htmlFor="req-end-at" required>
-                <Input
-                  id="req-end-at"
-                  type="datetime-local"
-                  min={form.startAt || undefined}
-                  value={form.endAt}
-                  onChange={(e) => set({ endAt: e.target.value })}
-                />
-              </FormField>
-            </div>
-          )}
-
-          <FormField
-            label="Reason"
-            htmlFor="req-reason"
-            required={forceApprove}
-            hint={forceApprove ? "Kept with the punch, up to 500 characters." : "Optional, up to 500 characters."}
-          >
+      {type === "MANUAL_LOG" && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Date and time of the punch" htmlFor="req-punch-time" required>
             <Input
-              id="req-reason"
-              value={form.reason}
-              maxLength={500}
-              placeholder={type === "MANUAL_LOG" ? "Forgot to punch out" : "Why is this needed?"}
-              onChange={(e) => set({ reason: e.target.value })}
+              id="req-punch-time"
+              type="datetime-local"
+              value={form.punchTime}
+              onChange={(e) => set({ punchTime: e.target.value })}
             />
           </FormField>
-
-          {!mine && canAutoApprove && !forceApprove && (
-            <div className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3">
-              <div>
-                <label htmlFor="req-auto" className="text-sm font-medium text-slate-900">
-                  Approve straight away
-                </label>
-                <p className="text-xs text-slate-500">Skips the pending step. The history still shows who approved it.</p>
-              </div>
-              <Switch id="req-auto" checked={form.autoApprove} onCheckedChange={(v) => set({ autoApprove: v })} />
-            </div>
-          )}
-
-          {touched && errors.length > 0 && (
-            <ul className="space-y-0.5 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {errors.map((e) => (
-                <li key={e}>{e}</li>
+          <FormField label="Punch" htmlFor="req-punch-state" required>
+            <Select
+              id="req-punch-state"
+              value={form.punchState}
+              onChange={(e) => set({ punchState: e.target.value as PunchState })}
+            >
+              {MANUAL_PUNCH_STATES.map((s) => (
+                <option key={s} value={s}>
+                  {PUNCH_STATE_LABEL[s]}
+                </option>
               ))}
-            </ul>
-          )}
+            </Select>
+          </FormField>
+        </div>
+      )}
 
-          <DialogFooter>
-            <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" isLoading={isSaving}>
-              {forceApprove ? "Add punch" : mine ? "Send for approval" : form.autoApprove ? "Add and approve" : "Add request"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      {type === "LEAVE" && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="First day" htmlFor="req-start-date" required>
+            <Input
+              id="req-start-date"
+              type="date"
+              value={form.startDate}
+              onChange={(e) => {
+                const startDate = e.target.value;
+                set({ startDate, endDate: !form.endDate || form.endDate < startDate ? startDate : form.endDate });
+              }}
+            />
+          </FormField>
+          <FormField label="Last day" htmlFor="req-end-date" required hint="Same as the first day for one day.">
+            <Input
+              id="req-end-date"
+              type="date"
+              min={form.startDate}
+              value={form.endDate}
+              onChange={(e) => set({ endDate: e.target.value })}
+            />
+          </FormField>
+        </div>
+      )}
+
+      {(type === "OVERTIME" || type === "TRAINING") && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Starts" htmlFor="req-start-at" required>
+            <Input
+              id="req-start-at"
+              type="datetime-local"
+              value={form.startAt}
+              onChange={(e) => set({ startAt: e.target.value })}
+            />
+          </FormField>
+          <FormField label="Ends" htmlFor="req-end-at" required>
+            <Input
+              id="req-end-at"
+              type="datetime-local"
+              min={form.startAt || undefined}
+              value={form.endAt}
+              onChange={(e) => set({ endAt: e.target.value })}
+            />
+          </FormField>
+        </div>
+      )}
+
+      <FormField
+        label="Reason"
+        htmlFor="req-reason"
+        required={forceApprove}
+        hint={forceApprove ? "Kept with the punch, up to 500 characters." : "Optional, up to 500 characters."}
+      >
+        <Input
+          id="req-reason"
+          value={form.reason}
+          maxLength={500}
+          placeholder={type === "MANUAL_LOG" ? "Forgot to punch out" : "Why is this needed?"}
+          onChange={(e) => set({ reason: e.target.value })}
+        />
+      </FormField>
+
+      {!mine && canAutoApprove && !forceApprove && (
+        <div className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3">
+          <div>
+            <label htmlFor="req-auto" className="text-sm font-medium text-slate-900">
+              Approve straight away
+            </label>
+            <p className="text-xs text-slate-500">Skips the pending step. The history still shows who approved it.</p>
+          </div>
+          <Switch id="req-auto" checked={form.autoApprove} onCheckedChange={(v) => set({ autoApprove: v })} />
+        </div>
+      )}
+
+      {touched && errors.length > 0 && (
+        <ul className="space-y-0.5 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+          {errors.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      )}
+
+      </FormSection>
+    </FormDialog>
   );
 };

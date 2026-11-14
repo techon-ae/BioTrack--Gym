@@ -1,15 +1,15 @@
 import { BadRequestException } from "@nestjs/common";
-import { cardNoProblem, type DevicePrivilege, type Gender } from "@biometric/shared";
+import { cardNoProblem } from "@biometric/shared";
 import type { EmployeeProfileDto } from "./dto/employee-profile.dto";
 
-/** The optional personal columns of `employees`. */
+/** The optional personal columns of `employees` (gender and privilege are checked by the DTO and the DB). */
 export interface ProfileColumns {
   mobile: string | null;
-  gender: Gender | null;
+  gender: string | null;
   birth_date: string | null;
   passport_no: string | null;
   card_no: string | null;
-  device_privilege: DevicePrivilege;
+  device_privilege: string;
 }
 
 const text = (value: string | undefined) => value?.trim() || null;
@@ -24,11 +24,11 @@ function checked(columns: ProfileColumns): ProfileColumns {
 export function profileForCreate(dto: EmployeeProfileDto): ProfileColumns {
   return checked({
     mobile: text(dto.mobile),
-    gender: (dto.gender as Gender) || null,
+    gender: dto.gender || null,
     birth_date: dto.birthDate || null,
     passport_no: text(dto.passportNo),
     card_no: text(dto.cardNo),
-    device_privilege: (dto.devicePrivilege as DevicePrivilege) ?? "USER",
+    device_privilege: dto.devicePrivilege ?? "USER",
   });
 }
 
@@ -36,10 +36,10 @@ export function profileForCreate(dto: EmployeeProfileDto): ProfileColumns {
 export function profileForUpdate(dto: EmployeeProfileDto, current: ProfileColumns): ProfileColumns {
   return checked({
     mobile: dto.mobile !== undefined ? text(dto.mobile) : current.mobile,
-    gender: dto.gender !== undefined ? ((dto.gender as Gender) || null) : current.gender,
+    gender: dto.gender !== undefined ? dto.gender || null : current.gender,
     birth_date: dto.birthDate !== undefined ? dto.birthDate || null : current.birth_date,
     passport_no: dto.passportNo !== undefined ? text(dto.passportNo) : current.passport_no,
     card_no: dto.cardNo !== undefined ? text(dto.cardNo) : current.card_no,
-    device_privilege: (dto.devicePrivilege as DevicePrivilege | undefined) ?? current.device_privilege,
+    device_privilege: dto.devicePrivilege ?? current.device_privilege,
   });
 }

@@ -5,11 +5,13 @@ import {
   Activity,
   Search,
   ArrowRightLeft,
+  Pencil,
   UserX,
   RefreshCw,
   Tag,
 } from "lucide-react";
-import { DataTable, type ColumnDef, type ServerPagination, Badge, Button } from "@biometric/ui";
+import { DataTable, type ColumnDef, type ServerPagination, Avatar, Badge, Button } from "@biometric/ui";
+import { API_BASE_URL } from "@/lib/api-client";
 import type { EmployeeRecord } from "@biometric/shared";
 import type { BranchItem, DepartmentItem } from "../../organization/services/organization.service";
 
@@ -28,6 +30,7 @@ interface EmployeesViewProps {
   searchText: string;
   onSearchTextChange: (text: string) => void;
   onResetFilters: () => void;
+  onOpenEdit: (emp: EmployeeRecord) => void;
   onOpenTransfer: (emp: EmployeeRecord) => void;
   onOpenTerminate: (emp: EmployeeRecord) => void;
   onReactivate: (emp: EmployeeRecord) => void;
@@ -49,6 +52,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   searchText,
   onSearchTextChange,
   onResetFilters,
+  onOpenEdit,
   onOpenTransfer,
   onOpenTerminate,
   onReactivate,
@@ -66,7 +70,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
               {row.original.employeeCode}
             </span>
             <span className="text-[10px] text-slate-400 mt-0.5">
-              PIN: <strong className="font-mono text-slate-700">{row.original.devicePin}</strong>
+              User ID: <strong className="font-mono text-slate-700">{row.original.devicePin}</strong>
             </span>
           </div>
         ),
@@ -75,14 +79,26 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         accessorKey: "firstName",
         header: "Full Name & Contact",
         cell: ({ row }) => (
-          <div>
-            <div className="font-semibold text-slate-900 text-sm">
-              {row.original.firstName} {row.original.lastName || ""}
-            </div>
-            <div className="text-xs text-slate-500">{row.original.email || "No email"}</div>
-            {row.original.phone && (
-              <div className="text-[11px] text-slate-400 font-mono">{row.original.phone}</div>
+          <div className="flex items-center gap-3">
+            {row.original.photoUpdatedAt ? (
+              <img
+                src={`${API_BASE_URL}/employees/${row.original.id}/photo?v=${new Date(row.original.photoUpdatedAt).getTime()}`}
+                alt=""
+                className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                loading="lazy"
+              />
+            ) : (
+              <Avatar name={`${row.original.firstName} ${row.original.lastName || ""}`} />
             )}
+            <div>
+              <div className="font-semibold text-slate-900 text-sm">
+                {row.original.firstName} {row.original.lastName || ""}
+              </div>
+              <div className="text-xs text-slate-500">{row.original.email || "No email"}</div>
+              {(row.original.mobile || row.original.phone) && (
+                <div className="text-[11px] text-slate-400 font-mono">{row.original.mobile || row.original.phone}</div>
+              )}
+            </div>
           </div>
         ),
       },
@@ -151,6 +167,13 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
           return (
             <div className="flex items-center gap-1.5">
               <button
+                onClick={() => onOpenEdit(emp)}
+                title="Edit employee"
+                className="p-1.5 bg-white hover:bg-slate-50 text-slate-600 rounded-md border border-slate-200 transition-colors shadow-2xs"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+              <button
                 onClick={() => onOpenTransfer(emp)}
                 title="Transfer employee"
                 className="p-1.5 bg-white hover:bg-blue-50 text-blue-600 rounded-md border border-blue-200 transition-colors shadow-2xs"
@@ -180,7 +203,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
       },
       ] as ColumnDef<EmployeeRecord>[]
     ).filter((col) => canUpdate || col.id !== "actions"),
-    [onOpenTransfer, onOpenTerminate, onReactivate, canUpdate]
+    [onOpenEdit, onOpenTransfer, onOpenTerminate, onReactivate, canUpdate]
   );
 
   return (

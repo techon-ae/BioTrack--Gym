@@ -6,25 +6,7 @@ import { SuperAdminDevicesView } from "../components/SuperAdminDevicesView";
 import { SuperAdminPlansView } from "../components/SuperAdminPlansView";
 import { SuperAdminAuditView } from "../components/SuperAdminAuditView";
 import { SuperAdminSystemView } from "../components/SuperAdminSystemView";
-import {
-  Button,
-  Card,
-  toast,
-  DataTable,
-  type ColumnDef,
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  Input,
-} from "@biometric/ui";
+import { Button, Card, DataTable, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, FormDialog, FormSection, Input, toast, type ColumnDef } from "@biometric/ui";
 import {
   Building2,
   ShieldCheck,
@@ -832,51 +814,37 @@ export const SuperAdminDashboardPage: React.FC = () => {
       {/* RADIX UI DIALOG: RELEASE DEVICE SERIAL NUMBER             */}
       {/* Replaces window.prompt with accessible Radix UI Dialog    */}
       {/* ========================================================= */}
-      <Dialog open={isReleaseDeviceModalOpen} onOpenChange={setIsReleaseDeviceModalOpen}>
-        <DialogContent dark className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-white text-lg font-bold flex items-center gap-2">
-              <Cpu className="w-5 h-5 text-blue-400" />
-              Release Hardware Terminal Serial
-            </DialogTitle>
-            <DialogDescription className="text-xs text-slate-400">
-              Unbind a biometric hardware terminal from its current tenant so it can be reallocated to another branch or client organization.
-            </DialogDescription>
-          </DialogHeader>
+      <FormDialog
+        dark
+        open={isReleaseDeviceModalOpen}
+        onOpenChange={setIsReleaseDeviceModalOpen}
+        size="sm"
+        title={
+          <span className="flex items-center gap-2">
+            <Cpu className="w-5 h-5 text-blue-400" />
+            Release Hardware Terminal Serial
+          </span>
+        }
+        description="Unbind a biometric hardware terminal from its current tenant so it can be reallocated to another branch or client organization."
+        onSubmit={handleReleaseDeviceSubmit}
+        submitLabel="Release Device"
+        loadingLabel="Releasing..."
+        isLoading={isReleasing}
+        submitDisabled={!releaseSerialInput.trim()}
+      >
+        <FormSection columns={1} dark>
+      <Input
+        dark
+        label="Device Serial Number"
+        placeholder="e.g. BIO-9921 or BIO-9924"
+        value={releaseSerialInput}
+        onChange={(e) => setReleaseSerialInput(e.target.value)}
+        required
+        className="font-mono"
+      />
 
-          <form onSubmit={handleReleaseDeviceSubmit} className="space-y-4 pt-2">
-            <Input
-              dark
-              label="Device Serial Number"
-              placeholder="e.g. BIO-9921 or BIO-9924"
-              value={releaseSerialInput}
-              onChange={(e) => setReleaseSerialInput(e.target.value)}
-              required
-              className="font-mono"
-            />
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
-              <Button
-                variant="dark"
-                size="sm"
-                type="button"
-                onClick={() => setIsReleaseDeviceModalOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                type="submit"
-                disabled={isReleasing || !releaseSerialInput.trim()}
-                className="bg-blue-600 hover:bg-blue-500 text-white"
-              >
-                {isReleasing ? "Releasing..." : "Release Device"}
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
+        </FormSection>
+      </FormDialog>
     </div>
   );
 };

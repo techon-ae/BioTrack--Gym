@@ -39,14 +39,20 @@ export const DevicePinField: React.FC<DevicePinFieldProps> = ({ open, value, bra
     (taken ? `Already used by ${taken.name ?? "someone outside your access"}.` : null) ??
     undefined;
   const warning = check.settled ? check.data?.warnings[0] : undefined;
+  // A machine in the branch that cannot take this ID means the person would never reach it, so it blocks saving.
+  const blocking = error ?? warning;
+
+  useEffect(() => {
+    (document.getElementById("register-pin") as HTMLInputElement | null)?.setCustomValidity(blocking ?? "");
+  }, [blocking]);
 
   return (
     <FormField
       label="User ID"
       htmlFor="register-pin"
       required
-      error={error}
-      hint={warning ?? "The employee code and the ID this person is enrolled under on the device. The next free number is filled in."}
+      error={blocking}
+      hint={"The employee code and the ID this person is enrolled under on the device. The next free number is filled in."}
     >
       <Input
         id="register-pin"

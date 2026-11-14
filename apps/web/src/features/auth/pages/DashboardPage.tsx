@@ -29,6 +29,7 @@ import { EmployeesView } from "../../employees/components/EmployeesView";
 import { EmployeeGroupsView } from "../../employees/components/EmployeeGroupsView";
 import { RegisterEmployeeModal } from "../../employees/components/RegisterEmployeeModal";
 import { TransferEmployeeModal } from "../../employees/components/TransferEmployeeModal";
+import { EditEmployeeModal } from "../../employees/components/EditEmployeeModal";
 import { TerminateEmployeeModal } from "../../employees/components/TerminateEmployeeModal";
 import { CreateGroupModal } from "../../employees/components/CreateGroupModal";
 import { SettingsHubView, type SettingsSubTab } from "../../users/components/SettingsHubView";
@@ -568,6 +569,7 @@ export const DashboardPage: React.FC = () => {
 
       <RegisterEmployeeModal {...employees.registerModal} />
 
+      <EditEmployeeModal {...employees.editModal} />
       <TransferEmployeeModal {...employees.transferModal} />
 
       <TerminateEmployeeModal {...employees.terminateModal} />

@@ -1,17 +1,5 @@
 import React, { useMemo, useState } from "react";
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  FormField,
-  Input,
-  MultiSelect,
-  Select,
-} from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Input, MultiSelect, Select } from "@biometric/ui";
 import type { RuleSetDetail } from "@biometric/shared";
 import { personalRulesPeople, useRuleSetMutations, useRuleTargets } from "../hooks/useRuleSets";
 import { pickSettings, type DraftPerson } from "../hooks/useRuleSetDraft";
@@ -101,80 +89,69 @@ export const RuleSetFormDialog: React.FC<RuleSetFormDialogProps> = ({
   const noun = NOUN[scope];
 
   return (
-    <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="max-w-lg">
-        <form onSubmit={submit}>
-          <DialogHeader>
-            <DialogTitle>Add {noun} rule set</DialogTitle>
-            <DialogDescription>
-              It starts with a copy of the Global settings, without holidays. Change what is different after
-              adding it. Later changes to Global do not reach it.
-            </DialogDescription>
-          </DialogHeader>
+    <FormDialog
+      open={open}
+      onOpenChange={close}
+      size="md"
+      title={`Add ${noun} rule set`}
+      description="It starts with a copy of the Global settings, without holidays. Change what is different after adding it. Later changes to Global do not reach it."
+      onSubmit={submit}
+      submitLabel="Add rule set"
+      submitDisabled={!ready}
+      isLoading={create.isPending}
+    >
+      <FormSection columns={1}>
+        <FormField label="Name" htmlFor="new-rule-set-name" required>
+          <Input
+            id="new-rule-set-name"
+            value={name}
+            maxLength={150}
+            placeholder={PLACEHOLDER[scope]}
+            onChange={(e) => setName(e.target.value)}
+            autoFocus
+          />
+        </FormField>
 
-          <div className="space-y-4 py-4">
-            <FormField label="Name" htmlFor="new-rule-set-name" required>
-              <Input
-                id="new-rule-set-name"
-                value={name}
-                maxLength={150}
-                placeholder={PLACEHOLDER[scope]}
-                onChange={(e) => setName(e.target.value)}
-                autoFocus
-              />
-            </FormField>
-
-            {scope === "DEPARTMENT" ? (
-              <FormField
-                label="Departments"
-                required
-                hint={`A department can be in only one department rule set, so ones already used are not listed.${branch ? ` Showing ${branch.name} departments; pick All branches at the top to see every branch.` : ""}`}
-              >
-                <MultiSelect
-                  options={departmentOptions}
-                  value={departmentIds}
-                  onChange={setDepartmentIds}
-                  emptyText={targets.isLoading ? "Loading departments" : `Every department${branch ? ` in ${branch.name}` : ""} already has a rule set.`}
-                  className="max-h-56"
-                />
-              </FormField>
-            ) : scope === "EMPLOYEE" ? (
-              <FormField
-                label="People"
-                required
-                hint="Only these people follow it, whatever their group or department. A person can be in only one personal rule set."
-              >
-                <EmployeeMultiPicker value={people} onChange={setPeople} source={NEW_PEOPLE} />
-              </FormField>
-            ) : (
-              <FormField
-                label="Group"
-                htmlFor="new-rule-set-group"
-                required
-                hint="A group can have only one rule set, so groups that have one are not listed."
-              >
-                <Select id="new-rule-set-group" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-                  <option value="">{groupOptions.length ? "Pick a group" : "No groups without a rule set"}</option>
-                  {groupOptions.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.name}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
-            )}
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" size="sm" onClick={() => close(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" disabled={!ready} isLoading={create.isPending}>
-              Add rule set
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        {scope === "DEPARTMENT" ? (
+          <FormField
+            label="Departments"
+            required
+            hint={`A department can be in only one department rule set, so ones already used are not listed.${branch ? ` Showing ${branch.name} departments; pick All branches at the top to see every branch.` : ""}`}
+          >
+            <MultiSelect
+              options={departmentOptions}
+              value={departmentIds}
+              onChange={setDepartmentIds}
+              emptyText={targets.isLoading ? "Loading departments" : `Every department${branch ? ` in ${branch.name}` : ""} already has a rule set.`}
+              className="max-h-56"
+            />
+          </FormField>
+        ) : scope === "EMPLOYEE" ? (
+          <FormField
+            label="People"
+            required
+            hint="Only these people follow it, whatever their group or department. A person can be in only one personal rule set."
+          >
+            <EmployeeMultiPicker value={people} onChange={setPeople} source={NEW_PEOPLE} />
+          </FormField>
+        ) : (
+          <FormField
+            label="Group"
+            htmlFor="new-rule-set-group"
+            required
+            hint="A group can have only one rule set, so groups that have one are not listed."
+          >
+            <Select id="new-rule-set-group" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+              <option value="">{groupOptions.length ? "Pick a group" : "No groups without a rule set"}</option>
+              {groupOptions.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        )}
+      </FormSection>
+    </FormDialog>
   );
 };

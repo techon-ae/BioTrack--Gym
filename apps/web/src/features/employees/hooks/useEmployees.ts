@@ -11,6 +11,7 @@ import type {
   DesignationItem,
 } from "../../organization/services/organization.service";
 import { localToday } from "@/lib/local-date";
+import type { EditEmployeeValues } from "../components/EditEmployeeModal";
 
 export const employeesKeys = {
   employees: ["employees", "list"] as const,
@@ -27,11 +28,33 @@ const emptyEmployeeForm = () => ({
   lastName: "",
   email: "",
   phone: "",
+  mobile: "",
+  gender: "",
+  birthDate: "",
+  passportNo: "",
+  cardNo: "",
+  devicePrivilege: "USER",
   branchId: "",
   departmentId: "",
   designationId: "",
   joinDate: today(),
   status: "ACTIVE" as "ACTIVE" | "INACTIVE",
+});
+
+/** The edit form's starting values: the employee as saved (empty strings for blanks). */
+const editFormOf = (emp: EmployeeRecord | null): EditEmployeeValues => ({
+  firstName: emp?.firstName ?? "",
+  lastName: emp?.lastName ?? "",
+  email: emp?.email ?? "",
+  phone: emp?.phone ?? "",
+  mobile: emp?.mobile ?? "",
+  gender: emp?.gender ?? "",
+  birthDate: emp?.birthDate ?? "",
+  passportNo: emp?.passportNo ?? "",
+  cardNo: emp?.cardNo ?? "",
+  devicePrivilege: emp?.devicePrivilege ?? "USER",
+  designationId: emp?.designationId ?? "",
+  joinDate: emp?.joinDate ?? "",
 });
 
 const EMPTY_GROUP_FORM = { name: "", description: "", memberIds: [] as string[] };
@@ -167,12 +190,21 @@ export function useEmployees({
   // ----- Register employee -----
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
   const [registerForm, setRegisterForm] = useState(emptyEmployeeForm);
+  const [registerPhoto, setRegisterPhoto] = useState<Blob | null>(null);
   const registerMutation = useMutation({
-    mutationFn: employeesApi.createEmployee,
-    onSuccess: (created) => {
+    // The photo goes up right after the employee exists; a failed upload never undoes the registration.
+    mutationFn: async (payload: Parameters<typeof employeesApi.createEmployee>[0]) => {
+      const created = await employeesApi.createEmployee(payload);
+      let photoFailed = false;
+      if (registerPhoto) await employeesApi.uploadPhoto(created.id, registerPhoto).catch(() => (photoFailed = true));
+      return { created, photoFailed };
+    },
+    onSuccess: ({ created, photoFailed }) => {
       toast.success(`Employee ${created.firstName} (${created.employeeCode}) registered!`);
+      if (photoFailed) toast.warning("The photo could not be uploaded.");
       setIsRegisterOpen(false);
       setRegisterForm(emptyEmployeeForm());
+      setRegisterPhoto(null);
       refreshEmployees();
     },
     onError: (err) => toast.error(errorMessage(err, "Failed to register employee.")),
@@ -196,6 +228,51 @@ export function useEmployees({
       designationId: registerForm.designationId || undefined,
       joinDate: registerForm.joinDate || undefined,
     });
+  };
+
+  // ----- Edit employee -----
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [editing, setEditing] = useState<EmployeeRecord | null>(null);
+  const [editForm, setEditForm] = useState<EditEmployeeValues>(() => editFormOf(null));
+  const [editPhoto, setEditPhoto] = useState<Blob | null>(null);
+  const [removeEditPhoto, setRemoveEditPhoto] = useState(false);
+  const editMutation = useMutation({
+    mutationFn: async (vars: { id: string; values: EditEmployeeValues }) => {
+      const { designationId, joinDate, ...rest } = vars.values;
+      await employeesApi.updateEmployee(vars.id, {
+        ...rest,
+        designationId: designationId || null,
+        joinDate: joinDate || undefined,
+      });
+      // The details are saved first; a failed photo change never undoes them.
+      let photoFailed = false;
+      if (editPhoto) await employeesApi.uploadPhoto(vars.id, editPhoto).catch(() => (photoFailed = true));
+      else if (removeEditPhoto) await employeesApi.deletePhoto(vars.id).catch(() => (photoFailed = true));
+      return { photoFailed };
+    },
+    onSuccess: ({ photoFailed }) => {
+      toast.success("Employee updated.");
+      if (photoFailed) toast.warning("The photo could not be changed.");
+      setIsEditOpen(false);
+      refreshEmployees();
+    },
+    onError: (err) => toast.error(errorMessage(err, "Failed to update employee.")),
+  });
+  const openEdit = (emp: EmployeeRecord) => {
+    setEditing(emp);
+    setEditForm(editFormOf(emp));
+    setEditPhoto(null);
+    setRemoveEditPhoto(false);
+    setIsEditOpen(true);
+  };
+  const submitEdit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    if (!editForm.firstName.trim()) {
+      toast.error("First name is required");
+      return;
+    }
+    editMutation.mutate({ id: editing.id, values: editForm });
   };
 
   // ----- Transfer employee -----
@@ -318,7 +395,10 @@ export function useEmployees({
     total,
     groups,
     filteredGroups,
-    openRegister: () => setIsRegisterOpen(true),
+    openRegister: () => {
+      setRegisterPhoto(null);
+      setIsRegisterOpen(true);
+    },
     openCreateGroup,
     /** Props for <EmployeesView />. */
     employeesView: {
@@ -350,6 +430,7 @@ export function useEmployees({
         setSearchText("");
         onSearchChange("");
       },
+      onOpenEdit: openEdit,
       onOpenTransfer: openTransfer,
       onOpenTerminate: openTerminate,
       onReactivate: (emp: EmployeeRecord) => reactivateMutation.mutate(emp),
@@ -366,11 +447,28 @@ export function useEmployees({
       onOpenChange: setIsRegisterOpen,
       employeeData: registerForm,
       onDataChange: setRegisterForm,
+      photo: registerPhoto,
+      onPhotoChange: setRegisterPhoto,
       branchesList: branches,
       departmentsList: departments,
       designationsList: designations,
       onSubmit: submitRegister,
       isLoading: registerMutation.isPending,
+    },
+    /** Props for <EditEmployeeModal />. */
+    editModal: {
+      open: isEditOpen,
+      onOpenChange: setIsEditOpen,
+      employee: editing,
+      values: editForm,
+      onValuesChange: setEditForm,
+      photo: editPhoto,
+      onPhotoChange: setEditPhoto,
+      removePhoto: removeEditPhoto,
+      onRemovePhoto: setRemoveEditPhoto,
+      designationsList: designations,
+      onSubmit: submitEdit,
+      isLoading: editMutation.isPending,
     },
     /** Props for <TransferEmployeeModal />. */
     transferModal: {

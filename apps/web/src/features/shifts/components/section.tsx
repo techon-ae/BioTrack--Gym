@@ -84,19 +84,3 @@ export const HoursSummary: React.FC<{ total: number; breaks: number }> = ({ tota
   </dl>
 );
 
-/** The dialog footer every shift form uses: Cancel, then the main action. */
-export const FormFooter: React.FC<{ onCancel: () => void; saving: boolean; submitLabel: string; savingLabel?: string }> = ({
-  onCancel,
-  saving,
-  submitLabel,
-  savingLabel = "Saving...",
-}) => (
-  <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
-    <Button variant="outline" size="sm" type="button" onClick={onCancel}>
-      Cancel
-    </Button>
-    <Button variant="primary" size="sm" type="submit" isLoading={saving}>
-      {saving ? savingLabel : submitLabel}
-    </Button>
-  </div>
-);

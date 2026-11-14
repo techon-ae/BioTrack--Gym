@@ -14,17 +14,7 @@ import {
   X,
   Laptop,
 } from "lucide-react";
-import {
-  Card,
-  Button,
-  Badge,
-  Input,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@biometric/ui";
+import { Badge, Button, Card, FormDialog, Input } from "@biometric/ui";
 import { type AuditLogItem } from "@biometric/shared";
 import { usersApi } from "../services/users.service";
 import { localToday } from "@/lib/local-date";
@@ -432,59 +422,52 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
 
       {/* 4. Details Inspector Modal */}
       {selectedLog && (
-        <Dialog open={Boolean(selectedLog)} onOpenChange={() => setSelectedLog(null)}>
-          <DialogContent className="max-w-lg bg-white p-6 rounded-2xl shadow-xl">
-            <DialogHeader>
-              <div className="flex items-center gap-2">
-                <span className="p-1 rounded-md bg-blue-100 text-blue-700">
-                  <ShieldCheck className="w-4 h-4" />
-                </span>
-                <DialogTitle className="text-base font-bold text-slate-900">
-                  Audit Log Inspector (ID #{selectedLog.id})
-                </DialogTitle>
-              </div>
-              <DialogDescription className="text-xs text-slate-500">
-                Detailed action metadata recorded at {new Date(selectedLog.createdAt).toISOString()}
-              </DialogDescription>
-            </DialogHeader>
+        <FormDialog
+          open={Boolean(selectedLog)}
+          onOpenChange={() => setSelectedLog(null)}
+          size="md"
+          title={
+            <span className="flex items-center gap-2">
+              <span className="p-1 rounded-md bg-blue-100 text-blue-700">
+                <ShieldCheck className="w-4 h-4" />
+              </span>
+              Audit Log Inspector (ID #{selectedLog.id})
+            </span>
+          }
+          description={`Detailed action metadata recorded at ${new Date(selectedLog.createdAt).toISOString()}`}
+          cancelLabel="Close Inspector"
+        >
+      <div className="space-y-4 my-2 text-xs">
+        <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
+          <div>
+            <span className="text-slate-400 font-medium block text-[10px] uppercase">Actor Username</span>
+            <span className="font-bold text-slate-800 font-mono">{selectedLog.username || "System"}</span>
+          </div>
+          <div>
+            <span className="text-slate-400 font-medium block text-[10px] uppercase">Actor Role</span>
+            <span className="font-bold text-slate-800 font-mono">{selectedLog.userRole || "N/A"}</span>
+          </div>
+          <div>
+            <span className="text-slate-400 font-medium block text-[10px] uppercase">Action Name</span>
+            <span className="font-bold text-blue-700 font-mono">{selectedLog.action}</span>
+          </div>
+          <div>
+            <span className="text-slate-400 font-medium block text-[10px] uppercase">IP Address</span>
+            <span className="font-bold text-slate-800 font-mono">{selectedLog.ipAddress || "Internal"}</span>
+          </div>
+        </div>
 
-            <div className="space-y-4 my-2 text-xs">
-              <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
-                <div>
-                  <span className="text-slate-400 font-medium block text-[10px] uppercase">Actor Username</span>
-                  <span className="font-bold text-slate-800 font-mono">{selectedLog.username || "System"}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 font-medium block text-[10px] uppercase">Actor Role</span>
-                  <span className="font-bold text-slate-800 font-mono">{selectedLog.userRole || "N/A"}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 font-medium block text-[10px] uppercase">Action Name</span>
-                  <span className="font-bold text-blue-700 font-mono">{selectedLog.action}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 font-medium block text-[10px] uppercase">IP Address</span>
-                  <span className="font-bold text-slate-800 font-mono">{selectedLog.ipAddress || "Internal"}</span>
-                </div>
-              </div>
+        <div>
+          <span className="text-xs font-semibold text-slate-700 block mb-1">
+            Change Payload & Parameters:
+          </span>
+          <pre className="p-3 bg-slate-900 text-emerald-400 rounded-xl font-mono text-[11px] overflow-x-auto max-h-60 border border-slate-800">
+            {JSON.stringify(selectedLog.details || {}, null, 2)}
+          </pre>
+        </div>
+      </div>
 
-              <div>
-                <span className="text-xs font-semibold text-slate-700 block mb-1">
-                  Change Payload & Parameters:
-                </span>
-                <pre className="p-3 bg-slate-900 text-emerald-400 rounded-xl font-mono text-[11px] overflow-x-auto max-h-60 border border-slate-800">
-                  {JSON.stringify(selectedLog.details || {}, null, 2)}
-                </pre>
-              </div>
-            </div>
-
-            <div className="flex justify-end pt-2 border-t border-slate-100">
-              <Button variant="primary" size="sm" onClick={() => setSelectedLog(null)} className="text-xs">
-                Close Inspector
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+        </FormDialog>
       )}
     </div>
   );

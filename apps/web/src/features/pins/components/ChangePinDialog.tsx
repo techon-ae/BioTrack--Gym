@@ -1,15 +1,5 @@
 import React, { useEffect, useState } from "react";
-import {
-  AlertTriangle,
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  FormField,
-  Input,
-} from "@biometric/ui";
+import { AlertTriangle, Button, FormDialog, FormField, FormSection, Input } from "@biometric/ui";
 import { pinProblem } from "@biometric/shared";
 import { usePinCheck, usePinMutations, useSuggestedPin } from "../hooks/usePins";
 import { PinText } from "./parts";
@@ -54,70 +44,63 @@ export const ChangePinDialog: React.FC<ChangePinDialogProps> = ({ target, onClos
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent dark={false} className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Change PIN</DialogTitle>
-          <DialogDescription>
-            {target ? (
-              <>
-                {target.name} now uses <PinText pin={target.pin} className="text-xs" />. The machines are updated by
-                themselves.
-              </>
-            ) : null}
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={submit} className="space-y-4 pt-2">
-          <FormField label="New PIN" htmlFor="new-pin" required error={trimmed ? (error ?? undefined) : undefined}>
-            <div className="flex gap-2">
-              <Input
-                id="new-pin"
-                value={pin}
-                onChange={(e) => setPin(e.target.value)}
-                inputMode="numeric"
-                autoComplete="off"
-                autoFocus
-                placeholder={suggestion.data?.pin ?? "e.g. 1050"}
-                className="font-mono tracking-wider"
-              />
-              {suggestion.data && (
-                <Button type="button" variant="outline" onClick={() => setPin(suggestion.data.pin)} className="shrink-0">
-                  Use {suggestion.data.pin}
-                </Button>
-              )}
-            </div>
-          </FormField>
-
-          {check.settled && (check.data?.warnings.length ?? 0) > 0 && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
-              <p className="flex items-center gap-2 font-medium">
-                <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-                Some machines cannot take this PIN
-              </p>
-              <ul className="mt-1 list-disc pl-6 text-xs">
-                {check.data!.warnings.map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <p className="text-xs leading-relaxed text-slate-500">
-            The finger or face stored on a machine belongs to the old PIN. After the change, enrol it again on the
-            machine. Earlier punches that arrived with the new PIN while nobody owned it will count for this person.
-          </p>
-
-          <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-            <Button variant="outline" size="sm" type="button" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button variant="primary" size="sm" type="submit" disabled={!canSave} isLoading={change.isPending}>
-              Save PIN
-            </Button>
+    <FormDialog
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      size="sm"
+      title="Change PIN"
+      description={
+        target ? (
+          <>
+            {target.name} now uses <PinText pin={target.pin} className="text-xs" />. The machines are updated by themselves.
+          </>
+        ) : null
+      }
+      onSubmit={submit}
+      submitLabel="Save PIN"
+      isLoading={change.isPending}
+      submitDisabled={!canSave}
+    >
+      <FormSection columns={1}>
+        <FormField label="New PIN" htmlFor="new-pin" required error={trimmed ? (error ?? undefined) : undefined}>
+          <div className="flex gap-2">
+            <Input
+              id="new-pin"
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              inputMode="numeric"
+              autoComplete="off"
+              autoFocus
+              placeholder={suggestion.data?.pin ?? "e.g. 1050"}
+              className="font-mono tracking-wider"
+            />
+            {suggestion.data && (
+              <Button type="button" variant="outline" onClick={() => setPin(suggestion.data.pin)} className="shrink-0">
+                Use {suggestion.data.pin}
+              </Button>
+            )}
           </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+        </FormField>
+
+        {check.settled && (check.data?.warnings.length ?? 0) > 0 && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+            <p className="flex items-center gap-2 font-medium">
+              <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+              Some machines cannot take this PIN
+            </p>
+            <ul className="mt-1 list-disc pl-6 text-xs">
+              {check.data!.warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <p className="text-xs leading-relaxed text-slate-500">
+          The finger or face stored on a machine belongs to the old PIN. After the change, enrol it again on the machine. Earlier punches that arrived
+          with the new PIN while nobody owned it will count for this person.
+        </p>
+      </FormSection>
+    </FormDialog>
   );
 };

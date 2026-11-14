@@ -2,22 +2,11 @@ import React, { useEffect, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
 import { Moon } from "lucide-react";
 import { breakFitsTimeTable, breaksOverlap } from "@biometric/shared";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  FormField,
-  Input,
-  ToggleGroup,
-  ToggleGroupItem,
-  toast,
-} from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Input, toast, ToggleGroup, ToggleGroupItem } from "@biometric/ui";
 import { shiftsApi, type BreakItem, type TimeTableItem, type TimeTablePayload } from "../services/shifts.service";
 import { DayBar } from "./DayBar";
 import { PICKED, endsNextDay, spanMinutes } from "./shared";
-import { FormFooter, HoursSummary } from "./section";
+import { HoursSummary } from "./section";
 
 type Form = Omit<TimeTablePayload, "crossesMidnight">;
 const EMPTY: Form = { name: "", startTime: "09:00", endTime: "18:00", breakIds: [] };
@@ -103,105 +92,107 @@ export const TimeTableDialog: React.FC<{
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dark={false} className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{editing ? "Edit time table" : "Add time table"}</DialogTitle>
-          <DialogDescription>Set the working hours and pick the breaks taken during them.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-5 pt-2">
-          <FormField label="Name" htmlFor="tt-name" required>
-            <Input
-              id="tt-name"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="General 9 to 6"
-              required
-              minLength={2}
-              maxLength={100}
-              autoFocus
-            />
-          </FormField>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      size="md"
+      title={editing ? "Edit time table" : "Add time table"}
+      description="Set the working hours and pick the breaks taken during them."
+      onSubmit={submit}
+      submitLabel={editing ? "Save changes" : "Add time table"}
+      isLoading={saving}
+    >
+      <FormSection columns={1}>
+      <FormField label="Name" htmlFor="tt-name" required>
+        <Input
+          id="tt-name"
+          value={form.name}
+          onChange={(e) => setForm({ ...form, name: e.target.value })}
+          placeholder="General 9 to 6"
+          required
+          minLength={2}
+          maxLength={100}
+          autoFocus
+        />
+      </FormField>
 
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="Starts" htmlFor="tt-start" required>
-              <Input id="tt-start" type="time" value={form.startTime} onChange={(e) => updateHours({ startTime: e.target.value })} required />
-            </FormField>
-            <FormField label="Ends" htmlFor="tt-end" required>
-              <Input
-                id="tt-end"
-                type="time"
-                value={form.endTime}
-                onChange={(e) => updateHours({ endTime: e.target.value })}
-                required
-                aria-invalid={sameTime}
-              />
-            </FormField>
-          </div>
+      <div className="grid grid-cols-2 gap-3">
+        <FormField label="Starts" htmlFor="tt-start" required>
+          <Input id="tt-start" type="time" value={form.startTime} onChange={(e) => updateHours({ startTime: e.target.value })} required />
+        </FormField>
+        <FormField label="Ends" htmlFor="tt-end" required>
+          <Input
+            id="tt-end"
+            type="time"
+            value={form.endTime}
+            onChange={(e) => updateHours({ endTime: e.target.value })}
+            required
+            aria-invalid={sameTime}
+          />
+        </FormField>
+      </div>
 
-          <FormField
-            label="Breaks"
-            hint={breaks.length === 0 ? "No breaks yet. Add them in step 1 and attach them later." : "Pick the breaks taken during these hours."}
+      <FormField
+        label="Breaks"
+        hint={breaks.length === 0 ? "No breaks yet. Add them in step 1 and attach them later." : "Pick the breaks taken during these hours."}
+      >
+        {breaks.length > 0 && (
+          <ToggleGroup
+            type="multiple"
+            value={form.breakIds}
+            onValueChange={(breakIds) => setForm({ ...form, breakIds })}
+            aria-label="Breaks during these hours"
           >
-            {breaks.length > 0 && (
-              <ToggleGroup
-                type="multiple"
-                value={form.breakIds}
-                onValueChange={(breakIds) => setForm({ ...form, breakIds })}
-                aria-label="Breaks during these hours"
-              >
-                {breaks.map((b) => {
-                  const reason = form.breakIds.includes(b.id) ? null : blockedReason(b);
-                  return (
-                    <ToggleGroupItem key={b.id} value={b.id} disabled={reason !== null} className={`gap-1.5 px-3 py-1.5 ${PICKED}`}>
-                      {b.name}
-                      <span className="tabular-nums text-slate-400">
-                        {b.startTime} to {b.endTime}
-                      </span>
-                    </ToggleGroupItem>
-                  );
-                })}
-              </ToggleGroup>
-            )}
-          </FormField>
-          {blocked.length > 0 && (
-            <ul className="-mt-3 space-y-0.5 text-xs text-slate-500">
-              {blocked.map(({ b, reason }) => (
-                <li key={b.id}>
-                  {b.name} cannot be picked: {reason}.
-                </li>
-              ))}
-            </ul>
-          )}
+            {breaks.map((b) => {
+              const reason = form.breakIds.includes(b.id) ? null : blockedReason(b);
+              return (
+                <ToggleGroupItem key={b.id} value={b.id} disabled={reason !== null} className={`gap-1.5 px-3 py-1.5 ${PICKED}`}>
+                  {b.name}
+                  <span className="tabular-nums text-slate-400">
+                    {b.startTime} to {b.endTime}
+                  </span>
+                </ToggleGroupItem>
+              );
+            })}
+          </ToggleGroup>
+        )}
+      </FormField>
+      {blocked.length > 0 && (
+        <ul className="-mt-3 space-y-0.5 text-xs text-slate-500">
+          {blocked.map(({ b, reason }) => (
+            <li key={b.id}>
+              {b.name} cannot be picked: {reason}.
+            </li>
+          ))}
+        </ul>
+      )}
 
-          {/* The day at a glance, updated as the hours and breaks change. */}
-          <div className="space-y-3 rounded-lg border border-slate-200 p-4" aria-live="polite">
-            {sameTime ? (
-              <p className="text-sm font-medium text-rose-600" role="alert">
-                The start and end cannot be the same time.
-              </p>
-            ) : (
-              totalMinutes > 0 && (
-                <>
-                  <div className="flex items-center justify-between gap-3 text-xs">
-                    <span className="font-semibold text-slate-700">Your day</span>
-                    {hours.crossesMidnight && (
-                      <span className="inline-flex items-center gap-1 font-medium text-violet-700">
-                        <Moon className="h-3.5 w-3.5" aria-hidden="true" />
-                        Night work, ends the next day
-                      </span>
-                    )}
-                  </div>
-                  <DayBar start={form.startTime} end={form.endTime} breaks={picked} size="lg" />
-                  <HoursSummary total={totalMinutes} breaks={breakMinutes} />
-                </>
-              )
-            )}
-          </div>
+      {/* The day at a glance, updated as the hours and breaks change. */}
+      <div className="space-y-3 rounded-lg border border-slate-200 p-4" aria-live="polite">
+        {sameTime ? (
+          <p className="text-sm font-medium text-rose-600" role="alert">
+            The start and end cannot be the same time.
+          </p>
+        ) : (
+          totalMinutes > 0 && (
+            <>
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="font-semibold text-slate-700">Your day</span>
+                {hours.crossesMidnight && (
+                  <span className="inline-flex items-center gap-1 font-medium text-violet-700">
+                    <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                    Night work, ends the next day
+                  </span>
+                )}
+              </div>
+              <DayBar start={form.startTime} end={form.endTime} breaks={picked} size="lg" />
+              <HoursSummary total={totalMinutes} breaks={breakMinutes} />
+            </>
+          )
+        )}
+      </div>
 
-          <FormFooter onCancel={() => onOpenChange(false)} saving={saving} submitLabel={editing ? "Save changes" : "Add time table"} />
-        </form>
-      </DialogContent>
-    </Dialog>
+      </FormSection>
+    </FormDialog>
   );
 };

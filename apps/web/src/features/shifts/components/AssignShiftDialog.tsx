@@ -1,23 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  FormField,
-  Input,
-  Select,
-  ToggleGroup,
-  ToggleGroupItem,
-  toast,
-} from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Input, Select, toast, ToggleGroup, ToggleGroupItem } from "@biometric/ui";
 import { shiftsApi, type AssignTarget, type EmployeeOption, type ShiftItem } from "../services/shifts.service";
 import { useAssignmentTargets } from "../hooks/useAssignments";
 import { EmployeeMultiPicker } from "./EmployeePicker";
 import { TimeRange } from "./shared";
-import { FormFooter } from "./section";
 import { localToday } from "@/lib/local-date";
 
 const TARGETS: { value: AssignTarget; label: string; plural: string }[] = [
@@ -128,74 +115,77 @@ export const AssignShiftDialog: React.FC<{
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dark={false} className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Assign shift</DialogTitle>
-          <DialogDescription>Choose the shift, who works it, and from when.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-5 pt-2">
-          <FormField label="Shift" htmlFor="assign-shift" required error={showErrors ? errors.shift : undefined}>
-            <Select id="assign-shift" value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
-              <option value="">Choose a shift</option>
-              {shifts.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.startTime} to {s.endTime})
-                </option>
-              ))}
-            </Select>
-          </FormField>
-          {chosen && (
-            <div className="-mt-3">
-              <TimeRange start={chosen.startTime} end={chosen.endTime} nextDay={chosen.crossesMidnight} showDuration />
-            </div>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      size="md"
+      title="Assign shift"
+      description="Choose the shift, who works it, and from when."
+      onSubmit={submit}
+      submitLabel="Assign shift"
+      loadingLabel="Assigning..."
+      isLoading={saving}
+    >
+      <FormSection columns={1}>
+      <FormField label="Shift" htmlFor="assign-shift" required error={showErrors ? errors.shift : undefined}>
+        <Select id="assign-shift" value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
+          <option value="">Choose a shift</option>
+          {shifts.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name} ({s.startTime} to {s.endTime})
+            </option>
+          ))}
+        </Select>
+      </FormField>
+      {chosen && (
+        <div className="-mt-3">
+          <TimeRange start={chosen.startTime} end={chosen.endTime} nextDay={chosen.crossesMidnight} showDuration />
+        </div>
+      )}
+
+      <FormField label="Who works it" required error={showErrors ? errors.who : undefined}>
+        <div className="space-y-3">
+          <ToggleGroup
+            type="single"
+            variant="segmented"
+            value={targetType}
+            onValueChange={(v) => {
+              if (!v) return;
+              setTargetType(v as AssignTarget);
+              setTargetIds([]);
+              setEmployees([]);
+            }}
+            aria-label="Assign to"
+          >
+            {TARGETS.map((t) => (
+              <ToggleGroupItem key={t.value} value={t.value}>
+                {t.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          {targetType === "EMPLOYEE" ? (
+            <EmployeeMultiPicker value={employees} onChange={setEmployees} />
+          ) : (
+            <CheckList
+              options={targetType === "DEPARTMENT" ? targets.departments : targets.groups}
+              selected={targetIds}
+              onChange={setTargetIds}
+              noun={target.plural}
+            />
           )}
+        </div>
+      </FormField>
 
-          <FormField label="Who works it" required error={showErrors ? errors.who : undefined}>
-            <div className="space-y-3">
-              <ToggleGroup
-                type="single"
-                variant="segmented"
-                value={targetType}
-                onValueChange={(v) => {
-                  if (!v) return;
-                  setTargetType(v as AssignTarget);
-                  setTargetIds([]);
-                  setEmployees([]);
-                }}
-                aria-label="Assign to"
-              >
-                {TARGETS.map((t) => (
-                  <ToggleGroupItem key={t.value} value={t.value}>
-                    {t.label}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-              {targetType === "EMPLOYEE" ? (
-                <EmployeeMultiPicker value={employees} onChange={setEmployees} />
-              ) : (
-                <CheckList
-                  options={targetType === "DEPARTMENT" ? targets.departments : targets.groups}
-                  selected={targetIds}
-                  onChange={setTargetIds}
-                  noun={target.plural}
-                />
-              )}
-            </div>
-          </FormField>
+      <div className="grid grid-cols-2 gap-3">
+        <FormField label="First day" htmlFor="assign-start" required hint="Today or later. Finished days are locked.">
+          <Input id="assign-start" type="date" value={startDate} min={today()} onChange={(e) => setStartDate(e.target.value)} required />
+        </FormField>
+        <FormField label="Last day" htmlFor="assign-end" hint="Leave empty to keep it going." error={showErrors ? errors.end : undefined}>
+          <Input id="assign-end" type="date" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} />
+        </FormField>
+      </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="First day" htmlFor="assign-start" required hint="Today or later. Finished days are locked.">
-              <Input id="assign-start" type="date" value={startDate} min={today()} onChange={(e) => setStartDate(e.target.value)} required />
-            </FormField>
-            <FormField label="Last day" htmlFor="assign-end" hint="Leave empty to keep it going." error={showErrors ? errors.end : undefined}>
-              <Input id="assign-end" type="date" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} />
-            </FormField>
-          </div>
-
-          <FormFooter onCancel={() => onOpenChange(false)} saving={saving} submitLabel="Assign shift" savingLabel="Assigning..." />
-        </form>
-      </DialogContent>
-    </Dialog>
+      </FormSection>
+    </FormDialog>
   );
 };

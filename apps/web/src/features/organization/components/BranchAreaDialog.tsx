@@ -1,18 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  Button,
-  Crosshair,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  FormField,
-  Input,
-  toast,
-} from "@biometric/ui";
+import { Button, Crosshair, FormDialog, FormField, FormSection, Input, toast } from "@biometric/ui";
 import { GEOFENCE_DEFAULT_M, GEOFENCE_MAX_M, GEOFENCE_MIN_M } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import { organizationApi, type BranchItem } from "../services/organization.service";
@@ -91,79 +79,66 @@ export const BranchAreaDialog: React.FC<{ branch: BranchItem | null; onClose: ()
   if (ipList.some((ip) => !IPV4_OR_6.test(ip))) errors.push("Office IPs must be IP addresses, separated by commas.");
 
   return (
-    <Dialog open={branch !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-lg">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (errors.length === 0) save.mutate({ latitude: latN, longitude: lngN, radiusM: radiusN, allowedIps: ipList });
-          }}
+    <FormDialog
+      open={branch !== null}
+      onOpenChange={(open) => !open && onClose()}
+      size="md"
+      title={`Punching area: ${branch?.name ?? ""}`}
+      description='People whose rules allow "Only at their branch" can punch from the app inside this circle. Easiest: open this at the office and press "Use my current location".'
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (errors.length === 0) save.mutate({ latitude: latN, longitude: lngN, radiusM: radiusN, allowedIps: ipList });
+      }}
+      submitLabel="Save area"
+      isLoading={save.isPending}
+      submitDisabled={errors.length > 0}
+    >
+      <FormSection columns={1}>
+        <Button type="button" variant="outline" size="sm" onClick={useHere} isLoading={locating} className="gap-1.5">
+          <Crosshair className="h-4 w-4" aria-hidden="true" />
+          Use my current location
+        </Button>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Latitude" htmlFor="area-lat" hint="Or paste both numbers from Google Maps.">
+            <Input id="area-lat" inputMode="decimal" value={lat} placeholder="25.197200" onChange={(e) => pastePair(e.target.value, setLat)} />
+          </FormField>
+          <FormField label="Longitude" htmlFor="area-lng">
+            <Input id="area-lng" inputMode="decimal" value={lng} placeholder="55.274400" onChange={(e) => pastePair(e.target.value, setLng)} />
+          </FormField>
+        </div>
+        <FormField
+          label="Radius in metres"
+          htmlFor="area-radius"
+          required
+          hint="200 m suits one building; 300 to 500 m a campus or yard. Under 100 m fails indoors, where GPS drifts."
         >
-          <DialogHeader>
-            <DialogTitle>Punching area: {branch?.name}</DialogTitle>
-            <DialogDescription>
-              People whose rules allow "Only at their branch" can punch from the app inside this circle. Easiest: open
-              this at the office and press "Use my current location".
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 py-4">
-            <Button type="button" variant="outline" size="sm" onClick={useHere} isLoading={locating} className="gap-1.5">
-              <Crosshair className="h-4 w-4" aria-hidden="true" />
-              Use my current location
-            </Button>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Latitude" htmlFor="area-lat" hint="Or paste both numbers from Google Maps.">
-                <Input id="area-lat" inputMode="decimal" value={lat} placeholder="25.197200" onChange={(e) => pastePair(e.target.value, setLat)} />
-              </FormField>
-              <FormField label="Longitude" htmlFor="area-lng">
-                <Input id="area-lng" inputMode="decimal" value={lng} placeholder="55.274400" onChange={(e) => pastePair(e.target.value, setLng)} />
-              </FormField>
-            </div>
-            <FormField
-              label="Radius in metres"
-              htmlFor="area-radius"
-              required
-              hint="200 m suits one building; 300 to 500 m a campus or yard. Under 100 m fails indoors, where GPS drifts."
-            >
-              <Input id="area-radius" type="number" min={GEOFENCE_MIN_M} max={GEOFENCE_MAX_M} value={radius} onChange={(e) => setRadius(e.target.value)} />
-            </FormField>
-            <FormField
-              label="Office network IPs"
-              htmlFor="area-ips"
-              hint="Optional. When set, app punches must come from these public IPs (the office internet). Separate with commas."
-            >
-              <Input id="area-ips" value={ips} placeholder="203.0.113.10" onChange={(e) => setIps(e.target.value)} />
-            </FormField>
-            {latN !== null && lngN !== null && !Number.isNaN(latN) && !Number.isNaN(lngN) && (
-              <a
-                href={`https://maps.google.com/?q=${latN},${lngN}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-block text-sm font-medium text-blue-700 hover:underline"
-              >
-                Check this point on a map
-              </a>
-            )}
-            {errors.length > 0 && (
-              <ul className="space-y-0.5 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
-                {errors.map((e) => (
-                  <li key={e}>{e}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" size="sm" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" size="sm" disabled={errors.length > 0} isLoading={save.isPending}>
-              Save area
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          <Input id="area-radius" type="number" min={GEOFENCE_MIN_M} max={GEOFENCE_MAX_M} value={radius} onChange={(e) => setRadius(e.target.value)} />
+        </FormField>
+        <FormField
+          label="Office network IPs"
+          htmlFor="area-ips"
+          hint="Optional. When set, app punches must come from these public IPs (the office internet). Separate with commas."
+        >
+          <Input id="area-ips" value={ips} placeholder="203.0.113.10" onChange={(e) => setIps(e.target.value)} />
+        </FormField>
+        {latN !== null && lngN !== null && !Number.isNaN(latN) && !Number.isNaN(lngN) && (
+          <a
+            href={`https://maps.google.com/?q=${latN},${lngN}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-block text-sm font-medium text-blue-700 hover:underline"
+          >
+            Check this point on a map
+          </a>
+        )}
+        {errors.length > 0 && (
+          <ul className="space-y-0.5 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            {errors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        )}
+      </FormSection>
+    </FormDialog>
   );
 };

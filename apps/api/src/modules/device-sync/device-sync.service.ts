@@ -231,8 +231,18 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
           eq(employees.status, "ACTIVE")
         )
       );
-    return rows
-      .filter((r) => !devicePins.has(r.pin) && pinDeviceProblem(r.pin, device.protocol) === null)
+    const absent = rows.filter((r) => !devicePins.has(r.pin));
+    for (const r of absent) {
+      const problem = pinDeviceProblem(r.pin, device.protocol);
+      if (problem) {
+        this.reportOnce(
+          `pin:${device.id}:${r.pin}`,
+          `${displayName(r.first, r.last)} (User ID "${r.pin}") cannot be put on ${device.ip}: ${problem} Change the User ID.`
+        );
+      }
+    }
+    return absent
+      .filter((r) => pinDeviceProblem(r.pin, device.protocol) === null)
       .map((r) => ({
         pin: r.pin,
         name: displayName(r.first, r.last),

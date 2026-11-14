@@ -1,25 +1,12 @@
 import React, { useState } from "react";
 import { errorMessage } from "@/lib/error-message";
 import { CalendarDays, Moon, Plus, Sun } from "lucide-react";
-import {
-  Button,
-  ConfirmDialog,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  EmptyState,
-  FormField,
-  Input,
-  Select,
-  toast,
-} from "@biometric/ui";
+import { Button, ConfirmDialog, EmptyState, FormDialog, FormField, FormSection, Input, Select, toast } from "@biometric/ui";
 import { shiftsApi, type PeriodType, type ShiftItem, type TimeTableItem } from "../services/shifts.service";
 import { AlignedTable, TimeRange, type TableColumn } from "./shared";
 import { DayBar, WeekStrip } from "./DayBar";
 import { RepeatsOnField, daysText, weeksText } from "./RepeatsOnField";
-import { FormFooter, SectionActions, SectionPanel, type NextStep, type SectionRights } from "./section";
+import { SectionActions, SectionPanel, type NextStep, type SectionRights } from "./section";
 
 interface FormState {
   name: string;
@@ -208,59 +195,61 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
       />
       </SectionPanel>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent dark={false} className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{editingId ? "Edit shift" : "Add shift"}</DialogTitle>
-            <DialogDescription>Choose the working hours and the days they repeat on.</DialogDescription>
-          </DialogHeader>
-          <form onSubmit={submit} className="space-y-5 pt-2">
-            <FormField label="Name" htmlFor="shift-name" required>
-              <Input
-                id="shift-name"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder="Morning shift"
-                required
-                minLength={2}
-                maxLength={150}
-                autoFocus
-              />
-            </FormField>
+      <FormDialog
+        open={open}
+        onOpenChange={setOpen}
+        size="md"
+        title={editingId ? "Edit shift" : "Add shift"}
+        description="Choose the working hours and the days they repeat on."
+        onSubmit={submit}
+        submitLabel={editingId ? "Save changes" : "Add shift"}
+        isLoading={saving}
+      >
+        <FormSection columns={1}>
+        <FormField label="Name" htmlFor="shift-name" required>
+          <Input
+            id="shift-name"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            placeholder="Morning shift"
+            required
+            minLength={2}
+            maxLength={150}
+            autoFocus
+          />
+        </FormField>
 
-            <FormField
-              label="Working hours"
-              htmlFor="shift-timetable"
-              required
-              error={showErrors ? errors.timeTable : undefined}
-              hint={chosen ? undefined : "The time table this shift follows."}
-            >
-              <Select id="shift-timetable" value={form.timeTableId} onChange={(e) => setForm({ ...form, timeTableId: e.target.value })}>
-                <option value="">Choose a time table</option>
-                {timeTables.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.startTime} to {t.endTime})
-                  </option>
-                ))}
-              </Select>
-            </FormField>
-            {chosen && (
-              <div className="-mt-2 space-y-2 rounded-lg bg-slate-50 px-3 py-3">
-                <TimeRange start={chosen.startTime} end={chosen.endTime} nextDay={chosen.crossesMidnight} showDuration />
-                <DayBar start={chosen.startTime} end={chosen.endTime} breaks={chosen.breaks} size="lg" />
-              </div>
-            )}
+        <FormField
+          label="Working hours"
+          htmlFor="shift-timetable"
+          required
+          error={showErrors ? errors.timeTable : undefined}
+          hint={chosen ? undefined : "The time table this shift follows."}
+        >
+          <Select id="shift-timetable" value={form.timeTableId} onChange={(e) => setForm({ ...form, timeTableId: e.target.value })}>
+            <option value="">Choose a time table</option>
+            {timeTables.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name} ({t.startTime} to {t.endTime})
+              </option>
+            ))}
+          </Select>
+        </FormField>
+        {chosen && (
+          <div className="-mt-2 space-y-2 rounded-lg bg-slate-50 px-3 py-3">
+            <TimeRange start={chosen.startTime} end={chosen.endTime} nextDay={chosen.crossesMidnight} showDuration />
+            <DayBar start={chosen.startTime} end={chosen.endTime} breaks={chosen.breaks} size="lg" />
+          </div>
+        )}
 
-            <RepeatsOnField
-              value={{ periodType: form.periodType, weeks: form.weeks, weekdays: form.weekdays }}
-              onChange={(r) => setForm({ ...form, ...r })}
-              error={showErrors ? errors.days : undefined}
-            />
+        <RepeatsOnField
+          value={{ periodType: form.periodType, weeks: form.weeks, weekdays: form.weekdays }}
+          onChange={(r) => setForm({ ...form, ...r })}
+          error={showErrors ? errors.days : undefined}
+        />
 
-            <FormFooter onCancel={() => setOpen(false)} saving={saving} submitLabel={editingId ? "Save changes" : "Add shift"} />
-          </form>
-        </DialogContent>
-      </Dialog>
+        </FormSection>
+      </FormDialog>
 
       <ConfirmDialog
         open={!!deleting}

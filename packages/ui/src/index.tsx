@@ -44,6 +44,7 @@ export {
 } from "./components/multi-select";
 export { Skeleton } from "./components/skeleton";
 export { ConfirmDialog, type ConfirmDialogProps } from "./components/confirm-dialog";
+export { FormDialog, FormSection, type FormDialogProps, type FormSectionProps } from "./components/form-dialog";
 export {
   BranchedMenu,
   type BranchedMenuProps,

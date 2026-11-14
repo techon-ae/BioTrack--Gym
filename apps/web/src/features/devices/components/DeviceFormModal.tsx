@@ -1,13 +1,5 @@
 import React from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  Input,
-  Button,
-} from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Input, Select } from "@biometric/ui";
 import type { ConnectionMode, DevicePayload, DeviceType } from "../services/devices.service";
 import type { BranchItem } from "../../organization/services/organization.service";
 
@@ -33,6 +25,36 @@ const TYPE_OPTIONS: { value: DeviceType; label: string; hint: string }[] = [
   { value: "BOTH", label: "Both", hint: "Enrollment and punches" },
 ];
 
+interface ChoiceCardsProps<T extends string> {
+  options: { value: T; label: string; hint: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}
+
+/** A row of selectable cards for a small fixed choice (device type, how punches are collected). */
+function ChoiceCards<T extends string>({ options, value, onChange }: ChoiceCardsProps<T>) {
+  return (
+    <div className={`grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+      {options.map((opt) => {
+        const selected = value === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChange(opt.value)}
+            className={`text-left rounded-lg border px-2.5 py-2 transition-colors ${
+              selected ? "border-blue-500 bg-blue-50 ring-1 ring-blue-500/30" : "border-slate-200 bg-white hover:bg-slate-50"
+            }`}
+          >
+            <span className={`block text-xs font-bold ${selected ? "text-blue-700" : "text-slate-800"}`}>{opt.label}</span>
+            <span className="block text-[10px] text-slate-500 leading-tight mt-0.5">{opt.hint}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
   open,
   onOpenChange,
@@ -45,171 +67,84 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
 }) => {
   const isEdit = mode === "edit";
   const activeBranches = branchesList.filter((b) => b.isActive);
+  const set = (patch: Partial<DevicePayload>) => onDataChange({ ...deviceData, ...patch });
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent dark={false} className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? "Edit device" : "Add device"}</DialogTitle>
-          <DialogDescription>
-            The serial number is printed on the device. Give each device a name your team will recognise.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={onSubmit} className="space-y-4 pt-2">
-          <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1">
-              Device Name *
-            </label>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      size="md"
+      title={isEdit ? "Edit device" : "Add device"}
+      description="The serial number is printed on the device. Give each device a name your team will recognise."
+      onSubmit={onSubmit}
+      submitLabel={isEdit ? "Save changes" : "Add device"}
+      loadingLabel={isEdit ? "Saving..." : "Adding..."}
+      isLoading={isLoading}
+    >
+      <FormSection title="Device">
+        <div className="sm:col-span-2">
+          <FormField label="Device Name" htmlFor="device-name" required>
             <Input
+              id="device-name"
               value={deviceData.name}
-              onChange={(e) => onDataChange({ ...deviceData, name: e.target.value })}
+              onChange={(e) => set({ name: e.target.value })}
               placeholder="e.g. Main Entrance Terminal"
               required
               minLength={2}
               maxLength={150}
             />
-          </div>
+          </FormField>
+        </div>
+        <FormField label="Serial Number" htmlFor="device-serial" required>
+          <Input
+            id="device-serial"
+            value={deviceData.serialNumber}
+            onChange={(e) => set({ serialNumber: e.target.value })}
+            placeholder="e.g. ZK-A1B2C3D4E5"
+            className="font-mono"
+            required
+            maxLength={100}
+          />
+        </FormField>
+        <FormField label="Device IP" htmlFor="device-ip" required>
+          <Input id="device-ip" value={deviceData.ipAddress} onChange={(e) => set({ ipAddress: e.target.value })} placeholder="192.168.1.201" className="font-mono" required />
+        </FormField>
+        <div className="sm:col-span-2">
+          <Select label="Branch *" value={deviceData.branchId} required onChange={(e) => set({ branchId: e.target.value })}>
+            <option value="">Select branch...</option>
+            {activeBranches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </FormSection>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Serial Number *
-              </label>
-              <Input
-                value={deviceData.serialNumber}
-                onChange={(e) => onDataChange({ ...deviceData, serialNumber: e.target.value })}
-                placeholder="e.g. ZK-A1B2C3D4E5"
-                className="font-mono"
-                required
-                maxLength={100}
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Device IP *
-              </label>
-              <Input
-                value={deviceData.ipAddress}
-                onChange={(e) => onDataChange({ ...deviceData, ipAddress: e.target.value })}
-                placeholder="192.168.1.201"
-                className="font-mono"
-                required
-              />
-            </div>
-          </div>
+      <FormSection title="Role" columns={1}>
+        <FormField label="Device Type" required>
+          <ChoiceCards options={TYPE_OPTIONS} value={deviceData.deviceType} onChange={(deviceType) => set({ deviceType })} />
+        </FormField>
+      </FormSection>
 
-          <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1">Branch *</label>
-            <select
-              value={deviceData.branchId}
-              onChange={(e) => onDataChange({ ...deviceData, branchId: e.target.value })}
-              className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-3 py-2 font-medium"
-              required
-            >
-              <option value="">Select branch...</option>
-              {activeBranches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1">
-              Device Type *
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {TYPE_OPTIONS.map((opt) => {
-                const selected = deviceData.deviceType === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => onDataChange({ ...deviceData, deviceType: opt.value })}
-                    className={`text-left rounded-lg border px-2.5 py-2 transition-colors ${
-                      selected
-                        ? "border-blue-500 bg-blue-50 ring-1 ring-blue-500/30"
-                        : "border-slate-200 bg-white hover:bg-slate-50"
-                    }`}
-                  >
-                    <span
-                      className={`block text-xs font-bold ${
-                        selected ? "text-blue-700" : "text-slate-800"
-                      }`}
-                    >
-                      {opt.label}
-                    </span>
-                    <span className="block text-[10px] text-slate-500 leading-tight mt-0.5">
-                      {opt.hint}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1">
-              How are punches collected? *
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {MODE_OPTIONS.map((opt) => {
-                const selected = deviceData.connectionMode === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => onDataChange({ ...deviceData, connectionMode: opt.value })}
-                    className={`text-left rounded-lg border px-2.5 py-2 transition-colors ${
-                      selected
-                        ? "border-blue-500 bg-blue-50 ring-1 ring-blue-500/30"
-                        : "border-slate-200 bg-white hover:bg-slate-50"
-                    }`}
-                  >
-                    <span className={`block text-xs font-bold ${selected ? "text-blue-700" : "text-slate-800"}`}>
-                      {opt.label}
-                    </span>
-                    <span className="block text-[10px] text-slate-500 leading-tight mt-0.5">{opt.hint}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {deviceData.connectionMode === "PULL" && (
-              <div className="mt-2">
-                <label className="text-xs font-semibold text-slate-700 block mb-1">Device port</label>
-                <Input
-                  type="number"
-                  min={1}
-                  max={65535}
-                  value={deviceData.port}
-                  onChange={(e) => onDataChange({ ...deviceData, port: Number(e.target.value) || 4370 })}
-                  className="font-mono"
-                />
-                <p className="text-[10px] text-slate-500 mt-1">
-                  The server must be able to reach this IP and port (VPN or public IP).
-                </p>
-              </div>
-            )}
-          </div>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <Button variant="outline" size="sm" type="button" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" size="sm" type="submit" disabled={isLoading}>
-              {isLoading
-                ? isEdit
-                  ? "Saving..."
-                  : "Adding..."
-                : isEdit
-                ? "Save changes"
-                : "Add device"}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <FormSection title="Punch collection" columns={1}>
+        <FormField label="How are punches collected?" required>
+          <ChoiceCards options={MODE_OPTIONS} value={deviceData.connectionMode} onChange={(connectionMode) => set({ connectionMode })} />
+        </FormField>
+        {deviceData.connectionMode === "PULL" && (
+          <FormField label="Device port" htmlFor="device-port" hint="The server must be able to reach this IP and port (VPN or public IP).">
+            <Input
+              id="device-port"
+              type="number"
+              min={1}
+              max={65535}
+              value={deviceData.port}
+              onChange={(e) => set({ port: Number(e.target.value) || 4370 })}
+              className="font-mono"
+            />
+          </FormField>
+        )}
+      </FormSection>
+    </FormDialog>
   );
 };

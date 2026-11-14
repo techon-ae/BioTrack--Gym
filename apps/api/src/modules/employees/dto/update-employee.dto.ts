@@ -3,6 +3,7 @@ import {
   IsUUID,
   IsOptional,
   IsEmail,
+  ValidateIf,
   MaxLength,
   IsEnum,
   Matches,
@@ -26,6 +27,8 @@ export class UpdateEmployeeDto extends EmployeeProfileDto {
 
   @ApiPropertyOptional({ example: "sarah.connor@mphasis.com", description: "Work email" })
   @IsOptional()
+  // An empty box means "no email" (the form sends an empty string), not a bad one.
+  @ValidateIf((_, value) => value !== "")
   @IsEmail({}, { message: "Invalid email format" })
   @MaxLength(200)
   email?: string;
