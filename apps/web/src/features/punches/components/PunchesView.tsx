@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { Cpu, Fingerprint, ScanFace, CreditCard, UserX } from "lucide-react";
-import { AvatarChip, Badge, Button, DataTable, FilterBar, Plus, type ColumnDef, type ServerPagination } from "@biometric/ui";
+import { AvatarChip, Badge, DataTable, FilterBar, type ColumnDef, type ServerPagination } from "@biometric/ui";
 import type { PunchItem } from "../services/punches.service";
 import { AddPunchDialog } from "./AddPunchDialog";
 
@@ -13,6 +13,9 @@ interface PunchesViewProps {
   pagination: ServerPagination;
   /** Can add a missed punch directly (manual logs: add and approve). */
   canAddPunch?: boolean;
+  /** The Add punch dialog is opened from the page header button. */
+  addOpen: boolean;
+  onAddOpenChange: (open: boolean) => void;
 }
 
 const STATE_LABEL: Record<string, string> = {
@@ -27,8 +30,7 @@ const STATE_LABEL: Record<string, string> = {
 
 const VERIFY_ICON = { FACE: ScanFace, FINGERPRINT: Fingerprint } as const;
 
-export const PunchesView: React.FC<PunchesViewProps> = ({ punches, total, isLoading, mine, pagination, canAddPunch = false }) => {
-  const [adding, setAdding] = useState(false);
+export const PunchesView: React.FC<PunchesViewProps> = ({ punches, total, isLoading, mine, pagination, canAddPunch = false, addOpen, onAddOpenChange }) => {
   const columns = useMemo<ColumnDef<PunchItem>[]>(
     () => [
       {
@@ -124,16 +126,7 @@ export const PunchesView: React.FC<PunchesViewProps> = ({ punches, total, isLoad
 
   return (
     <div className="space-y-5">
-      <FilterBar
-        right={
-          canAddPunch ? (
-            <Button variant="outline" size="sm" onClick={() => setAdding(true)} className="gap-1.5">
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Add punch
-            </Button>
-          ) : undefined
-        }
-      >
+      <FilterBar>
         <span className="text-[13px] text-ink-2">
           {isLoading ? (
             "Loading punches..."
@@ -152,7 +145,7 @@ export const PunchesView: React.FC<PunchesViewProps> = ({ punches, total, isLoad
         serverPagination={pagination}
         emptyMessage="No punches collected yet. They appear here as soon as a registered device sends them."
       />
-      {canAddPunch && <AddPunchDialog open={adding} onOpenChange={setAdding} />}
+      {canAddPunch && <AddPunchDialog open={addOpen} onOpenChange={onAddOpenChange} />}
     </div>
   );
 };

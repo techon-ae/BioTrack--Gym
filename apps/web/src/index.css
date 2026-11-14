@@ -139,11 +139,32 @@
   box-shadow: var(--shadow-glow);
 }
 
-/* Scrollbars stay out of the way: thin, invisible until you hover the scrolling area. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
+/* Scrollbars stay out of the way: 5px, invisible until you hover the scrolling area. */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
 }
-*:hover {
-  scrollbar-color: rgb(148 163 184 / 0.55) transparent;
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: transparent;
+}
+*:hover::-webkit-scrollbar-thumb {
+  background: rgb(148 163 184 / 0.55);
+}
+/* Firefox has no width control beyond "thin". */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  *:hover {
+    scrollbar-color: rgb(148 163 184 / 0.55) transparent;
+  }
 }

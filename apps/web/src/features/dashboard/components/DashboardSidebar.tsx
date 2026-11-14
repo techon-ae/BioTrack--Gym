@@ -137,6 +137,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   const [closedGroups, setClosedGroups] = useState<string[]>([]);
   const closedNavSections = useUiStore((state) => state.closedNavSections);
   const setNavSectionOpen = useUiStore((state) => state.setNavSectionOpen);
+  const openOnlyNavSection = useUiStore((state) => state.openOnlyNavSection);
 
   const role = (user?.role as Role) || Role.EMPLOYEE;
   const isMaster = role === Role.COMPANY_ADMIN;
@@ -365,8 +366,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
   // Going to a page from elsewhere (header, overview cards) reveals its section
   useEffect(() => {
-    if (activeCategory) setNavSectionOpen(activeCategory, true);
-  }, [activeTab, activeCategory, setNavSectionOpen]);
+    if (activeCategory) openOnlyNavSection(activeCategory, allNavSections.map((s) => s.category));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a page change should re-open its section, not a count update
+  }, [activeTab, activeCategory]);
 
   const filteredNavSections = useMemo(() => allNavSections.filter((sec) => sec.category !== SETTINGS_CATEGORY), [allNavSections]);
 
@@ -569,7 +571,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                       indent={36}
                       active={activeTab}
                       open={items.flatMap((sec, i) => (!closedNavSections.includes(sec.label) ? [i] : []))}
-                      onToggle={(i, open) => setNavSectionOpen(items[i].label, open)}
+                      onToggle={(i, open) => (open ? openOnlyNavSection(items[i].label, allNavSections.map((s) => s.category)) : setNavSectionOpen(items[i].label, false))}
                       onSelect={onTabChange}
                     />
                   )}

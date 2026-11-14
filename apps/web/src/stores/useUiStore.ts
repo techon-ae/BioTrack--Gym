@@ -16,6 +16,8 @@ interface UiState {
   // Sidebar sections the user has closed; every other section stays open
   closedNavSections: string[];
   setNavSectionOpen: (category: string, open: boolean) => void;
+  /** Opens one section and closes every other (accordion). */
+  openOnlyNavSection: (category: string, all: string[]) => void;
 
   // Navigation tab state
   activeTab: string;
@@ -51,6 +53,8 @@ export const useUiStore = create<UiState>()(
               : [...state.closedNavSections, category],
           };
         }),
+
+      openOnlyNavSection: (category, all) => set({ closedNavSections: all.filter((name) => name !== category) }),
 
       activeTab: "dashboard",
       setActiveTab: (tab) => set({ activeTab: tab }),

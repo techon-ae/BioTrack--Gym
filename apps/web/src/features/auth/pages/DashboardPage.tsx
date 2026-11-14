@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { canReadAny, REQUEST_MODULES, usePermissions } from "../hooks/usePermissions";
@@ -178,6 +178,8 @@ export const DashboardPage: React.FC = () => {
   const messages = useMessages({ enabled: canViewMessages, searchQuery });
 
   const canViewAllPunches = can("punches", "read");
+  const canAddPunch = canViewAllPunches && can("manual_logs", "create") && can("manual_logs", "update");
+  const [addPunchOpen, setAddPunchOpen] = useState(false);
   const punchLog = usePunches({
     enabled: activeTab === "punches",
     mine: !canViewAllPunches,
@@ -300,6 +302,11 @@ export const DashboardPage: React.FC = () => {
           >
             <Plus className="w-3.5 h-3.5" />
             New broadcast
+          </Button>
+        ) : activeTab === "punches" && canAddPunch ? (
+          <Button variant="primary" onClick={() => setAddPunchOpen(true)} className="gap-1.5">
+            <Plus className="w-3.5 h-3.5" />
+            Add punch
           </Button>
         ) : activeTab === "dashboard" && !employeePortal ? (
           <>
@@ -431,7 +438,9 @@ export const DashboardPage: React.FC = () => {
                       isLoading={punchLog.isLoading}
                       mine={!canViewAllPunches}
                       pagination={punchLog.pagination}
-                          canAddPunch={canViewAllPunches && can("manual_logs", "create") && can("manual_logs", "update")}
+                          canAddPunch={canAddPunch}
+                      addOpen={addPunchOpen}
+                      onAddOpenChange={setAddPunchOpen}
                     />
                   )}
 
