@@ -22,7 +22,7 @@ import {
   sql,
   inArray,
 } from "@biometric/db";
-import { addDays, dateRangesOverlap, findCompetingAssignments, localDateOf, resolveAssignment, shiftAppliesOn, shiftsCollide, shiftWindow, weekOfMonth, weekdayOf, type AssignmentRule, type ShiftRule, hoursOn } from "@biometric/shared";
+import { anchorShift, addDays, dateRangesOverlap, findCompetingAssignments, localDateOf, resolveAssignment, shiftAppliesOn, shiftsCollide, shiftWindow, weekOfMonth, weekdayOf, type AssignmentRule, type ShiftRule, hoursOn } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { inIds } from "../../common/scope/scope-filter";
 import { ShiftsService } from "./shifts.service";
@@ -904,7 +904,7 @@ export class AssignmentsService {
     const ctx = { employeeId, departmentId: emp.departmentId, groupIds };
     const applies = (a: AssignmentRule, d: string) => {
       const s = shiftById.get(a.shiftId);
-      return !!s && shiftAppliesOn(ruleOf(s), d);
+      return !!s && shiftAppliesOn(anchorShift(ruleOf(s), a.startDate), d);
     };
     const match = resolveAssignment(rules, ctx, date, applies);
 
@@ -932,7 +932,7 @@ export class AssignmentsService {
       targetName: competingNames.get(`${c.targetType}:${c.targetId}`) ?? "",
     }));
 
-    const h = hoursOn(shift, date);
+    const h = hoursOn(anchorShift(shift, match.startDate), date);
     const w = shiftWindow(date, h, timeZone);
     return {
       ...base,

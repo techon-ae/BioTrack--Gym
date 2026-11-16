@@ -122,7 +122,7 @@ export function weekOfMonth(date: string, weekStart: number = DEFAULT_WEEK_START
 }
 
 /** Days from `a` to `b` (negative when b is earlier). */
-export function daysBetween(a: string, b: string): number {
+export function cycleDaysBetween(a: string, b: string): number {
   return Math.round((dateToUtcMs(b) - dateToUtcMs(a)) / 86_400_000);
 }
 
@@ -130,16 +130,24 @@ const mod = (n: number, m: number) => ((n % m) + m) % m;
 
 /** The place in the round a date falls on (1-based), for a cycle that began on `cycle.start`. */
 export function cycleSlotOn(cycle: Pick<ShiftCycle, "unit" | "length" | "start">, date: string): number {
-  if (cycle.unit === "DAY") return mod(daysBetween(cycle.start, date), cycle.length) + 1;
+  if (cycle.unit === "DAY") return mod(cycleDaysBetween(cycle.start, date), cycle.length) + 1;
   if (cycle.unit === "WEEK") {
     // Rounds line up on Mondays, so slot 1 is always a Monday.
     const monday = addDays(cycle.start, -((weekdayOf(cycle.start) + 6) % 7));
-    return mod(daysBetween(monday, date), 7 * cycle.length) + 1;
+    return mod(cycleDaysBetween(monday, date), 7 * cycle.length) + 1;
   }
   const s = parseDate(cycle.start);
   const d = parseDate(date);
   const months = (d.y - s.y) * 12 + (d.m - s.m);
   return mod(months, cycle.length) * 31 + d.d;
+}
+
+/**
+ * A cycle counts from the day an assignment starts, so one shift can run from different days for
+ * different people. Returns the shift with its cycle `start` set to that day.
+ */
+export function anchorShift<T extends { periodType: ShiftPeriodType; cycle?: ShiftCycle | null }>(shift: T, start: string): T {
+  return shift.periodType === "CYCLE" && shift.cycle ? { ...shift, cycle: { ...shift.cycle, start } } : shift;
 }
 
 /** How many slots a cycle has. */

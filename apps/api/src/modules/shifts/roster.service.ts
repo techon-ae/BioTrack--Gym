@@ -11,7 +11,7 @@ import {
   sql,
   type NewRosterDay,
 } from "@biometric/db";
-import { addDays, findCompetingAssignments, localDateOf, resolveAssignment, shiftAppliesOn, type AssignmentRule, hoursOn } from "@biometric/shared";
+import { anchorShift, addDays, findCompetingAssignments, localDateOf, resolveAssignment, shiftAppliesOn, type AssignmentRule, hoursOn } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { inIds } from "../../common/scope/scope-filter";
 import { ShiftsService } from "./shifts.service";
@@ -168,7 +168,7 @@ export class RosterService {
     }));
     const applies = (a: AssignmentRule, d: string) => {
       const s = shiftById.get(a.shiftId);
-      return !!s && shiftAppliesOn(s, d);
+      return !!s && shiftAppliesOn(anchorShift(s, a.startDate), d);
     };
 
     const rows: NewRosterDay[] = [];
@@ -181,7 +181,7 @@ export class RosterService {
         const match = resolveAssignment(rules, ctx, day.date, applies);
         const shift = match ? shiftById.get(match.shiftId) : undefined;
         // A weekday with its own time table is locked with those hours.
-        const h = shift ? hoursOn(shift, day.date) : null;
+        const h = shift && match ? hoursOn(anchorShift(shift, match.startDate), day.date) : null;
         rows.push({
           organization_id: organizationId,
           employee_id: e.id,

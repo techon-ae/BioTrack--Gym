@@ -1,26 +1,75 @@
 import React, { useState } from "react";
 import { errorMessage } from "@/lib/error-message";
 import { CalendarDays, Moon, Plus, Sun } from "lucide-react";
-import { Button, ConfirmDialog, EmptyState, FormDialog, FormField, FormSection, Input, Select, toast } from "@biometric/ui";
-import { shiftsApi, type PeriodType, type ShiftItem, type TimeTableItem } from "../services/shifts.service";
+import { Button, ConfirmDialog, EmptyState, FormDialog, FormField, FormSection, Input, Select, ToggleGroup, ToggleGroupItem, toast } from "@biometric/ui";
+import { shiftsApi, type ShiftItem, type ShiftPayload, type TimeTableItem } from "../services/shifts.service";
 import { AlignedTable, TimeRange, WEEKDAY_LABELS, type TableColumn, clock12 } from "./shared";
 import { DayBar, WeekStrip } from "./DayBar";
 import { RepeatsOnField, daysText, weeksText } from "./RepeatsOnField";
-import { ShiftWeekGrid, type WeekPlan } from "./ShiftWeekGrid";
+import { ShiftCycleGrid, type CyclePlan, type GridPreset, type GridSection } from "./ShiftCycleGrid";
 import { SectionActions, SectionPanel, type NextStep, type SectionRights } from "./section";
+
+/** DAY / WEEK / MONTH: how the plan repeats. WEEKS is the older "weeks of the month" shift. */
+type PlanMode = "DAY" | "WEEK" | "MONTH" | "WEEKS";
 
 interface FormState {
   name: string;
+  mode: PlanMode;
+  /** How many days, weeks or months one round lasts. A one-week round is the plain weekly shift. */
+  length: number;
+  /** Slot (place in the round) -> the timetable worked there. No entry = day off. */
+  plan: CyclePlan;
+  /** Older "weeks of the month" shifts. */
   timeTableId: string;
-  periodType: PeriodType;
   weeks: number[];
-  weekdays: number[];
-  /** Days of the week shift: weekday (0 = Sunday) -> the timetable worked that day. No entry = day off. */
-  plan: WeekPlan;
 }
 
-/** Most shifts run on set weekdays, so a new one starts on Monday to Friday. */
-const EMPTY: FormState = { name: "", timeTableId: "", periodType: "DAILY", weeks: [], weekdays: [], plan: {} };
+const DEFAULT_LENGTH: Record<PlanMode, number> = { DAY: 7, WEEK: 1, MONTH: 1, WEEKS: 1 };
+const MAX_LENGTH: Record<PlanMode, number> = { DAY: 31, WEEK: 8, MONTH: 6, WEEKS: 1 };
+const UNIT_WORD: Record<PlanMode, string> = { DAY: "days", WEEK: "weeks", MONTH: "months", WEEKS: "weeks" };
+const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+const emptyForm = (): FormState => ({ name: "", mode: "WEEK", length: 1, plan: {}, timeTableId: "", weeks: [] });
+
+/** The week board, day list or month calendar for the chosen plan. */
+function layoutFor(mode: PlanMode, length: number): { sections: GridSection[]; presets: GridPreset[]; compact: boolean } {
+  if (mode === "DAY") {
+    const slots = Array.from({ length }, (_, i) => ({ slot: i + 1, label: `Day ${i + 1}` }));
+    return { sections: [{ columns: Math.min(7, length), slots }], presets: [{ label: "Every day", slots: slots.map((x) => x.slot) }], compact: false };
+  }
+  if (mode === "WEEK") {
+    const sections: GridSection[] = Array.from({ length }, (_, w) => ({
+      title: length > 1 ? `Week ${w + 1}` : undefined,
+      columns: 7,
+      slots: DAY_NAMES.map((label, d) => ({ slot: w * 7 + d + 1, label })),
+    }));
+    const all = sections.flatMap((x) => x.slots.map((y) => y.slot));
+    return {
+      sections,
+      presets: [
+        { label: "Mon to Fri", slots: all.filter((n) => (n - 1) % 7 < 5) },
+        { label: "Mon to Sat", slots: all.filter((n) => (n - 1) % 7 < 6) },
+        { label: "Every day", slots: all },
+      ],
+      compact: false,
+    };
+  }
+  const sections: GridSection[] = Array.from({ length }, (_, m) => ({
+    title: length > 1 ? `Month ${m + 1}` : "Day of the month",
+    columns: 7,
+    slots: Array.from({ length: 31 }, (_, d) => ({ slot: m * 31 + d + 1, label: String(d + 1) })),
+  }));
+  return { sections, presets: [{ label: "Every day", slots: sections.flatMap((x) => x.slots.map((y) => y.slot)) }], compact: true };
+}
+
+/** "Every 3 days from 5 Jan" style summary of a repeating shift. */
+function cycleText(s: ShiftItem): string {
+  const c = s.cycle;
+  if (!c) return "";
+  const word = c.unit === "DAY" ? "day" : c.unit === "WEEK" ? "week" : "month";
+  const every = c.length === 1 ? word : `${c.length} ${word}s`;
+  return `Every ${every}, ${c.slots.length} working ${c.unit === "MONTH" ? "day" : "day"}${c.slots.length === 1 ? "" : "s"}`;
+}
 
 interface Props {
   shifts: ShiftItem[];
@@ -37,7 +86,7 @@ interface Props {
 export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, onChanged, rights, next, setupFirst }) => {
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState>(EMPTY);
+  const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<ShiftItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -45,41 +94,81 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
 
   const openAdd = () => {
     setEditingId(null);
-    setForm(EMPTY);
+    setForm(emptyForm());
     setShowErrors(false);
     setOpen(true);
   };
   const openEdit = (s: ShiftItem) => {
     setEditingId(s.id);
-    const plan: WeekPlan = {};
-    if (s.periodType === "DAILY") for (const d of s.weekdays) plan[d] = s.dayHours?.[String(d)]?.timeTableId ?? s.timeTableId;
-    setForm({ name: s.name, timeTableId: s.timeTableId, periodType: s.periodType, weeks: s.weeks, weekdays: s.weekdays, plan });
+    const base = { ...emptyForm(), name: s.name, timeTableId: s.timeTableId, weeks: s.weeks };
+    const plan: CyclePlan = {};
+    if (s.periodType === "CYCLE" && s.cycle) {
+      for (const [slot, h] of Object.entries(s.cycleHours ?? {})) plan[Number(slot)] = h.timeTableId;
+      setForm({ ...base, mode: s.cycle.unit, length: s.cycle.length, plan });
+    } else if (s.periodType === "DAILY") {
+      // A plain weekly shift is a one-week round: Monday is slot 1, Sunday slot 7.
+      for (const d of s.weekdays) plan[d === 0 ? 7 : d] = s.dayHours?.[String(d)]?.timeTableId ?? s.timeTableId;
+      setForm({ ...base, mode: "WEEK", length: 1, plan });
+    } else {
+      setForm({ ...base, mode: "WEEKS" });
+    }
     setShowErrors(false);
     setOpen(true);
   };
 
-  const weekly = form.periodType === "WEEKLY";
-  const plannedDays = Object.keys(form.plan).filter((d) => form.plan[Number(d)]).map(Number);
+  const changeMode = (mode: PlanMode) => setForm({ ...form, mode, length: DEFAULT_LENGTH[mode], plan: {} });
+  const changeLength = (n: number) => {
+    const length = Math.min(MAX_LENGTH[form.mode], Math.max(1, Math.floor(n) || 1));
+    // Days that no longer exist in a shorter round are dropped.
+    const count = form.mode === "DAY" ? length : form.mode === "WEEK" ? 7 * length : 31 * length;
+    const plan: CyclePlan = {};
+    for (const [slot, id] of Object.entries(form.plan)) if (Number(slot) <= count) plan[Number(slot)] = id;
+    setForm({ ...form, length, plan });
+  };
+
+  const weekly = form.mode === "WEEKS";
+  const plannedSlots = Object.keys(form.plan).filter((k) => form.plan[Number(k)]).map(Number);
   const errors = {
     timeTable: weekly && !form.timeTableId ? "Choose the timetable." : undefined,
     days: weekly
       ? form.weeks.length === 0
         ? "Pick at least one week."
         : undefined
-      : plannedDays.length === 0
-        ? "Drag a timetable onto at least one day."
+      : plannedSlots.length === 0
+        ? "Click at least one day to give it a timetable."
         : undefined,
   };
+  const layout = layoutFor(form.mode, form.length);
 
-  /** The timetable most days use becomes the shift's own; only days that differ are stored separately. */
-  const dailyPayload = () => {
+  /** The timetable most days use becomes the shift's own timetable. */
+  const baseTable = () => {
     const counts = new Map<string, number>();
-    for (const d of plannedDays) counts.set(form.plan[d]!, (counts.get(form.plan[d]!) ?? 0) + 1);
-    const base = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    for (const n of plannedSlots) counts.set(form.plan[n]!, (counts.get(form.plan[n]!) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  };
+
+  const buildPayload = (): ShiftPayload => {
+    const name = form.name.trim();
+    if (weekly) return { name, periodType: "WEEKLY", timeTableId: form.timeTableId, weeks: form.weeks };
+    const base = baseTable();
+    if (form.mode === "WEEK" && form.length === 1) {
+      // One week: the usual weekday shift, Monday = slot 1 -> weekday 1, Sunday = slot 7 -> weekday 0.
+      const days = plannedSlots.map((n) => ({ weekday: n % 7, timeTableId: form.plan[n]! }));
+      return {
+        name,
+        periodType: "DAILY",
+        timeTableId: base,
+        weekdays: days.map((d) => d.weekday),
+        dayTimeTables: days.filter((d) => d.timeTableId !== base),
+      };
+    }
     return {
+      name,
+      periodType: "CYCLE",
       timeTableId: base,
-      weekdays: plannedDays,
-      dayTimeTables: plannedDays.filter((d) => form.plan[d] !== base).map((d) => ({ weekday: d, timeTableId: form.plan[d]! })),
+      cycleUnit: form.mode as "DAY" | "WEEK" | "MONTH",
+      cycleLength: form.length,
+      cycleSlots: plannedSlots.sort((a, b) => a - b).map((n) => ({ slot: n, timeTableId: form.plan[n]! })),
     };
   };
 
@@ -91,11 +180,7 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
     }
     setSaving(true);
     try {
-      const payload = {
-        name: form.name.trim(),
-        periodType: form.periodType,
-        ...(weekly ? { timeTableId: form.timeTableId, weeks: form.weeks } : dailyPayload()),
-      };
+      const payload = buildPayload();
       const res = editingId ? await shiftsApi.updateShift(editingId, payload) : await shiftsApi.createShift(payload);
       toast.success(res.message);
       setOpen(false);
@@ -159,8 +244,14 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
       header: "Repeats on",
       cell: (r) => (
         <div className="space-y-1">
-          <WeekStrip periodType={r.periodType} weekdays={r.weekdays} weeks={r.weeks} />
-          <span className="block text-xs text-slate-500">{r.periodType === "WEEKLY" ? weeksText(r.weeks) : daysText(r.weekdays)}</span>
+          {r.periodType === "CYCLE" ? (
+            <span className="block text-xs text-slate-600">{cycleText(r)}</span>
+          ) : (
+            <>
+              <WeekStrip periodType={r.periodType} weekdays={r.weekdays} weeks={r.weeks} />
+              <span className="block text-xs text-slate-500">{r.periodType === "WEEKLY" ? weeksText(r.weeks) : daysText(r.weekdays)}</span>
+            </>
+          )}
         </div>
       ),
     },
@@ -229,7 +320,7 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
         onOpenChange={setOpen}
         size="lg"
         title={editingId ? "Edit shift" : "Add shift"}
-        description="Name the shift, then drag a timetable onto each day it works. Empty days are days off."
+        description="Name the shift, choose how it repeats, then give each working day a timetable. Empty days are days off."
         onSubmit={submit}
         submitLabel={editingId ? "Save changes" : "Add shift"}
         isLoading={saving}
@@ -248,31 +339,74 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
           />
         </FormField>
 
-        <RepeatsOnField
-          value={{ periodType: form.periodType, weeks: form.weeks, weekdays: form.weekdays }}
-          onChange={(r) => setForm({ ...form, periodType: r.periodType, weeks: r.weeks })}
-          error={showErrors ? errors.days : undefined}
-          modeOnly={!weekly}
-        />
+        <FormField label="Plan by">
+          <ToggleGroup
+            type="single"
+            variant="segmented"
+            value={form.mode}
+            onValueChange={(v) => v && changeMode(v as PlanMode)}
+            aria-label="Plan by"
+          >
+            <ToggleGroupItem value="DAY">Day</ToggleGroupItem>
+            <ToggleGroupItem value="WEEK">Week</ToggleGroupItem>
+            <ToggleGroupItem value="MONTH">Month</ToggleGroupItem>
+            {(weekly || form.mode === "WEEKS") && <ToggleGroupItem value="WEEKS">Weeks of the month</ToggleGroupItem>}
+          </ToggleGroup>
+        </FormField>
 
         {weekly ? (
-          <FormField label="Timetable" htmlFor="shift-timetable" required error={showErrors ? errors.timeTable : undefined}>
-            <Select id="shift-timetable" value={form.timeTableId} onChange={(e) => setForm({ ...form, timeTableId: e.target.value })}>
-              <option value="">Choose a timetable</option>
-              {timeTables.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} ({clock12(t.startTime)} to {clock12(t.endTime)})
-                </option>
-              ))}
-            </Select>
-          </FormField>
+          <>
+            <RepeatsOnField
+              value={{ periodType: "WEEKLY", weeks: form.weeks, weekdays: [] }}
+              onChange={(r) => (r.periodType === "DAILY" ? changeMode("WEEK") : setForm({ ...form, weeks: r.weeks }))}
+              error={showErrors ? errors.days : undefined}
+            />
+            <FormField label="Timetable" htmlFor="shift-timetable" required error={showErrors ? errors.timeTable : undefined}>
+              <Select id="shift-timetable" value={form.timeTableId} onChange={(e) => setForm({ ...form, timeTableId: e.target.value })}>
+                <option value="">Choose a timetable</option>
+                {timeTables.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({clock12(t.startTime)} to {clock12(t.endTime)})
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          </>
         ) : (
-          <ShiftWeekGrid
-            timeTables={timeTables}
-            value={form.plan}
-            onChange={(plan) => setForm({ ...form, plan })}
-            error={showErrors ? errors.days : undefined}
-          />
+          <>
+            <div className="max-w-xs">
+              <FormField
+                label={`Cycle (${UNIT_WORD[form.mode]})`}
+                htmlFor="shift-cycle"
+                hint={
+                  form.mode === "DAY"
+                    ? "How many days one round lasts, for example 5 for 3 on and 2 off. It counts from the start date you pick when assigning people."
+                    : form.mode === "WEEK"
+                      ? "1 repeats the same week. 2 or more rotates, counting from the start date you pick when assigning people."
+                      : "Days are matched to the day of the month."
+                }
+              >
+                <Input
+                  id="shift-cycle"
+                  type="number"
+                  min={1}
+                  max={MAX_LENGTH[form.mode]}
+                  value={form.length}
+                  onChange={(e) => changeLength(Number(e.target.value))}
+                />
+              </FormField>
+            </div>
+            <ShiftCycleGrid
+              key={`${form.mode}-${form.length}`}
+              timeTables={timeTables}
+              sections={layout.sections}
+              presets={layout.presets}
+              compact={layout.compact}
+              value={form.plan}
+              onChange={(plan) => setForm({ ...form, plan })}
+              error={showErrors ? errors.days : undefined}
+            />
+          </>
         )}
 
         </FormSection>

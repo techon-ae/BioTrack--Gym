@@ -114,7 +114,9 @@ export class ShiftsService {
     if (!Number.isInteger(length) || length < 1 || length > max) {
       throw new BadRequestException(`A cycle of ${unit === "DAY" ? "days" : unit === "WEEK" ? "weeks" : "months"} can last 1 to ${max}.`);
     }
-    if (!c.start || Number.isNaN(new Date(`${c.start}T00:00:00Z`).getTime())) throw new BadRequestException("Choose the day the cycle starts.");
+    // The round really starts on each assignment's start date; this is only a stored default.
+    const start = c.start ?? new Date().toISOString().slice(0, 10);
+    if (Number.isNaN(new Date(`${start}T00:00:00Z`).getTime())) throw new BadRequestException("The cycle start is not a valid date.");
     const slots = c.slots ?? [];
     if (slots.length === 0) throw new BadRequestException("Put a time table on at least one day of the cycle.");
     const count = cycleSlotCount(unit, length);
@@ -124,7 +126,7 @@ export class ShiftsService {
     return {
       unit,
       length,
-      start: c.start,
+      start,
       items: slots
         .slice()
         .sort((a, b) => a.slot - b.slot)

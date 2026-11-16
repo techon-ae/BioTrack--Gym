@@ -1,6 +1,8 @@
 import { apiClient } from "@/lib/api-client";
 
-export type PeriodType = "WEEKLY" | "DAILY";
+export type PeriodType = "WEEKLY" | "DAILY" | "CYCLE";
+export type CycleUnit = "DAY" | "WEEK" | "MONTH";
+type ShiftHoursItem = { timeTableId: string; timeTableName?: string; startTime: string; endTime: string; crossesMidnight: boolean };
 
 export interface BreakItem {
   id: string;
@@ -49,6 +51,9 @@ export interface ShiftItem {
   weeks: number[];
   weekdays: number[];
   /** Weekdays (0 = Sunday, as text keys) that work another timetable than the shift's own. */
+  /** Cycle shifts: the round (days, weeks or months), and the hours of each working slot. */
+  cycle?: { unit: CycleUnit; length: number; start: string; slots: number[] } | null;
+  cycleHours?: Record<string, ShiftHoursItem>;
   dayHours?: Record<string, { timeTableId: string; timeTableName?: string; startTime: string; endTime: string; crossesMidnight: boolean }>;
 }
 export interface ShiftPayload {
@@ -59,6 +64,11 @@ export interface ShiftPayload {
   weekdays?: number[];
   /** Daily shifts: weekdays with their own timetable. An empty list clears them. */
   dayTimeTables?: { weekday: number; timeTableId: string }[];
+  /** Cycle shifts. */
+  cycleUnit?: CycleUnit;
+  cycleLength?: number;
+  cycleStart?: string;
+  cycleSlots?: { slot: number; timeTableId: string }[];
 }
 
 export type AssignTarget = "DEPARTMENT" | "GROUP" | "EMPLOYEE";

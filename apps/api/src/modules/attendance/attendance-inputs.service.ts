@@ -19,7 +19,7 @@ import {
   type RosterDay,
   type RuleSet,
 } from "@biometric/db";
-import { addDays, dayTypeFor, resolveAssignment, resolveRuleSet, shiftAppliesOn, zonedTimeToUtc, type AssignmentRule, type AttendanceInput, type ResolvableRuleSet, type ShiftDay, type ShiftRule, hoursOn } from "@biometric/shared";
+import { anchorShift, addDays, dayTypeFor, resolveAssignment, resolveRuleSet, shiftAppliesOn, zonedTimeToUtc, type AssignmentRule, type AttendanceInput, type ResolvableRuleSet, type ShiftDay, type ShiftRule, hoursOn } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { ShiftsService } from "../shifts/shifts.service";
 import { toSettings } from "../rules/rules.mapper";
@@ -189,8 +189,8 @@ export class AttendanceInputsService {
             name: s.name,
             rule: { periodType: s.periodType, weeks: s.weeks, weekdays: s.weekdays, cycle: s.cycle },
             // The hours of a weekday that has its own time table, else the shift's own.
-            dayFor: (date: string) => {
-              const h = hoursOn(s, date);
+            dayFor: (date: string, anchor: string) => {
+              const h = hoursOn(anchorShift(s, anchor), date);
               return {
                 timeTable: {
                   startTime: h.startTime,
@@ -245,11 +245,11 @@ export class AttendanceInputsService {
     const ctx = { employeeId: emp.id, departmentId: emp.departmentId, groupIds: emp.groupIds };
     const applies = (a: AssignmentRule, d: string) => {
       const s = snap.shifts.get(a.shiftId);
-      return !!s && shiftAppliesOn(s.rule, d);
+      return !!s && shiftAppliesOn(anchorShift(s.rule, a.startDate), d);
     };
     const match = resolveAssignment(snap.assignments, ctx, date, applies);
     const shift = match ? snap.shifts.get(match.shiftId) : undefined;
-    return match && shift ? { shiftId: match.shiftId, shiftName: shift.name, ...shift.dayFor(date) } : null;
+    return match && shift ? { shiftId: match.shiftId, shiftName: shift.name, ...shift.dayFor(date, match.startDate) } : null;
   }
 
   /** Builds one employee-day. Punches and requests are read through `db` (the day's transaction). */

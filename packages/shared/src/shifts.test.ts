@@ -208,3 +208,38 @@ test("hoursOn: a weekday with its own time table works those hours, the others t
   // weekly shifts have no weekday hours
   assert.equal(hoursOn({ ...shift, periodType: "WEEKLY" }, "2026-12-04").endTime, "18:00");
 });
+
+test("cycle: a 5-day round with 3 working days", () => {
+  const rule: ShiftRule = { periodType: "CYCLE", weeks: [], weekdays: [], cycle: { unit: "DAY", length: 5, start: "2026-11-16", slots: [1, 2, 3] } };
+  assert.equal(shiftAppliesOn(rule, "2026-11-16"), true);
+  assert.equal(shiftAppliesOn(rule, "2026-11-18"), true);
+  assert.equal(shiftAppliesOn(rule, "2026-11-19"), false);
+  assert.equal(shiftAppliesOn(rule, "2026-11-20"), false);
+  assert.equal(shiftAppliesOn(rule, "2026-11-21"), true); // the next round starts
+  assert.equal(shiftAppliesOn(rule, "2026-11-14"), false); // before the start the round counts backwards
+});
+
+test("cycle: two-week rotation lines up on Mondays", () => {
+  // Start on a Wednesday: slots still begin on that week's Monday.
+  const rule: ShiftRule = { periodType: "CYCLE", weeks: [], weekdays: [], cycle: { unit: "WEEK", length: 2, start: "2026-11-18", slots: [1, 2, 3, 4, 5] } };
+  assert.equal(shiftAppliesOn(rule, "2026-11-16"), true); // Monday, week 1
+  assert.equal(shiftAppliesOn(rule, "2026-11-21"), false); // Saturday, week 1
+  assert.equal(shiftAppliesOn(rule, "2026-11-23"), false); // Monday, week 2 (slot 8)
+  assert.equal(shiftAppliesOn(rule, "2026-11-30"), true); // Monday, week 3 = week 1 again
+});
+
+test("cycle: month by day of the month, and its hours", () => {
+  const shift: ShiftWithHours = {
+    periodType: "CYCLE",
+    timeTableId: "a",
+    startTime: "09:00",
+    endTime: "18:00",
+    crossesMidnight: false,
+    cycle: { unit: "MONTH", length: 1, start: "2026-01-01", slots: [1, 15] },
+    cycleHours: { 15: { timeTableId: "b", startTime: "10:00", endTime: "19:00", crossesMidnight: false } },
+  };
+  assert.equal(shiftAppliesOn(shift as unknown as ShiftRule, "2026-03-15"), true);
+  assert.equal(shiftAppliesOn(shift as unknown as ShiftRule, "2026-03-16"), false);
+  assert.equal(hoursOn(shift, "2026-03-15").startTime, "10:00");
+  assert.equal(hoursOn(shift, "2026-03-01").startTime, "09:00");
+});

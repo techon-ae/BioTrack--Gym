@@ -28,7 +28,6 @@ const TIME_MSG = "Time must be in 24-hour HH:MM format";
 export const PERIOD_TYPES = ["WEEKLY", "DAILY", "CYCLE"] as const;
 export const CYCLE_UNITS = ["DAY", "WEEK", "MONTH"] as const;
 export type CycleUnitName = (typeof CYCLE_UNITS)[number];
-const DATE_RE = /^d{4}-d{2}-d{2}$/;
 export type PeriodType = (typeof PERIOD_TYPES)[number];
 
 // Step 1: Break time
@@ -184,7 +183,7 @@ export class CreateShiftDto {
 
   @ApiPropertyOptional({ example: "2026-01-05", description: "CYCLE only: the day the first round begins" })
   @IsOptional()
-  @Matches(DATE_RE, { message: "Cycle start must be a date (YYYY-MM-DD)" })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "Cycle start must be a date (YYYY-MM-DD)" })
   cycleStart?: string;
 
   @ApiPropertyOptional({ type: () => [CycleSlotDto], description: "CYCLE only: the slots that work, each with its time table" })
