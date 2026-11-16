@@ -96,6 +96,10 @@ export const shifts = pgTable(
       .notNull()
       .references(() => time_tables.id, { onDelete: "restrict" }),
     period_type: periodTypeEnum("period_type").notNull(),
+    // CYCLE shifts: DAY, WEEK or MONTH, how many of that unit one round lasts, and the day round one began.
+    cycle_unit: varchar("cycle_unit", { length: 5 }),
+    cycle_length: smallint("cycle_length"),
+    cycle_start: date("cycle_start"),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -116,6 +120,10 @@ export const shift_period_items = pgTable("shift_period_items", {
   period_type: periodTypeEnum("period_type").notNull(),
   week_no: smallint("week_no"),
   weekday: smallint("weekday"),
+  // CYCLE shifts: the place in the round (1 = first day). Its time_table_id is what that slot works.
+  slot: smallint("slot"),
+  // Hours for just this weekday (daily shifts). Empty = the shift's own timetable.
+  time_table_id: uuid("time_table_id").references(() => time_tables.id, { onDelete: "restrict" }),
 });
 
 // 24. ScheduleAssignment (`schedule_assignments`)

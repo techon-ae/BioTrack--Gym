@@ -12,6 +12,8 @@ import {
   zonedTimeToUtc,
   shiftWindow,
   findShiftOccurrence,
+  hoursOn,
+  type ShiftWithHours,
   type AssignmentRule,
   type ShiftRule,
   type TimeTableRule,
@@ -188,4 +190,21 @@ test("findCompetingAssignments: ignores other levels, the same shift, inactive d
   const list = [win, dept, sameShift, ended, notApplying];
   const rest = findCompetingAssignments(list, ctx, "2027-05-17", win, (a) => a.shiftId !== "s4");
   assert.deepEqual(rest, []);
+});
+
+test("hoursOn: a weekday with its own time table works those hours, the others the shift's own", () => {
+  const shift: ShiftWithHours = {
+    periodType: "DAILY",
+    timeTableId: "general",
+    startTime: "09:00",
+    endTime: "18:00",
+    crossesMidnight: false,
+    dayHours: { 5: { timeTableId: "half", startTime: "09:00", endTime: "13:00", crossesMidnight: false } }, // Friday
+  };
+  assert.equal(weekdayOf("2026-12-04"), 5);
+  assert.equal(hoursOn(shift, "2026-12-04").endTime, "13:00");
+  assert.equal(hoursOn(shift, "2026-12-04").timeTableId, "half");
+  assert.equal(hoursOn(shift, "2026-12-03").endTime, "18:00"); // Thursday
+  // weekly shifts have no weekday hours
+  assert.equal(hoursOn({ ...shift, periodType: "WEEKLY" }, "2026-12-04").endTime, "18:00");
 });

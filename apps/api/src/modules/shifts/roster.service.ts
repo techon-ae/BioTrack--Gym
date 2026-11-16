@@ -11,14 +11,7 @@ import {
   sql,
   type NewRosterDay,
 } from "@biometric/db";
-import {
-  addDays,
-  findCompetingAssignments,
-  localDateOf,
-  resolveAssignment,
-  shiftAppliesOn,
-  type AssignmentRule,
-} from "@biometric/shared";
+import { addDays, findCompetingAssignments, localDateOf, resolveAssignment, shiftAppliesOn, type AssignmentRule, hoursOn } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { inIds } from "../../common/scope/scope-filter";
 import { ShiftsService } from "./shifts.service";
@@ -187,6 +180,8 @@ export class RosterService {
         if ((e.joinDate && day.date < e.joinDate) || (e.endDate && day.date > e.endDate)) continue;
         const match = resolveAssignment(rules, ctx, day.date, applies);
         const shift = match ? shiftById.get(match.shiftId) : undefined;
+        // A weekday with its own time table is locked with those hours.
+        const h = shift ? hoursOn(shift, day.date) : null;
         rows.push({
           organization_id: organizationId,
           employee_id: e.id,
@@ -196,14 +191,14 @@ export class RosterService {
           shift_name: shift?.name ?? null,
           assigned_via: shift && match ? match.targetType : null,
           period_type: shift?.periodType ?? null,
-          start_time: shift?.startTime ?? null,
-          end_time: shift?.endTime ?? null,
-          crosses_midnight: shift?.crossesMidnight ?? null,
-          checkin_start: shift?.checkInStart ?? null,
-          checkin_end: shift?.checkInEnd ?? null,
-          checkout_start: shift?.checkOutStart ?? null,
-          checkout_end: shift?.checkOutEnd ?? null,
-          breaks: shift ? breaksByTable.get(shift.timeTableId) ?? [] : [],
+          start_time: h?.startTime ?? null,
+          end_time: h?.endTime ?? null,
+          crosses_midnight: h?.crossesMidnight ?? null,
+          checkin_start: h?.checkInStart ?? null,
+          checkin_end: h?.checkInEnd ?? null,
+          checkout_start: h?.checkOutStart ?? null,
+          checkout_end: h?.checkOutEnd ?? null,
+          breaks: h ? breaksByTable.get(h.timeTableId) ?? [] : [],
           day_type: day.dayType,
           holiday_name: day.holidayName,
           branch_id: e.branchId,

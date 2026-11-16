@@ -22,20 +22,7 @@ import {
   sql,
   inArray,
 } from "@biometric/db";
-import {
-  addDays,
-  dateRangesOverlap,
-  findCompetingAssignments,
-  localDateOf,
-  resolveAssignment,
-  shiftAppliesOn,
-  shiftsCollide,
-  shiftWindow,
-  weekOfMonth,
-  weekdayOf,
-  type AssignmentRule,
-  type ShiftRule,
-} from "@biometric/shared";
+import { addDays, dateRangesOverlap, findCompetingAssignments, localDateOf, resolveAssignment, shiftAppliesOn, shiftsCollide, shiftWindow, weekOfMonth, weekdayOf, type AssignmentRule, type ShiftRule, hoursOn } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { inIds } from "../../common/scope/scope-filter";
 import { ShiftsService } from "./shifts.service";
@@ -68,6 +55,7 @@ const ruleOf = (s: ShiftRow): ShiftRule => ({
   periodType: s.periodType,
   weeks: s.weeks,
   weekdays: s.weekdays,
+  cycle: s.cycle,
 });
 
 @Injectable()
@@ -698,7 +686,8 @@ export class AssignmentsService {
    * refuse the edit if any existing assignment would end up with two shifts on the same days.
    */
   async assertShiftEditAllowed(organizationId: string, shiftId: string, dto: UpdateShiftDto) {
-    if (dto.periodType === undefined && dto.weeks === undefined && dto.weekdays === undefined) return;
+    const touchesCycle = dto.cycleUnit !== undefined || dto.cycleLength !== undefined || dto.cycleStart !== undefined || dto.cycleSlots !== undefined;
+    if (dto.periodType === undefined && dto.weeks === undefined && dto.weekdays === undefined && !touchesCycle) return;
     const allShifts = await this.shiftsService.listShifts(organizationId);
     const existing = allShifts.find((s) => s.id === shiftId);
     if (!existing) return; // the update itself reports "not found"
@@ -709,6 +698,7 @@ export class AssignmentsService {
       periodType,
       weeks: periodType === "WEEKLY" ? dto.weeks ?? (changed ? [] : existing.weeks) : [],
       weekdays: periodType === "DAILY" ? dto.weekdays ?? (changed ? [] : existing.weekdays) : [],
+      cycle: periodType === "CYCLE" ? existing.cycle : null,
     };
 
     const mine = await this.db
@@ -942,16 +932,17 @@ export class AssignmentsService {
       targetName: competingNames.get(`${c.targetType}:${c.targetId}`) ?? "",
     }));
 
-    const w = shiftWindow(date, shift, timeZone);
+    const h = hoursOn(shift, date);
+    const w = shiftWindow(date, h, timeZone);
     return {
       ...base,
       shift: {
         id: shift.id,
         name: shift.name,
-        timeTableName: shift.timeTableName,
-        startTime: shift.startTime,
-        endTime: shift.endTime,
-        crossesMidnight: shift.crossesMidnight,
+        timeTableName: h.timeTableName ?? shift.timeTableName,
+        startTime: h.startTime,
+        endTime: h.endTime,
+        crossesMidnight: h.crossesMidnight,
         assignedVia: match.targetType,
         startsAt: w.start.toISOString(),
         endsAt: w.end.toISOString(),

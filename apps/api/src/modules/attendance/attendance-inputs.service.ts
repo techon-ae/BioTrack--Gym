@@ -19,19 +19,7 @@ import {
   type RosterDay,
   type RuleSet,
 } from "@biometric/db";
-import {
-  addDays,
-  dayTypeFor,
-  resolveAssignment,
-  resolveRuleSet,
-  shiftAppliesOn,
-  zonedTimeToUtc,
-  type AssignmentRule,
-  type AttendanceInput,
-  type ResolvableRuleSet,
-  type ShiftDay,
-  type ShiftRule,
-} from "@biometric/shared";
+import { addDays, dayTypeFor, resolveAssignment, resolveRuleSet, shiftAppliesOn, zonedTimeToUtc, type AssignmentRule, type AttendanceInput, type ResolvableRuleSet, type ShiftDay, type ShiftRule, hoursOn } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { ShiftsService } from "../shifts/shifts.service";
 import { toSettings } from "../rules/rules.mapper";
@@ -60,7 +48,7 @@ export interface OrgSnapshot {
   branchTimeZone: Map<string, string>;
   ruleSets: SnapshotRuleSet[];
   holidaysByRuleSet: Map<string, { name: string; startDate: string; endDate: string }[]>;
-  shifts: Map<string, { name: string; rule: ShiftRule; day: Omit<ShiftDay, "shiftId" | "shiftName"> }>;
+  shifts: Map<string, { name: string; rule: ShiftRule; dayFor: (date: string) => Omit<ShiftDay, "shiftId" | "shiftName"> }>;
   assignments: AssignmentRule[];
   roster: Map<string, RosterDay>;
 }
@@ -199,18 +187,22 @@ export class AttendanceInputsService {
           s.id,
           {
             name: s.name,
-            rule: { periodType: s.periodType, weeks: s.weeks, weekdays: s.weekdays },
-            day: {
-              timeTable: {
-                startTime: s.startTime,
-                endTime: s.endTime,
-                crossesMidnight: s.crossesMidnight,
-                checkInStart: s.checkInStart,
-                checkInEnd: s.checkInEnd,
-                checkOutStart: s.checkOutStart,
-                checkOutEnd: s.checkOutEnd,
-              },
-              breaks: breaksOf.get(s.timeTableId) ?? [],
+            rule: { periodType: s.periodType, weeks: s.weeks, weekdays: s.weekdays, cycle: s.cycle },
+            // The hours of a weekday that has its own time table, else the shift's own.
+            dayFor: (date: string) => {
+              const h = hoursOn(s, date);
+              return {
+                timeTable: {
+                  startTime: h.startTime,
+                  endTime: h.endTime,
+                  crossesMidnight: h.crossesMidnight,
+                  checkInStart: h.checkInStart,
+                  checkInEnd: h.checkInEnd,
+                  checkOutStart: h.checkOutStart,
+                  checkOutEnd: h.checkOutEnd,
+                },
+                breaks: breaksOf.get(h.timeTableId) ?? [],
+              };
             },
           },
         ])
@@ -257,7 +249,7 @@ export class AttendanceInputsService {
     };
     const match = resolveAssignment(snap.assignments, ctx, date, applies);
     const shift = match ? snap.shifts.get(match.shiftId) : undefined;
-    return match && shift ? { shiftId: match.shiftId, shiftName: shift.name, ...shift.day } : null;
+    return match && shift ? { shiftId: match.shiftId, shiftName: shift.name, ...shift.dayFor(date) } : null;
   }
 
   /** Builds one employee-day. Punches and requests are read through `db` (the day's transaction). */

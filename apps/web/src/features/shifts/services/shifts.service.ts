@@ -48,6 +48,8 @@ export interface ShiftItem {
   crossesMidnight: boolean;
   weeks: number[];
   weekdays: number[];
+  /** Weekdays (0 = Sunday, as text keys) that work another timetable than the shift's own. */
+  dayHours?: Record<string, { timeTableId: string; timeTableName?: string; startTime: string; endTime: string; crossesMidnight: boolean }>;
 }
 export interface ShiftPayload {
   name: string;
@@ -55,6 +57,8 @@ export interface ShiftPayload {
   periodType: PeriodType;
   weeks?: number[];
   weekdays?: number[];
+  /** Daily shifts: weekdays with their own timetable. An empty list clears them. */
+  dayTimeTables?: { weekday: number; timeTableId: string }[];
 }
 
 export type AssignTarget = "DEPARTMENT" | "GROUP" | "EMPLOYEE";

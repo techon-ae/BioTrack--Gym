@@ -11,7 +11,20 @@
  * instant (a punch) must be compared with a shift window.
  */
 
-export type ShiftPeriodType = "WEEKLY" | "DAILY";
+export type ShiftPeriodType = "WEEKLY" | "DAILY" | "CYCLE";
+export type CycleUnit = "DAY" | "WEEK" | "MONTH";
+
+/**
+ * A repeating round. DAY: slot n is the n-th day of a round of `length` days. WEEK: slots run Monday to
+ * Sunday for each of `length` weeks (1 to 7 x length). MONTH: slots are the day of the month, 31 per
+ * month, for `length` months. `start` is the day round one begins. `slots` are the slots that work.
+ */
+export interface ShiftCycle {
+  unit: CycleUnit;
+  length: number;
+  start: string; // YYYY-MM-DD
+  slots: number[];
+}
 export type AssignmentTargetType = "DEPARTMENT" | "GROUP" | "EMPLOYEE";
 
 export interface ShiftRule {
@@ -20,6 +33,8 @@ export interface ShiftRule {
   weeks: number[];
   /** Daily shifts: weekdays 0 (Sunday) to 6 (Saturday). */
   weekdays: number[];
+  /** Cycle shifts: the round. */
+  cycle?: ShiftCycle | null;
 }
 
 export interface TimeTableRule {
@@ -106,6 +121,32 @@ export function weekOfMonth(date: string, weekStart: number = DEFAULT_WEEK_START
   return Math.min(5, Math.floor((d - 1 + offset) / 7) + 1);
 }
 
+/** Days from `a` to `b` (negative when b is earlier). */
+export function daysBetween(a: string, b: string): number {
+  return Math.round((dateToUtcMs(b) - dateToUtcMs(a)) / 86_400_000);
+}
+
+const mod = (n: number, m: number) => ((n % m) + m) % m;
+
+/** The place in the round a date falls on (1-based), for a cycle that began on `cycle.start`. */
+export function cycleSlotOn(cycle: Pick<ShiftCycle, "unit" | "length" | "start">, date: string): number {
+  if (cycle.unit === "DAY") return mod(daysBetween(cycle.start, date), cycle.length) + 1;
+  if (cycle.unit === "WEEK") {
+    // Rounds line up on Mondays, so slot 1 is always a Monday.
+    const monday = addDays(cycle.start, -((weekdayOf(cycle.start) + 6) % 7));
+    return mod(daysBetween(monday, date), 7 * cycle.length) + 1;
+  }
+  const s = parseDate(cycle.start);
+  const d = parseDate(date);
+  const months = (d.y - s.y) * 12 + (d.m - s.m);
+  return mod(months, cycle.length) * 31 + d.d;
+}
+
+/** How many slots a cycle has. */
+export function cycleSlotCount(unit: CycleUnit, length: number): number {
+  return unit === "DAY" ? length : unit === "WEEK" ? 7 * length : 31 * length;
+}
+
 // ── Shift applicability ─────────────────────────────────────────────
 
 /**
@@ -118,9 +159,54 @@ export function shiftAppliesOn(
   date: string,
   weekStart: number = DEFAULT_WEEK_START
 ): boolean {
+  if (shift.periodType === "CYCLE") return !!shift.cycle && shift.cycle.slots.includes(cycleSlotOn(shift.cycle, date));
   return shift.periodType === "WEEKLY"
     ? shift.weeks.includes(weekOfMonth(date, weekStart))
     : shift.weekdays.includes(weekdayOf(date));
+}
+
+/** The hours a timetable gives: what a shift works on a day. */
+export interface ShiftHours {
+  timeTableId: string;
+  timeTableName?: string;
+  startTime: string;
+  endTime: string;
+  crossesMidnight: boolean;
+  checkInStart?: string | null;
+  checkInEnd?: string | null;
+  checkOutStart?: string | null;
+  checkOutEnd?: string | null;
+}
+
+/** A shift with its own hours and, for daily shifts, other hours on some weekdays (0 = Sunday). */
+export interface ShiftWithHours extends ShiftHours {
+  periodType: ShiftPeriodType;
+  dayHours?: Record<number, ShiftHours>;
+  /** Cycle shifts: the round, and the hours of each slot (slot -> hours). */
+  cycle?: ShiftCycle | null;
+  cycleHours?: Record<number, ShiftHours>;
+}
+
+/** The hours a shift works on a date: that weekday's own timetable when it has one, else the shift's. */
+export function hoursOn(shift: ShiftWithHours, date: string): ShiftHours {
+  const own =
+    shift.periodType === "DAILY"
+      ? shift.dayHours?.[weekdayOf(date)]
+      : shift.periodType === "CYCLE" && shift.cycle
+        ? shift.cycleHours?.[cycleSlotOn(shift.cycle, date)]
+        : undefined;
+  const h: ShiftHours = own ?? shift;
+  return {
+    timeTableId: h.timeTableId,
+    timeTableName: h.timeTableName,
+    startTime: h.startTime,
+    endTime: h.endTime,
+    crossesMidnight: h.crossesMidnight,
+    checkInStart: h.checkInStart ?? null,
+    checkInEnd: h.checkInEnd ?? null,
+    checkOutStart: h.checkOutStart ?? null,
+    checkOutEnd: h.checkOutEnd ?? null,
+  };
 }
 
 /**

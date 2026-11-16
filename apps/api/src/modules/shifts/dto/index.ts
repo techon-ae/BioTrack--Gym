@@ -11,6 +11,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  ValidateNested,
   Max,
   MaxLength,
   Min,
@@ -24,7 +25,10 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const OPTIONAL_TIME_RE = /^(([01]\d|2[0-3]):[0-5]\d)?$/;
 const TIME_MSG = "Time must be in 24-hour HH:MM format";
 
-export const PERIOD_TYPES = ["WEEKLY", "DAILY"] as const;
+export const PERIOD_TYPES = ["WEEKLY", "DAILY", "CYCLE"] as const;
+export const CYCLE_UNITS = ["DAY", "WEEK", "MONTH"] as const;
+export type CycleUnitName = (typeof CYCLE_UNITS)[number];
+const DATE_RE = /^d{4}-d{2}-d{2}$/;
 export type PeriodType = (typeof PERIOD_TYPES)[number];
 
 // Step 1: Break time
@@ -96,6 +100,31 @@ export class CreateTimeTableDto {
 }
 export class UpdateTimeTableDto extends PartialType(CreateTimeTableDto) {}
 
+/** Other hours for one weekday of a daily shift. */
+export class DayTimeTableDto {
+  @ApiProperty({ description: "Weekday 0 (Sunday) to 6 (Saturday)" })
+  @IsInt()
+  @Min(0)
+  @Max(6)
+  weekday: number;
+
+  @ApiProperty({ description: "The time table worked on that weekday" })
+  @IsUUID("all", { message: "Select a valid time table" })
+  timeTableId: string;
+}
+
+export class CycleSlotDto {
+  @ApiProperty({ description: "Place in the round, 1 = first day" })
+  @IsInt()
+  @Min(1)
+  @Max(186)
+  slot: number;
+
+  @ApiProperty()
+  @IsUUID("all", { message: "Select a valid time table" })
+  timeTableId: string;
+}
+
 // Step 3: Shift
 export class CreateShiftDto {
   @ApiProperty({ example: "Morning Shift" })
@@ -110,7 +139,7 @@ export class CreateShiftDto {
   timeTableId: string;
 
   @ApiProperty({ enum: PERIOD_TYPES })
-  @IsIn(PERIOD_TYPES, { message: "Period must be WEEKLY or DAILY" })
+  @IsIn(PERIOD_TYPES, { message: "Period must be WEEKLY, DAILY or CYCLE" })
   periodType: PeriodType;
 
   @ApiPropertyOptional({ type: [Number], description: "WEEKLY only: week numbers 1 to 5" })
@@ -133,6 +162,37 @@ export class CreateShiftDto {
   @Min(0, { each: true })
   @Max(6, { each: true })
   weekdays?: number[];
+
+  @ApiPropertyOptional({ type: [DayTimeTableDto], description: "DAILY only: weekdays that work another time table than the shift's own" })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DayTimeTableDto)
+  dayTimeTables?: DayTimeTableDto[];
+
+  @ApiPropertyOptional({ enum: CYCLE_UNITS, description: "CYCLE only: the unit of one round" })
+  @IsOptional()
+  @IsIn(CYCLE_UNITS, { message: "Cycle unit must be DAY, WEEK or MONTH" })
+  cycleUnit?: CycleUnitName;
+
+  @ApiPropertyOptional({ description: "CYCLE only: how many days, weeks or months one round lasts" })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  cycleLength?: number;
+
+  @ApiPropertyOptional({ example: "2026-01-05", description: "CYCLE only: the day the first round begins" })
+  @IsOptional()
+  @Matches(DATE_RE, { message: "Cycle start must be a date (YYYY-MM-DD)" })
+  cycleStart?: string;
+
+  @ApiPropertyOptional({ type: () => [CycleSlotDto], description: "CYCLE only: the slots that work, each with its time table" })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CycleSlotDto)
+  cycleSlots?: CycleSlotDto[];
 }
 export class UpdateShiftDto extends PartialType(CreateShiftDto) {}
 

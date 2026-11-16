@@ -17,7 +17,7 @@ import {
   asc,
   inArray,
 } from "@biometric/db";
-import { findBreakProblems, timeTableWindowProblem, type NamedBreakWindow, type WorkingHours } from "@biometric/shared";
+import { cycleSlotCount, findBreakProblems, timeTableWindowProblem, type CycleUnit, type NamedBreakWindow, type WorkingHours, type ShiftHours } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { ShiftAuditService } from "./shift-audit.service";
 import {
@@ -77,6 +77,59 @@ export class ShiftsService {
   private assertPunchWindows(tt: Parameters<typeof timeTableWindowProblem>[0]) {
     const problem = timeTableWindowProblem(tt);
     if (problem) throw new BadRequestException(problem);
+  }
+
+  /** Weekday -> its own time table, for the weekdays that do not work the shift's time table. */
+  private async resolveDayTables(
+    organizationId: string,
+    periodType: PeriodType,
+    defaultTimeTableId: string,
+    items: { weekday: number | null }[],
+    requested: { weekday: number; timeTableId: string }[] | undefined
+  ): Promise<Map<number, string>> {
+    const out = new Map<number, string>();
+    if (!requested || requested.length === 0) return out;
+    if (periodType !== "DAILY") {
+      throw new BadRequestException("Different hours on different days only work for a shift that repeats on weekdays.");
+    }
+    const days = new Set(items.map((i) => i.weekday));
+    for (const r of requested) {
+      if (!days.has(r.weekday)) throw new BadRequestException("Hours can only be set for the weekdays the shift repeats on.");
+      if (out.has(r.weekday)) throw new BadRequestException("A weekday cannot have two time tables.");
+      await this.assertTimeTableExists(organizationId, r.timeTableId);
+      if (r.timeTableId !== defaultTimeTableId) out.set(r.weekday, r.timeTableId);
+    }
+    return out;
+  }
+
+  /** A repeating round: its settings and one item per working slot (with that slot's time table). */
+  private async normalizeCycle(
+    organizationId: string,
+    c: { unit?: string | null; length?: number | null; start?: string | null; slots?: { slot: number; timeTableId: string }[] }
+  ) {
+    const unit = c.unit as CycleUnit | undefined;
+    if (unit !== "DAY" && unit !== "WEEK" && unit !== "MONTH") throw new BadRequestException("Choose how the cycle repeats: day, week or month.");
+    const length = c.length ?? 0;
+    const max = unit === "DAY" ? 31 : unit === "WEEK" ? 8 : 6;
+    if (!Number.isInteger(length) || length < 1 || length > max) {
+      throw new BadRequestException(`A cycle of ${unit === "DAY" ? "days" : unit === "WEEK" ? "weeks" : "months"} can last 1 to ${max}.`);
+    }
+    if (!c.start || Number.isNaN(new Date(`${c.start}T00:00:00Z`).getTime())) throw new BadRequestException("Choose the day the cycle starts.");
+    const slots = c.slots ?? [];
+    if (slots.length === 0) throw new BadRequestException("Put a time table on at least one day of the cycle.");
+    const count = cycleSlotCount(unit, length);
+    if (new Set(slots.map((x) => x.slot)).size !== slots.length) throw new BadRequestException("A day of the cycle cannot have two time tables.");
+    if (slots.some((x) => x.slot < 1 || x.slot > count)) throw new BadRequestException("A slot is outside the cycle.");
+    for (const id of new Set(slots.map((x) => x.timeTableId))) await this.assertTimeTableExists(organizationId, id);
+    return {
+      unit,
+      length,
+      start: c.start,
+      items: slots
+        .slice()
+        .sort((a, b) => a.slot - b.slot)
+        .map((x) => ({ period_type: "CYCLE" as const, week_no: null, weekday: null, slot: x.slot, time_table_id: x.timeTableId as string | null })),
+    };
   }
 
   private normalizePeriodItems(
@@ -463,7 +516,14 @@ export class ShiftsService {
       .from(shifts)
       .where(and(eq(shifts.time_table_id, id), eq(shifts.organization_id, organizationId)))
       .limit(1);
-    if (inUse) {
+    const [inUseByDay] = inUse
+      ? []
+      : await this.db
+          .select({ id: shift_period_items.id })
+          .from(shift_period_items)
+          .where(and(eq(shift_period_items.time_table_id, id), eq(shift_period_items.organization_id, organizationId)))
+          .limit(1);
+    if (inUse || inUseByDay) {
       throw new ConflictException("This time table is used by a shift. Remove or change the shift first.");
     }
     const [deleted] = await this.db
@@ -490,6 +550,9 @@ export class ShiftsService {
         id: shifts.id,
         name: shifts.name,
         periodType: shifts.period_type,
+        cycleUnit: shifts.cycle_unit,
+        cycleLength: shifts.cycle_length,
+        cycleStart: shifts.cycle_start,
         timeTableId: shifts.time_table_id,
         timeTableName: time_tables.name,
         startTime: time_tables.start_time,
@@ -519,9 +582,74 @@ export class ShiftsService {
         )
       );
 
+    const overrideIds = [...new Set(items.map((i) => i.time_table_id).filter((v): v is string => !!v))];
+    const overrideTables = overrideIds.length
+      ? await this.db
+          .select({
+            id: time_tables.id,
+            name: time_tables.name,
+            startTime: time_tables.start_time,
+            endTime: time_tables.end_time,
+            crossesMidnight: time_tables.crosses_midnight,
+            checkInStart: time_tables.checkin_start,
+            checkInEnd: time_tables.checkin_end,
+            checkOutStart: time_tables.checkout_start,
+            checkOutEnd: time_tables.checkout_end,
+          })
+          .from(time_tables)
+          .where(and(eq(time_tables.organization_id, organizationId), inArray(time_tables.id, overrideIds)))
+      : [];
+    const overrideById = new Map(overrideTables.map((t) => [t.id, t]));
+
     return rows.map((r) => {
       const mine = items.filter((i) => i.shift_id === r.id);
+      const dayHours: Record<number, ShiftHours> = {};
+      const cycleHours: Record<number, ShiftHours> = {};
+      for (const i of mine) {
+        if (i.slot !== null && i.time_table_id) {
+          const ct = overrideById.get(i.time_table_id);
+          if (ct) {
+            cycleHours[i.slot] = {
+              timeTableId: ct.id,
+              timeTableName: ct.name,
+              startTime: hhmm(ct.startTime),
+              endTime: hhmm(ct.endTime),
+              crossesMidnight: ct.crossesMidnight,
+              checkInStart: hhmmOrNull(ct.checkInStart),
+              checkInEnd: hhmmOrNull(ct.checkInEnd),
+              checkOutStart: hhmmOrNull(ct.checkOutStart),
+              checkOutEnd: hhmmOrNull(ct.checkOutEnd),
+            };
+          }
+        }
+        const t = i.weekday !== null && i.time_table_id ? overrideById.get(i.time_table_id) : undefined;
+        if (t) {
+          dayHours[i.weekday as number] = {
+            timeTableId: t.id,
+            timeTableName: t.name,
+            startTime: hhmm(t.startTime),
+            endTime: hhmm(t.endTime),
+            crossesMidnight: t.crossesMidnight,
+            checkInStart: hhmmOrNull(t.checkInStart),
+            checkInEnd: hhmmOrNull(t.checkInEnd),
+            checkOutStart: hhmmOrNull(t.checkOutStart),
+            checkOutEnd: hhmmOrNull(t.checkOutEnd),
+          };
+        }
+      }
+      const cycle =
+        r.periodType === "CYCLE" && r.cycleUnit && r.cycleLength && r.cycleStart
+          ? {
+              unit: r.cycleUnit as CycleUnit,
+              length: r.cycleLength,
+              start: r.cycleStart,
+              slots: Object.keys(cycleHours).map(Number).sort((a, b) => a - b),
+            }
+          : null;
       return {
+        dayHours,
+        cycle,
+        cycleHours,
         id: r.id,
         name: r.name,
         periodType: r.periodType,
@@ -552,9 +680,14 @@ export class ShiftsService {
 
   async createShift(organizationId: string, dto: CreateShiftDto, actor: string | null = null) {
     const name = dto.name.trim();
-    const items = this.normalizePeriodItems(dto.periodType, dto.weeks, dto.weekdays);
+    const cycle =
+      dto.periodType === "CYCLE"
+        ? await this.normalizeCycle(organizationId, { unit: dto.cycleUnit, length: dto.cycleLength, start: dto.cycleStart, slots: dto.cycleSlots })
+        : null;
+    const items = cycle ? cycle.items : this.normalizePeriodItems(dto.periodType, dto.weeks, dto.weekdays);
     await this.assertUniqueName(shifts, "shift", organizationId, name);
     await this.assertTimeTableExists(organizationId, dto.timeTableId);
+    const overrides = await this.resolveDayTables(organizationId, dto.periodType, dto.timeTableId, items, dto.dayTimeTables);
 
     const createdId = await this.db.transaction(async (tx) => {
       const [created] = await tx
@@ -564,10 +697,19 @@ export class ShiftsService {
           name,
           time_table_id: dto.timeTableId,
           period_type: dto.periodType,
+          cycle_unit: cycle?.unit ?? null,
+          cycle_length: cycle?.length ?? null,
+          cycle_start: cycle?.start ?? null,
         })
         .returning({ id: shifts.id });
       await tx.insert(shift_period_items).values(
-        items.map((i) => ({ ...i, organization_id: organizationId, shift_id: created.id }))
+        items.map((i) => ({
+          ...i,
+          slot: "slot" in i ? i.slot : null,
+          time_table_id: ("time_table_id" in i ? i.time_table_id : null) ?? (i.weekday !== null ? overrides.get(i.weekday) : undefined) ?? null,
+          organization_id: organizationId,
+          shift_id: created.id,
+        }))
       );
       return created.id;
     });
@@ -596,18 +738,47 @@ export class ShiftsService {
     const name = dto.name?.trim() ?? existing.name;
     const periodType = dto.periodType ?? existing.periodType;
     const periodChanged = periodType !== existing.periodType;
-    const touchesItems = periodChanged || dto.weeks !== undefined || dto.weekdays !== undefined;
+    const touchesCycle =
+      dto.cycleUnit !== undefined || dto.cycleLength !== undefined || dto.cycleStart !== undefined || dto.cycleSlots !== undefined;
+    const touchesItems = periodChanged || touchesCycle || dto.weeks !== undefined || dto.weekdays !== undefined || dto.dayTimeTables !== undefined;
 
-    let items: ReturnType<ShiftsService["normalizePeriodItems"]> | null = null;
+    let items: { period_type: PeriodType; week_no: number | null; weekday: number | null; slot?: number | null; time_table_id?: string | null }[] | null = null;
+    let cycle: Awaited<ReturnType<ShiftsService["normalizeCycle"]>> | null = null;
     if (touchesItems) {
-      items = this.normalizePeriodItems(
-        periodType,
-        dto.weeks ?? (periodChanged ? undefined : existing.weeks),
-        dto.weekdays ?? (periodChanged ? undefined : existing.weekdays)
-      );
+      if (periodType === "CYCLE") {
+        cycle = await this.normalizeCycle(organizationId, {
+          unit: dto.cycleUnit ?? existing.cycle?.unit,
+          length: dto.cycleLength ?? existing.cycle?.length,
+          start: dto.cycleStart ?? existing.cycle?.start,
+          slots:
+            dto.cycleSlots ??
+            Object.entries(existing.cycleHours).map(([slot, h]) => ({ slot: Number(slot), timeTableId: h.timeTableId })),
+        });
+        items = cycle.items;
+      } else {
+        items = this.normalizePeriodItems(
+          periodType,
+          dto.weeks ?? (periodChanged ? undefined : existing.weeks),
+          dto.weekdays ?? (periodChanged ? undefined : existing.weekdays)
+        );
+      }
     }
     if (dto.name !== undefined) await this.assertUniqueName(shifts, "shift", organizationId, name, id);
     if (dto.timeTableId) await this.assertTimeTableExists(organizationId, dto.timeTableId);
+
+    // Weekdays with their own hours: the new list when sent, else the ones already saved (for weekdays that remain).
+    let overrides = new Map<number, string>();
+    if (items) {
+      const defaultId = dto.timeTableId ?? existing.timeTableId;
+      if (dto.dayTimeTables !== undefined) {
+        overrides = await this.resolveDayTables(organizationId, periodType, defaultId, items, dto.dayTimeTables);
+      } else if (!periodChanged) {
+        const keep = new Set(items.map((i) => i.weekday));
+        for (const [d, h] of Object.entries(existing.dayHours)) {
+          if (keep.has(Number(d)) && h.timeTableId !== defaultId) overrides.set(Number(d), h.timeTableId);
+        }
+      }
+    }
 
     await this.db.transaction(async (tx) => {
       await tx
@@ -616,6 +787,9 @@ export class ShiftsService {
           name,
           period_type: periodType,
           time_table_id: dto.timeTableId ?? existing.timeTableId,
+          ...(items
+            ? { cycle_unit: cycle?.unit ?? null, cycle_length: cycle?.length ?? null, cycle_start: cycle?.start ?? null }
+            : {}),
           updated_at: new Date(),
         })
         .where(and(eq(shifts.id, id), eq(shifts.organization_id, organizationId)));
@@ -623,7 +797,15 @@ export class ShiftsService {
         await tx.delete(shift_period_items).where(eq(shift_period_items.shift_id, id));
         await tx
           .insert(shift_period_items)
-          .values(items.map((i) => ({ ...i, organization_id: organizationId, shift_id: id })));
+          .values(
+            items.map((i) => ({
+              ...i,
+              slot: i.slot ?? null,
+              time_table_id: i.time_table_id ?? (i.weekday !== null ? overrides.get(i.weekday) : undefined) ?? null,
+              organization_id: organizationId,
+              shift_id: id,
+            }))
+          );
       }
     });
 

@@ -3,9 +3,10 @@ import { errorMessage } from "@/lib/error-message";
 import { CalendarDays, Moon, Plus, Sun } from "lucide-react";
 import { Button, ConfirmDialog, EmptyState, FormDialog, FormField, FormSection, Input, Select, toast } from "@biometric/ui";
 import { shiftsApi, type PeriodType, type ShiftItem, type TimeTableItem } from "../services/shifts.service";
-import { AlignedTable, TimeRange, type TableColumn, clock12 } from "./shared";
+import { AlignedTable, TimeRange, WEEKDAY_LABELS, type TableColumn, clock12 } from "./shared";
 import { DayBar, WeekStrip } from "./DayBar";
 import { RepeatsOnField, daysText, weeksText } from "./RepeatsOnField";
+import { ShiftWeekGrid, type WeekPlan } from "./ShiftWeekGrid";
 import { SectionActions, SectionPanel, type NextStep, type SectionRights } from "./section";
 
 interface FormState {
@@ -14,10 +15,12 @@ interface FormState {
   periodType: PeriodType;
   weeks: number[];
   weekdays: number[];
+  /** Days of the week shift: weekday (0 = Sunday) -> the timetable worked that day. No entry = day off. */
+  plan: WeekPlan;
 }
 
 /** Most shifts run on set weekdays, so a new one starts on Monday to Friday. */
-const EMPTY: FormState = { name: "", timeTableId: "", periodType: "DAILY", weeks: [], weekdays: [1, 2, 3, 4, 5] };
+const EMPTY: FormState = { name: "", timeTableId: "", periodType: "DAILY", weeks: [], weekdays: [], plan: {} };
 
 interface Props {
   shifts: ShiftItem[];
@@ -48,16 +51,36 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
   };
   const openEdit = (s: ShiftItem) => {
     setEditingId(s.id);
-    setForm({ name: s.name, timeTableId: s.timeTableId, periodType: s.periodType, weeks: s.weeks, weekdays: s.weekdays });
+    const plan: WeekPlan = {};
+    if (s.periodType === "DAILY") for (const d of s.weekdays) plan[d] = s.dayHours?.[String(d)]?.timeTableId ?? s.timeTableId;
+    setForm({ name: s.name, timeTableId: s.timeTableId, periodType: s.periodType, weeks: s.weeks, weekdays: s.weekdays, plan });
     setShowErrors(false);
     setOpen(true);
   };
 
-  const chosen = timeTables.find((t) => t.id === form.timeTableId);
-  const picked = form.periodType === "WEEKLY" ? form.weeks : form.weekdays;
+  const weekly = form.periodType === "WEEKLY";
+  const plannedDays = Object.keys(form.plan).filter((d) => form.plan[Number(d)]).map(Number);
   const errors = {
-    timeTable: !form.timeTableId ? "Choose the timetable." : undefined,
-    days: picked.length === 0 ? (form.periodType === "WEEKLY" ? "Pick at least one week." : "Pick at least one day.") : undefined,
+    timeTable: weekly && !form.timeTableId ? "Choose the timetable." : undefined,
+    days: weekly
+      ? form.weeks.length === 0
+        ? "Pick at least one week."
+        : undefined
+      : plannedDays.length === 0
+        ? "Drag a timetable onto at least one day."
+        : undefined,
+  };
+
+  /** The timetable most days use becomes the shift's own; only days that differ are stored separately. */
+  const dailyPayload = () => {
+    const counts = new Map<string, number>();
+    for (const d of plannedDays) counts.set(form.plan[d]!, (counts.get(form.plan[d]!) ?? 0) + 1);
+    const base = [...counts.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    return {
+      timeTableId: base,
+      weekdays: plannedDays,
+      dayTimeTables: plannedDays.filter((d) => form.plan[d] !== base).map((d) => ({ weekday: d, timeTableId: form.plan[d]! })),
+    };
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -70,9 +93,8 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
     try {
       const payload = {
         name: form.name.trim(),
-        timeTableId: form.timeTableId,
         periodType: form.periodType,
-        ...(form.periodType === "WEEKLY" ? { weeks: form.weeks } : { weekdays: form.weekdays }),
+        ...(weekly ? { timeTableId: form.timeTableId, weeks: form.weeks } : dailyPayload()),
       };
       const res = editingId ? await shiftsApi.updateShift(editingId, payload) : await shiftsApi.createShift(payload);
       toast.success(res.message);
@@ -121,6 +143,14 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
         <div className="w-full max-w-56 space-y-1.5">
           <TimeRange start={r.startTime} end={r.endTime} nextDay={r.crossesMidnight} />
           <DayBar start={r.startTime} end={r.endTime} breaks={breaksOf(r.timeTableId)} />
+          {Object.keys(r.dayHours ?? {}).length > 0 && (
+            <span className="block text-xs font-medium text-amber-700" title="Some days work other hours">
+              {Object.entries(r.dayHours ?? {})
+                .sort(([a], [b]) => ((Number(a) + 6) % 7) - ((Number(b) + 6) % 7))
+                .map(([d, h]) => `${WEEKDAY_LABELS[Number(d)]} ${clock12(h.startTime)} to ${clock12(h.endTime)}`)
+                .join(", ")}
+            </span>
+          )}
         </div>
       ),
     },
@@ -197,9 +227,9 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
       <FormDialog
         open={open}
         onOpenChange={setOpen}
-        size="md"
+        size="lg"
         title={editingId ? "Edit shift" : "Add shift"}
-        description="Choose a timetable and the days it repeats on."
+        description="Name the shift, then drag a timetable onto each day it works. Empty days are days off."
         onSubmit={submit}
         submitLabel={editingId ? "Save changes" : "Add shift"}
         isLoading={saving}
@@ -218,34 +248,32 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
           />
         </FormField>
 
-        <FormField
-          label="Timetable"
-          htmlFor="shift-timetable"
-          required
-          error={showErrors ? errors.timeTable : undefined}
-          hint={chosen ? undefined : "The timetable this shift follows."}
-        >
-          <Select id="shift-timetable" value={form.timeTableId} onChange={(e) => setForm({ ...form, timeTableId: e.target.value })}>
-            <option value="">Choose a timetable</option>
-            {timeTables.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name} ({clock12(t.startTime)} to {clock12(t.endTime)})
-              </option>
-            ))}
-          </Select>
-        </FormField>
-        {chosen && (
-          <div className="-mt-2 space-y-2 rounded-lg bg-slate-50 px-3 py-3">
-            <TimeRange start={chosen.startTime} end={chosen.endTime} nextDay={chosen.crossesMidnight} showDuration />
-            <DayBar start={chosen.startTime} end={chosen.endTime} breaks={chosen.breaks} size="lg" />
-          </div>
-        )}
-
         <RepeatsOnField
           value={{ periodType: form.periodType, weeks: form.weeks, weekdays: form.weekdays }}
-          onChange={(r) => setForm({ ...form, ...r })}
+          onChange={(r) => setForm({ ...form, periodType: r.periodType, weeks: r.weeks })}
           error={showErrors ? errors.days : undefined}
+          modeOnly={!weekly}
         />
+
+        {weekly ? (
+          <FormField label="Timetable" htmlFor="shift-timetable" required error={showErrors ? errors.timeTable : undefined}>
+            <Select id="shift-timetable" value={form.timeTableId} onChange={(e) => setForm({ ...form, timeTableId: e.target.value })}>
+              <option value="">Choose a timetable</option>
+              {timeTables.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name} ({clock12(t.startTime)} to {clock12(t.endTime)})
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        ) : (
+          <ShiftWeekGrid
+            timeTables={timeTables}
+            value={form.plan}
+            onChange={(plan) => setForm({ ...form, plan })}
+            error={showErrors ? errors.days : undefined}
+          />
+        )}
 
         </FormSection>
       </FormDialog>

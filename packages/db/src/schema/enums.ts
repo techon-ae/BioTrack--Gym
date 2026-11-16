@@ -63,6 +63,8 @@ export const deliveryStatusEnum = pgEnum("delivery_status", [
 export const periodTypeEnum = pgEnum("period_type", [
   "WEEKLY",
   "DAILY",
+  // A repeating pattern of day, week or month slots (see shifts.cycle_unit).
+  "CYCLE",
 ]);
 
 // 9. AssignTarget

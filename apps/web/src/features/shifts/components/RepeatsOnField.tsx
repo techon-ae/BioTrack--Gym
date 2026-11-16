@@ -38,8 +38,10 @@ export const RepeatsOnField: React.FC<{
   value: RepeatsOn;
   onChange: (next: RepeatsOn) => void;
   error?: string;
-}> = ({ value, onChange, error }) => (
-  <FormField label="Repeats on" required error={error}>
+  /** Days of the week mode: show only the mode switch; the days are set on the week grid instead. */
+  modeOnly?: boolean;
+}> = ({ value, onChange, error, modeOnly = false }) => (
+  <FormField label="Plan by" error={error}>
     <div className="space-y-3">
       <ToggleGroup
         type="single"
@@ -53,6 +55,7 @@ export const RepeatsOnField: React.FC<{
       </ToggleGroup>
 
       {value.periodType === "DAILY" ? (
+        modeOnly ? null : (
         <>
           <ToggleGroup
             type="multiple"
@@ -79,6 +82,7 @@ export const RepeatsOnField: React.FC<{
             ))}
           </div>
         </>
+        )
       ) : (
         <>
           <ToggleGroup

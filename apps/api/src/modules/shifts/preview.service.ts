@@ -18,21 +18,7 @@ import {
   inArray,
   sql,
 } from "@biometric/db";
-import {
-  addDays,
-  dayTypeFor,
-  findCompetingAssignments,
-  localDateOf,
-  resolveAssignment,
-  resolveRuleSet,
-  shiftAppliesOn,
-  weekdayOf,
-  type AssignmentRule,
-  type AssignmentTargetType,
-  type DayType,
-  type EmployeeContext,
-  type ResolvedScope,
-} from "@biometric/shared";
+import { addDays, dayTypeFor, findCompetingAssignments, localDateOf, resolveAssignment, resolveRuleSet, shiftAppliesOn, weekdayOf, type AssignmentRule, type AssignmentTargetType, type DayType, type EmployeeContext, type ResolvedScope, hoursOn } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { employeeWhere } from "../../common/scope/scope-filter";
 import { ShiftsService } from "./shifts.service";
@@ -477,6 +463,19 @@ export class PreviewService {
       return id;
     };
 
+    /** The shift id a live cell uses: the shift itself, or a stand-in when that weekday works other hours. */
+    const liveShiftId = (shiftId: string, date: string) => {
+      const s = shiftById.get(shiftId);
+      if (!s) return shiftId;
+      const h = hoursOn(s, date);
+      if (h.timeTableId === s.timeTableId) return shiftId;
+      const id = `${shiftId}~${h.timeTableId}`;
+      if (!shown.has(id)) {
+        shown.set(id, { id, name: s.name, startTime: h.startTime, endTime: h.endTime, crossesMidnight: h.crossesMidnight, colorIndex: colorByName.get(s.name) ?? -1 });
+      }
+      return id;
+    };
+
     // Assignments by who they target, so each person only looks at their own.
     const byTarget = new Map<string, AssignmentRule[]>();
     for (const r of assignmentRows) {
@@ -531,7 +530,7 @@ export class PreviewService {
           cells.push(
             match
               ? {
-                  shiftId: match.shiftId,
+                  shiftId: liveShiftId(match.shiftId, d.date),
                   via: match.targetType as AssignmentTargetType,
                   // Another assignment at the same level also applies: the setup is ambiguous.
                   conflict: findCompetingAssignments(mine, ctx, d.date, match, applies).length > 0,
