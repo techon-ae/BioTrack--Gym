@@ -48,7 +48,7 @@ export interface OrgSnapshot {
   branchTimeZone: Map<string, string>;
   ruleSets: SnapshotRuleSet[];
   holidaysByRuleSet: Map<string, { name: string; startDate: string; endDate: string }[]>;
-  shifts: Map<string, { name: string; rule: ShiftRule; dayFor: (date: string) => Omit<ShiftDay, "shiftId" | "shiftName"> }>;
+  shifts: Map<string, { name: string; rule: ShiftRule; dayFor: (date: string, anchor: string) => Omit<ShiftDay, "shiftId" | "shiftName"> }>;
   assignments: AssignmentRule[];
   roster: Map<string, RosterDay>;
 }

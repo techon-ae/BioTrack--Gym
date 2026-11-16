@@ -14,7 +14,8 @@ type PlanMode = "DAY" | "WEEK" | "MONTH" | "WEEKS";
 
 interface FormState {
   name: string;
-  mode: PlanMode;
+  /** Nothing is chosen until the person picks how the shift repeats. */
+  mode: PlanMode | null;
   /** How many days, weeks or months one round lasts. A one-week round is the plain weekly shift. */
   length: number;
   /** Slot (place in the round) -> the timetable worked there. No entry = day off. */
@@ -24,7 +25,7 @@ interface FormState {
   weeks: number[];
 }
 
-const DEFAULT_LENGTH: Record<PlanMode, number> = { DAY: 7, WEEK: 1, MONTH: 1, WEEKS: 1 };
+const DEFAULT_LENGTH: Record<PlanMode, number> = { DAY: 5, WEEK: 1, MONTH: 1, WEEKS: 1 };
 const MAX_LENGTH: Record<PlanMode, number> = { DAY: 31, WEEK: 8, MONTH: 6, WEEKS: 1 };
 const UNIT_WORD: Record<PlanMode, string> = { DAY: "days", WEEK: "weeks", MONTH: "months", WEEKS: "weeks" };
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -116,11 +117,12 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
     setOpen(true);
   };
 
-  const changeMode = (mode: PlanMode) => setForm({ ...form, mode, length: DEFAULT_LENGTH[mode], plan: {} });
+  const mode = form.mode ?? "WEEK";
+  const changeMode = (next: PlanMode) => setForm({ ...form, mode: next, length: DEFAULT_LENGTH[next], plan: {} });
   const changeLength = (n: number) => {
-    const length = Math.min(MAX_LENGTH[form.mode], Math.max(1, Math.floor(n) || 1));
+    const length = Math.min(MAX_LENGTH[mode], Math.max(1, Math.floor(n) || 1));
     // Days that no longer exist in a shorter round are dropped.
-    const count = form.mode === "DAY" ? length : form.mode === "WEEK" ? 7 * length : 31 * length;
+    const count = mode === "DAY" ? length : mode === "WEEK" ? 7 * length : 31 * length;
     const plan: CyclePlan = {};
     for (const [slot, id] of Object.entries(form.plan)) if (Number(slot) <= count) plan[Number(slot)] = id;
     setForm({ ...form, length, plan });
@@ -130,7 +132,9 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
   const plannedSlots = Object.keys(form.plan).filter((k) => form.plan[Number(k)]).map(Number);
   const errors = {
     timeTable: weekly && !form.timeTableId ? "Choose the timetable." : undefined,
-    days: weekly
+    days: form.mode === null
+      ? "Choose how this shift repeats."
+      : weekly
       ? form.weeks.length === 0
         ? "Pick at least one week."
         : undefined
@@ -138,7 +142,7 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
         ? "Click at least one day to give it a timetable."
         : undefined,
   };
-  const layout = layoutFor(form.mode, form.length);
+  const layout = layoutFor(mode, form.length);
 
   /** The timetable most days use becomes the shift's own timetable. */
   const baseTable = () => {
@@ -339,22 +343,29 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
           />
         </FormField>
 
-        <FormField label="Plan by">
+        <FormField label="Plan by" error={showErrors && form.mode === null ? errors.days : undefined}>
           <ToggleGroup
             type="single"
             variant="segmented"
-            value={form.mode}
+            value={form.mode ?? ""}
             onValueChange={(v) => v && changeMode(v as PlanMode)}
             aria-label="Plan by"
           >
-            <ToggleGroupItem value="DAY">Day</ToggleGroupItem>
             <ToggleGroupItem value="WEEK">Week</ToggleGroupItem>
             <ToggleGroupItem value="MONTH">Month</ToggleGroupItem>
-            {(weekly || form.mode === "WEEKS") && <ToggleGroupItem value="WEEKS">Weeks of the month</ToggleGroupItem>}
+            <ToggleGroupItem value="DAY">Rotating days</ToggleGroupItem>
+            {form.mode === "WEEKS" && <ToggleGroupItem value="WEEKS">Weeks of the month</ToggleGroupItem>}
           </ToggleGroup>
         </FormField>
 
-        {weekly ? (
+        {form.mode === null && (
+          <p className="rounded-2xl bg-slate-50 px-4 py-3 text-xs text-ink-2">
+            <strong className="text-ink">Week:</strong> the same weekdays every week. <strong className="text-ink">Month:</strong> the same dates every month.{" "}
+            <strong className="text-ink">Rotating days:</strong> a pattern of days that goes around again and again, like 3 days work then 2 days rest.
+          </p>
+        )}
+
+        {form.mode === null ? null : weekly ? (
           <>
             <RepeatsOnField
               value={{ periodType: "WEEKLY", weeks: form.weeks, weekdays: [] }}
@@ -376,13 +387,13 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
           <>
             <div className="max-w-xs">
               <FormField
-                label={`Cycle (${UNIT_WORD[form.mode]})`}
+                label={mode === "DAY" ? "Repeat every (days)" : `Cycle (${UNIT_WORD[mode]})`}
                 htmlFor="shift-cycle"
                 hint={
                   form.mode === "DAY"
-                    ? "How many days one round lasts, for example 5 for 3 on and 2 off. It counts from the start date you pick when assigning people."
+                    ? "After this many days the pattern starts again. For example, 5 means 3 days work and 2 days rest. Day 1 is the date you choose when assigning."
                     : form.mode === "WEEK"
-                      ? "1 repeats the same week. 2 or more rotates, counting from the start date you pick when assigning people."
+                      ? "1 repeats the same week. 2 or more rotates. Week 1 starts on the date you choose when assigning."
                       : "Days are matched to the day of the month."
                 }
               >
@@ -390,14 +401,14 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
                   id="shift-cycle"
                   type="number"
                   min={1}
-                  max={MAX_LENGTH[form.mode]}
+                  max={MAX_LENGTH[mode]}
                   value={form.length}
                   onChange={(e) => changeLength(Number(e.target.value))}
                 />
               </FormField>
             </div>
             <ShiftCycleGrid
-              key={`${form.mode}-${form.length}`}
+              key={`${mode}-${form.length}`}
               timeTables={timeTables}
               sections={layout.sections}
               presets={layout.presets}

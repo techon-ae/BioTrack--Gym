@@ -48,19 +48,20 @@ interface Props {
  */
 export const ShiftCycleGrid: React.FC<Props> = ({ timeTables, sections, presets, value, onChange, compact = false, error }) => {
   const [picked, setPicked] = useState<string>("");
-  // The first timetable is selected from the start, so a click always does something.
-  const current = timeTables.some((t) => t.id === picked) ? picked : (timeTables[0]?.id ?? "");
+  // Nothing is selected until the person picks a timetable.
+  const current = timeTables.some((t) => t.id === picked) ? picked : "";
+  const [needPick, setNeedPick] = useState(false);
 
   const toneOf = (id: string) => TONES[Math.max(0, timeTables.findIndex((t) => t.id === id)) % TONES.length];
   const tableOf = (id: string) => timeTables.find((t) => t.id === id);
 
   const set = (slot: number, id: string | undefined) => onChange({ ...value, [slot]: id });
   const toggle = (slot: number) => {
-    if (!current) return;
+    if (!current) return setNeedPick(true);
     set(slot, value[slot] === current ? undefined : current);
   };
   const fill = (slots: number[]) => {
-    if (!current) return;
+    if (!current) return setNeedPick(true);
     const next = { ...value };
     for (const s of slots) next[s] = current;
     onChange(next);
@@ -69,7 +70,16 @@ export const ShiftCycleGrid: React.FC<Props> = ({ timeTables, sections, presets,
   return (
     <div className="space-y-3">
       <div className="max-w-xs">
-        <Select label="Timetable" value={current} onChange={(e) => setPicked(e.target.value)}>
+        <Select
+          label="Timetable"
+          value={current}
+          error={needPick && !current ? "Choose a timetable first." : undefined}
+          onChange={(e) => {
+            setPicked(e.target.value);
+            setNeedPick(false);
+          }}
+        >
+          <option value="">Select a timetable</option>
           {timeTables.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name} ({clock12(t.startTime)} to {clock12(t.endTime)})

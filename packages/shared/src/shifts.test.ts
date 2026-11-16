@@ -13,6 +13,7 @@ import {
   shiftWindow,
   findShiftOccurrence,
   hoursOn,
+  anchorShift,
   type ShiftWithHours,
   type AssignmentRule,
   type ShiftRule,
@@ -242,4 +243,17 @@ test("cycle: month by day of the month, and its hours", () => {
   assert.equal(shiftAppliesOn(shift as unknown as ShiftRule, "2026-03-16"), false);
   assert.equal(hoursOn(shift, "2026-03-15").startTime, "10:00");
   assert.equal(hoursOn(shift, "2026-03-01").startTime, "09:00");
+});
+
+test("cycle: anchorShift counts the round from the assignment start", () => {
+  const shift: ShiftRule = { periodType: "CYCLE", weeks: [], weekdays: [], cycle: { unit: "DAY", length: 5, start: "2000-01-01", slots: [1, 2, 3] } };
+  const a = anchorShift(shift, "2026-11-16");
+  const b = anchorShift(shift, "2026-11-18"); // a second team starting two days later
+  assert.equal(shiftAppliesOn(a, "2026-11-16"), true);
+  assert.equal(shiftAppliesOn(a, "2026-11-19"), false);
+  assert.equal(shiftAppliesOn(b, "2026-11-19"), true);
+  assert.equal(shiftAppliesOn(b, "2026-11-16"), false);
+  // Other shift types pass through untouched.
+  const daily: ShiftRule = { periodType: "DAILY", weeks: [], weekdays: [1] };
+  assert.equal(anchorShift(daily, "2026-11-16"), daily);
 });
