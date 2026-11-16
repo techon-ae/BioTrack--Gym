@@ -60,6 +60,8 @@ export const users = pgTable(
     // Whose data the account sees. Null = its role's default (defaultAccessKind), so older
     // accounts keep working. Chosen branches/departments/groups live in user_access_items.
     access_scope: accessScopeEnum("access_scope"),
+    // How this person wants times shown in the app: "12h" or "24h" (Settings > Display).
+    time_format: varchar("time_format", { length: 3 }).default("12h").notNull(),
     is_active: boolean("is_active").default(true).notNull(),
     failed_login_count: integer("failed_login_count").default(0).notNull(),
     locked_until: timestamp("locked_until", { withTimezone: true }),

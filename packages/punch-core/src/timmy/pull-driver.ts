@@ -1,4 +1,5 @@
 import type { DevicePunch, PullDriver, PullTarget } from "../types";
+import { timmyVerifyMode } from "./verify";
 
 /** How long one request to the device may take. */
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -48,9 +49,9 @@ export class TimmyHttpPullDriver implements PullDriver {
       const reply = await this.getLog(target, index);
       for (const r of reply.record ?? []) {
         if (r.enrollid === undefined || r.enrollid === null || !r.time) continue;
-        // ID 0 (and 99999999) is the device logging an event with no person (for example a face it did not know), not a punch.
+        // ID 0 is a door event with no person (for example the exit button opening the door), and 99999999 an unknown face: not punches.
         if (Number(r.enrollid) === 0 || Number(r.enrollid) === 99999999) continue;
-        punches.push({ pin: String(r.enrollid), time: r.time.slice(0, 19), raw: r });
+        punches.push({ pin: String(r.enrollid), time: r.time.slice(0, 19), verifyMode: timmyVerifyMode(r.mode), raw: r });
       }
 
       const count = reply.count ?? 0;

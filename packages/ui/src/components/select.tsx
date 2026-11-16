@@ -31,9 +31,6 @@ function collect(children: React.ReactNode, out: Item[]) {
   });
 }
 
-/** More options than this adds a search box to the list. */
-const SEARCH_FROM = 10;
-
 export interface SelectBaseProps extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "size" | "multiple"> {
   /** "field" is a form control, "compact" a small filter. */
   variant?: "field" | "compact";
@@ -74,7 +71,7 @@ export const SelectBase: React.FC<SelectBaseProps> = ({
   // A native select with nothing chosen shows its first option.
   const current = !controlled && defaultValue === undefined && !options.some((o) => o.value === raw) ? (options[0]?.value ?? "") : raw;
   const selected = options.find((o) => o.value === current);
-  const showSearch = options.length > SEARCH_FROM;
+  const showSearch = options.length > 0;
   const q = query.trim().toLowerCase();
   const visible = items.filter((i) => (i.kind === "option" ? !q || i.text.toLowerCase().includes(q) : !q));
 

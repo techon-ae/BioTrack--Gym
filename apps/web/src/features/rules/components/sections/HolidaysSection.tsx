@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Button, ConfirmDialog, FormField, Input, Pencil, Trash2 } from "@biometric/ui";
+import { Button, ConfirmDialog, FormField, Input, Pencil, Trash2, DatePicker } from "@biometric/ui";
 import { validateHoliday, type HolidayItem } from "@biometric/shared";
 import { useRuleSetMutations } from "../../hooks/useRuleSets";
 import { RuleSection } from "../parts";
@@ -115,12 +115,11 @@ export const HolidaysSection: React.FC<HolidaysSectionProps> = ({ ruleSetId, hol
               />
             </FormField>
             <FormField label="From" htmlFor="holiday-start" required>
-              <Input
+              <DatePicker
                 id="holiday-start"
-                type="date"
                 value={form.startDate}
-                onChange={(e) => {
-                  const startDate = e.target.value;
+                onChange={(v) => {
+                  const startDate = v;
                   // One-day holidays are the usual case: keep "To" in step unless it is already later.
                   setForm((f) => ({ ...f, startDate, endDate: !f.endDate || f.endDate < startDate ? startDate : f.endDate }));
                 }}
@@ -133,12 +132,11 @@ export const HolidaysSection: React.FC<HolidaysSectionProps> = ({ ruleSetId, hol
               error={errors[0]}
               hint={errors[0] ? undefined : "Same as From for a one-day holiday."}
             >
-              <Input
+              <DatePicker
                 id="holiday-end"
-                type="date"
                 value={form.endDate}
                 min={form.startDate || undefined}
-                onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))}
+                onChange={(v) => setForm((f) => ({ ...f, endDate: v }))}
               />
             </FormField>
           </div>

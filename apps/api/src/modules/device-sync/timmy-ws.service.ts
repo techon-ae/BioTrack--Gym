@@ -1,7 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import type { Server } from "http";
 import { and, branches, devices, employees, eq, organizations, runWithTenant, sql } from "@biometric/db";
-import { storePunches, type DeviceContext, type DevicePunch } from "@biometric/punch-core";
+import { storePunches, timmyVerifyMode, type DeviceContext, type DevicePunch } from "@biometric/punch-core";
 import { deviceName } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { PunchEventsService } from "../punches/punch-events.service";
@@ -13,7 +13,7 @@ const HEARTBEAT_MS = 30_000;
 const USER_FLUSH_MS = 2000;
 const MAX_LIST_PAGES = 200;
 const PUSH_BATCH = 50;
-/** Device ID 99999999 is an "unknown face" record; ID 0 is an event with no person. Neither is a punch. */
+/** Device ID 99999999 is an "unknown face" record; ID 0 is a door event with no person (such as the exit button). Neither is a punch. */
 const UNKNOWN_ID = 99999999;
 
 interface DeviceRow {
@@ -243,7 +243,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       const id = r.enrollid;
       if (id === undefined || id === null || Number(id) === 0 || Number(id) === UNKNOWN_ID || !r.time) continue;
       const { image: _image, ...raw } = r;
-      punches.push({ pin: String(id), time: String(r.time).slice(0, 19), raw });
+      punches.push({ pin: String(id), time: String(r.time).slice(0, 19), verifyMode: timmyVerifyMode(r.mode), raw });
     }
 
     try {

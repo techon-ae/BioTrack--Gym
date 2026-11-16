@@ -74,7 +74,8 @@ export class PunchesService {
           pin: punches.device_pin,
           punchedAt: punches.punched_at,
           state: punches.punch_state,
-          verifyMode: punches.verify_mode,
+          // Older Timmy punches were saved without a method; it is read from the terminal's own record (mode 8 face, 1 fingerprint, 2 password, 3 card).
+          verifyMode: sql<string | null>`coalesce(${punches.verify_mode}::text, case ${punches.raw_payload}->>'mode' when '8' then 'FACE' when '1' then 'FINGERPRINT' when '2' then 'PASSWORD' when '3' then 'CARD' end)`,
           employeeName: sql<string | null>`nullif(concat_ws(' ', ${employees.first_name}, ${employees.last_name}), '')`,
           employeeCode: employees.employee_code,
           departmentName: departments.name,
@@ -136,7 +137,8 @@ export class PunchesService {
           pin: punches.device_pin,
           punchedAt: punches.punched_at,
           state: punches.punch_state,
-          verifyMode: punches.verify_mode,
+          // Older Timmy punches were saved without a method; it is read from the terminal's own record (mode 8 face, 1 fingerprint, 2 password, 3 card).
+          verifyMode: sql<string | null>`coalesce(${punches.verify_mode}::text, case ${punches.raw_payload}->>'mode' when '8' then 'FACE' when '1' then 'FINGERPRINT' when '2' then 'PASSWORD' when '3' then 'CARD' end)`,
           source: punches.source,
           receivedAt: punches.received_at,
           employeeId: punches.employee_id,

@@ -24,7 +24,7 @@ export const ToggleGroup = React.forwardRef<
       ref={ref}
       className={cn(
         variant === "segmented"
-          ? "inline-flex max-w-full flex-wrap gap-1 rounded-full bg-white p-1.5 shadow-card"
+          ? "inline-flex max-w-full flex-wrap gap-1 rounded-full bg-white p-1.5 shadow-card ring-1 ring-slate-200"
           : "flex flex-wrap gap-1.5",
         className
       )}

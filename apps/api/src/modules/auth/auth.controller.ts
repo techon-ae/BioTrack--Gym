@@ -2,6 +2,7 @@ import {
   Controller,
   Post,
   Get,
+  Patch,
   Body,
   Res,
   Req,
@@ -20,7 +21,7 @@ import {
 import { Throttle } from "@nestjs/throttler";
 import type { Response, Request } from "express";
 import { AuthService } from "./auth.service";
-import { LoginDto, UserResponseDto, AuthResponseDto } from "./dto";
+import { LoginDto, UpdatePreferencesDto, UserResponseDto, AuthResponseDto } from "./dto";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { extractToken } from "../../common/utils/extract-token";
@@ -120,5 +121,14 @@ export class AuthController {
   @ApiResponse({ status: 401, description: "Unauthorized" })
   async me(@CurrentUser() user: UserResponseDto): Promise<{ user: UserResponseDto }> {
     return { user };
+  }
+
+  @Patch("me/preferences")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiCookieAuth()
+  @ApiOperation({ summary: "Save the signed-in person's display choices (time format)" })
+  async updatePreferences(@CurrentUser() user: UserResponseDto, @Body() dto: UpdatePreferencesDto) {
+    return this.authService.updatePreferences(user.id, dto.timeFormat);
   }
 }

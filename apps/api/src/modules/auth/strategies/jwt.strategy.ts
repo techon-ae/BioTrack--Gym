@@ -62,6 +62,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
         customRoleName: custom_roles.name,
         customRolePermissions: custom_roles.permissions,
         accessScope: users.access_scope,
+        timeFormat: users.time_format,
         createdAt: users.created_at,
         updatedAt: users.updated_at,
         isActive: users.is_active,

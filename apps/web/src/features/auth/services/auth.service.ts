@@ -28,6 +28,14 @@ export const authApi = {
     return apiClient<{ user: AuthUser }>("/auth/me");
   },
 
+  /** Saves how this person wants times shown (12h or 24h) on their account. */
+  async setTimeFormat(timeFormat: "12h" | "24h"): Promise<{ timeFormat: "12h" | "24h" }> {
+    return apiClient<{ timeFormat: "12h" | "24h" }>("/auth/me/preferences", {
+      method: "PATCH",
+      body: JSON.stringify({ timeFormat }),
+    });
+  },
+
   async checkHealth(): Promise<HealthResponse> {
     return apiClient<HealthResponse>("/health");
   },

@@ -1,13 +1,5 @@
 import React, { useEffect, useState } from "react";
-import {
-  Combobox,
-  FormDialog,
-  FormField,
-  FormSection,
-  Input,
-  Select,
-  Switch,
-} from "@biometric/ui";
+import { Combobox, FormDialog, FormField, FormSection, Input, Select, Switch, DatePicker } from "@biometric/ui";
 import {
   MANUAL_PUNCH_STATES,
   REQUEST_TYPE_LABEL,
@@ -176,23 +168,21 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
       {type === "LEAVE" && (
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label="First day" htmlFor="req-start-date" required>
-            <Input
+            <DatePicker
               id="req-start-date"
-              type="date"
               value={form.startDate}
-              onChange={(e) => {
-                const startDate = e.target.value;
+              onChange={(v) => {
+                const startDate = v;
                 set({ startDate, endDate: !form.endDate || form.endDate < startDate ? startDate : form.endDate });
               }}
             />
           </FormField>
           <FormField label="Last day" htmlFor="req-end-date" required hint="Same as the first day for one day.">
-            <Input
+            <DatePicker
               id="req-end-date"
-              type="date"
               min={form.startDate}
               value={form.endDate}
-              onChange={(e) => set({ endDate: e.target.value })}
+              onChange={(v) => set({ endDate: v })}
             />
           </FormField>
         </div>

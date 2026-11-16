@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, Clock, FormField, Input, Search, Select, ToggleGroup, ToggleGroupItem, cn } from "@biometric/ui";
+import { AlertTriangle, Clock, FormField, Input, Search, Select, ToggleGroup, ToggleGroupItem, cn, DatePicker } from "@biometric/ui";
 import { useAttendanceDepartments } from "../hooks/useAttendance";
 import { PRESET_LABEL, presetRange, today, type RangePreset } from "../lib/dates";
 
@@ -133,10 +133,10 @@ export const AttendanceFilters: React.FC<AttendanceFiltersProps> = ({ value, onC
       {value.preset === "custom" && (
         <div className="grid max-w-sm grid-cols-2 gap-3">
           <FormField label="From" htmlFor="att-from">
-            <Input id="att-from" type="date" value={value.from} max={max} onChange={(e) => e.target.value && set({ from: e.target.value })} />
+            <DatePicker id="att-from" value={value.from} max={max} onChange={(v) => v && set({ from: v })} />
           </FormField>
           <FormField label="To" htmlFor="att-to">
-            <Input id="att-to" type="date" value={value.to} max={max} onChange={(e) => e.target.value && set({ to: e.target.value })} />
+            <DatePicker id="att-to" value={value.to} max={max} onChange={(v) => v && set({ to: v })} />
           </FormField>
         </div>
       )}

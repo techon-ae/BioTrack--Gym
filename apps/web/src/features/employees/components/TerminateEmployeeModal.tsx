@@ -1,5 +1,5 @@
 import React from "react";
-import { FormDialog, FormField, FormSection, Input } from "@biometric/ui";
+import { FormDialog, FormField, FormSection, DatePicker } from "@biometric/ui";
 import type { EmployeeRecord } from "@biometric/shared";
 
 interface TerminateEmployeeModalProps {
@@ -43,7 +43,7 @@ export const TerminateEmployeeModal: React.FC<TerminateEmployeeModalProps> = ({
   >
     <FormSection columns={1}>
       <FormField label="Effective End Date" htmlFor="terminate-end-date" required>
-        <Input id="terminate-end-date" type="date" value={endDate} onChange={(e) => onEndDateChange(e.target.value)} required />
+        <DatePicker id="terminate-end-date" value={endDate} onChange={(v) => onEndDateChange(v)} required />
       </FormField>
 
       <div className="text-[11px] text-rose-800 bg-rose-50 p-3 rounded-lg border border-rose-200 space-y-1">

@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import { authApi } from "../services/auth.service";
 import { ApiError } from "@/lib/api-client";
 import type { AuthUser, LoginInput } from "@biometric/shared";
+import { setTimeFormat } from "@biometric/ui";
 
 /** How often the signed-in person's permissions are re-read while the tab is open. */
 const PROFILE_REFRESH_MS = 2 * 60_000;
@@ -22,6 +23,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
+
+  // The account's saved time format wins over what this browser remembered.
+  useEffect(() => {
+    if (user?.timeFormat) setTimeFormat(user.timeFormat);
+  }, [user?.timeFormat]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 

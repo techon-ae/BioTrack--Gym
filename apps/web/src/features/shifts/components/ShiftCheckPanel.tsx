@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { errorMessage } from "@/lib/error-message";
 import { ChevronDown, SearchCheck } from "lucide-react";
-import { Badge, Button, Collapsible, CollapsibleContent, CollapsibleTrigger, FormField, Input, toast, formatInstantDateTime } from "@biometric/ui";
+import { Badge, Button, Collapsible, CollapsibleContent, CollapsibleTrigger, FormField, toast, formatInstantDateTime, DatePicker } from "@biometric/ui";
 import { shiftsApi, type AssignTarget, type EmployeeOption, type ResolvedShift } from "../services/shifts.service";
 import { EmployeePicker } from "./EmployeePicker";
 import { ShiftHistoryPanel } from "./ShiftHistoryPanel";
@@ -60,7 +60,7 @@ export const ShiftCheckPanel: React.FC = () => {
             <EmployeePicker value={employee} onChange={setEmployee} />
           </FormField>
           <FormField label="Date" htmlFor="check-date">
-            <Input id="check-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+            <DatePicker id="check-date" value={date} onChange={(v) => setDate(v)} required />
           </FormField>
           <Button variant="outline" size="sm" type="submit" isLoading={checking} className="sm:mb-0.5">
             Check

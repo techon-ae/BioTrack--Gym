@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
-import { FormDialog, FormField, FormSection, Input, Select, toast } from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Select, toast, DatePicker } from "@biometric/ui";
 import { shiftsApi, type AssignmentItem, type ShiftItem } from "../services/shifts.service";
 import { localToday } from "@/lib/local-date";
 import { clock12 } from "./shared";
@@ -92,12 +92,11 @@ export const ChangeShiftDialog: React.FC<DialogProps & { shifts: ShiftItem[] }> 
         required
         hint="Today or later. Days that are over are locked for payroll."
       >
-        <Input
+        <DatePicker
           id="change-date"
-          type="date"
           value={effectiveDate}
           min={isoToday()}
-          onChange={(e) => setEffectiveDate(e.target.value)}
+          onChange={(v) => setEffectiveDate(v)}
           required
         />
       </FormField>
@@ -156,7 +155,7 @@ export const EndAssignmentDialog: React.FC<DialogProps> = ({ assignment, onClose
         required
         hint={`Choose ${yesterday} (yesterday) to stop it from today. Earlier days are locked.`}
       >
-        <Input id="end-date" type="date" value={endDate} min={yesterday} onChange={(e) => setEndDate(e.target.value)} required />
+        <DatePicker id="end-date" value={endDate} min={yesterday} onChange={(v) => setEndDate(v)} required />
       </FormField>
       </FormSection>
     </FormDialog>

@@ -1,5 +1,5 @@
 import React from "react";
-import { FormDialog, FormField, FormSection, Input, Select } from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Input, Select, DatePicker } from "@biometric/ui";
 import type { BranchItem, DepartmentItem, DesignationItem } from "../../organization/services/organization.service";
 import { DevicePinField } from "../../pins/components/DevicePinField";
 import { EmployeePhotoField } from "./EmployeePhotoField";
@@ -161,7 +161,7 @@ export const RegisterEmployeeModal: React.FC<RegisterEmployeeModalProps> = ({
           ))}
         </Select>
         <FormField label="Join Date" htmlFor="register-join-date">
-          <Input id="register-join-date" type="date" value={employeeData.joinDate} onChange={(e) => set({ joinDate: e.target.value })} />
+          <DatePicker id="register-join-date" value={employeeData.joinDate} onChange={(v) => set({ joinDate: v })} />
         </FormField>
       </FormSection>
 

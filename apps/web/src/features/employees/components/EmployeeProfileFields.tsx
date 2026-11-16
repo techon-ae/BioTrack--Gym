@@ -1,5 +1,5 @@
 import React from "react";
-import { FormField, Input, Select } from "@biometric/ui";
+import { FormField, Input, Select, DatePicker } from "@biometric/ui";
 import { DEVICE_PRIVILEGES, DEVICE_PRIVILEGE_LABEL, GENDERS, GENDER_LABEL } from "@biometric/shared";
 
 export interface EmployeeProfileValues {
@@ -31,7 +31,7 @@ export const GenderField: React.FC<FieldProps> = ({ values, onChange }) => (
 
 export const BirthdayField: React.FC<FieldProps> = ({ values, onChange }) => (
   <FormField label="Birthday" htmlFor="employee-birthday">
-    <Input id="employee-birthday" type="date" value={values.birthDate} onChange={(e) => onChange({ birthDate: e.target.value })} />
+    <DatePicker id="employee-birthday" value={values.birthDate} onChange={(v) => onChange({ birthDate: v })} />
   </FormField>
 );
 

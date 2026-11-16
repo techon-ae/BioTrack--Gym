@@ -227,6 +227,12 @@ export class AuthService {
     return { role: roleKey, modules: resolveRoleModules(roleKey, custom) };
   }
 
+  /** The signed-in person's own display choices. */
+  async updatePreferences(userId: string, timeFormat: "12h" | "24h") {
+    await this.databaseService.db.update(users).set({ time_format: timeFormat, updated_at: new Date() }).where(eq(users.id, userId));
+    return { timeFormat };
+  }
+
   /** Strip sensitive fields from a database User row */
   private toUserResponse(row: User, permissions?: RolePermissionsConfig): UserResponseDto {
     return {
@@ -238,6 +244,7 @@ export class AuthService {
       branchId: row.branch_id || null,
       employeeId: row.employee_id || null,
       customRoleId: row.custom_role_id || null,
+      timeFormat: row.time_format,
       permissions,
       createdAt: row.created_at,
       updatedAt: row.updated_at,

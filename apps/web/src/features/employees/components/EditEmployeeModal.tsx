@@ -1,5 +1,5 @@
 import React from "react";
-import { Badge, FormDialog, FormField, FormSection, Input, Select } from "@biometric/ui";
+import { Badge, FormDialog, FormField, FormSection, Input, Select, DatePicker } from "@biometric/ui";
 import type { EmployeeRecord } from "@biometric/shared";
 import { API_BASE_URL } from "@/lib/api-client";
 import type { DesignationItem } from "../../organization/services/organization.service";
@@ -134,7 +134,7 @@ export const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
           ))}
         </Select>
         <FormField label="Join Date" htmlFor="edit-join-date">
-          <Input id="edit-join-date" type="date" value={values.joinDate} onChange={(e) => set({ joinDate: e.target.value })} />
+          <DatePicker id="edit-join-date" value={values.joinDate} onChange={(v) => set({ joinDate: v })} />
         </FormField>
       </FormSection>
 

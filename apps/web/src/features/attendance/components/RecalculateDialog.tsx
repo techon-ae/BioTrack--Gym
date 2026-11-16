@@ -1,15 +1,5 @@
 import React, { useEffect, useState } from "react";
-import {
-  Button,
-  Combobox,
-  FormDialog,
-  FormField,
-  FormSection,
-  Input,
-  Select,
-  ToggleGroup,
-  ToggleGroupItem,
-} from "@biometric/ui";
+import { Button, Combobox, FormDialog, FormField, FormSection, Select, ToggleGroup, ToggleGroupItem, DatePicker } from "@biometric/ui";
 import { MAX_ATTENDANCE_RANGE_DAYS } from "@biometric/shared";
 import {
   useAttendanceDepartments,
@@ -118,10 +108,10 @@ export const RecalculateDialog: React.FC<RecalculateDialogProps> = ({ open, onOp
       <>
     <div className="grid grid-cols-2 gap-3">
       <FormField label="From" htmlFor="recalc-from" required>
-        <Input id="recalc-from" type="date" value={from} max={max} onChange={(e) => setFrom(e.target.value)} />
+        <DatePicker id="recalc-from" value={from} max={max} onChange={(v) => setFrom(v)} />
       </FormField>
       <FormField label="To" htmlFor="recalc-to" required>
-        <Input id="recalc-to" type="date" value={to} max={max} onChange={(e) => setTo(e.target.value)} />
+        <DatePicker id="recalc-to" value={to} max={max} onChange={(v) => setTo(v)} />
       </FormField>
     </div>
     <div className="flex flex-wrap gap-2 text-xs">

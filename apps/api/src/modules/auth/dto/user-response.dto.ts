@@ -32,6 +32,9 @@ export class UserResponseDto {
   @ApiPropertyOptional({ example: "Shift Supervisor" })
   customRoleName?: string | null;
 
+  @ApiPropertyOptional({ enum: ["12h", "24h"], description: "How this person wants times shown" })
+  timeFormat?: string;
+
   @ApiPropertyOptional({ description: "Whose data this person sees (worked out per session)" })
   scope?: ResolvedScope;
 

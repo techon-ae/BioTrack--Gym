@@ -1,6 +1,7 @@
 import React from "react";
 import { Clock } from "lucide-react";
-import { Card, ToggleGroup, ToggleGroupItem, formatClock, setTimeFormat, useTimeFormat, type TimeFormat } from "@biometric/ui";
+import { Card, ToggleGroup, ToggleGroupItem, formatClock, getTimeFormat, setTimeFormat, toast, useTimeFormat, type TimeFormat } from "@biometric/ui";
+import { authApi } from "../../auth/services/auth.service";
 
 const OPTIONS: { value: TimeFormat; label: string; example: string }[] = [
   { value: "12h", label: "12-hour", example: "1:30 PM" },
@@ -29,7 +30,14 @@ export const DisplaySettings: React.FC = () => {
         variant="segmented"
         value={format}
         onValueChange={(v) => {
-          if (v) setTimeFormat(v as TimeFormat);
+          if (!v) return;
+          const before = getTimeFormat();
+          setTimeFormat(v as TimeFormat);
+          // Saved on the account, so it follows this person to every device.
+          authApi.setTimeFormat(v as TimeFormat).catch(() => {
+            setTimeFormat(before);
+            toast.error("Could not save the time format. Try again.");
+          });
         }}
         aria-label="Time format"
       >
@@ -45,7 +53,7 @@ export const DisplaySettings: React.FC = () => {
         Example: a shift of <strong className="text-slate-900">{formatClock("09:00")}</strong> to <strong className="text-slate-900">{formatClock("18:00")}</strong>, with the first punch at{" "}
         <strong className="text-slate-900">{formatClock("08:58", { seconds: true })}</strong>.
       </div>
-      <p className="text-xs text-slate-400">This choice is saved in this browser only, so each person can pick their own.</p>
+      <p className="text-xs text-slate-400">Saved on your account, so it follows you to every device. Each person picks their own.</p>
     </Card>
   );
 };

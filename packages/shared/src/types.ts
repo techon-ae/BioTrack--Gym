@@ -17,6 +17,8 @@ export interface User {
   branchId?: string | null;
   branchName?: string | null;
   isActive?: boolean;
+  /** How this person wants times shown: 12-hour or 24-hour. */
+  timeFormat?: "12h" | "24h";
   permissions?: RolePermissionsConfig;
   /** Set when the user has a company-made role. */
   customRoleId?: string | null;

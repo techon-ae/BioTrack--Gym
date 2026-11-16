@@ -1,5 +1,5 @@
 import React from "react";
-import { FormField, Input, Search, Select, ToggleGroup, ToggleGroupItem } from "@biometric/ui";
+import { FormField, Input, Search, Select, ToggleGroup, ToggleGroupItem, DatePicker } from "@biometric/ui";
 import { PRESET_LABEL, presetRange, today, type RangePreset } from "../../attendance/lib/dates";
 import type { ReportOptions } from "../services/reports.service";
 import type { ReportFilterState } from "../hooks/useReportFilters";
@@ -57,10 +57,10 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChang
           {value.preset === "custom" && (
             <div className="grid max-w-sm grid-cols-2 gap-3">
               <FormField label="From" htmlFor="report-from">
-                <Input id="report-from" type="date" value={value.from} max={max} onChange={(e) => e.target.value && onChange({ from: e.target.value })} />
+                <DatePicker id="report-from" value={value.from} max={max} onChange={(v) => v && onChange({ from: v })} />
               </FormField>
               <FormField label="To" htmlFor="report-to">
-                <Input id="report-to" type="date" value={value.to} max={max} onChange={(e) => e.target.value && onChange({ to: e.target.value })} />
+                <DatePicker id="report-to" value={value.to} max={max} onChange={(v) => v && onChange({ to: v })} />
               </FormField>
             </div>
           )}

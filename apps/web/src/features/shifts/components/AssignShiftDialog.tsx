@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
-import { FormDialog, FormField, FormSection, Input, Select, toast, ToggleGroup, ToggleGroupItem } from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Select, toast, ToggleGroup, ToggleGroupItem, DatePicker } from "@biometric/ui";
 import { shiftsApi, type AssignTarget, type EmployeeOption, type ShiftItem } from "../services/shifts.service";
 import { useAssignmentTargets } from "../hooks/useAssignments";
 import { EmployeeMultiPicker } from "./EmployeePicker";
@@ -178,10 +178,10 @@ export const AssignShiftDialog: React.FC<{
 
       <div className="grid grid-cols-2 gap-3">
         <FormField label="First day" htmlFor="assign-start" required hint="Today or later. Finished days are locked.">
-          <Input id="assign-start" type="date" value={startDate} min={today()} onChange={(e) => setStartDate(e.target.value)} required />
+          <DatePicker id="assign-start" value={startDate} min={today()} onChange={(v) => setStartDate(v)} required />
         </FormField>
         <FormField label="Last day" htmlFor="assign-end" hint="Leave empty to keep it going." error={showErrors ? errors.end : undefined}>
-          <Input id="assign-end" type="date" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} />
+          <DatePicker id="assign-end" value={endDate} min={startDate} onChange={(v) => setEndDate(v)} />
         </FormField>
       </div>
 

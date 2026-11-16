@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { History } from "lucide-react";
 import { errorMessage } from "@/lib/error-message";
-import { Button, FormField, Input, toast } from "@biometric/ui";
+import { Button, FormField, toast, DatePicker } from "@biometric/ui";
 import {
   shiftsApi,
   type EmployeeOption,
@@ -81,10 +81,10 @@ export const ShiftHistoryPanel: React.FC<{ employee: EmployeeOption | null }> = 
       </p>
       <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
         <FormField label="From" htmlFor="history-from">
-          <Input id="history-from" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
+          <DatePicker id="history-from" value={from} max={to} onChange={(v) => setFrom(v)} />
         </FormField>
         <FormField label="To" htmlFor="history-to">
-          <Input id="history-to" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+          <DatePicker id="history-to" value={to} min={from} onChange={(v) => setTo(v)} />
         </FormField>
         <Button variant="outline" size="sm" type="button" onClick={load} disabled={loading}>
           {loading ? "Loading..." : "Show history"}
