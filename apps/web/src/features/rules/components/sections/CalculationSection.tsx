@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Clock, FormField, Input, Select } from "@biometric/ui";
+import { Clock, FormField, Select, TimePicker } from "@biometric/ui";
 import type { MissingCheckoutResult } from "@biometric/shared";
 import { MinutesField, RuleSection, StepRuler } from "../parts";
 import { formatDuration, shiftClock } from "../../lib/clock";
@@ -48,10 +48,10 @@ export const CalculationSection: React.FC<SectionProps> = ({ draft, update, read
         </p>
         <div className="mt-3 grid max-w-sm grid-cols-2 gap-3">
           <FormField label="Starts" htmlFor="example-start">
-            <Input id="example-start" type="time" value={start} onChange={(e) => setStart(e.target.value || DEFAULT_START)} />
+            <TimePicker id="example-start" value={start} onChange={(v) => setStart(v || DEFAULT_START)} />
           </FormField>
           <FormField label="Ends" htmlFor="example-end">
-            <Input id="example-end" type="time" value={end} onChange={(e) => setEnd(e.target.value || DEFAULT_END)} />
+            <TimePicker id="example-end" value={end} onChange={(v) => setEnd(v || DEFAULT_END)} />
           </FormField>
         </div>
       </div>

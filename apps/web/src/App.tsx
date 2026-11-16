@@ -47,6 +47,8 @@ export const App: React.FC = () => {
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 {/* One URL per page: /employees, /devices, /daily, ... (the tab id is the path) */}
                 <Route path="/:tab" element={<DashboardPage />} />
+                {/* A page with its own tabs: /shifts/breaks, /shifts/timetable, ... */}
+                <Route path="/:tab/:sub" element={<DashboardPage />} />
               </Route>
 
               {/* Fallback */}

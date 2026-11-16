@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { errorMessage } from "@/lib/error-message";
 import { Tabs, TabsList, TabsTrigger, TabsCount, toast } from "@biometric/ui";
 import type { ModuleKey } from "@biometric/shared";
@@ -12,6 +13,15 @@ import { PreviewSection } from "./PreviewSection";
 import type { SectionRights } from "./section";
 
 type Step = "breaks" | "timeTables" | "shifts" | "assignments" | "preview";
+
+/** The address of each step: /shifts/breaks, /shifts/timetable, ... */
+const STEP_SLUG: Record<Step, string> = {
+  breaks: "breaks",
+  timeTables: "timetable",
+  shifts: "shifts",
+  assignments: "assign",
+  preview: "calendar",
+};
 
 const STEP_ORDER: Step[] = ["breaks", "timeTables", "shifts", "assignments", "preview"];
 const STEP_LABEL: Record<Step, string> = {
@@ -43,7 +53,10 @@ export const ShiftsView: React.FC<{
   branchId?: string | null;
 }> = ({ can, branchId = null }) => {
   const steps = STEP_ORDER.filter((s) => can(STEP_MODULE[s], "read"));
-  const [step, setStep] = useState<Step>(() => steps[0] ?? "breaks");
+  const navigate = useNavigate();
+  const { sub } = useParams<{ sub: string }>();
+  const step: Step | undefined = STEP_ORDER.find((s) => STEP_SLUG[s] === sub);
+  const setStep = (s: Step) => navigate(`/shifts/${STEP_SLUG[s]}`);
   // A list the person may not read is not requested, so a missing right never fails the whole page.
   const { breaks, timeTables, shifts, assignmentCount, isLoading, error, reload } = useShiftSetup({
     breaks: can("break_policies", "read"),
@@ -57,7 +70,8 @@ export const ShiftsView: React.FC<{
   }, [error]);
 
   if (steps.length === 0) return null;
-  const current = steps.includes(step) ? step : steps[0];
+  // An unknown or missing address opens the first step the person can read.
+  const current = step && steps.includes(step) ? step : steps[0];
 
   const rightsFor = (s: Step): SectionRights => ({
     canCreate: can(STEP_MODULE[s], "create"),

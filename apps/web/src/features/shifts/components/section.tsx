@@ -71,15 +71,15 @@ export const SectionActions: React.FC<{
 export const HoursSummary: React.FC<{ total: number; breaks: number }> = ({ total, breaks }) => (
   <dl className="grid grid-cols-3 divide-x divide-slate-200 rounded-lg bg-slate-50 py-2.5 text-center" aria-live="polite">
     <div>
-      <dt className="text-xs text-slate-500">At work</dt>
+      <dt className="text-xs text-slate-500">Shift length</dt>
       <dd className="text-sm font-semibold tabular-nums text-slate-900">{formatDuration(total)}</dd>
     </div>
     <div>
-      <dt className="text-xs text-slate-500">Breaks</dt>
+      <dt className="text-xs text-slate-500">Break time</dt>
       <dd className="text-sm font-semibold tabular-nums text-slate-900">{breaks ? formatDuration(breaks) : "None"}</dd>
     </div>
     <div>
-      <dt className="text-xs text-slate-500">Worked</dt>
+      <dt className="text-xs text-slate-500">Working time</dt>
       <dd className="text-sm font-semibold tabular-nums text-blue-700">{formatDuration(total - breaks)}</dd>
     </div>
   </dl>

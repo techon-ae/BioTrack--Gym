@@ -20,11 +20,21 @@ export interface TimeTableItem {
   startTime: string;
   endTime: string;
   crossesMidnight: boolean;
+  /** Punch windows, "HH:MM" or null for no limit. */
+  checkInStart: string | null;
+  checkInEnd: string | null;
+  checkOutStart: string | null;
+  checkOutEnd: string | null;
   breaks: BreakItem[];
 }
 export interface TimeTablePayload extends BreakPayload {
   crossesMidnight: boolean;
   breakIds: string[];
+  /** Empty string = no limit. */
+  checkInStart: string;
+  checkInEnd: string;
+  checkOutStart: string;
+  checkOutEnd: string;
 }
 
 export interface ShiftItem {

@@ -21,6 +21,7 @@ export { type ColumnDef } from "@tanstack/react-table";
 // (lucide also ships a `Badge` icon).
 export { Button, type ButtonProps } from "./components/button";
 export { Input, type InputProps } from "./components/input";
+export { TimePicker, formatClock, parseClock, type TimePickerProps } from "./components/time-picker";
 export { Select, type SelectProps } from "./components/select";
 export { Card, type CardProps } from "./components/card";
 export { Badge, type BadgeProps } from "./components/badge";

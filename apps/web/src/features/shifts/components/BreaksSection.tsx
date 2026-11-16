@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { errorMessage } from "@/lib/error-message";
 import { Coffee, Plus } from "lucide-react";
-import { Button, ConfirmDialog, EmptyState, FormDialog, FormField, FormSection, Input, toast } from "@biometric/ui";
+import { Button, ConfirmDialog, EmptyState, FormDialog, FormField, FormSection, Input, TimePicker, toast } from "@biometric/ui";
 import { shiftsApi, type BreakItem, type BreakPayload, type TimeTableItem } from "../services/shifts.service";
 import { DayBar } from "./DayBar";
 import { AlignedTable, TimeRange, formatDuration, spanMinutes, type TableColumn } from "./shared";
@@ -168,23 +168,10 @@ export const BreaksSection: React.FC<Props> = ({ breaks, timeTables, isLoading, 
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <FormField label="Starts" htmlFor="break-start" required>
-              <Input
-                id="break-start"
-                type="time"
-                value={form.startTime}
-                onChange={(e) => setForm({ ...form, startTime: e.target.value })}
-                required
-              />
+              <TimePicker id="break-start" value={form.startTime} onChange={(v) => setForm({ ...form, startTime: v })} />
             </FormField>
             <FormField label="Ends" htmlFor="break-end" required>
-              <Input
-                id="break-end"
-                type="time"
-                value={form.endTime}
-                onChange={(e) => setForm({ ...form, endTime: e.target.value })}
-                required
-                aria-invalid={Boolean(timeError)}
-              />
+              <TimePicker id="break-end" value={form.endTime} onChange={(v) => setForm({ ...form, endTime: v })} invalid={Boolean(timeError)} />
             </FormField>
           </div>
           {timeError ? (
