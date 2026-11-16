@@ -105,10 +105,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 }) => {
   useNow(10_000);
   const onlineDevices = devices.filter(
-    (d) => getConnectionStatus(d.lastSeenAt).label === "Online"
+    (d) => getConnectionStatus(d.lastSeenAt, d.liveOnline).label === "Online"
   ).length;
   const offlineDevices = devices.filter(
-    (d) => getConnectionStatus(d.lastSeenAt).label === "Offline"
+    (d) => getConnectionStatus(d.lastSeenAt, d.liveOnline).label === "Offline"
   ).length;
   const neverConnected = devices.length - onlineDevices - offlineDevices;
 
@@ -365,7 +365,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     </div>
                     <ul className="divide-y divide-slate-100 border-t border-slate-100">
                       {devices.slice(0, 4).map((d) => {
-                        const s = getConnectionStatus(d.lastSeenAt);
+                        const s = getConnectionStatus(d.lastSeenAt, d.liveOnline);
                         return (
                           <li key={d.id} className="px-5 py-2.5 flex items-center gap-3">
                             <span className={`w-2 h-2 rounded-full shrink-0 ${s.dot}`} />

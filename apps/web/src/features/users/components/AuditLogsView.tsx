@@ -14,7 +14,7 @@ import {
   X,
   Laptop,
 } from "lucide-react";
-import { Badge, Button, Card, DataTable, FormDialog, Input, type ColumnDef } from "@biometric/ui";
+import { Badge, Button, Card, DataTable, FormDialog, Input, type ColumnDef, formatInstantTime } from "@biometric/ui";
 import { type AuditLogItem } from "@biometric/shared";
 import { usersApi } from "../services/users.service";
 import { localToday } from "@/lib/local-date";
@@ -187,7 +187,7 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
               <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
               <div>
                 <span className="font-semibold text-slate-900 block font-mono text-xs">
-                  {d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                  {formatInstantTime(d, { seconds: true })}
                 </span>
                 <span className="text-[10px] text-slate-400">
                   {d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}

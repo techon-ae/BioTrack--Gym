@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Card, LogIn, LogOut, MapPin, cn } from "@biometric/ui";
+import { Button, Card, LogIn, LogOut, MapPin, cn, formatInstantTime } from "@biometric/ui";
 import { ApiError } from "@/lib/api-client";
 import { errorMessage } from "@/lib/error-message";
 import { punchesApi, type ClockState } from "../services/punches.service";
@@ -18,7 +18,7 @@ function currentPosition(): Promise<GeolocationPosition | null> {
 }
 
 const hhmm = (iso: string, timeZone?: string) =>
-  new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone });
+  formatInstantTime(iso, { timeZone });
 
 /**
  * Clock in / clock out from the app. Shown only when the person's rules allow it. The server

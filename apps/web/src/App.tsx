@@ -7,7 +7,7 @@ import { SuperAdminAuthProvider } from "./features/super-admin/context/SuperAdmi
 import { SuperAdminProtectedRoute } from "./features/super-admin/components/SuperAdminProtectedRoute";
 import { SuperAdminLoginPage } from "./features/super-admin/pages/SuperAdminLoginPage";
 
-import { Toaster } from "@biometric/ui";
+import { Toaster, useTimeFormat } from "@biometric/ui";
 import { PageSkeleton } from "./features/dashboard/components/PageSkeleton";
 
 // The two large dashboards load on demand, so the login screens stay light.
@@ -23,13 +23,15 @@ const SuperAdminDashboardPage = React.lazy(() =>
 const PageFallback = PageSkeleton;
 
 export const App: React.FC = () => {
+  // Times are formatted while drawing, so a changed 12 / 24 hour choice redraws the pages.
+  const timeFormat = useTimeFormat();
   return (
     <BrowserRouter>
       <SuperAdminAuthProvider>
         <AuthProvider>
           <Toaster richColors closeButton />
           <Suspense fallback={<PageFallback />}>
-            <Routes>
+            <Routes key={timeFormat}>
               {/* Super Admin Console Routes */}
               <Route path="/super-admin/login" element={<SuperAdminLoginPage />} />
               <Route

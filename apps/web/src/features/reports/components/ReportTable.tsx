@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { DataTable, cn, type ColumnDef, type ServerPagination } from "@biometric/ui";
+import { DataTable, cn, type ColumnDef, type ServerPagination, formatClock } from "@biometric/ui";
 import {
   STATUS_LETTER,
   cellText,
@@ -39,7 +39,9 @@ function renderCell(column: ReportColumn, row: ReportRow, grid: boolean): React.
       <span className="whitespace-nowrap text-xs tabular-nums">{text}</span>
     );
   }
-  const text = cellText(column, value);
+  let text = cellText(column, value);
+  if (column.type === "time") text = formatClock(text, { seconds: true });
+  else if (column.type === "datetime") text = text.replace(/(\d{1,2}:\d{2}(?::\d{2})?)$/, (t) => formatClock(t, { seconds: true }));
   return column.type === "minutes" || column.type === "number" ? (
     <span className="tabular-nums">{text}</span>
   ) : (

@@ -1,6 +1,6 @@
 import { HttpException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { and, branches, departments, devices, employees, eq, inArray, organizations, runWithTenant, sql } from "@biometric/db";
-import { readZkUsers, removeZkUsers, syncZkClock, writeZkUsers, type ZkDeviceUser } from "@biometric/punch-core";
+import { readTimmyUsers, readZkUsers, removeZkUsers, syncZkClock, writeZkUsers, type ZkDeviceUser } from "@biometric/punch-core";
 import { deviceName, pinDeviceProblem, pinProblem } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { EmployeesService } from "../employees/employees.service";
@@ -19,6 +19,8 @@ export interface SyncDevice {
   ip: string;
   port: number;
   protocol: string;
+  /** Web admin password of the device (Timmy terminals). */
+  password: string | null;
   /** Time zone of the terminal's branch, used to keep its clock right. */
   timezone: string;
 }
@@ -85,7 +87,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
    */
   private async removeFromDevices(organizationId: string, branchId: string, pin: string) {
     try {
-      const list = (await this.pullDevices(organizationId)).filter((d) => d.branchId === branchId);
+      const list = (await this.pullDevices(organizationId)).filter((d) => d.branchId === branchId && d.protocol === "ZKTECO_PULL");
       for (const device of list) {
         try {
           const result = await removeZkUsers({ ip: device.ip, port: device.port }, [pin]);
@@ -119,6 +121,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
         ip: sql<string>`${devices.ip_address}`,
         port: devices.port,
         protocol: devices.protocol,
+        password: devices.device_password,
         timezone: branches.timezone,
       })
       .from(devices)
@@ -127,7 +130,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
       .where(
         and(
           eq(devices.connection_mode, "PULL"),
-          eq(devices.protocol, "ZKTECO_PULL"),
+          inArray(devices.protocol, ["ZKTECO_PULL", "TIMMY_HTTP"]),
           eq(devices.is_active, true),
           sql`${devices.ip_address} IS NOT NULL`,
           inArray(organizations.status, ["TRIAL", "ACTIVE"]),
@@ -159,6 +162,13 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async syncDevice(device: SyncDevice) {
+    // Timmy terminals: people are only READ into the software. Nothing is ever written to or deleted on the device.
+    if (device.protocol === "TIMMY_HTTP") {
+      const onTimmy = await readTimmyUsers({ ip: device.ip, port: device.port, password: device.password });
+      this.reported.delete(`device:${device.id}`);
+      await this.importMissingEmployees(device, onTimmy);
+      return;
+    }
     const target = { ip: device.ip, port: device.port };
     await this.keepClockRight(device);
     const onDevice = await readZkUsers(target);
@@ -209,7 +219,11 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Terminal -> software: each person on the terminal that nobody owns becomes an employee. */
-  private async importMissingEmployees(device: SyncDevice, onDevice: ZkDeviceUser[]) {
+  async importUsers(device: Pick<SyncDevice, "organizationId" | "branchId" | "ip">, users: ZkDeviceUser[]) {
+    await this.importMissingEmployees(device, users);
+  }
+
+  private async importMissingEmployees(device: Pick<SyncDevice, "organizationId" | "branchId" | "ip">, onDevice: ZkDeviceUser[]) {
     const known = await this.knownPins(device.organizationId);
     const fresh = onDevice.filter((u) => !known.has(u.pin) && pinProblem(u.pin) === null);
     if (fresh.length === 0) return;

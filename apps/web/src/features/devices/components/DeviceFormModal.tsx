@@ -1,6 +1,6 @@
 import React from "react";
 import { FormDialog, FormField, FormSection, Input, Select } from "@biometric/ui";
-import type { ConnectionMode, DevicePayload, DeviceType } from "../services/devices.service";
+import type { ConnectionMode, DeviceBrand, DevicePayload, DeviceType } from "../services/devices.service";
 import type { BranchItem } from "../../organization/services/organization.service";
 
 interface DeviceFormModalProps {
@@ -131,6 +131,46 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
         <FormField label="How are punches collected?" required>
           <ChoiceCards options={MODE_OPTIONS} value={deviceData.connectionMode} onChange={(connectionMode) => set({ connectionMode })} />
         </FormField>
+        {(
+          <FormField label="Device type" htmlFor="device-brand" hint="Timmy: the AI Biometric Device Management System (face terminals with a web page).">
+            <Select
+              id="device-brand"
+              value={deviceData.brand}
+              onChange={(e) => {
+                const brand = e.target.value as DeviceBrand;
+                // Each family has its own usual port; keep a port the person typed themselves.
+                const usual = deviceData.port === 4370 || deviceData.port === 80;
+                set({ brand, ...(usual && { port: brand === "TIMMY" ? 80 : 4370 }) });
+              }}
+            >
+              <option value="ZKTECO">ZKTeco</option>
+              <option value="TIMMY">Timmy (AI Biometric)</option>
+            </Select>
+          </FormField>
+        )}
+        {deviceData.connectionMode === "PUSH" && deviceData.brand === "TIMMY" && (
+          <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+            The device connects to this server over WebSocket. On the device, set the server address to this server and port 7788, and use the serial number above exactly as printed on the device. Only registered devices are accepted, and nothing is ever deleted on the device.
+          </p>
+        )}
+        {deviceData.connectionMode === "PULL" && deviceData.brand === "TIMMY" && (
+          <FormField
+            label="Device web password"
+            htmlFor="device-password"
+            required={!isEdit}
+            hint={isEdit ? "Leave empty to keep the saved password. The server only reads punches; it never deletes anything on the device." : "The admin password of the device's web page. The server only reads punches; it never deletes anything on the device."}
+          >
+            <Input
+              id="device-password"
+              type="password"
+              autoComplete="new-password"
+              value={deviceData.devicePassword}
+              onChange={(e) => set({ devicePassword: e.target.value })}
+              required={!isEdit}
+              maxLength={100}
+            />
+          </FormField>
+        )}
         {deviceData.connectionMode === "PULL" && (
           <FormField label="Device port" htmlFor="device-port" hint="The server must be able to reach this IP and port (VPN or public IP).">
             <Input

@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Badge, DataTable, FormField, Select, type ColumnDef } from "@biometric/ui";
+import { Badge, DataTable, FormField, Select, type ColumnDef, formatInstantDateTime } from "@biometric/ui";
 import type { AlertLogItem } from "@biometric/shared";
 import { useAlertLogs } from "../hooks/useAlerts";
 
@@ -55,7 +55,7 @@ export const AlertLogTable: React.FC = () => {
       },
       {
         header: "Created",
-        cell: ({ row }) => new Date(row.original.createdAt).toLocaleString(),
+        cell: ({ row }) => formatInstantDateTime(row.original.createdAt, { seconds: true }),
       },
     ],
     []

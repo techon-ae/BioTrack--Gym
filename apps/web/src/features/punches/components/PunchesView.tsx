@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Cpu, Fingerprint, ScanFace, CreditCard, UserX } from "lucide-react";
-import { AvatarChip, Badge, DataTable, FilterBar, type ColumnDef, type ServerPagination } from "@biometric/ui";
+import { AvatarChip, Badge, DataTable, FilterBar, type ColumnDef, type ServerPagination, formatInstantDateTime } from "@biometric/ui";
 import type { PunchItem } from "../services/punches.service";
 import { AddPunchDialog } from "./AddPunchDialog";
 
@@ -118,7 +118,7 @@ export const PunchesView: React.FC<PunchesViewProps> = ({ punches, total, isLoad
       {
         id: "time",
         header: "Time",
-        cell: ({ row }) => <span className="whitespace-nowrap text-[13px] font-semibold text-ink tabular-nums">{new Date(row.original.punchedAt).toLocaleString()}</span>,
+        cell: ({ row }) => <span className="whitespace-nowrap text-[13px] font-semibold text-ink tabular-nums">{formatInstantDateTime(row.original.punchedAt, { seconds: true })}</span>,
       },
     ],
     []

@@ -1,3 +1,4 @@
+import { formatInstantTime } from "@biometric/ui";
 /** Calendar helpers for the attendance pages. Dates are "YYYY-MM-DD" in the viewer's own calendar. */
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -93,12 +94,10 @@ export const formatMonth = (date: string) => {
   return new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" });
 };
 
-/** Local "09:05" of an instant in a time zone. */
+/** Local time of an instant in a time zone, as the person chose to read it ("9:05 AM" or "09:05"). */
 export function clockIn(iso: string | null, timeZone: string): string {
   if (!iso) return "";
-  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
-    new Date(iso)
-  );
+  return formatInstantTime(iso, { timeZone });
 }
 
 /** Local calendar date of an instant in a time zone. */

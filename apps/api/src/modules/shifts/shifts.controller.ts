@@ -220,7 +220,8 @@ export class ShiftsController {
     return this.assignmentsService.employeeOptions(
       this.orgId(user),
       scopeOf(user).branchIds,
-      query.q
+      query.q,
+      query.limit
     );
   }
 

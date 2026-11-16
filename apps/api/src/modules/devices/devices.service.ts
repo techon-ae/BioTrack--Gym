@@ -11,10 +11,13 @@ import { devices, branches, punches, eq, and, sql, asc } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
 import { inIds } from "../../common/scope/scope-filter";
 import { DeviceUsersService } from "../device-users/device-users.service";
+import { DeviceLiveStatus } from "../device-sync/device-sync-signal";
 import { CreateDeviceDto, UpdateDeviceDto, type DeviceType } from "./dto";
 
 /** PULL devices are read by the worker with the ZKTeco driver; PUSH devices use the generic JSON endpoint. */
-const protocolFor = (mode: "PUSH" | "PULL") => (mode === "PULL" ? "ZKTECO_PULL" : "GENERIC_JSON");
+/** PULL: the server reads the device. PUSH: the device sends to us (Timmy: it connects to our WebSocket). */
+const protocolFor = (mode: "PUSH" | "PULL", brand: "ZKTECO" | "TIMMY" = "ZKTECO") =>
+  brand === "TIMMY" ? (mode === "PULL" ? "TIMMY_HTTP" : "TIMMY_WS") : mode === "PULL" ? "ZKTECO_PULL" : "GENERIC_JSON";
 
 type DeviceRole = "REGISTRATION" | "ATTENDANCE";
 
@@ -32,7 +35,8 @@ const rolesToType = (roles: DeviceRole[] | null): DeviceType => {
 export class DevicesService {
   constructor(
     private readonly databaseService: DatabaseService,
-    private readonly deviceUsers: DeviceUsersService
+    private readonly deviceUsers: DeviceUsersService,
+    private readonly live: DeviceLiveStatus
   ) {}
 
   private get db() {
@@ -108,6 +112,7 @@ export class DevicesService {
         connectionMode: devices.connection_mode,
         port: devices.port,
         protocol: devices.protocol,
+        hasDevicePassword: sql<boolean>`${devices.device_password} is not null`,
         lastSyncAt: devices.last_sync_at,
         lastSyncError: devices.last_sync_error,
         isActive: devices.is_active,
@@ -127,7 +132,8 @@ export class DevicesService {
 
   private toItem(row: Awaited<ReturnType<DevicesService["findRows"]>>[number]) {
     const { roles, ...rest } = row;
-    return { ...rest, deviceType: rolesToType(roles as DeviceRole[] | null) };
+    // liveOnline: true / false when this server holds (or lost) a live link to the device, null when it cannot tell.
+    return { ...rest, deviceType: rolesToType(roles as DeviceRole[] | null), liveOnline: this.live.isOnline(row.id) };
   }
 
   async list(organizationId: string, branchScope: string[] | null = null) {
@@ -153,7 +159,8 @@ export class DevicesService {
         serial_number: serialNumber,
         ip_address: dto.ipAddress.trim(),
         connection_mode: dto.connectionMode ?? "PUSH",
-        protocol: protocolFor(dto.connectionMode ?? "PUSH"),
+        protocol: protocolFor(dto.connectionMode ?? "PUSH", dto.brand),
+        ...(dto.devicePassword && { device_password: dto.devicePassword }),
         ...(dto.port !== undefined && { port: dto.port }),
         roles: typeToRoles(dto.deviceType),
         secret_hash: await bcrypt.hash(secret, 10),
@@ -195,7 +202,7 @@ export class DevicesService {
     branchScope: string[] | null = null
   ) {
     const [existing] = await this.db
-      .select({ id: devices.id })
+      .select({ id: devices.id, protocol: devices.protocol, connectionMode: devices.connection_mode })
       .from(devices)
       .where(
         and(
@@ -221,10 +228,14 @@ export class DevicesService {
         ...(dto.ipAddress !== undefined && { ip_address: dto.ipAddress.trim() }),
         ...(dto.branchId !== undefined && { branch_id: dto.branchId }),
         ...(dto.deviceType !== undefined && { roles: typeToRoles(dto.deviceType) }),
-        ...(dto.connectionMode !== undefined && {
-          connection_mode: dto.connectionMode,
-          protocol: protocolFor(dto.connectionMode),
+        ...((dto.connectionMode !== undefined || dto.brand !== undefined) && {
+          connection_mode: dto.connectionMode ?? existing.connectionMode,
+          protocol: protocolFor(
+            dto.connectionMode ?? existing.connectionMode,
+            dto.brand ?? (existing.protocol.startsWith("TIMMY") ? "TIMMY" : "ZKTECO")
+          ),
         }),
+        ...(dto.devicePassword && { device_password: dto.devicePassword }),
         ...(dto.port !== undefined && { port: dto.port }),
         updated_at: new Date(),
       })

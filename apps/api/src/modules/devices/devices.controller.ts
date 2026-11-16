@@ -10,7 +10,13 @@ import {
   HttpCode,
   HttpStatus,
   ParseUUIDPipe,
+  Sse,
+  UnauthorizedException,
+  type MessageEvent,
 } from "@nestjs/common";
+import { SkipThrottle } from "@nestjs/throttler";
+import { concat, filter, interval, map, merge, of, takeUntil, timer, type Observable } from "rxjs";
+import { DeviceLiveStatus } from "../device-sync/device-sync-signal";
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiCookieAuth } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
@@ -27,7 +33,10 @@ import { CreateDeviceDto, UpdateDeviceDto } from "./dto";
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller("devices")
 export class DevicesController {
-  constructor(private readonly devicesService: DevicesService) {}
+  constructor(
+    private readonly devicesService: DevicesService,
+    private readonly live: DeviceLiveStatus
+  ) {}
 
   /**
    * Resolves tenant + branches from the person's data access. The module right (devices
@@ -40,6 +49,29 @@ export class DevicesController {
       orgId: user.organizationId as string,
       branchScope: mode === "read" ? scope.branchIds : scope.writableBranchIds,
     };
+  }
+
+  /**
+   * Live stream of Online / Offline: a "snapshot" first, then a "status" message the moment a device
+   * connects or drops. It carries only device ids and a yes/no. Ends after 15 minutes; the browser
+   * reconnects, which checks the login again.
+   */
+  @Sse("stream")
+  @SkipThrottle()
+  @RequirePermission(["devices", "read"])
+  @ApiOperation({ summary: "Live stream: which devices are connected right now" })
+  stream(@CurrentUser() user: UserResponseDto): Observable<MessageEvent> {
+    if (!user.organizationId) throw new UnauthorizedException("No active organization context.");
+    const orgId = user.organizationId;
+    const changes = this.live.events$.pipe(
+      filter((e) => e.orgId === orgId),
+      map((e): MessageEvent => ({ type: "status", data: { deviceId: e.deviceId, online: e.online } }))
+    );
+    const heartbeat = interval(25_000).pipe(map((): MessageEvent => ({ type: "ping", data: {} })));
+    return concat(
+      of<MessageEvent>({ type: "snapshot", data: { states: this.live.snapshot(orgId) } }),
+      merge(changes, heartbeat).pipe(takeUntil(timer(15 * 60_000)))
+    );
   }
 
   @Get()

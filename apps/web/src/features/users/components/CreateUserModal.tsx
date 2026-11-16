@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { FormDialog, FormSection, Input } from "@biometric/ui";
+import { FormDialog, FormSection, Input, Select } from "@biometric/ui";
 import { Role, defaultAccessKind, type CustomRoleItem, type EmployeeRecord } from "@biometric/shared";
 import { Shield, User, Sparkles } from "lucide-react";
 import { AccessField } from "./AccessField";
@@ -138,7 +138,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
         <label htmlFor="create-user-role" className="text-xs font-semibold text-slate-700 block mb-1">
           Role (what they can do) *
         </label>
-        <select
+        <Select
           id="create-user-role"
           value={userData.customRoleId ? `custom:${userData.customRoleId}` : userData.role}
           onChange={(e) => {
@@ -153,7 +153,6 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
               access: custom ? { kind: "BRANCHES", ids: [] } : { kind: defaultAccessKind(role), ids: [] },
             });
           }}
-          className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-3 py-2 font-medium focus:ring-1 focus:ring-blue-500 focus:outline-none"
           required
         >
           {canAssign(Role.COMPANY_ADMIN) && <option value={Role.COMPANY_ADMIN}>Company Admin (full control)</option>}
@@ -166,7 +165,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
                   {r.name}
                 </option>
               ))}
-        </select>
+        </Select>
       </div>
 
       {/* 5. Linked employee record (needed for an Employee login, own team and only-themselves access) */}
@@ -176,11 +175,10 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             <User className="w-3.5 h-3.5 text-slate-500" />
             Linked employee record{isEmployeeLogin ? " *" : " (optional)"}
           </label>
-          <select
+          <Select
             id="create-user-employee"
             value={userData.employeeId || ""}
             onChange={(e) => onDataChange({ ...userData, employeeId: e.target.value || undefined })}
-            className="w-full bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-lg px-3 py-2 font-medium focus:outline-none"
             required={isEmployeeLogin}
           >
             <option value="">{isEmployeeLogin ? "Select employee record..." : "Not linked"}</option>
@@ -189,7 +187,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
                 {emp.firstName} {emp.lastName || ""} ({emp.employeeCode})
               </option>
             ))}
-          </select>
+          </Select>
           <p className="text-[11px] text-slate-400 mt-1">
             Links the login to the person's punches, shifts and requests.
           </p>

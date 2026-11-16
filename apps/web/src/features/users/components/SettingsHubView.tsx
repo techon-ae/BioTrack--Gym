@@ -1,10 +1,11 @@
 import React from "react";
-import { Users, Shield, ShieldCheck, Building2, LayoutGrid, Plus, Lock } from "lucide-react";
+import { Users, Shield, ShieldCheck, Building2, LayoutGrid, Plus, Lock, Clock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, Button, EmptyState, Tabs, TabsList, TabsTrigger, TabsCount } from "@biometric/ui";
 import { UsersView } from "./UsersView";
 import { SettingsOverview } from "./SettingsOverview";
 import { WorkspaceProfile } from "./WorkspaceProfile";
+import { DisplaySettings } from "./DisplaySettings";
 import { organizationApi } from "../../organization/services/organization.service";
 import { RolePermissionsView } from "./RolePermissionsView";
 import { useCustomRoles } from "../hooks/useCustomRoles";
@@ -18,7 +19,8 @@ export type SettingsSubTab =
   | "users"
   | "permissions"
   | "audit"
-  | "profile";
+  | "profile"
+  | "display";
 
 interface SettingsHubViewProps {
   userRole?: Role | string;
@@ -122,6 +124,15 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
       });
     }
 
+    list.push({
+      id: "display" as SettingsSubTab,
+      label: "Display",
+      shortLabel: "Display",
+      icon: Clock,
+      color: "text-sky-600 bg-sky-50 border-sky-100",
+      desc: "How times are shown to you: 12-hour or 24-hour.",
+    });
+
     return list;
   }, [isMaster, canSeeUsers, canSeeAudit, canSeeWorkspace, users.length, customRoles.data?.length]);
 
@@ -201,6 +212,8 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
       )}
 
       {activeSubTab === "profile" && canSeeWorkspace && <WorkspaceProfile />}
+
+      {activeSubTab === "display" && <DisplaySettings />}
 
       {/* 5. SUB-VIEW: USER ACCOUNTS */}
       {activeSubTab === "users" && canSeeUsers && (

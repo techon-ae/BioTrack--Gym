@@ -1,6 +1,6 @@
 import React from "react";
 import { cn } from "@biometric/ui";
-import { WEEKDAY_LABELS } from "./shared";
+import { WEEKDAY_LABELS, clock12 } from "./shared";
 
 const DAY = 24 * 60;
 const toMin = (hhmm: string) => {
@@ -39,7 +39,7 @@ export const DayBar: React.FC<{
   const pauses = breaks.flatMap((b) => spans(b.startTime, b.endTime));
   const pct = (m: number) => `${(m / DAY) * 100}%`;
   const label = `Works ${start} to ${end}${night ? " the next day" : ""}${
-    breaks.length ? `, breaks ${breaks.map((b) => `${b.startTime} to ${b.endTime}`).join(" and ")}` : ""
+    breaks.length ? `, breaks ${breaks.map((b) => `${clock12(b.startTime)} to ${clock12(b.endTime)}`).join(" and ")}` : ""
   }`;
 
   return (

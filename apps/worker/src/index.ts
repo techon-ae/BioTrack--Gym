@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { createDbConnection } from "@biometric/db";
 import { PullScheduler } from "./pull-scheduler";
-import { ZktecoPullDriver } from "@biometric/punch-core";
+import { TimmyHttpPullDriver, ZktecoPullDriver } from "@biometric/punch-core";
 
 /**
  * Entry point of the pull worker (`node dist/index.js`). Same database as the API, but it
@@ -14,6 +14,7 @@ const db = createDbConnection(appUrl || ownerUrl, { tenantAware: Boolean(appUrl)
 
 const scheduler = new PullScheduler(db);
 scheduler.registerDriver(new ZktecoPullDriver());
+scheduler.registerDriver(new TimmyHttpPullDriver());
 scheduler.start();
 
 const stop = () => {

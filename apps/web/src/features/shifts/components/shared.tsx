@@ -1,6 +1,6 @@
 import React from "react";
 import { ChevronLeft, ChevronRight, Edit3, Trash2, type LucideIcon } from "lucide-react";
-import { Button, cn } from "@biometric/ui";
+import { Button, cn, formatClock } from "@biometric/ui";
 
 /** The signed-in person's edit and delete rights on one section's module. */
 export interface RowRights {
@@ -46,6 +46,9 @@ export const PICKED =
 // ── Display pieces ───────────────────────────────────────────────────
 
 /** "13:00 to 14:00", optionally with "next day" and how long it lasts. */
+/** A stored 24-hour "HH:MM" shown the way the person chose (Settings > Display). */
+export const clock12 = (time: string | null | undefined) => formatClock(time);
+
 export const TimeRange: React.FC<{ start: string; end: string; showDuration?: boolean; nextDay?: boolean }> = ({
   start,
   end,
@@ -54,7 +57,7 @@ export const TimeRange: React.FC<{ start: string; end: string; showDuration?: bo
 }) => (
   <span className="inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
     <span className="text-sm font-medium tabular-nums text-slate-800">
-      {start} <span className="font-normal text-slate-400">to</span> {end}
+      {clock12(start)} <span className="font-normal text-slate-400">to</span> {clock12(end)}
     </span>
     {nextDay && <span className="text-xs font-medium text-violet-600">next day</span>}
     {showDuration && <span className="text-xs text-slate-500">{formatDuration(spanMinutes(start, end))}</span>}

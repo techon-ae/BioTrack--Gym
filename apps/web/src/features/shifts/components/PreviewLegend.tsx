@@ -3,6 +3,7 @@ import { DEFAULT_WEEKEND_COLOR } from "@biometric/shared";
 import { AlertTriangle, Moon, cn } from "@biometric/ui";
 import type { PreviewResult } from "../services/shifts.service";
 import { cellKind, isClash, toneOf, weekendTint, type PreviewView } from "../lib/preview-calendar";
+import { clock12 } from "./shared";
 
 /**
  * The key above the calendar: each shift on this page (with its month code), then only the
@@ -45,7 +46,7 @@ export const PreviewLegend: React.FC<{
             )}
             <span className="font-semibold text-slate-800">{s.name}</span>
             <span className="tabular-nums">
-              {s.startTime} to {s.endTime}
+              {clock12(s.startTime)} to {clock12(s.endTime)}
             </span>
             {s.crossesMidnight && (
               <span className="inline-flex items-center gap-0.5 text-violet-700">

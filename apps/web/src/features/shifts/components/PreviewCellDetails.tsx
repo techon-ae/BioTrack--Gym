@@ -2,7 +2,7 @@ import React from "react";
 import { AlertTriangle, ArrowRight, Button, Lock, cn } from "@biometric/ui";
 import type { AssignTarget, PreviewCell, PreviewDayType, PreviewEmployee, PreviewShift } from "../services/shifts.service";
 import { cellKind, longDate, toneOf } from "../lib/preview-calendar";
-import { formatDuration, spanMinutes } from "./shared";
+import { formatDuration, spanMinutes, clock12 } from "./shared";
 
 const VIA_LABEL: Record<AssignTarget, string> = {
   DEPARTMENT: "Department assignment",
@@ -39,7 +39,7 @@ export const PreviewCellDetails: React.FC<{
             <span aria-hidden="true" className={cn("absolute inset-y-0 left-0 w-1", tone.bar)} />
             <p className="font-semibold">{shift.name}</p>
             <p className="text-xs tabular-nums">
-              {shift.startTime} to {shift.endTime}, {formatDuration(spanMinutes(shift.startTime, shift.endTime))}
+              {clock12(shift.startTime)} to {clock12(shift.endTime)}, {formatDuration(spanMinutes(shift.startTime, shift.endTime))}
               {shift.crossesMidnight && ", ends the next day"}
             </p>
           </div>

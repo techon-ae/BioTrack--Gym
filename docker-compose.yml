@@ -52,6 +52,7 @@ services:
     environment:
       NODE_ENV: production
       API_PORT: 4000
+      DEVICE_WS_PORT: 7788
       DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:password123@postgres:5432/biometric?schema=public}
       APP_DATABASE_URL: ${APP_DATABASE_URL:-postgresql://app:app_password_123@postgres:5432/biometric?schema=public}
       JWT_SECRET: ${JWT_SECRET:-biometric-mphasis-super-secret-jwt-key-dev}
@@ -61,6 +62,7 @@ services:
       WEB_URL: ${WEB_URL:-http://localhost:3000}
     ports:
       - "4000:4000"
+      - "${DEVICE_WS_PORT:-7788}:7788"
       - "4370:4370/tcp"
       - "4370:4370/udp"
 

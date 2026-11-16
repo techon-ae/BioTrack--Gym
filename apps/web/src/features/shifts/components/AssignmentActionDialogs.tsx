@@ -3,6 +3,7 @@ import { errorMessage } from "@/lib/error-message";
 import { FormDialog, FormField, FormSection, Input, Select, toast } from "@biometric/ui";
 import { shiftsApi, type AssignmentItem, type ShiftItem } from "../services/shifts.service";
 import { localToday } from "@/lib/local-date";
+import { clock12 } from "./shared";
 
 const isoToday = localToday;
 export const addDaysIso = (date: string, days: number) =>
@@ -80,7 +81,7 @@ export const ChangeShiftDialog: React.FC<DialogProps & { shifts: ShiftItem[] }> 
             .filter((s) => s.id !== assignment?.shiftId)
             .map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name} ({s.startTime} to {s.endTime})
+                {s.name} ({clock12(s.startTime)} to {clock12(s.endTime)})
               </option>
             ))}
         </Select>

@@ -1,5 +1,5 @@
 import React from "react";
-import { Badge } from "@biometric/ui";
+import { Badge, formatInstantDateTime } from "@biometric/ui";
 import type {
   DeliveryCounts,
   DeliveryStatus,
@@ -71,7 +71,7 @@ export const DeliverySummary: React.FC<{ delivery: DeliveryCounts }> = ({ delive
 
 /** Local date and time, or a dash when missing. */
 export const formatDateTime = (iso: string | null | undefined): string =>
-  iso ? new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—";
+  iso ? formatInstantDateTime(iso) : "—";
 
 /** Minutes as the largest whole unit: days, hours, then minutes. */
 export const formatDuration = (minutes: number): string => {

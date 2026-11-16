@@ -8,6 +8,7 @@ interface ClaimedDevice {
   ip_address: string | null;
   port: number;
   protocol: string;
+  device_password: string | null;
   last_sync_at: Date | null;
 }
 
@@ -89,7 +90,7 @@ export class PullScheduler {
         LIMIT ${limit}
         FOR UPDATE SKIP LOCKED
       )
-      RETURNING id, ip_address, port, protocol, last_sync_at
+      RETURNING id, ip_address, port, protocol, device_password, last_sync_at
     `);
     // Raw SQL returns timestamps as text; turn them into Dates.
     return (result.rows as unknown as (Omit<ClaimedDevice, "last_sync_at"> & { last_sync_at: string | Date | null })[]).map((r) => ({
@@ -108,7 +109,12 @@ export class PullScheduler {
       const driver = this.drivers.get(device.protocol);
       if (!driver) throw new Error(`No pull driver for protocol ${device.protocol}`);
 
-      const fetched = await driver.fetch({ ip: device.ip_address, port: device.port });
+      const fetched = await driver.fetch({
+        ip: device.ip_address,
+        port: device.port,
+        password: device.device_password,
+        since: device.last_sync_at ? new Date(device.last_sync_at.getTime() - OVERLAP_MS) : null,
+      });
 
       const cutoff = device.last_sync_at ? device.last_sync_at.getTime() - OVERLAP_MS : null;
       const fresh =

@@ -330,10 +330,9 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
  */
 export function timeTableWindowProblem(tt: TimeTableRule): string | null {
   const entries: [string, string | null | undefined][] = [
-    ["Check-in start", tt.checkInStart],
-    ["Check-in end", tt.checkInEnd],
-    ["Check-out start", tt.checkOutStart],
-    ["Check-out end", tt.checkOutEnd],
+    ["Earliest check-in", tt.checkInStart],
+    ["On time until", tt.checkInEnd],
+    ["Latest check-out", tt.checkOutEnd],
   ];
   for (const [label, value] of entries) {
     if (value && !HHMM.test(value)) return `${label} must be a time like 08:30.`;
@@ -342,12 +341,10 @@ export function timeTableWindowProblem(tt: TimeTableRule): string | null {
 
   const w = shiftWindow("2026-01-05", tt, "UTC");
   const at = (v: Date) => v.getTime();
-  if (tt.checkInStart && at(w.earliest) > at(w.start)) return "Check-in start must be at or before the start time.";
-  if (tt.checkInEnd && at(w.checkInEnd!) > at(w.end)) return "Check-in end must be before the end time.";
-  if (tt.checkInStart && tt.checkInEnd && at(w.earliest) > at(w.checkInEnd!)) return "Check-in start must be before check-in end.";
-  if (tt.checkOutEnd && at(w.latest) < at(w.end)) return "Check-out end must be at or after the end time.";
-  if (tt.checkOutStart && at(w.checkOutStart!) < at(w.start)) return "Check-out start must be after the start time.";
-  if (tt.checkOutStart && tt.checkOutEnd && at(w.checkOutStart!) > at(w.latest)) return "Check-out start must be before check-out end.";
+  if (tt.checkInStart && at(w.earliest) > at(w.start)) return "Earliest check-in must be at or before the start time.";
+  if (tt.checkInEnd && at(w.checkInEnd!) < at(w.start)) return "On time until must be at or after the start time.";
+  if (tt.checkInEnd && at(w.checkInEnd!) >= at(w.end)) return "On time until must be before the end time.";
+  if (tt.checkOutEnd && at(w.latest) < at(w.end)) return "Latest check-out must be at or after the end time.";
   return null;
 }
 

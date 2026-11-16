@@ -37,17 +37,18 @@ export interface PersonOption extends EmployeeOption {
 /** Where a picker searches: a cache key and the request. */
 export interface PersonSource {
   key: string;
-  search: (q: string) => Promise<PersonOption[]>;
+  /** `limit` asks for more than the usual 20 where the server allows it. */
+  search: (q: string, limit?: number) => Promise<PersonOption[]>;
 }
 
 const SHIFT_PEOPLE: PersonSource = { key: "shifts-employee-options", search: shiftsApi.searchEmployees };
 
 /** Server-side employee search (max 20 results). Empty text returns the first 20. */
-export const useEmployeeSearch = (text: string, source: PersonSource = SHIFT_PEOPLE) => {
+export const useEmployeeSearch = (text: string, source: PersonSource = SHIFT_PEOPLE, limit?: number) => {
   const q = useDebounced(text.trim());
   return useQuery({
-    queryKey: ["people-search", source.key, q],
-    queryFn: () => source.search(q),
+    queryKey: ["people-search", source.key, q, limit ?? 20],
+    queryFn: () => source.search(q, limit),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   });

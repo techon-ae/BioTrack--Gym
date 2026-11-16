@@ -1,5 +1,5 @@
 import React from "react";
-import { cn } from "@biometric/ui";
+import { cn, formatClock } from "@biometric/ui";
 import { addDays, zonedTimeToUtc, type DayCheck } from "@biometric/shared";
 
 const MARGIN_MS = 30 * 60_000;
@@ -53,8 +53,8 @@ export const DayTimeline: React.FC<{ check: DayCheck }> = ({ check }) => {
               style={{ left: pos(shiftStart), width: `${(share(shiftEnd) - share(shiftStart)) * 100}%` }}
             />
             {[
-              [shiftStart, shift?.startTime],
-              [shiftEnd, shift?.endTime],
+              [shiftStart, formatClock(shift?.startTime)],
+              [shiftEnd, formatClock(shift?.endTime)],
             ].map(([t, label]) => (
               <span
                 key={String(t)}
@@ -87,7 +87,7 @@ export const DayTimeline: React.FC<{ check: DayCheck }> = ({ check }) => {
               className="absolute top-1.5 -translate-x-1/2 rounded bg-white px-1 text-[11px] font-medium tabular-nums text-slate-900 shadow-sm"
               style={{ left: pos(Date.parse(p.at)) }}
             >
-              {p.localTime}
+              {formatClock(p.localTime, { seconds: true })}
             </span>
           ))}
       </div>

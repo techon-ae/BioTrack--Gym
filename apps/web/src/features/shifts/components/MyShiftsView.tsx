@@ -25,7 +25,7 @@ import {
   weekendTint,
   type PreviewView,
 } from "../lib/preview-calendar";
-import { WEEKDAY_LABELS, formatDuration, spanMinutes } from "./shared";
+import { WEEKDAY_LABELS, formatDuration, spanMinutes, clock12 } from "./shared";
 
 interface Day {
   date: string;
@@ -122,7 +122,7 @@ function describe(d: Day): { title: string; detail: string | null } {
   switch (cellKind(d.day, d.cell)) {
     case "shift":
       return {
-        title: `${d.shift?.startTime} to ${d.shift?.endTime}`,
+        title: `${clock12(d.shift?.startTime)} to ${clock12(d.shift?.endTime)}`,
         detail: d.shift ? `${d.shift.name}, ${formatDuration(spanMinutes(d.shift.startTime, d.shift.endTime))}` : null,
       };
     case "weekend":

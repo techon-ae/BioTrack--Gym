@@ -1,18 +1,6 @@
 import React, { useMemo } from "react";
 import { ArrowRightLeft, Pencil, RefreshCw, Trash2, UserX } from "lucide-react";
-import {
-  AvatarChip,
-  Button,
-  DataTable,
-  FilterBar,
-  FilterSelect,
-  RowMenu,
-  SearchField,
-  StatusBadge,
-  type ColumnDef,
-  type RowMenuItem,
-  type ServerPagination,
-} from "@biometric/ui";
+import { AvatarChip, Button, DataTable, FilterBar, FilterSelect, RowMenu, SearchField, StatusBadge, type ColumnDef, type RowMenuItem, type ServerPagination, formatClock } from "@biometric/ui";
 import { API_BASE_URL } from "@/lib/api-client";
 import type { EmployeeRecord } from "@biometric/shared";
 import type { TodayShift } from "../services/employees.service";
@@ -129,7 +117,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
             <div>
               <span className="text-[13px] text-ink">{today.shift.name}</span>
               <span className="block text-[11px] text-ink-3 tabular-nums">
-                {today.shift.startTime} to {today.shift.endTime}
+                {formatClock(today.shift.startTime)} to {formatClock(today.shift.endTime)}
                 {today.conflict && <span className="ml-1 font-medium text-warn">(clash)</span>}
               </span>
             </div>

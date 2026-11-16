@@ -238,9 +238,9 @@ export const shiftsApi = {
     if (p.search) qs.set("search", p.search);
     return apiClient<Page<AssignmentItem>>(`/shifts/assignments?${qs.toString()}`);
   },
-  searchEmployees: (q: string) =>
+  searchEmployees: (q: string, limit?: number) =>
     apiClient<EmployeeOption[]>(
-      `/shifts/assignments/employee-options?q=${encodeURIComponent(q)}`
+      `/shifts/assignments/employee-options?q=${encodeURIComponent(q)}${limit ? `&limit=${limit}` : ""}`
     ),
   getAssignmentTargets: () => apiClient<AssignmentTargets>("/shifts/assignments/targets"),
   createAssignment: (d: AssignmentPayload) =>

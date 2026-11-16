@@ -2,6 +2,8 @@ import { apiClient } from "@/lib/api-client";
 
 export type DeviceType = "REGISTRATION" | "ATTENDANCE" | "BOTH";
 export type ConnectionMode = "PUSH" | "PULL";
+/** Which machine family a PULL device is. */
+export type DeviceBrand = "ZKTECO" | "TIMMY";
 
 export interface DeviceItem {
   id: string;
@@ -14,6 +16,10 @@ export interface DeviceItem {
   lastSeenAt?: string | null;
   connectionMode: ConnectionMode;
   port: number;
+  protocol?: string;
+  hasDevicePassword?: boolean;
+  /** true / false while the server holds a live link to the device; null/undefined = unknown. */
+  liveOnline?: boolean | null;
   lastSyncAt?: string | null;
   lastSyncError?: string | null;
   isActive: boolean;
@@ -26,6 +32,9 @@ export interface DevicePayload {
   branchId: string;
   deviceType: DeviceType;
   connectionMode: ConnectionMode;
+  brand: DeviceBrand;
+  /** Web admin password of a Timmy device. On edit, empty keeps the saved one. */
+  devicePassword: string;
   port: number;
 }
 

@@ -1,5 +1,5 @@
 import React from "react";
-import { cn } from "@biometric/ui";
+import { cn, formatInstantDateTime } from "@biometric/ui";
 import type { PinMachines } from "@biometric/shared";
 
 const TONE = {
@@ -58,4 +58,4 @@ export const PinText: React.FC<{ pin: string; className?: string }> = ({ pin, cl
 
 /** "10 Nov, 09:05" in the viewer's own time. */
 export const shortDateTime = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  formatInstantDateTime(iso, { year: false });

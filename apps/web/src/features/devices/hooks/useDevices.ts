@@ -8,6 +8,7 @@ import {
   type DevicePayload,
 } from "../services/devices.service";
 import type { DeviceSecretReveal } from "../components/DeviceSecretModal";
+import { useDevicesLive } from "./useDevicesLive";
 import type { BranchItem } from "../../organization/services/organization.service";
 
 export const devicesKeys = {
@@ -21,6 +22,8 @@ const EMPTY_DEVICE: DevicePayload = {
   branchId: "",
   deviceType: "BOTH",
   connectionMode: "PUSH",
+  brand: "ZKTECO",
+  devicePassword: "",
   port: 4370,
 };
 
@@ -59,6 +62,8 @@ export function useDevices({
     // Online / offline is judged from "last seen", which moves every 20 seconds.
     refetchInterval: enabled ? 10_000 : false,
   });
+
+  useDevicesLive(enabled, devicesKeys.all);
 
   useEffect(() => {
     if (query.error) toast.error(errorMessage(query.error, "Failed to load devices."));
@@ -156,6 +161,8 @@ export function useDevices({
       branchId: d.branchId,
       deviceType: d.deviceType,
       connectionMode: d.connectionMode,
+      brand: d.protocol?.startsWith("TIMMY") ? "TIMMY" : "ZKTECO",
+      devicePassword: "",
       port: d.port,
     });
     setIsFormOpen(true);

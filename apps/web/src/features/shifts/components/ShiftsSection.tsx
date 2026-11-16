@@ -3,7 +3,7 @@ import { errorMessage } from "@/lib/error-message";
 import { CalendarDays, Moon, Plus, Sun } from "lucide-react";
 import { Button, ConfirmDialog, EmptyState, FormDialog, FormField, FormSection, Input, Select, toast } from "@biometric/ui";
 import { shiftsApi, type PeriodType, type ShiftItem, type TimeTableItem } from "../services/shifts.service";
-import { AlignedTable, TimeRange, type TableColumn } from "./shared";
+import { AlignedTable, TimeRange, type TableColumn, clock12 } from "./shared";
 import { DayBar, WeekStrip } from "./DayBar";
 import { RepeatsOnField, daysText, weeksText } from "./RepeatsOnField";
 import { SectionActions, SectionPanel, type NextStep, type SectionRights } from "./section";
@@ -229,7 +229,7 @@ export const ShiftsSection: React.FC<Props> = ({ shifts, timeTables, isLoading, 
             <option value="">Choose a timetable</option>
             {timeTables.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.name} ({t.startTime} to {t.endTime})
+                {t.name} ({clock12(t.startTime)} to {clock12(t.endTime)})
               </option>
             ))}
           </Select>

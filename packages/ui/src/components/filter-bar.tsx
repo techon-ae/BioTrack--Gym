@@ -1,6 +1,7 @@
 import React from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { cn } from "../utils";
+import { SelectBase, type SelectBaseProps } from "./select";
 
 export interface FilterBarProps {
   /** Dropdown filters, on the left. */
@@ -18,23 +19,16 @@ export const FilterBar: React.FC<FilterBarProps> = ({ children, right, className
   </div>
 );
 
-export interface FilterSelectProps extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "size"> {
-  /** Shown in front of the chosen value, e.g. "Status". */
+export interface FilterSelectProps extends Omit<SelectBaseProps, "variant"> {
+  /** Names the filter for screen readers, e.g. "Status". */
   label?: string;
 }
 
-/** A small outlined dropdown (a native select, so it works everywhere). */
-export const FilterSelect: React.FC<FilterSelectProps> = ({ label, className, children, ...props }) => (
-  <label className={cn("relative inline-flex items-center", className)}>
-    {label && <span className="sr-only">{label}</span>}
-    <select
-      className="h-8 appearance-none rounded-xl border border-line bg-white pl-4 pr-8 text-[13px] font-medium text-ink hover:bg-row-hover transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-      {...props}
-    >
-      {children}
-    </select>
-    <ChevronDown className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-ink-2" aria-hidden="true" />
-  </label>
+/** A small outlined dropdown with a styled list. Use `<option>` children, like a native select. */
+export const FilterSelect: React.FC<FilterSelectProps> = ({ label, children, ...props }) => (
+  <SelectBase variant="compact" aria-label={label} {...props}>
+    {children}
+  </SelectBase>
 );
 
 export interface SearchFieldProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "onChange" | "size"> {

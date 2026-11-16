@@ -205,6 +205,14 @@ export class EmployeeOptionsQueryDto {
   @IsString()
   @MaxLength(100)
   q?: string;
+
+  @ApiPropertyOptional({ description: "How many to return (default 20, at most 300)." })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  limit?: number;
 }
 
 export class PreviewQueryDto extends PageQueryDto {

@@ -1,9 +1,5 @@
 import React, { useEffect, useState } from "react";
-
-const TIME_FORMAT: Intl.DateTimeFormatOptions = {
-  hour: "2-digit",
-  minute: "2-digit",
-};
+import { formatInstantTime } from "@biometric/ui";
 
 const DATE_FORMAT: Intl.DateTimeFormatOptions = {
   weekday: "short",
@@ -25,7 +21,7 @@ export const LiveClock: React.FC = () => {
 
   return (
     <div className="flex items-baseline gap-2 text-ink-2">
-      <span className="text-[13px] font-medium text-ink tabular-nums">{now.toLocaleTimeString("en-US", TIME_FORMAT)}</span>
+      <span className="text-[13px] font-medium text-ink tabular-nums">{formatInstantTime(now)}</span>
       <span className="text-xs">{now.toLocaleDateString("en-US", DATE_FORMAT)}</span>
     </div>
   );

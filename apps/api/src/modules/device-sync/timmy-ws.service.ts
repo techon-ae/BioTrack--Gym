@@ -1,0 +1,363 @@
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
+import type { Server } from "http";
+import { and, branches, devices, employees, eq, organizations, runWithTenant, sql } from "@biometric/db";
+import { storePunches, type DeviceContext, type DevicePunch } from "@biometric/punch-core";
+import { deviceName } from "@biometric/shared";
+import { DatabaseService } from "../../database/database.service";
+import { PunchEventsService } from "../punches/punch-events.service";
+import { DeviceSyncService } from "./device-sync.service";
+import { DeviceLiveStatus, DeviceSyncSignal } from "./device-sync-signal";
+import { MiniSocket, startMiniWsServer } from "./mini-ws";
+
+const HEARTBEAT_MS = 30_000;
+const USER_FLUSH_MS = 2000;
+const MAX_LIST_PAGES = 200;
+const PUSH_BATCH = 50;
+/** Device ID 99999999 is an "unknown face" record; ID 0 is an event with no person. Neither is a punch. */
+const UNKNOWN_ID = 99999999;
+
+interface DeviceRow {
+  id: string;
+  organizationId: string;
+  branchId: string;
+  protocol: string;
+  isActive: boolean;
+  timezone: string;
+  orgStatus: string;
+  name: string;
+}
+
+interface Link {
+  socket: MiniSocket;
+  serial: string;
+  dev: DeviceRow;
+  ctx: DeviceContext;
+  /** IDs known to be on the terminal (read from its user list and uploads). */
+  known: Set<string>;
+  /** The terminal's whole user list has been read, so it is safe to add people who are missing. */
+  listRead: boolean;
+  listPages: number;
+  pendingUsers: Map<string, string>;
+  flushTimer?: NodeJS.Timeout;
+  heartbeat?: NodeJS.Timeout;
+}
+
+type Json = Record<string, unknown>;
+
+/** "2026-11-16 10:50:00" in a time zone: the terminal sets its clock from it. */
+const clockIn = (timeZone: string, at = new Date()) =>
+  new Intl.DateTimeFormat("sv-SE", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  })
+    .format(at)
+    .replace("T", " ");
+
+/**
+ * Timmy "websocket+json" terminals connect OUT to this server (so they can sit behind any router, with
+ * no open ports at the office). They send:
+ *   reg      - who they are (serial number)         -> we answer with the time
+ *   sendlog  - punches, live                         -> stored like every other punch
+ *   senduser - people stored on the terminal         -> become employees when unknown
+ * and we may ask for `getuserlist` and add NEW people with `setusername`.
+ *
+ * Safe by design: only devices registered in the app (by serial number, protocol TIMMY_WS) are accepted.
+ * Nothing here ever deletes, cleans, initialises or reboots a terminal, and a person already on the
+ * terminal is never overwritten.
+ *
+ * Listens on DEVICE_WS_PORT (default 7788; 0 turns it off). Put TLS in front of it (reverse proxy) when it
+ * is reachable from the internet.
+ */
+@Injectable()
+export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
+  private readonly log = new Logger(TimmyWsService.name);
+  private server: Server | null = null;
+  private readonly links = new Map<string, Link>();
+
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly punchEvents: PunchEventsService,
+    private readonly sync: DeviceSyncService,
+    private readonly signal: DeviceSyncSignal,
+    private readonly live: DeviceLiveStatus
+  ) {}
+
+  private get db() {
+    return this.databaseService.db;
+  }
+
+  onModuleInit() {
+    const port = Number(process.env.DEVICE_WS_PORT ?? 7788);
+    if (!Number.isFinite(port) || port <= 0) return;
+    this.signal.onRequest((organizationId) => void this.pushOrganization(organizationId));
+    this.server = startMiniWsServer(port, (socket) => this.accept(socket));
+    this.server.on("error", (err) => this.log.error(`Device WebSocket server could not start on port ${port}: ${err.message}`));
+    this.log.log(`Device WebSocket server listening on port ${port}`);
+  }
+
+  onModuleDestroy() {
+    for (const link of this.links.values()) this.drop(link);
+    this.server?.close();
+  }
+
+  private accept(socket: MiniSocket) {
+    let link: Link | null = null;
+    // Messages of one terminal are handled one at a time, in the order they arrived.
+    let chain: Promise<void> = Promise.resolve();
+    socket.onMessage((text) => {
+      chain = chain
+        .then(async () => {
+          link = (await this.handle(socket, link, text)) ?? link;
+        })
+        .catch((err) => this.log.warn(`Message from ${socket.remote} failed: ${err instanceof Error ? err.message : err}`));
+    });
+    socket.onClose(() => {
+      if (link) this.drop(link);
+    });
+  }
+
+  private drop(link: Link) {
+    clearInterval(link.heartbeat);
+    clearTimeout(link.flushTimer);
+    if (this.links.get(link.serial)?.socket === link.socket) {
+      this.links.delete(link.serial);
+      this.live.set(link.dev.id, link.dev.organizationId, false);
+    }
+  }
+
+  /** Handles one message; returns the link once the terminal has registered. */
+  private async handle(socket: MiniSocket, link: Link | null, text: string): Promise<Link | null> {
+    let msg: Json;
+    try {
+      msg = JSON.parse(text.replace(/,\s*]/g, "]")) as Json;
+    } catch {
+      return null;
+    }
+
+    if (msg.cmd === "reg") return this.onReg(socket, msg);
+
+    if (!link) {
+      // Anything before a successful `reg` is refused.
+      if (typeof msg.cmd === "string") socket.send(JSON.stringify({ ret: msg.cmd, result: false, reason: 1 }));
+      return null;
+    }
+
+    if (msg.cmd === "sendlog") await this.onSendLog(link, msg);
+    else if (msg.cmd === "senduser") this.onSendUser(link, msg);
+    else if (msg.ret === "getuserlist") this.onUserList(link, msg);
+    else if (typeof msg.ret === "string") this.onReply(link, msg);
+    return null;
+  }
+
+  // ---------------------------------------------------------------- reg
+
+  private async lookup(serial: string): Promise<DeviceRow | null> {
+    const [row] = await this.db
+      .select({
+        id: devices.id,
+        organizationId: devices.organization_id,
+        branchId: devices.branch_id,
+        protocol: devices.protocol,
+        isActive: devices.is_active,
+        timezone: branches.timezone,
+        orgStatus: organizations.status,
+        name: devices.name,
+      })
+      .from(devices)
+      .innerJoin(branches, eq(devices.branch_id, branches.id))
+      .innerJoin(organizations, eq(devices.organization_id, organizations.id))
+      .where(eq(devices.serial_number, serial))
+      .limit(1);
+    return row ?? null;
+  }
+
+  private async onReg(socket: MiniSocket, msg: Json): Promise<Link | null> {
+    const serial = typeof msg.sn === "string" ? msg.sn.trim() : "";
+    const dev = serial ? await this.lookup(serial) : null;
+    if (!dev || dev.protocol !== "TIMMY_WS" || !dev.isActive || dev.orgStatus === "CANCELLED") {
+      this.log.warn(`Refused terminal "${serial || "?"}" from ${socket.remote}: not a registered, active Timmy (WebSocket) device`);
+      socket.send(JSON.stringify({ ret: "reg", result: false, reason: 1 }));
+      socket.close();
+      return null;
+    }
+
+    const old = this.links.get(serial);
+    if (old && old.socket !== socket) {
+      this.drop(old);
+      old.socket.close();
+    }
+    const link: Link = {
+      socket,
+      serial,
+      dev,
+      ctx: { deviceId: dev.id, organizationId: dev.organizationId, timezone: dev.timezone, orgStatus: dev.orgStatus, isActive: dev.isActive },
+      known: new Set(),
+      listRead: false,
+      listPages: 0,
+      pendingUsers: new Map(),
+    };
+    this.links.set(serial, link);
+    this.live.set(dev.id, dev.organizationId, true);
+
+    socket.send(JSON.stringify({ ret: "reg", result: true, cloudtime: clockIn(dev.timezone) }));
+    this.log.log(`Terminal ${serial} (${dev.name}) connected from ${socket.remote}`);
+
+    await this.touch(link, true);
+    link.heartbeat = setInterval(() => {
+      socket.ping();
+      void this.touch(link, false);
+    }, HEARTBEAT_MS);
+    link.heartbeat.unref();
+
+    // Learn who is already on the terminal before adding anyone.
+    socket.send(JSON.stringify({ cmd: "getuserlist", stn: true }));
+    return link;
+  }
+
+  /** The device counts as seen while its connection is open. */
+  private async touch(link: Link, clearError: boolean) {
+    try {
+      await runWithTenant(link.dev.organizationId, () =>
+        this.db
+          .update(devices)
+          .set({ last_seen_at: new Date(), ...(clearError && { last_sync_error: null }) })
+          .where(eq(devices.id, link.dev.id))
+      );
+    } catch (err) {
+      this.log.warn(`Could not record the heartbeat of ${link.serial}: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  // ---------------------------------------------------------------- punches
+
+  private async onSendLog(link: Link, msg: Json) {
+    const records = Array.isArray(msg.record) ? (msg.record as Json[]) : [];
+    const punches: DevicePunch[] = [];
+    for (const r of records) {
+      const id = r.enrollid;
+      if (id === undefined || id === null || Number(id) === 0 || Number(id) === UNKNOWN_ID || !r.time) continue;
+      const { image: _image, ...raw } = r;
+      punches.push({ pin: String(id), time: String(r.time).slice(0, 19), raw });
+    }
+
+    try {
+      if (punches.length > 0) {
+        const result = await storePunches(this.db, link.ctx, punches, "DEVICE_PUSH");
+        if (result.saved > 0) this.punchEvents.punchesSaved(link.dev.organizationId);
+      }
+    } catch (err) {
+      // The terminal keeps the records and sends them again.
+      this.log.warn(`Could not store punches from ${link.serial}: ${err instanceof Error ? err.message : err}`);
+      link.socket.send(JSON.stringify({ ret: "sendlog", result: false, reason: 1 }));
+      return;
+    }
+
+    const reply: Json = { ret: "sendlog", result: true, cloudtime: clockIn(link.dev.timezone) };
+    if (msg.logindex !== undefined && Number(msg.logindex) >= 0) {
+      reply.count = msg.count;
+      reply.logindex = msg.logindex;
+    }
+    link.socket.send(JSON.stringify(reply));
+  }
+
+  // ---------------------------------------------------------------- users
+
+  private onSendUser(link: Link, msg: Json) {
+    const id = msg.enrollid;
+    if (id !== undefined && id !== null && Number(id) !== UNKNOWN_ID) {
+      const pin = String(id);
+      link.known.add(pin);
+      const name = typeof msg.name === "string" ? msg.name.trim() : "";
+      if (name || !link.pendingUsers.has(pin)) link.pendingUsers.set(pin, name);
+      clearTimeout(link.flushTimer);
+      link.flushTimer = setTimeout(() => void this.flushUsers(link), USER_FLUSH_MS);
+      link.flushTimer.unref();
+    }
+    link.socket.send(JSON.stringify({ ret: "senduser", result: true, cloudtime: clockIn(link.dev.timezone) }));
+  }
+
+  /** People the terminal reported that the app does not know become employees (department "Unassigned"). */
+  private async flushUsers(link: Link) {
+    const users = [...link.pendingUsers].map(([pin, name]) => ({ pin, name, isDeviceAdmin: false, cardNumber: null }));
+    link.pendingUsers.clear();
+    if (users.length === 0) return;
+    try {
+      await runWithTenant(link.dev.organizationId, () =>
+        this.sync.importUsers({ organizationId: link.dev.organizationId, branchId: link.dev.branchId, ip: link.serial }, users)
+      );
+    } catch (err) {
+      this.log.warn(`Could not import people from ${link.serial}: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  private onUserList(link: Link, msg: Json) {
+    const records = Array.isArray(msg.record) ? (msg.record as Json[]) : [];
+    for (const r of records) if (r.enrollid !== undefined && r.enrollid !== null) link.known.add(String(r.enrollid));
+
+    const count = Number(msg.count) || 0;
+    const to = msg.to === undefined ? undefined : Number(msg.to);
+    link.listPages += 1;
+    const more = records.length > 0 && count > 0 && (to === undefined || to < count) && link.listPages < MAX_LIST_PAGES;
+    if (more) {
+      link.socket.send(JSON.stringify({ cmd: "getuserlist", stn: false }));
+      return;
+    }
+    // Only now is it safe to add people: nobody who is already there is touched.
+    link.listRead = msg.result !== false;
+    if (link.listRead) void this.pushMissing(link);
+  }
+
+  private onReply(link: Link, msg: Json) {
+    if (msg.result === false) {
+      this.log.warn(`Terminal ${link.serial} refused "${String(msg.ret)}" (reason ${String(msg.reason ?? "?")})`);
+    }
+  }
+
+  // ---------------------------------------------------------------- adding people (never overwrite, never delete)
+
+  private pushOrganization(organizationId: string) {
+    for (const link of this.links.values()) {
+      if (link.dev.organizationId === organizationId && link.listRead) void this.pushMissing(link);
+    }
+  }
+
+  /** Active employees of the terminal's branch that are not on it yet are added by name. */
+  private async pushMissing(link: Link) {
+    try {
+      const rows = await runWithTenant(link.dev.organizationId, () =>
+        this.db
+          .select({ pin: employees.device_pin, first: employees.first_name, last: employees.last_name })
+          .from(employees)
+          .where(
+            and(
+              eq(employees.organization_id, link.dev.organizationId),
+              eq(employees.branch_id, link.dev.branchId),
+              eq(employees.status, "ACTIVE"),
+              sql`${employees.device_pin} ~ '^[0-9]{1,9}$'`
+            )
+          )
+      );
+      const missing = rows.filter((r) => !link.known.has(r.pin));
+      for (let i = 0; i < missing.length; i += PUSH_BATCH) {
+        const batch = missing.slice(i, i + PUSH_BATCH);
+        link.socket.send(
+          JSON.stringify({
+            cmd: "setusername",
+            count: batch.length,
+            record: batch.map((r) => ({ enrollid: Number(r.pin), name: deviceName([r.first, r.last].filter(Boolean).join(" ")) })),
+          })
+        );
+        for (const r of batch) link.known.add(r.pin);
+        this.log.log(`Added ${batch.length} employee(s) to terminal ${link.serial}: ${batch.map((r) => r.pin).join(", ")}`);
+      }
+    } catch (err) {
+      this.log.warn(`Could not add employees to ${link.serial}: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+}

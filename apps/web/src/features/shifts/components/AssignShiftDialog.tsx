@@ -4,7 +4,7 @@ import { FormDialog, FormField, FormSection, Input, Select, toast, ToggleGroup, 
 import { shiftsApi, type AssignTarget, type EmployeeOption, type ShiftItem } from "../services/shifts.service";
 import { useAssignmentTargets } from "../hooks/useAssignments";
 import { EmployeeMultiPicker } from "./EmployeePicker";
-import { TimeRange } from "./shared";
+import { TimeRange, clock12 } from "./shared";
 import { localToday } from "@/lib/local-date";
 
 const TARGETS: { value: AssignTarget; label: string; plural: string }[] = [
@@ -132,7 +132,7 @@ export const AssignShiftDialog: React.FC<{
           <option value="">Choose a shift</option>
           {shifts.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.name} ({s.startTime} to {s.endTime})
+              {s.name} ({clock12(s.startTime)} to {clock12(s.endTime)})
             </option>
           ))}
         </Select>

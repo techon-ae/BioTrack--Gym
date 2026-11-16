@@ -5,7 +5,7 @@ import { Button, ConfirmDialog, EmptyState, toast } from "@biometric/ui";
 import { shiftsApi, type BreakItem, type ShiftItem, type TimeTableItem } from "../services/shifts.service";
 import { DayBar } from "./DayBar";
 import { TimeTableDialog } from "./TimeTableDialog";
-import { AlignedTable, TimeRange, formatDuration, spanMinutes, type TableColumn } from "./shared";
+import { AlignedTable, TimeRange, formatDuration, spanMinutes, type TableColumn, clock12 } from "./shared";
 import { SectionActions, SectionPanel, type NextStep, type SectionRights } from "./section";
 
 interface Props {
@@ -72,9 +72,15 @@ export const TimeTablesSection: React.FC<Props> = ({ timeTables, breaks, shifts,
         <div className="min-w-0">
           <span className="block truncate text-sm font-semibold text-slate-900">{r.name}</span>
           <span className="block text-xs text-slate-500">{formatDuration(workedMinutes(r))} worked</span>
-          {(r.checkInStart || r.checkInEnd || r.checkOutStart || r.checkOutEnd) && (
+          {(r.checkInStart || r.checkInEnd || r.checkOutEnd) && (
             <span className="block text-xs text-slate-400">
-              In {r.checkInStart ?? "any"} to {r.checkInEnd ?? "any"}, out {r.checkOutStart ?? "any"} to {r.checkOutEnd ?? "any"}
+              {[
+                r.checkInStart && `In from ${clock12(r.checkInStart)}`,
+                r.checkInEnd && `on time until ${clock12(r.checkInEnd)}`,
+                r.checkOutEnd && `last out ${clock12(r.checkOutEnd)}`,
+              ]
+                .filter(Boolean)
+                .join(", ")}
             </span>
           )}
         </div>

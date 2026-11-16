@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, CheckCircle2, Loader2, cn } from "@biometric/ui";
+import { AlertTriangle, CheckCircle2, Loader2, cn, formatClock } from "@biometric/ui";
 import { SKIP_REASON_LABEL, type DayCheck } from "@biometric/shared";
 import { clockIn, dateIn } from "../lib/dates";
 import { StatusBadge, minutesText } from "./parts";
@@ -67,7 +67,7 @@ export const DaySummary: React.FC<{ check: DayCheck; canRecalculate: boolean }> 
       )}
 
       <div className="flex flex-wrap gap-2 text-xs">
-        <Pill label="Shift" value={shift ? `${shift.name}, ${shift.startTime} to ${shift.endTime}` : "None that day"} />
+        <Pill label="Shift" value={shift ? `${shift.name}, ${formatClock(shift.startTime)} to ${formatClock(shift.endTime)}` : "None that day"} />
         <Pill label="Rules" value={check.ruleSetName ?? "None"} />
         <Pill label="Times in" value={check.timeZone} />
         {shift?.fromRoster && <Pill label="Shift from" value="locked roster (later edits do not change it)" />}

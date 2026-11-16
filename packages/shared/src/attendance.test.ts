@@ -296,64 +296,59 @@ test("no check-out is incomplete, never present, with or without a shift", () =>
   assert.equal(real.status, "PRESENT");
 });
 
-// Punch windows: check-in 08:00 to 10:00, check-out 16:00 to 19:00 around a 09:00 to 17:00 shift.
+// Punch limits: earliest check-in 07:00, on time until 09:05, latest check-out 19:00 around a 09:00 to 17:00 shift.
 const WINDOWED: ShiftDay = {
   ...GENERAL,
   breaks: [],
-  timeTable: { ...GENERAL.timeTable, checkInStart: "08:00", checkInEnd: "10:00", checkOutStart: "16:00", checkOutEnd: "19:00" },
+  timeTable: { ...GENERAL.timeTable, checkInStart: "07:00", checkInEnd: "09:05", checkOutEnd: "19:00" },
 };
 const windowed = (punches: AttendancePunch[]) => input({ shifts: { prev: null, day: WINDOWED, next: null }, punches });
 
-test("punch windows: punches inside the windows give check-in, check-out, late and early leave", () => {
-  const ok = rowOf(computeDay(windowed([punch(D, "09:20"), punch(D, "16:30")])));
-  assert.equal(ok.status, "PRESENT");
-  assert.equal(ok.lateMinutes, 20);
-  assert.equal(ok.earlyLeaveMinutes, 30);
+test("on time until: later than it is late by the full minutes, never absent", () => {
+  const r = rowOf(computeDay(windowed([punch(D, "09:20"), punch(D, "16:30")])));
+  assert.equal(r.status, "PRESENT");
+  assert.equal(r.lateMinutes, 20);
+  assert.equal(r.earlyLeaveMinutes, 30);
+  const veryLate = rowOf(computeDay(windowed([punch(D, "11:30"), punch(D, "17:00")])));
+  assert.equal(veryLate.firstInAt?.getTime(), at(D, "11:30").getTime());
+  assert.equal(veryLate.lateMinutes, 150);
 });
 
-test("punch windows: a punch before check-in start or after check-out end is ignored", () => {
-  const o = computeDay(windowed([punch(D, "07:00"), punch(D, "09:00"), punch(D, "17:00"), punch(D, "20:30")]));
+test("on time until: up to it counts as on time", () => {
+  const r = rowOf(computeDay(windowed([punch(D, "09:04"), punch(D, "17:00")])));
+  assert.equal(r.lateMinutes, 0);
+  const justLate = rowOf(computeDay(windowed([punch(D, "09:06"), punch(D, "17:00")])));
+  assert.equal(justLate.lateMinutes, 6);
+});
+
+test("punch limits: a punch before the earliest check-in or after the latest check-out is ignored", () => {
+  const o = computeDay(windowed([punch(D, "06:00"), punch(D, "09:00"), punch(D, "17:00"), punch(D, "20:30")]));
   const r = rowOf(o);
   assert.equal(r.firstInAt?.getTime(), at(D, "09:00").getTime());
   assert.equal(r.lastOutAt?.getTime(), at(D, "17:00").getTime());
+  assert.equal(o.punches.filter((p) => p.reason === "OUTSIDE_WINDOW").length, 2);
 });
 
-test("punch windows: arriving after the check-in end means no check-in", () => {
-  const late = computeDay(windowed([punch(D, "10:30"), punch(D, "17:00")]));
-  const r = rowOf(late);
-  assert.equal(r.status, "ABSENT");
-  assert.equal(r.firstInAt, null);
-  assert.ok(late.punches.every((p) => p.reason === "OUTSIDE_WINDOW"));
-});
-
-test("punch windows: a punch before check-out start is not a check-out", () => {
-  const r = rowOf(computeDay(windowed([punch(D, "09:00"), punch(D, "15:00")])));
-  assert.equal(r.status, "INCOMPLETE");
-  assert.equal(r.lastOutAt, null);
-});
-
-test("punch windows: check-in start and end are checked against the shift", () => {
+test("punch limits: they are checked against the shift", () => {
   const base = { startTime: "09:00", endTime: "17:00", crossesMidnight: false };
-  assert.equal(timeTableWindowProblem({ ...base, checkInStart: "08:00", checkInEnd: "10:00", checkOutStart: "16:00", checkOutEnd: "19:00" }), null);
+  assert.equal(timeTableWindowProblem({ ...base, checkInStart: "07:00", checkInEnd: "09:05", checkOutEnd: "19:00" }), null);
   assert.equal(timeTableWindowProblem(base), null);
   assert.match(timeTableWindowProblem({ ...base, checkInStart: "09:30" }) ?? "", /at or before the start/);
-  assert.match(timeTableWindowProblem({ ...base, checkInEnd: "18:00" }) ?? "", /before the end/);
-  assert.match(timeTableWindowProblem({ ...base, checkOutStart: "08:00" }) ?? "", /after the start/);
+  assert.match(timeTableWindowProblem({ ...base, checkInEnd: "08:50" }) ?? "", /at or after the start/);
+  assert.match(timeTableWindowProblem({ ...base, checkInEnd: "17:00" }) ?? "", /before the end/);
   assert.match(timeTableWindowProblem({ ...base, checkOutEnd: "16:00" }) ?? "", /at or after the end/);
-  assert.match(timeTableWindowProblem({ ...base, checkInStart: "08:00", checkInEnd: "07:00" }) ?? "", /before/);
 });
 
-test("punch windows work across midnight: a 22:00 to 06:00 night shift", () => {
+test("punch limits work across midnight: a 22:00 to 06:00 night shift", () => {
   const night: ShiftDay = {
     ...NIGHT,
     breaks: [],
-    timeTable: { ...NIGHT.timeTable, checkInStart: "21:00", checkInEnd: "23:00", checkOutStart: "05:00", checkOutEnd: "08:00" },
+    timeTable: { ...NIGHT.timeTable, checkInStart: "20:00", checkInEnd: "22:05", checkOutEnd: "08:00" },
   };
-  const r = rowOf(
-    computeDay(input({ shifts: { prev: null, day: night, next: null }, punches: [punch(D, "21:45"), punch(addDays(D, 1), "06:10")] }))
-  );
-  assert.equal(r.status, "PRESENT");
-  assert.equal(r.lateMinutes, 0);
+  const run = (inTime: string) =>
+    rowOf(computeDay(input({ shifts: { prev: null, day: night, next: null }, punches: [punch(D, inTime), punch(addDays(D, 1), "06:10")] })));
+  assert.equal(run("21:45").lateMinutes, 0);
+  assert.equal(run("22:30").lateMinutes, 30);
 });
 
 test("overtime: automatic after the shift end, approved overtime clipped to time worked", () => {

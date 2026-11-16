@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { superAdminApi, type CreateCompanyInput } from "../services/super-admin.service";
-import { FormDialog, FormSection, Input } from "@biometric/ui";
+import { FormDialog, FormSection, Input, Select } from "@biometric/ui";
 
 interface CreateCompanyModalProps {
   isOpen: boolean;
@@ -96,32 +96,32 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
           <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
             Default Timezone
           </label>
-          <select
+          <Select
+            dark
             value={defaultTimezone}
             onChange={(e) => setDefaultTimezone(e.target.value)}
-            className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="Asia/Kolkata">Asia/Kolkata (IST +5:30)</option>
             <option value="UTC">UTC (GMT +0:00)</option>
             <option value="America/New_York">America/New York (EST)</option>
             <option value="Europe/London">Europe/London (BST)</option>
             <option value="Asia/Dubai">Asia/Dubai (GST +4:00)</option>
-          </select>
+          </Select>
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
             Subscription Plan
           </label>
-          <select
+          <Select
+            dark
             value={planCode}
             onChange={(e) => setPlanCode(e.target.value)}
-            className="w-full px-3 py-2.5 bg-slate-950 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="PRO">PRO Plan</option>
             <option value="ENTERPRISE">ENTERPRISE Plan</option>
             <option value="STARTER">STARTER Plan</option>
-          </select>
+          </Select>
         </div>
       </div>
 

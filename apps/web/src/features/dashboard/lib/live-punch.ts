@@ -1,5 +1,6 @@
 import type { TodayPunch } from "../../punches/services/punches.service";
 import type { LivePunchItem } from "../components/OverviewView";
+import { formatInstantTime } from "@biometric/ui";
 
 const MODES: Record<string, LivePunchItem["mode"]> = {
   FINGERPRINT: "FINGERPRINT",
@@ -22,11 +23,6 @@ export function toLivePunch(p: TodayPunch): LivePunchItem {
     mode: MODES[p.verifyMode ?? ""] ?? "OTHER",
     type: DIRECTIONS[p.state] ?? "PUNCH",
     // The branch's own clock, whatever time zone the browser is in.
-    time: new Date(p.punchedAt).toLocaleTimeString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      timeZone: p.timeZone ?? undefined,
-    }),
+    time: formatInstantTime(p.punchedAt, { seconds: true, timeZone: p.timeZone ?? undefined }),
   };
 }

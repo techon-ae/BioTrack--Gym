@@ -4,6 +4,7 @@ import { loadDeviceContext, openZkRealtime, storePunches, type DeviceContext, ty
 import { DatabaseService } from "../../database/database.service";
 import { PunchEventsService } from "../punches/punch-events.service";
 import { DeviceSyncService, type SyncDevice } from "./device-sync.service";
+import { DeviceLiveStatus } from "./device-sync-signal";
 
 /** How often the list of terminals is checked, and dropped links are retried. */
 const REFRESH_MS = 15_000;
@@ -43,7 +44,8 @@ export class DeviceRealtimeService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly sync: DeviceSyncService,
-    private readonly punchEvents: PunchEventsService
+    private readonly punchEvents: PunchEventsService,
+    private readonly live: DeviceLiveStatus
   ) {}
 
   private get db() {
@@ -82,7 +84,8 @@ export class DeviceRealtimeService implements OnModuleInit, OnModuleDestroy {
   private async refresh() {
     let list: SyncDevice[];
     try {
-      list = await this.sync.pullDevices();
+      // Live punches over the ZKTeco socket only; Timmy devices are read by the pull worker.
+      list = (await this.sync.pullDevices()).filter((d) => d.protocol === "ZKTECO_PULL");
     } catch (err) {
       this.log.warn(`Could not list devices for live punches: ${err instanceof Error ? err.message : err}`);
       return;
@@ -122,6 +125,7 @@ export class DeviceRealtimeService implements OnModuleInit, OnModuleDestroy {
           onPunch: (punch) => this.enqueue(state, punch),
           onClose: (reason) => {
             state.link = null;
+            this.live.set(device.id, device.organizationId, false);
             state.failures += 1;
             state.retryAt = Date.now() + this.retryDelay(state.failures);
             this.log.warn(`Live link to ${device.ip} ended (${reason}); retrying`);
@@ -129,9 +133,11 @@ export class DeviceRealtimeService implements OnModuleInit, OnModuleDestroy {
         }
       );
       state.failures = 0;
+      this.live.set(device.id, device.organizationId, true);
       this.reported.delete(device.id);
       this.log.log(`Live punches connected to ${device.ip}:${device.port}`);
     } catch (err) {
+      this.live.set(device.id, device.organizationId, false);
       state.failures += 1;
       state.retryAt = Date.now() + this.retryDelay(state.failures);
       if (!this.reported.has(device.id)) {

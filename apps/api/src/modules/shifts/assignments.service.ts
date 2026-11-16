@@ -113,7 +113,7 @@ export class AssignmentsService {
   }
 
   /** Type-ahead employee search: at most 20 matches, optionally limited to one branch. */
-  async employeeOptions(organizationId: string, branchScope: string[] | null, q?: string) {
+  async employeeOptions(organizationId: string, branchScope: string[] | null, q?: string, limit?: number) {
     const pattern = likePattern(q);
     const rows = await this.db
       .select({
@@ -134,7 +134,7 @@ export class AssignmentsService {
         )
       )
       .orderBy(asc(employees.first_name), asc(employees.employee_code))
-      .limit(OPTIONS_LIMIT);
+      .limit(Math.min(Math.max(limit ?? OPTIONS_LIMIT, 1), 300));
     return rows.map((e) => ({ id: e.id, name: `${e.first}${e.last ? " " + e.last : ""} (${e.code})` }));
   }
 

@@ -444,33 +444,22 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
     text: requestNotes.length ? `Approved requests: ${requestNotes.join(", ")}.` : "No approved requests for this day.",
   });
 
-  // 3b. Punch windows of the timetable. A check-in must come by "check-in end"; a check-out only counts
-  // from "check-out start". A punch that can be neither is ignored, and without a valid check-in the day
-  // has no punches at all.
-  const lateEnoughForOut = (p: AttendancePunch) => !window?.checkOutStart || p.at.getTime() >= window.checkOutStart.getTime();
-  const earlyEnoughForIn = (p: AttendancePunch) => !window?.checkInEnd || p.at.getTime() <= window.checkInEnd.getTime();
+  // 3b. Punch limits of the timetable. A punch before "earliest check-in" or after "latest check-out"
+  // is ignored (when those are set). "On time until" does not drop punches: it only decides who is late.
   const tt = shift?.timeTable;
-  if (window && (window.checkInEnd || window.checkOutStart || tt?.checkInStart || tt?.checkOutEnd) && used.length > 0) {
-    const ignore = (p: AttendancePunch) => {
+  if (window && (tt?.checkInStart || tt?.checkOutEnd) && used.length > 0) {
+    const inside = (p: AttendancePunch) =>
+      (!tt?.checkInStart || p.at.getTime() >= window.earliest.getTime()) && (!tt?.checkOutEnd || p.at.getTime() <= window.latest.getTime());
+    const kept = used.filter(inside);
+    for (const p of used) {
+      if (kept.includes(p)) continue;
       const v = verdicts.find((x) => x.id === p.id);
       if (v) {
         v.used = false;
         v.reason = "OUTSIDE_WINDOW";
       }
-    };
-    // Punches before check-in start or after check-out end are ignored only when those limits are set.
-    const inside = (p: AttendancePunch) =>
-      (!tt?.checkInStart || p.at.getTime() >= window.earliest.getTime()) && (!tt?.checkOutEnd || p.at.getTime() <= window.latest.getTime());
-    const inWindow = used.filter((p) => inside(p) && (earlyEnoughForIn(p) || lateEnoughForOut(p)));
-    used.filter((p) => !inWindow.includes(p)).forEach(ignore);
-    const hasCheckIn = inWindow.some(earlyEnoughForIn);
-    if (!hasCheckIn) {
-      inWindow.forEach(ignore);
-      trace.push({ step: "PUNCHES", text: "No punch came inside the check-in window, so the day has no check-in." });
-      used = [];
-    } else {
-      used = inWindow;
     }
+    used = kept;
   }
 
   // 4. Punches.
@@ -485,9 +474,9 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   });
 
   // 5. Times. Presence = punches, plus approved training inside the shift.
-  const checkInPunch = used.find(earlyEnoughForIn) ?? null;
+  const checkInPunch = used[0] ?? null;
   const firstIn = checkInPunch?.at ?? null;
-  const checkOutPunch = [...used].reverse().find((p) => p !== checkInPunch && lateEnoughForOut(p)) ?? null;
+  const checkOutPunch = used.length >= 2 ? used[used.length - 1] : null;
   const lastPunch = checkOutPunch && firstIn && checkOutPunch.at.getTime() > firstIn.getTime() ? checkOutPunch.at : null;
   const lastOut = lastPunch && firstIn && lastPunch.getTime() - firstIn.getTime() >= MIN_STAY_MINUTES * MINUTE ? lastPunch : null;
   if (lastPunch && !lastOut && firstIn) {
@@ -511,7 +500,8 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
 
   // Late and early only on a working day with a shift. Inside the grace they count as 0.
   const judged = window !== null && i.dayType === "WORKING";
-  const lateGrace = i.rules?.lateGraceMinutes ?? 0;
+  // A timetable's "on time until" replaces the rule set's late grace for that shift.
+  const lateGrace = window?.checkInEnd ? Math.max(0, minutesOf(window.checkInEnd.getTime() - window.start.getTime())) : (i.rules?.lateGraceMinutes ?? 0);
   const earlyGrace = i.rules?.earlyGraceMinutes ?? 0;
   const rawLate = judged && presenceStart !== null ? minutesOf(presenceStart - window.start.getTime()) : 0;
   const rawEarly = judged && presenceEnd !== null ? minutesOf(window.end.getTime() - presenceEnd) : 0;

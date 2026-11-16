@@ -298,6 +298,7 @@ export class PinsService {
       sql`${punches.employee_id} IS NULL`,
       sql`${punches.device_id} IS NOT NULL`,
       branchWhere(scope, devices.branch_id),
+      sql`${punches.device_pin} <> '0'`,
       sql`NOT EXISTS (SELECT 1 FROM employees e WHERE e.organization_id = ${punches.organization_id}
             AND e.device_pin = ${punches.device_pin} AND e.status <> 'TERMINATED')`
     );

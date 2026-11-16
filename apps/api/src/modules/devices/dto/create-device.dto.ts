@@ -16,6 +16,9 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 export const DEVICE_TYPES = ["REGISTRATION", "ATTENDANCE", "BOTH"] as const;
 export type DeviceType = (typeof DEVICE_TYPES)[number];
 
+export const DEVICE_BRANDS = ["ZKTECO", "TIMMY"] as const;
+export type DeviceBrand = (typeof DEVICE_BRANDS)[number];
+
 export const CONNECTION_MODES = ["PUSH", "PULL"] as const;
 export type ConnectionMode = (typeof CONNECTION_MODES)[number];
 
@@ -55,6 +58,17 @@ export class CreateDeviceDto {
   @IsOptional()
   @IsIn(CONNECTION_MODES, { message: "Connection mode must be PUSH or PULL" })
   connectionMode?: ConnectionMode;
+
+  @ApiPropertyOptional({ enum: DEVICE_BRANDS, example: "ZKTECO", description: "Which machine family a PULL device is (decides how the worker talks to it)" })
+  @IsOptional()
+  @IsIn(DEVICE_BRANDS, { message: "Brand must be ZKTECO or TIMMY" })
+  brand?: DeviceBrand;
+
+  @ApiPropertyOptional({ description: "Web admin password of the device (Timmy). Stored, never returned. On edit, leave empty to keep the saved one." })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  devicePassword?: string;
 
   @ApiPropertyOptional({ example: 4370, description: "Device TCP port (used in PULL mode)" })
   @IsOptional()

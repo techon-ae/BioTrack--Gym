@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
 import { breakFitsTimeTable, breaksOverlap, timeTableWindowProblem } from "@biometric/shared";
-import { FormDialog, FormField, FormSection, Input, TimePicker, toast, ToggleGroup, ToggleGroupItem } from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Input, MultiDropdown, TimePicker, toast } from "@biometric/ui";
 import { shiftsApi, type BreakItem, type TimeTableItem, type TimeTablePayload } from "../services/shifts.service";
 import { DayPlan } from "./DayPlan";
-import { PICKED, endsNextDay, spanMinutes } from "./shared";
+import { endsNextDay, spanMinutes, clock12 } from "./shared";
 
 type Form = Omit<TimeTablePayload, "crossesMidnight">;
-type WindowKey = "checkInStart" | "checkInEnd" | "checkOutStart" | "checkOutEnd";
-const WINDOW_KEYS: WindowKey[] = ["checkInStart", "checkInEnd", "checkOutStart", "checkOutEnd"];
+type WindowKey = "checkInStart" | "checkInEnd" | "checkOutEnd";
+const WINDOW_KEYS: WindowKey[] = ["checkInStart", "checkInEnd", "checkOutEnd"];
 
 /** "HH:MM" moved by some minutes, wrapping around midnight. */
 const shift24 = (time: string, minutes: number) => {
@@ -24,11 +24,11 @@ const shift24 = (time: string, minutes: number) => {
  */
 const defaultWindows = (start: string, end: string): Record<WindowKey, string> =>
   start && end && start !== end
-    ? { checkInStart: shift24(start, -120), checkInEnd: shift24(end, -60), checkOutStart: shift24(start, 60), checkOutEnd: shift24(end, 240) }
-    : { checkInStart: "", checkInEnd: "", checkOutStart: "", checkOutEnd: "" };
+    ? { checkInStart: "", checkInEnd: shift24(start, 5), checkOutEnd: shift24(end, 240) }
+    : { checkInStart: "", checkInEnd: "", checkOutEnd: "" };
 
-const EMPTY: Form = { name: "", startTime: "09:00", endTime: "18:00", breakIds: [], ...defaultWindows("09:00", "18:00") };
-const ALL_AUTO: Record<WindowKey, boolean> = { checkInStart: true, checkInEnd: true, checkOutStart: true, checkOutEnd: true };
+const EMPTY: Form = { name: "", startTime: "09:00", endTime: "18:00", breakIds: [], checkOutStart: "", ...defaultWindows("09:00", "18:00") };
+const ALL_AUTO: Record<WindowKey, boolean> = { checkInStart: true, checkInEnd: true, checkOutEnd: true };
 
 /**
  * Add or edit timetable. Night work is read from the times (an end before the start
@@ -59,7 +59,6 @@ export const TimeTableDialog: React.FC<{
     const saved: Record<WindowKey, string | null> = {
       checkInStart: editing.checkInStart,
       checkInEnd: editing.checkInEnd,
-      checkOutStart: editing.checkOutStart,
       checkOutEnd: editing.checkOutEnd,
     };
     // A timetable made before windows existed has none saved; show the starting values.
@@ -71,10 +70,10 @@ export const TimeTableDialog: React.FC<{
       breakIds: editing.breaks.map((b) => b.id),
       checkInStart: hasAny ? (saved.checkInStart ?? "") : defaults.checkInStart,
       checkInEnd: hasAny ? (saved.checkInEnd ?? "") : defaults.checkInEnd,
-      checkOutStart: hasAny ? (saved.checkOutStart ?? "") : defaults.checkOutStart,
+      checkOutStart: "",
       checkOutEnd: hasAny ? (saved.checkOutEnd ?? "") : defaults.checkOutEnd,
     });
-    setAuto(hasAny ? { checkInStart: false, checkInEnd: false, checkOutStart: false, checkOutEnd: false } : ALL_AUTO);
+    setAuto(hasAny ? { checkInStart: false, checkInEnd: false, checkOutEnd: false } : ALL_AUTO);
   }, [open, editing]);
 
   const setWindow = (key: WindowKey, value: string) => {
@@ -85,15 +84,15 @@ export const TimeTableDialog: React.FC<{
   const hours = { startTime: form.startTime, endTime: form.endTime, crossesMidnight: endsNextDay(form.startTime, form.endTime) };
   const hoursReady = Boolean(form.startTime && form.endTime);
   const sameTime = hoursReady && form.startTime === form.endTime;
-  const windowsMissing = WINDOW_KEYS.some((k) => !form[k]);
+  const windowsMissing = !form.checkInEnd || !form.checkOutEnd;
   const windowProblem = windowsMissing
-    ? "Fill in all four punch windows."
+    ? "Fill in \"On time until\" and \"Latest check-out\"."
     : hoursReady && !sameTime
       ? timeTableWindowProblem({
           ...hours,
           checkInStart: form.checkInStart || null,
           checkInEnd: form.checkInEnd || null,
-          checkOutStart: form.checkOutStart || null,
+          checkOutStart: null,
           checkOutEnd: form.checkOutEnd || null,
         })
       : null;
@@ -124,15 +123,10 @@ export const TimeTableDialog: React.FC<{
   /** Why a break cannot be picked right now (null = it can). */
   const blockedReason = (b: BreakItem): string | null => {
     if (!hoursReady || sameTime) return null;
-    if (!breakFitsTimeTable(b, hours)) return `outside ${form.startTime} to ${form.endTime}`;
+    if (!breakFitsTimeTable(b, hours)) return `outside ${clock12(form.startTime)} to ${clock12(form.endTime)}`;
     const clash = breaks.find((o) => o.id !== b.id && form.breakIds.includes(o.id) && breaksOverlap(b, o, hours));
     return clash ? `overlaps ${clash.name}` : null;
   };
-  const blocked = breaks
-    .filter((b) => !form.breakIds.includes(b.id))
-    .map((b) => ({ b, reason: blockedReason(b) }))
-    .filter((x) => x.reason);
-
   const picked = breaks.filter((b) => form.breakIds.includes(b.id));
   const totalMinutes = hoursReady && !sameTime ? spanMinutes(form.startTime, form.endTime) : 0;
   const breakMinutes = picked.reduce((sum, b) => sum + spanMinutes(b.startTime, b.endTime), 0);
@@ -194,54 +188,41 @@ export const TimeTableDialog: React.FC<{
         hint={breaks.length === 0 ? "No breaks yet. You can add them in the Breaks step and tick them here later." : "Pick the breaks taken during these hours."}
       >
         {breaks.length > 0 && (
-          <ToggleGroup
-            type="multiple"
-            value={form.breakIds}
-            onValueChange={(breakIds) => setForm({ ...form, breakIds })}
+          <MultiDropdown
+            id="tt-breaks"
+            placeholder="No breaks"
             aria-label="Breaks during these hours"
-          >
-            {breaks.map((b) => {
+            value={form.breakIds}
+            onChange={(breakIds) => setForm({ ...form, breakIds })}
+            options={breaks.map((b) => {
               const reason = form.breakIds.includes(b.id) ? null : blockedReason(b);
-              return (
-                <ToggleGroupItem key={b.id} value={b.id} disabled={reason !== null} className={`gap-1.5 px-3 py-1.5 ${PICKED}`}>
-                  {b.name}
-                  <span className="tabular-nums text-slate-400">
-                    {b.startTime} to {b.endTime}
-                  </span>
-                </ToggleGroupItem>
-              );
+              return {
+                value: b.id,
+                label: b.name,
+                description: `${clock12(b.startTime)} to ${clock12(b.endTime)}`,
+                disabled: reason !== null,
+                disabledReason: reason ? `Cannot be picked: ${reason}.` : undefined,
+              };
             })}
-          </ToggleGroup>
+          />
         )}
       </FormField>
-      {blocked.length > 0 && (
-        <ul className="-mt-3 space-y-0.5 text-xs text-slate-500">
-          {blocked.map(({ b, reason }) => (
-            <li key={b.id}>
-              {b.name} cannot be picked: {reason}.
-            </li>
-          ))}
-        </ul>
-      )}
 
       <div className="space-y-2 rounded-lg border border-slate-200 p-4">
         <div>
-          <p className="text-sm font-semibold text-slate-700">Punch windows</p>
+          <p className="text-sm font-semibold text-slate-700">Punch times</p>
           <p className="text-xs text-slate-500">
-            Only punches inside these windows count. Late and early leave are still measured from the start and end. The boxes start at usual values and follow the hours until you change them.
+            On time until and Latest check-out are filled in from the start and end. Change them if you like; they follow the hours until you do.
           </p>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <FormField label="Check-in from" htmlFor="tt-in-start">
-            <TimePicker id="tt-in-start" value={form.checkInStart} onChange={(v) => setWindow("checkInStart", v)} />
+          <FormField label="Earliest check-in" htmlFor="tt-in-start" hint="Optional. Punches before this are ignored.">
+            <TimePicker id="tt-in-start" clearable placeholder="No limit" value={form.checkInStart} onChange={(v) => setWindow("checkInStart", v)} />
           </FormField>
-          <FormField label="Check-in until" htmlFor="tt-in-end">
+          <FormField label="On time until" htmlFor="tt-in-end" hint="Arriving after this is late.">
             <TimePicker id="tt-in-end" value={form.checkInEnd} onChange={(v) => setWindow("checkInEnd", v)} />
           </FormField>
-          <FormField label="Check-out from" htmlFor="tt-out-start">
-            <TimePicker id="tt-out-start" value={form.checkOutStart} onChange={(v) => setWindow("checkOutStart", v)} />
-          </FormField>
-          <FormField label="Check-out until" htmlFor="tt-out-end">
+          <FormField label="Latest check-out" htmlFor="tt-out-end" hint="Punches after this are ignored.">
             <TimePicker id="tt-out-end" value={form.checkOutEnd} onChange={(v) => setWindow("checkOutEnd", v)} />
           </FormField>
         </div>
@@ -269,7 +250,6 @@ export const TimeTableDialog: React.FC<{
             breaks={picked}
             checkInStart={form.checkInStart}
             checkInEnd={form.checkInEnd}
-            checkOutStart={form.checkOutStart}
             checkOutEnd={form.checkOutEnd}
             totalMinutes={totalMinutes}
             breakMinutes={breakMinutes}

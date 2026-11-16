@@ -1,22 +1,5 @@
 import React from "react";
-import {
-  AlertTriangle,
-  ArrowRight,
-  Avatar,
-  Button,
-  CalendarCheck,
-  CalendarDays,
-  Card,
-  Clock,
-  EmptyState,
-  FileText,
-  Fingerprint,
-  Skeleton,
-  StatCard,
-  Timer,
-  UserX,
-  cn,
-} from "@biometric/ui";
+import { AlertTriangle, ArrowRight, Avatar, Button, CalendarCheck, CalendarDays, Card, Clock, EmptyState, FileText, Fingerprint, Skeleton, StatCard, Timer, UserX, cn, formatInstantTime, formatClock } from "@biometric/ui";
 import type { AuthUser, DayCheck, PunchState } from "@biometric/shared";
 import { StatusBadge, minutesText } from "../../attendance/components/parts";
 import { PUNCH_STATE_LABEL } from "../../requests/lib/format";
@@ -31,7 +14,7 @@ interface EmployeeDashboardViewProps {
 
 /** "09:02" in the branch time zone (the browser's when it is not known yet). */
 const timeIn = (iso: string | null, timeZone?: string) =>
-  iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone }) : "-";
+  iso ? formatInstantTime(iso, { timeZone }) : "-";
 
 const longDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -119,7 +102,7 @@ const TodayCard: React.FC<{ day: DayCheck | null; loading: boolean }> = ({ day, 
           <p className="mt-1 text-sm text-slate-500">
             {day?.shift ? (
               <>
-                {day.shift.name}, {day.shift.startTime} to {day.shift.endTime}
+                {day.shift.name}, {formatClock(day.shift.startTime)} to {formatClock(day.shift.endTime)}
                 {day.shift.crossesMidnight ? " (ends next day)" : ""}
               </>
             ) : (

@@ -2,12 +2,13 @@ import React from "react";
 import { AlertTriangle, Moon, cn } from "@biometric/ui";
 import type { PreviewCell as Cell, PreviewDayType, PreviewShift } from "../services/shifts.service";
 import { cellKind, toneOf, weekendTint, type CellKind, type PreviewView } from "../lib/preview-calendar";
+import { clock12 } from "./shared";
 
 /** What a screen reader hears for one cell (the popup has the rest). */
 export function describeCell(kind: CellKind, day: PreviewDayType, shift: PreviewShift | undefined, clash: boolean): string {
   switch (kind) {
     case "shift":
-      return `${shift?.name ?? "Shift"}, ${shift?.startTime} to ${shift?.endTime}${clash ? ", two shifts clash" : ""}`;
+      return `${shift?.name ?? "Shift"}, ${clock12(shift?.startTime)} to ${clock12(shift?.endTime)}${clash ? ", two shifts clash" : ""}`;
     case "weekend":
       return "Weekend";
     case "holiday":

@@ -2,6 +2,9 @@ import * as React from "react";
 import { Clock } from "lucide-react";
 import { cn } from "../utils";
 import { Popover, PopoverAnchor, PopoverContent } from "./popover";
+import { formatClock, useTimeFormat } from "../time-format";
+
+export { formatClock };
 
 export interface TimePickerProps {
   /** 24-hour "HH:MM", or "" for no time. */
@@ -19,17 +22,10 @@ export interface TimePickerProps {
   "aria-label"?: string;
 }
 
-const HOURS = Array.from({ length: 12 }, (_, i) => i + 1);
+const HOURS_12 = Array.from({ length: 12 }, (_, i) => i + 1);
+const HOURS_24 = Array.from({ length: 24 }, (_, i) => i);
 const MINUTES = Array.from({ length: 60 }, (_, i) => i);
 const pad = (n: number) => String(n).padStart(2, "0");
-
-/** "13:05" shown as "01:05 PM". */
-export function formatClock(value: string): string {
-  const m = /^(\d{2}):(\d{2})/.exec(value);
-  if (!m) return "";
-  const h = Number(m[1]);
-  return `${pad(h % 12 === 0 ? 12 : h % 12)}:${m[2]} ${h >= 12 ? "PM" : "AM"}`;
-}
 
 /**
  * Reads what a person types: "9", "930", "9:30", "9:30 pm", "09.30", "21:30". With AM or PM the hour
@@ -65,7 +61,7 @@ export const TimePicker: React.FC<TimePickerProps> = ({
   value,
   onChange,
   id,
-  placeholder = "hh:mm AM",
+  placeholder,
   clearable = false,
   disabled = false,
   invalid = false,
@@ -73,8 +69,11 @@ export const TimePicker: React.FC<TimePickerProps> = ({
   className,
   "aria-label": ariaLabel,
 }) => {
+  const fmt = useTimeFormat();
+  const is12 = fmt === "12h";
+  const show = (v: string) => formatClock(v, { pad: true });
   const [open, setOpen] = React.useState(false);
-  const [text, setText] = React.useState(formatClock(value));
+  const [text, setText] = React.useState(show(value));
   const [draft, setDraft] = React.useState(value || "09:00");
   const [unreadable, setUnreadable] = React.useState(false);
   const wrapRef = React.useRef<HTMLDivElement>(null);
@@ -82,10 +81,11 @@ export const TimePicker: React.FC<TimePickerProps> = ({
 
   // Follow the value when it changes from outside (opening a form, editing another row).
   React.useEffect(() => {
-    setText(formatClock(value));
+    setText(show(value));
     setUnreadable(false);
     if (value) setDraft(value);
-  }, [value]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, fmt]);
 
   // When the dropdown opens, bring the chosen hour and minute into view.
   React.useEffect(() => {
@@ -103,14 +103,14 @@ export const TimePicker: React.FC<TimePickerProps> = ({
     const trimmed = text.trim();
     if (trimmed === "") {
       if (clearable) onChange("");
-      else setText(formatClock(value));
+      else setText(show(value));
       setUnreadable(false);
       return;
     }
     const parsed = parseClock(trimmed);
     if (parsed) {
       onChange(parsed);
-      setText(formatClock(parsed));
+      setText(show(parsed));
       setDraft(parsed);
       setUnreadable(false);
     } else {
@@ -126,7 +126,7 @@ export const TimePicker: React.FC<TimePickerProps> = ({
   const pick = (hour12: number, minute: number, pm: boolean) => setDraft(`${pad((hour12 % 12) + (pm ? 12 : 0))}:${pad(minute)}`);
   const confirm = (next: string) => {
     onChange(next);
-    setText(formatClock(next));
+    setText(show(next));
     setUnreadable(false);
     setOpen(false);
   };
@@ -159,12 +159,12 @@ export const TimePicker: React.FC<TimePickerProps> = ({
             autoComplete="off"
             value={text}
             disabled={disabled}
-            placeholder={placeholder}
+            placeholder={placeholder ?? (is12 ? "hh:mm AM" : "HH:MM")}
             aria-label={ariaLabel}
             aria-invalid={bad || undefined}
             aria-haspopup="dialog"
             aria-expanded={open}
-            title={unreadable ? "Type a time like 9:30 AM or 6:30 PM" : undefined}
+            title={unreadable ? (is12 ? "Type a time like 9:30 AM or 6:30 PM" : "Type a time like 09:30 or 18:30") : undefined}
             onFocus={() => setOpen(true)}
             onClick={() => setOpen(true)}
             onChange={(e) => {
@@ -204,28 +204,31 @@ export const TimePicker: React.FC<TimePickerProps> = ({
         }}
       >
         <div ref={listsRef}>
-          <div className={cn("grid grid-cols-3 border-b text-center", dark ? "border-slate-800" : "border-slate-100")}>
+          <div className={cn(is12 ? "grid grid-cols-3" : "grid grid-cols-2", "border-b text-center", dark ? "border-slate-800" : "border-slate-100")}>
             <p className={heading}>Hour</p>
             <p className={heading}>Minute</p>
-            <p className={heading}>AM / PM</p>
+            {is12 && <p className={heading}>AM / PM</p>}
           </div>
           <div className="flex">
             <div className={cn(column, "relative border-r", dark ? "border-slate-800" : "border-slate-100")} role="listbox" aria-label="Hour">
-              {HOURS.map((h) => (
-                <button
-                  key={h}
-                  type="button"
-                  role="option"
-                  aria-selected={h === dh12}
-                  data-selected={h === dh12}
-                  className={item(h === dh12)}
-                  onClick={() => pick(h, dm, dPm)}
-                >
-                  {pad(h)}
-                </button>
-              ))}
+              {(is12 ? HOURS_12 : HOURS_24).map((h) => {
+                const on = is12 ? h === dh12 : h === dh;
+                return (
+                  <button
+                    key={h}
+                    type="button"
+                    role="option"
+                    aria-selected={on}
+                    data-selected={on}
+                    className={item(on)}
+                    onClick={() => (is12 ? pick(h, dm, dPm) : setDraft(`${pad(h)}:${pad(dm)}`))}
+                  >
+                    {pad(h)}
+                  </button>
+                );
+              })}
             </div>
-            <div className={cn(column, "relative border-r", dark ? "border-slate-800" : "border-slate-100")} role="listbox" aria-label="Minute">
+            <div className={cn(column, "relative", is12 && "border-r", dark ? "border-slate-800" : "border-slate-100")} role="listbox" aria-label="Minute">
               {MINUTES.map((m) => (
                 <button
                   key={m}
@@ -234,32 +237,34 @@ export const TimePicker: React.FC<TimePickerProps> = ({
                   aria-selected={m === dm}
                   data-selected={m === dm}
                   className={item(m === dm)}
-                  onClick={() => pick(dh12, m, dPm)}
+                  onClick={() => (is12 ? pick(dh12, m, dPm) : setDraft(`${pad(dh)}:${pad(m)}`))}
                 >
                   {pad(m)}
                 </button>
               ))}
             </div>
-            <div className={cn("flex h-52 w-20 flex-col justify-center gap-1 px-2")} role="listbox" aria-label="AM or PM">
-              {(["AM", "PM"] as const).map((label) => {
-                const selected = (label === "PM") === dPm;
-                return (
-                  <button
-                    key={label}
-                    type="button"
-                    role="option"
-                    aria-selected={selected}
-                    className={item(selected)}
-                    onClick={() => pick(dh12, dm, label === "PM")}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
+            {is12 && (
+              <div className={cn("flex h-52 w-20 flex-col justify-center gap-1 px-2")} role="listbox" aria-label="AM or PM">
+                {(["AM", "PM"] as const).map((label) => {
+                  const selected = (label === "PM") === dPm;
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      className={item(selected)}
+                      onClick={() => pick(dh12, dm, label === "PM")}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
           <div className={cn("flex items-center justify-between gap-3 border-t px-2 py-2", dark ? "border-slate-800" : "border-slate-100")}>
-            <span className={cn("pl-2 text-sm font-semibold tabular-nums", dark ? "text-slate-200" : "text-slate-800")}>{formatClock(draft)}</span>
+            <span className={cn("pl-2 text-sm font-semibold tabular-nums", dark ? "text-slate-200" : "text-slate-800")}>{show(draft)}</span>
             <div className="flex items-center">
               {clearable && (
                 <button

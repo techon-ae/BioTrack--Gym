@@ -22,10 +22,11 @@ const hourLabel = (minute: number) => {
 };
 
 const LEGEND = [
-  { label: "Check-in window", swatch: "bg-emerald-300" },
+  { label: "On time", swatch: "bg-emerald-300" },
+  { label: "Late", swatch: "bg-rose-300" },
   { label: "Shift", swatch: "bg-blue-500" },
   { label: "Break", swatch: "bg-amber-300" },
-  { label: "Check-out window", swatch: "bg-orange-300" },
+  { label: "Counted after the end", swatch: "bg-orange-300" },
 ];
 
 /**
@@ -39,20 +40,19 @@ export const DayPlan: React.FC<{
   breaks: { name: string; startTime: string; endTime: string }[];
   checkInStart: string;
   checkInEnd: string;
-  checkOutStart: string;
   checkOutEnd: string;
   totalMinutes: number;
   breakMinutes: number;
   /** True when the windows do not fit the shift: they are left off the picture. */
   windowsInvalid?: boolean;
-}> = ({ start, end, crossesMidnight, breaks, checkInStart, checkInEnd, checkOutStart, checkOutEnd, totalMinutes, breakMinutes, windowsInvalid }) => {
+}> = ({ start, end, crossesMidnight, breaks, checkInStart, checkInEnd, checkOutEnd, totalMinutes, breakMinutes, windowsInvalid }) => {
   const s = toMin(start);
   const e = crossesMidnight ? toMin(end) + DAY : toMin(end);
   const useWindows = !windowsInvalid;
 
   const inFrom = useWindows && checkInStart ? nearest(checkInStart, s) : s;
-  const inTo = useWindows && checkInEnd ? nearest(checkInEnd, s) : s;
-  const outFrom = useWindows && checkOutStart ? nearest(checkOutStart, e) : e;
+  const onTimeTo = useWindows && checkInEnd ? nearest(checkInEnd, s) : s;
+  const outFrom = e;
   const outTo = useWindows && checkOutEnd ? nearest(checkOutEnd, e) : e;
 
   // Zoom to the shift and its windows, a half hour of air on each side, on whole hours.
@@ -73,8 +73,8 @@ export const DayPlan: React.FC<{
     })
     .filter((p) => p.a >= s && p.b <= e);
 
-  const hasIn = useWindows && checkInStart && checkInEnd;
-  const hasOut = useWindows && checkOutStart && checkOutEnd;
+  const hasIn = Boolean(useWindows && checkInEnd);
+  const hasOut = Boolean(useWindows && checkOutEnd);
   const clock = formatClock;
 
   return (
@@ -90,7 +90,7 @@ export const DayPlan: React.FC<{
       </div>
 
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600" aria-label="Colour key">
-        {LEGEND.filter((l) => (l.label.startsWith("Check-in") ? hasIn : l.label.startsWith("Check-out") ? hasOut : l.label === "Break" ? pauses.length > 0 : true)).map((l) => (
+        {LEGEND.filter((l) => (l.label === "On time" || l.label === "Late" ? hasIn : l.label === "Counted after the end" ? hasOut : l.label === "Break" ? pauses.length > 0 : true)).map((l) => (
           <li key={l.label} className="inline-flex items-center gap-1.5">
             <span className={cn("h-2.5 w-2.5 rounded-sm", l.swatch)} aria-hidden="true" />
             {l.label}
@@ -100,8 +100,13 @@ export const DayPlan: React.FC<{
 
       <div>
         <div className="relative h-9 overflow-hidden rounded-lg bg-slate-100" role="img" aria-label={`Shift ${clock(start)} to ${clock(end)}`}>
-          {hasIn && inTo > inFrom && <span className="absolute inset-y-0 bg-emerald-300" style={span(inFrom, inTo)} title={`Check in ${clock(checkInStart)} to ${clock(checkInEnd)}`} />}
-          {hasOut && outTo > outFrom && <span className="absolute inset-y-0 bg-orange-300" style={span(outFrom, outTo)} title={`Check out ${clock(checkOutStart)} to ${clock(checkOutEnd)}`} />}
+          {hasIn && onTimeTo > inFrom && (
+            <span className="absolute inset-y-0 bg-emerald-300" style={span(inFrom, onTimeTo)} title={`On time from ${clock(checkInStart)} to ${clock(checkInEnd)}`} />
+          )}
+          {hasIn && e > onTimeTo && (
+            <span className="absolute inset-y-0 bg-rose-300" style={span(onTimeTo, e)} title={`Late after ${clock(checkInEnd)}`} />
+          )}
+          {hasOut && outTo > outFrom && <span className="absolute inset-y-0 bg-orange-300" style={span(outFrom, outTo)} title={`Counted until ${clock(checkOutEnd)}`} />}
           <span className="absolute inset-y-1.5 rounded-md bg-blue-500" style={span(s, e)} title={`Shift ${clock(start)} to ${clock(end)}`} />
           {pauses.map((p) => (
             <span key={`${p.name}${p.a}`} className="absolute inset-y-1.5 bg-amber-300" style={span(p.a, p.b)} title={`${p.name} ${clock(`${String(Math.floor((p.a % DAY) / 60)).padStart(2, "0")}:${String(p.a % 60).padStart(2, "0")}`)}`} />
@@ -126,15 +131,16 @@ export const DayPlan: React.FC<{
         </li>
         {hasIn && (
           <li>
-            Check in between {clock(checkInStart)} and {clock(checkInEnd)}. Arriving after {clock(start)} counts as <strong className="font-semibold">late</strong>.
+            {checkInStart ? `Punches from ${clock(checkInStart)} count. ` : ""}Arriving by <strong className="font-semibold">{clock(checkInEnd)}</strong> is on time; after that it is{" "}
+            <strong className="font-semibold">late</strong>.
           </li>
         )}
+        <li>
+          Leaving before {clock(end)} is <strong className="font-semibold">early leave</strong>.
+        </li>
         {hasOut && (
-          <li>
-            Check out between {clock(checkOutStart)} and {clock(checkOutEnd)}. Leaving before {clock(end)} counts as <strong className="font-semibold">early leave</strong>.
-          </li>
+          <li className="text-slate-500">Punches after {clock(checkOutEnd)} are ignored.</li>
         )}
-        {(hasIn || hasOut) && <li className="text-slate-500">Punches outside these times are ignored.</li>}
       </ul>
 
       <HoursSummary total={totalMinutes} breaks={breakMinutes} />

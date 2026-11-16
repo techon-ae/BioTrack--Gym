@@ -1,4 +1,5 @@
 import { daysBetween, storedToInput, type PunchState, type RequestItem } from "@biometric/shared";
+import { formatInstantDateTime } from "@biometric/ui";
 
 export const PUNCH_STATE_LABEL: Record<PunchState, string> = {
   CHECK_IN: "Check in",
@@ -62,5 +63,5 @@ export function describeWhen(r: RequestItem): { main: string; sub: string } {
 /** A timestamp as local date and time in the viewer's browser, for "added" and "decided" columns. */
 export function formatStamp(iso: string | null): string {
   if (!iso) return "";
-  return new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return formatInstantDateTime(iso, { year: false });
 }

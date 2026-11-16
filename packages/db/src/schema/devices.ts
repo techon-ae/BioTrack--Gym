@@ -46,6 +46,8 @@ export const devices = pgTable(
     last_sync_error: text("last_sync_error"),
     // Worker lease: while in the future, another worker copy owns this device (pull mode).
     pull_lease_until: timestamp("pull_lease_until", { withTimezone: true }),
+    // Web admin password of a device the server logs in to (Timmy terminals). Never sent back by the API.
+    device_password: varchar("device_password", { length: 255 }),
     // Send the branch's employees (PIN and name) to this machine and remove leavers.
     // Off by default so nothing changes on real hardware until an admin switches it on.
     sync_users: boolean("sync_users").default(false).notNull(),

@@ -36,6 +36,10 @@ export interface DeviceContext {
 export interface PullTarget {
   ip: string;
   port: number;
+  /** Login the device itself asks for (only some brands). */
+  password?: string | null;
+  /** Where the last pull reached; drivers may skip older records. Null on the first pull. */
+  since?: Date | null;
 }
 
 /**

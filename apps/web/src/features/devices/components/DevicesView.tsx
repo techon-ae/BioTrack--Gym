@@ -1,19 +1,7 @@
 import { useNow } from "@/lib/useNow";
 import React, { useMemo, useState } from "react";
 import { Cpu, Edit3, KeyRound, Trash2 } from "lucide-react";
-import {
-  Badge,
-  DataTable,
-  FilterBar,
-  FilterSelect,
-  RowMenu,
-  SearchField,
-  StatCard,
-  StatusBadge,
-  Wifi,
-  type ColumnDef,
-  type RowMenuItem,
-} from "@biometric/ui";
+import { Badge, DataTable, FilterBar, FilterSelect, RowMenu, SearchField, StatCard, StatusBadge, Wifi, type ColumnDef, type RowMenuItem, formatInstantDateTime } from "@biometric/ui";
 import type { DeviceItem, DeviceType } from "../services/devices.service";
 
 export const DEVICE_TYPE_LABEL: Record<DeviceType, string> = {
@@ -25,12 +13,18 @@ export const DEVICE_TYPE_LABEL: Record<DeviceType, string> = {
 // A device counts as online if it has been seen within this window.
 const ONLINE_WINDOW_MS = 100 * 1000;
 
-export function getConnectionStatus(lastSeenAt?: string | null): {
+export function getConnectionStatus(
+  lastSeenAt?: string | null,
+  /** What the live stream says (true = connected now); undefined = unknown, judge by last seen. */
+  liveOnline?: boolean | null
+): {
   label: string;
   variant: "success" | "danger" | "neutral";
   dot: string;
 } {
+  if (liveOnline === true) return { label: "Online", variant: "success", dot: "bg-emerald-500 animate-pulse" };
   if (!lastSeenAt) return { label: "Never connected", variant: "neutral", dot: "bg-slate-400" };
+  if (liveOnline === false) return { label: "Offline", variant: "danger", dot: "bg-rose-500" };
   const age = Date.now() - new Date(lastSeenAt).getTime();
   return age <= ONLINE_WINDOW_MS
     ? { label: "Online", variant: "success", dot: "bg-emerald-500 animate-pulse" }
@@ -85,9 +79,9 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ devices, canUpdate, ca
         header: "Connection",
         cell: ({ row }) => {
           const device = row.original;
-          const status = getConnectionStatus(device.lastSeenAt);
+          const status = getConnectionStatus(device.lastSeenAt, device.liveOnline);
           return (
-            <div title={device.lastSeenAt ? `Last seen ${new Date(device.lastSeenAt).toLocaleString()}` : "No heartbeat received yet"}>
+            <div title={device.lastSeenAt ? `Last seen ${formatInstantDateTime(device.lastSeenAt, { seconds: true })}` : "No heartbeat received yet"}>
               <StatusBadge status={status.label === "Never connected" ? "PENDING" : status.label} label={status.label} />
               <span className="mt-0.5 block text-[11px] text-ink-3">{device.connectionMode === "PULL" ? "Server reads the device" : "Device sends punches"}</span>
               {device.lastSyncError && (
@@ -128,11 +122,11 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ devices, canUpdate, ca
     ];
   }, [canUpdate, canDelete, onEdit, onDelete, onRotateSecret]);
 
-  const online = devices.filter((d) => getConnectionStatus(d.lastSeenAt).label === "Online").length;
+  const online = devices.filter((d) => getConnectionStatus(d.lastSeenAt, d.liveOnline).label === "Online").length;
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return devices.filter((d) => {
-      const state = getConnectionStatus(d.lastSeenAt).label;
+      const state = getConnectionStatus(d.lastSeenAt, d.liveOnline).label;
       const matchesStatus = statusFilter === "ALL" || (statusFilter === "ONLINE" ? state === "Online" : state !== "Online");
       const matchesSearch = !q || [d.name, d.serialNumber, d.ipAddress ?? "", d.branchName].some((v) => v.toLowerCase().includes(q));
       return matchesStatus && matchesSearch;

@@ -1,20 +1,11 @@
 import React, { useState } from "react";
 import { errorMessage } from "@/lib/error-message";
 import { ChevronDown, SearchCheck } from "lucide-react";
-import {
-  Badge,
-  Button,
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-  FormField,
-  Input,
-  toast,
-} from "@biometric/ui";
+import { Badge, Button, Collapsible, CollapsibleContent, CollapsibleTrigger, FormField, Input, toast, formatInstantDateTime } from "@biometric/ui";
 import { shiftsApi, type AssignTarget, type EmployeeOption, type ResolvedShift } from "../services/shifts.service";
 import { EmployeePicker } from "./EmployeePicker";
 import { ShiftHistoryPanel } from "./ShiftHistoryPanel";
-import { WEEKDAY_LABELS } from "./shared";
+import { WEEKDAY_LABELS, clock12 } from "./shared";
 import { localToday } from "@/lib/local-date";
 
 const LEVEL: Record<AssignTarget, string> = { DEPARTMENT: "department", GROUP: "group", EMPLOYEE: "employee" };
@@ -87,7 +78,7 @@ export const ShiftCheckPanel: React.FC = () => {
             </p>
             {result.shift ? (
               <p>
-                Works <span className="font-semibold">{result.shift.name}</span>, {result.shift.startTime} to{" "}
+                Works <span className="font-semibold">{result.shift.name}</span>, {clock12(result.shift.startTime)} to{" "}
                 {result.shift.endTime}
                 {result.shift.crossesMidnight ? " (ends the next day)" : ""}, assigned by {LEVEL[result.shift.assignedVia]}.
               </p>
@@ -97,7 +88,7 @@ export const ShiftCheckPanel: React.FC = () => {
             {result.source === "RECORDED" && (
               <p className="text-xs text-slate-500">
                 This day is over, so this is what was saved
-                {result.recordedAt ? ` on ${new Date(result.recordedAt).toLocaleString()}` : ""}. Later changes to shifts or
+                {result.recordedAt ? ` on ${formatInstantDateTime(result.recordedAt)}` : ""}. Later changes to shifts or
                 assignments do not change it.
                 {result.ambiguous ? " Two shifts at the same level applied when it was saved." : ""}
               </p>
