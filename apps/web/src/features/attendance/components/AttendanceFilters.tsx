@@ -34,6 +34,8 @@ interface AttendanceFiltersProps {
   problem: string | null;
   /** Page action at the end of the first row (Recalculate). */
   action?: React.ReactNode;
+  /** "range": the days (and custom dates). "people": who and what. Both when left out. */
+  part?: "range" | "people";
 }
 
 const PRESETS: Exclude<RangePreset, "custom">[] = ["today", "yesterday", "week", "month"];
@@ -42,13 +44,16 @@ const PRESETS: Exclude<RangePreset, "custom">[] = ["today", "yesterday", "week",
  * The one filter bar: which days on the first row; who and what on the second (search,
  * department, "needs attention"). Custom dates open below when chosen.
  */
-export const AttendanceFilters: React.FC<AttendanceFiltersProps> = ({ value, onChange, branchId, problem, action }) => {
+export const AttendanceFilters: React.FC<AttendanceFiltersProps> = ({ value, onChange, branchId, problem, action, part }) => {
+  const showRange = part !== "people";
+  const showPeople = part !== "range";
   const departments = useAttendanceDepartments(branchId);
   const max = today();
   const set = (patch: Partial<FilterState>) => onChange({ ...value, ...patch });
 
   return (
     <div className="space-y-3">
+      {showRange && (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ToggleGroup
           type="single"
@@ -69,7 +74,9 @@ export const AttendanceFilters: React.FC<AttendanceFiltersProps> = ({ value, onC
         </ToggleGroup>
         {action}
       </div>
+      )}
 
+      {showPeople && (
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative sm:w-72">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
@@ -129,8 +136,9 @@ export const AttendanceFilters: React.FC<AttendanceFiltersProps> = ({ value, onC
           Late comers
         </button>
       </div>
+      )}
 
-      {value.preset === "custom" && (
+      {showRange && value.preset === "custom" && (
         <div className="grid max-w-sm grid-cols-2 gap-3">
           <FormField label="From" htmlFor="att-from">
             <DatePicker id="att-from" value={value.from} max={max} onChange={(v) => v && set({ from: v })} />

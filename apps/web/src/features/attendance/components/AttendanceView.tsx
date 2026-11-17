@@ -136,6 +136,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ can, branch, sea
     <div className="space-y-5">
       <div>
         <AttendanceFilters
+          part="range"
           value={filters}
           onChange={changeFilters}
           branchId={branch?.id ?? null}
@@ -172,6 +173,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ can, branch, sea
         live={live}
         loading={!problem && list.isLoading}
       />
+
+      <AttendanceFilters part="people" value={filters} onChange={changeFilters} branchId={branch?.id ?? null} problem={problem} />
 
       <QueueNotice queue={queue.data} canRetry={canRecalculate} />
       <ActiveFilters chips={chips} onClearAll={clearAll} />

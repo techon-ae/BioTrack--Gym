@@ -17,10 +17,20 @@ import {
   ArrowUpRight,
   Plus,
   Inbox,
+  UserX,
+  Clock,
+  Plane,
+  Timer,
+  CalendarDays,
+  BarChart3,
+  FileText,
 } from "lucide-react";
 import { Button, StatCard, EmptyState, Avatar } from "@biometric/ui";
 import type { DeviceItem } from "../../devices/services/devices.service";
 import { getConnectionStatus } from "../../devices/components/DevicesView";
+import type { CanFn } from "../../auth/lib/permissions";
+import { useDashboardOverview } from "../hooks/useDashboardOverview";
+import { DepartmentBars, KpiTile, StatusDonut, TrendChart } from "./DashboardCharts";
 
 export interface LivePunchItem {
   id: string;
@@ -66,7 +76,14 @@ interface OverviewViewProps {
   canCreateBranch?: boolean;
   canCreateDept?: boolean;
   canCreateDesig?: boolean;
+  /** The header branch, to narrow the charts. */
+  branchId?: string | null;
+  can?: CanFn;
+  /** Opens a page by its tab id (quick access). */
+  onNavigate?: (tab: string) => void;
 }
+
+const minutesText = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`);
 
 const MODE_META = {
   FACE: { icon: ScanFace, label: "Face" },
@@ -102,8 +119,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   canCreateBranch = true,
   canCreateDept = true,
   canCreateDesig = true,
+  branchId = null,
+  can,
+  onNavigate,
 }) => {
   useNow(10_000);
+  const overview = useDashboardOverview(Boolean(stats.attendance), branchId);
   const onlineDevices = devices.filter(
     (d) => getConnectionStatus(d.lastSeenAt, d.liveOnline).label === "Online"
   ).length;
@@ -113,6 +134,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const neverConnected = devices.length - onlineDevices - offlineDevices;
 
   const total = stats.totalEmployees;
+  const att = stats.attendance;
+  // People who have a punch today and are being counted (present, half day, or waiting for a check-out).
+  const attended = att ? att.present + att.halfDay + att.incomplete : stats.present;
+  const today = overview.data?.days[overview.data.days.length - 1];
+  const notIn = today ? today.notIn + today.absent : Math.max(0, total - attended - (att?.leave ?? 0));
+  const yesterday = overview.data && overview.data.days.length >= 2 ? overview.data.days[overview.data.days.length - 2] : undefined;
+  const overtimeYesterday = yesterday?.overtimeMinutes ?? 0;
+  const quickLinks = [
+    { tab: "employees", label: "Employees", icon: Users, color: "text-emerald-600", module: "employees" },
+    { tab: "punches", label: "Punches", icon: Fingerprint, color: "text-amber-600", module: "punches" },
+    { tab: "shifts", label: "Shifts", icon: CalendarDays, color: "text-sky-600", module: "shifts" },
+    { tab: "reports", label: "Reports", icon: BarChart3, color: "text-rose-600", module: "reports" },
+    { tab: "devices", label: "Devices", icon: Cpu, color: "text-violet-600", module: "devices" },
+    { tab: "requests", label: "Approvals", icon: FileText, color: "text-teal-600", module: "leave_requests" },
+  ].filter((l) => !can || can(l.module as never, "read"));
   const presentPct = total > 0 ? Math.min(100, Math.round((stats.present / total) * 100)) : 0;
   // By the attendance rules when we have them; otherwise just who has punched.
   const segments = stats.attendance
@@ -144,94 +180,84 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </p>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard
-          label="Employees"
-          value={stats.totalEmployees}
-          hint="Registered workforce"
-          icon={Users}
-          featured
-          tone="bg-primary-soft text-primary"
-        />
-        <StatCard
+      {/* Totals */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-6">
+        <KpiTile label="Total employees" value={total} hint="Registered workforce" icon={Users} tone="bg-emerald-50" iconTone="text-emerald-600" />
+        <KpiTile
           label={stats.attendance ? "Present today" : "Checked in today"}
-          value={stats.attendance ? stats.attendance.present : stats.present}
-          hint={
-            total === 0
-              ? "No employees yet"
-              : stats.attendance
-                ? `${stats.present} punched in${stats.attendance.lateDays > 0 ? `, ${stats.attendance.lateDays} late` : ""}`
-                : `${presentPct}% of workforce`
-          }
+          value={attended}
+          hint={total > 0 ? `${Math.round((attended / total) * 100)}% of total` : "No employees yet"}
           icon={UserCheck}
-          tone="bg-primary-soft text-primary"
+          tone="bg-sky-100"
+          iconTone="text-sky-600"
         />
-        <StatCard
-          label="Punches today"
-          value={stats.punchCount}
-          hint="Clock-ins and clock-outs"
-          icon={Activity}
-          tone="bg-violet-soft text-primary"
+        <KpiTile
+          label="Not in yet"
+          value={notIn}
+          hint={total > 0 ? `${Math.round((notIn / total) * 100)}% of total` : "-"}
+          icon={UserX}
+          tone="bg-amber-50"
+          iconTone="text-amber-600"
         />
-        {canViewDevices ? (
-          <StatCard
-            label="Devices online"
-            value={
-              devices.length > 0 ? (
-                <>
-                  {onlineDevices}
-                  <span className="text-lg text-slate-400 font-normal"> / {devices.length}</span>
-                </>
-              ) : (
-                "0"
-              )
-            }
-            hint={devices.length > 0 ? "Seen in the last 5 minutes" : "No devices registered"}
-            icon={Cpu}
-            tone="bg-sky-soft text-primary"
-          />
-        ) : (
-          <StatCard
-            label="Not yet in"
-            value={Math.max(0, total - (stats.attendance?.present ?? stats.present))}
-            hint={stats.attendance ? "Not present yet" : "No punch recorded yet"}
-            icon={Inbox}
-            tone="bg-sky-soft text-primary"
-          />
-        )}
+        <KpiTile label="Late arrivals" value={stats.attendance?.lateDays ?? 0} hint="Came after on-time" icon={Clock} tone="bg-rose-50" iconTone="text-rose-600" />
+        <KpiTile label="On leave" value={stats.attendance?.leave ?? 0} hint="Approved leave today" icon={Plane} tone="bg-violet-100" iconTone="text-violet-600" />
+        <KpiTile label="Overtime yesterday" value={minutesText(overtimeYesterday)} hint="Total across everyone" icon={Timer} tone="bg-teal-50" iconTone="text-teal-600" />
       </div>
 
-      {/* Attendance progress */}
-      <Card className="p-5 bg-white border border-white shadow-card">
-        <div className="flex items-center justify-between text-sm">
-          <span className="font-medium text-ink">Attendance progress</span>
-          <span className="text-ink-2 tabular-nums">
-            {stats.attendance ? `${stats.attendance.present} present of ${total}` : `${stats.present} of ${total} checked in`}
-          </span>
-        </div>
-        <div
-          className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-slate-100"
-          role="progressbar"
-          aria-valuenow={segments[0]?.count ?? 0}
-          aria-valuemin={0}
-          aria-valuemax={total}
-        >
-          {segments.map((seg) => (
-            <div key={seg.label} className={`h-full transition-all duration-500 ${seg.color}`} style={{ width: `${total > 0 ? (seg.count / total) * 100 : 0}%` }} />
-          ))}
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-ink-2">
-          {segments.map((seg) => (
-            <span key={seg.label} className="flex items-center gap-1.5" title={seg.hint}>
-              <span className={`h-2 w-2 rounded-full ${seg.color}`} /> {seg.label} ({seg.count})
-            </span>
-          ))}
-          <span className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-slate-200" /> Not yet in ({Math.max(0, total - segments.reduce((n, seg) => n + seg.count, 0))})
-          </span>
-        </div>
-      </Card>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <Card className="border border-white bg-white p-5 shadow-card xl:col-span-2">
+          <h3 className="mb-3 text-sm font-semibold text-ink">Attendance overview</h3>
+          {stats.attendance ? (
+            overview.data ? <TrendChart days={overview.data.days} /> : <p className="py-10 text-center text-sm text-ink-2">Loading...</p>
+          ) : (
+            <p className="py-10 text-center text-sm text-ink-2">Attendance totals are shown to people who can read attendance.</p>
+          )}
+        </Card>
+
+        <Card className="border border-white bg-white p-5 shadow-card">
+          <h3 className="mb-3 text-sm font-semibold text-ink">Today's status</h3>
+          <StatusDonut
+            centerLabel="people"
+            slices={[
+              { label: "Present", value: attended, color: "#22c55e" },
+              { label: "Not in yet", value: notIn, color: "#f59e0b" },
+              { label: "On leave", value: stats.attendance?.leave ?? 0, color: "#8b5cf6" },
+            ]}
+          />
+          {stats.attendance && stats.attendance.lateDays > 0 && (
+            <p className="mt-3 text-center text-xs text-ink-2">{stats.attendance.lateDays} of the present people arrived late.</p>
+          )}
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        {quickLinks.length > 0 && (
+          <Card className="border border-white bg-white p-5 shadow-card">
+            <h3 className="mb-3 text-sm font-semibold text-ink">Quick access</h3>
+            <div className="grid grid-cols-2 gap-3">
+              {quickLinks.map((l) => (
+                <button
+                  key={l.tab}
+                  type="button"
+                  onClick={() => onNavigate?.(l.tab)}
+                  className="flex flex-col items-center gap-2 rounded-2xl bg-slate-50 px-3 py-4 text-xs font-medium text-ink transition-all hover:-translate-y-0.5 hover:bg-white hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                  <l.icon className={`h-6 w-6 ${l.color}`} />
+                  {l.label}
+                </button>
+              ))}
+            </div>
+          </Card>
+        )}
+        <Card className={`border border-white bg-white p-5 shadow-card ${quickLinks.length > 0 ? "xl:col-span-2" : "xl:col-span-3"}`}>
+          <h3 className="mb-4 text-sm font-semibold text-ink">Department attendance today</h3>
+          {stats.attendance ? (
+            <DepartmentBars rows={overview.data?.departments ?? []} />
+          ) : (
+            <p className="py-6 text-center text-sm text-ink-2">Shown to people who can read attendance.</p>
+          )}
+        </Card>
+      </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
         {/* Live activity */}

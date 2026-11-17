@@ -420,3 +420,20 @@ test("every result keeps the safety rules (random punches)", () => {
     assert.ok(o.trace.length > 0);
   }
 });
+
+test("earliest check-out: a last punch before it is not a check-out", () => {
+  // 09:00 to 17:00 shift, check-out counts from 16:00.
+  const shift = { ...GENERAL, timeTable: { ...GENERAL.timeTable, checkOutStart: "16:00" } };
+  const run = (now: string, ...times: string[]) =>
+    rowOf(computeDay(input({ shifts: { prev: null, day: shift, next: null }, now: at(D, now), punches: times.map((t) => punch(D, t)) })));
+
+  // Punched 09:00 and 10:44: the 10:44 punch is not a check-out yet.
+  const mid = run("18:00", "09:00", "10:44");
+  assert.equal(mid.lastOutAt, null);
+  assert.equal(mid.status, "INCOMPLETE");
+
+  // A punch at 17:02 is a check-out.
+  const done = run("18:00", "09:00", "17:02");
+  assert.equal(done.lastOutAt?.getTime(), at(D, "17:02").getTime());
+  assert.equal(done.status, "PRESENT");
+});

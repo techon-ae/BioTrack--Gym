@@ -81,30 +81,32 @@ export const AttendanceOverview: React.FC<AttendanceOverviewProps> = (props) => 
   }
 
   return (
-    <Card className="border border-slate-200 bg-white p-5 sm:p-6">
-      <div className="flex flex-col gap-5 lg:flex-row lg:gap-10">
-        <div className="shrink-0 lg:w-60">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h2 className="text-sm font-medium text-slate-500">{title}</h2>
-            <LiveBadge live={live} />
+    <Card className="p-4 sm:px-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-8">
+        <div className="flex shrink-0 items-center gap-4 lg:w-72">
+          <p className="text-4xl font-semibold leading-none tracking-tight text-slate-900 tabular-nums">
+            {loading ? <span className="text-slate-300">...</span> : working > 0 ? `${percent(attended, working)}%` : "-"}
+          </p>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <h2 className="text-xs font-medium text-slate-500">{title}</h2>
+              <LiveBadge live={live} />
+            </div>
+            <p className="text-sm font-medium text-slate-800">
+              {working > 0
+                ? `${attended} of ${working} attended${self ? " by you" : ""}`
+                : `Only weekends, holidays or leave ${rangeLabel}`}
+            </p>
+            <p className="text-xs text-slate-500">
+              {late > 0 ? `${late} late` : "Nobody late"}
+              {page && page.totals.workedMinutes > 0 ? `, ${minutesText(page.totals.workedMinutes)} worked` : ""}
+            </p>
           </div>
-          <p className="mt-2 text-4xl font-semibold tracking-tight text-slate-900 tabular-nums">
-            {loading ? <span className="text-slate-300">...</span> : working > 0 ? `${percent(attended, working)}%` : "No work days"}
-          </p>
-          <p className="mt-1 text-sm text-slate-600">
-            {working > 0
-              ? `${attended} of ${working} working day${working === 1 ? "" : "s"} attended${self ? " by you" : ""}`
-              : `Only weekends, holidays or leave ${rangeLabel}`}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            {late > 0 ? `${late} late arrival${late === 1 ? "" : "s"}` : "Nobody late"}
-            {page && page.totals.workedMinutes > 0 ? `, ${minutesText(page.totals.workedMinutes)} worked` : ""}
-          </p>
         </div>
 
-        <div className="min-w-0 flex-1 space-y-4 lg:pt-6">
+        <div className="min-w-0 flex-1 space-y-3">
           <div
-            className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full bg-slate-100"
+            className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-slate-100"
             role="img"
             aria-label={shown.map((st) => `${DAY_STATUS_LABEL[st]} ${s[st] ?? 0}`).join(", ") || "No days"}
           >
@@ -124,7 +126,7 @@ export const AttendanceOverview: React.FC<AttendanceOverviewProps> = (props) => 
           </div>
 
           <div role="group" aria-label="Show only days with this status" className="flex flex-wrap gap-1.5">
-            <LegendButton active={selected === null} onClick={() => onSelect(null)} label="All days" count={total} />
+            <LegendButton active={selected === null} onClick={() => onSelect(null)} label="All" count={total} />
             {shown.map((st) => (
               <LegendButton
                 key={st}
@@ -160,15 +162,15 @@ const LegendButton: React.FC<LegendButtonProps> = ({ active, onClick, label, cou
     onClick={onClick}
     title={hint}
     className={cn(
-      "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-colors",
+      "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] transition-colors",
       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1",
       active
-        ? "border-slate-900 bg-slate-900 text-white"
+        ? "border-primary bg-primary text-white shadow-glow"
         : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
     )}
   >
     {dot && <span className={cn("h-2 w-2 rounded-full", dot)} aria-hidden="true" />}
     <span>{label}</span>
-    <span className={cn("tabular-nums", active ? "text-slate-300" : "text-slate-500")}>{count}</span>
+    <span className={cn("tabular-nums", active ? "text-white/80" : "text-slate-500")}>{count}</span>
   </button>
 );

@@ -79,7 +79,7 @@ export const TimeTableDialog: React.FC<{
       breakIds: editing.breaks.map((b) => b.id),
       checkInStart: hasAny ? (saved.checkInStart ?? "") : defaults.checkInStart,
       checkInEnd: hasAny ? (saved.checkInEnd ?? "") : defaults.checkInEnd,
-      checkOutStart: "",
+      checkOutStart: editing.checkOutStart ?? "",
       checkOutEnd: hasAny ? (saved.checkOutEnd ?? "") : defaults.checkOutEnd,
     });
     setAuto(hasAny ? { checkInStart: false, checkInEnd: false, checkOutEnd: false } : ALL_AUTO);
@@ -101,7 +101,7 @@ export const TimeTableDialog: React.FC<{
           ...hours,
           checkInStart: form.checkInStart || null,
           checkInEnd: form.checkInEnd || null,
-          checkOutStart: null,
+          checkOutStart: form.checkOutStart || null,
           checkOutEnd: form.checkOutEnd || null,
         })
       : null;
@@ -245,6 +245,15 @@ export const TimeTableDialog: React.FC<{
           </FormField>
           <FormField label="On time until" htmlFor="tt-in-end" hint="Arriving after this is late.">
             <TimePicker id="tt-in-end" value={form.checkInEnd} onChange={(v) => setWindow("checkInEnd", v)} />
+          </FormField>
+          <FormField label="Earliest check-out" htmlFor="tt-out-start" hint="Optional. A last punch before this is not a check-out.">
+            <TimePicker
+              id="tt-out-start"
+              clearable
+              placeholder="No limit"
+              value={form.checkOutStart}
+              onChange={(v) => setForm((f) => ({ ...f, checkOutStart: v }))}
+            />
           </FormField>
           <FormField label="Latest check-out" htmlFor="tt-out-end" hint="Punches after this are ignored.">
             <TimePicker id="tt-out-end" value={form.checkOutEnd} onChange={(v) => setWindow("checkOutEnd", v)} />

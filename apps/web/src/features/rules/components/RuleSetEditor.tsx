@@ -4,7 +4,7 @@ import type { RuleSetDetail } from "@biometric/shared";
 import { personalRulesPeople, useRuleSetMutations, useRuleTargets } from "../hooks/useRuleSets";
 import { useRuleSetDraft, type DraftPerson } from "../hooks/useRuleSetDraft";
 import { EmployeeMultiPicker } from "../../shifts/components/EmployeePicker";
-import { RuleSection, SectionNav } from "./parts";
+import { RuleSection, RuleTabs, type RuleTab } from "./parts";
 import { HolidaysSection } from "./sections/HolidaysSection";
 import { WeekendsSection } from "./sections/WeekendsSection";
 import { OvertimeSection } from "./sections/OvertimeSection";
@@ -29,6 +29,7 @@ export const RuleSetEditor: React.FC<{ detail: RuleSetDetail; access: RuleAccess
   const { draft, update, discard, payload, errors, dirty } = useRuleSetDraft(detail);
   const { save, setActive } = useRuleSetMutations();
   const [confirmToggle, setConfirmToggle] = useState(false);
+  const [tab, setTab] = useState<RuleTab>("covers");
   const readOnly = !access.canEdit;
   const isGlobal = detail.scope === "GLOBAL";
   const sectionProps = { draft, update, readOnly };
@@ -65,14 +66,14 @@ export const RuleSetEditor: React.FC<{ detail: RuleSetDetail; access: RuleAccess
         </p>
       )}
 
-      <SectionNav />
-      <CoversSection detail={detail} draft={draft} update={update} readOnly={readOnly} branch={branch} />
-      <HolidaysSection ruleSetId={detail.id} holidays={detail.holidays} isGlobal={isGlobal} readOnly={readOnly} />
-      <WeekendsSection {...sectionProps} />
-      <OvertimeSection {...sectionProps} />
-      <CalculationSection {...sectionProps} />
-      <AlertsSection {...sectionProps} />
-      <AppPunchSection {...sectionProps} />
+      <RuleTabs value={tab} onChange={setTab} counts={{ holidays: detail.holidays.length }} />
+      {tab === "covers" && <CoversSection detail={detail} draft={draft} update={update} readOnly={readOnly} branch={branch} />}
+      {tab === "holidays" && <HolidaysSection ruleSetId={detail.id} holidays={detail.holidays} isGlobal={isGlobal} readOnly={readOnly} />}
+      {tab === "weekends" && <WeekendsSection {...sectionProps} />}
+      {tab === "overtime" && <OvertimeSection {...sectionProps} />}
+      {tab === "calculation" && <CalculationSection {...sectionProps} />}
+      {tab === "alerts" && <AlertsSection {...sectionProps} />}
+      {tab === "app-punch" && <AppPunchSection {...sectionProps} />}
 
       {dirty && !readOnly && (
         <div

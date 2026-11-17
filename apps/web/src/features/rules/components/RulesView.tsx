@@ -14,7 +14,6 @@ import type { CanFn } from "../../auth/lib/permissions";
 import { useRuleSet, useRuleSetList } from "../hooks/useRuleSets";
 import { RuleSetEditor, type RuleAccess } from "./RuleSetEditor";
 import { ScopedRuleSetsTab } from "./ScopedRuleSetsTab";
-import { RuleOrderGuide } from "./RuleOrderGuide";
 
 export type BranchFocus = { id: string; name: string } | null;
 
@@ -43,8 +42,6 @@ export const RulesView: React.FC<RulesViewProps> = ({ can, userRole, branch }) =
 
   return (
     <div className="space-y-6">
-      <RuleOrderGuide branch={branch} />
-
       <Tabs defaultValue="global">
         <TabsList aria-label="Rule set level">
           <TabsTrigger value="global">Global</TabsTrigger>

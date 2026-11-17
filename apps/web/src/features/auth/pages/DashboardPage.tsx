@@ -441,6 +441,9 @@ export const DashboardPage: React.FC = () => {
                         onOpenCreateDept={() => org.openCreateDept()}
                         onOpenCreateDesig={() => org.openCreateDesig()}
                         onViewAllPunches={() => setActiveTab("punches")}
+                        branchId={selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null}
+                        can={can}
+                        onNavigate={handleTabChange}
                       />
                     )
                   )}

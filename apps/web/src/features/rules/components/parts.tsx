@@ -1,5 +1,5 @@
 import React from "react";
-import { FormField, Input, cn } from "@biometric/ui";
+import { FormField, Input, Tabs, TabsCount, TabsList, TabsTrigger, cn } from "@biometric/ui";
 import { earlySentence, formatDuration, lateSentence, shiftClock } from "../lib/clock";
 
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -15,7 +15,7 @@ export const RuleSection: React.FC<{
   <section
     id={`rules-${id}`}
     aria-labelledby={`${id}-title`}
-    className="grid scroll-mt-16 gap-4 border-t border-slate-200 py-7 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:gap-10"
+    className="grid scroll-mt-16 gap-4 py-6 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:gap-10"
   >
     <div>
       <h3 id={`${id}-title`} className="text-[15px] font-semibold text-slate-900">
@@ -27,7 +27,7 @@ export const RuleSection: React.FC<{
   </section>
 );
 
-const SECTION_LINKS = [
+export const RULE_TABS = [
   { id: "covers", label: "Who follows it" },
   { id: "holidays", label: "Holidays" },
   { id: "weekends", label: "Weekends" },
@@ -35,26 +35,25 @@ const SECTION_LINKS = [
   { id: "calculation", label: "Late and early" },
   { id: "alerts", label: "Alerts" },
   { id: "app-punch", label: "App punching" },
-];
+] as const;
+export type RuleTab = (typeof RULE_TABS)[number]["id"];
 
-/** Jump links to each section of a rule set; stays at the top while scrolling the long form. */
-export const SectionNav: React.FC = () => (
-  <nav
-    aria-label="Rule set sections"
-    // Negative top matches the page's padding (p-6 / lg:p-8) so the bar sits flush under the header.
-    className="sticky -top-6 z-10 -mx-5 lg:-top-8 flex gap-1 overflow-x-auto border-t border-slate-200 bg-white/95 px-5 py-2 backdrop-blur sm:-mx-8 sm:px-8"
-  >
-    {SECTION_LINKS.map((s) => (
-      <button
-        key={s.id}
-        type="button"
-        onClick={() => document.getElementById(`rules-${s.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
-        className="shrink-0 rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-      >
-        {s.label}
-      </button>
-    ))}
-  </nav>
+/** One tab per part of a rule set; only the chosen part is shown below. */
+export const RuleTabs: React.FC<{ value: RuleTab; onChange: (tab: RuleTab) => void; counts?: Partial<Record<RuleTab, number>> }> = ({
+  value,
+  onChange,
+  counts,
+}) => (
+  <Tabs value={value} onValueChange={(v) => onChange(v as RuleTab)}>
+    <TabsList aria-label="Rule set sections" className="h-auto max-w-full justify-start overflow-x-auto border border-slate-300 bg-transparent shadow-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {RULE_TABS.map((t) => (
+        <TabsTrigger key={t.id} value={t.id} className="gap-1.5 px-4 py-2 text-[13px] font-semibold text-slate-700 hover:bg-transparent hover:text-ink">
+          {t.label}
+          {counts?.[t.id] ? <TabsCount>{counts[t.id]}</TabsCount> : null}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+  </Tabs>
 );
 
 /** Whole minutes or empty. Empty is stored as null ("not set"). */

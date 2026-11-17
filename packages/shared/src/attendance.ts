@@ -477,7 +477,16 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   // 5. Times. Presence = punches, plus approved training inside the shift.
   const checkInPunch = used[0] ?? null;
   const firstIn = checkInPunch?.at ?? null;
-  const checkOutPunch = used.length >= 2 ? used[used.length - 1] : null;
+  // With an "earliest check-out", a last punch before it is a punch during the day, not the check-out.
+  const earliestOut = window?.checkOutStart ?? null;
+  const lastUsed = used.length >= 2 ? used[used.length - 1] : null;
+  const checkOutPunch = lastUsed && (!earliestOut || lastUsed.at.getTime() >= earliestOut.getTime()) ? lastUsed : null;
+  if (lastUsed && !checkOutPunch && earliestOut) {
+    trace.push({
+      step: "PUNCHES",
+      text: `The last punch (${localTimeOf(lastUsed.at, tz)}) is before the earliest check-out (${localTimeOf(earliestOut, tz)}), so it is not counted as a check-out.`,
+    });
+  }
   const lastPunch = checkOutPunch && firstIn && checkOutPunch.at.getTime() > firstIn.getTime() ? checkOutPunch.at : null;
   const lastOut = lastPunch && firstIn && lastPunch.getTime() - firstIn.getTime() >= MIN_STAY_MINUTES * MINUTE ? lastPunch : null;
   if (lastPunch && !lastOut && firstIn) {
