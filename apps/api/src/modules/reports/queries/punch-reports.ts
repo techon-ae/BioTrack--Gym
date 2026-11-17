@@ -29,7 +29,7 @@ export function transaction(ctx: ReportContext): ReportQuery {
         ${E.employee_code} AS "code", ${fullName} AS "employee",
         ${branches.name} AS "branch", ${departments.name} AS "department",
         ${devices.name} AS "device", ${P.device_pin} AS "pin",
-        initcap(replace(${P.punch_state}::text, '_', ' ')) AS "state",
+        (CASE WHEN ${P.punch_state} = 'UNKNOWN' THEN 'Punch' ELSE initcap(replace(${P.punch_state}::text, '_', ' ')) END) AS "state",
         CASE WHEN ${P.source} <> 'MANUAL' THEN 'Device'
              WHEN ${requests.status} = 'APPROVED' THEN 'Manual'
              ELSE 'Manual (not approved)' END AS "source",
@@ -75,10 +75,17 @@ export function firstLast(ctx: ReportContext): ReportQuery {
   };
 }
 
-/** First check-in and last check-out of the day; the time between them when the day is complete. */
+/**
+ * First check-in and last check-out of the day; the time between them when the day is complete. A machine
+ * that sends plain punches (no in/out state) is read the way attendance reads it: the first punch is the
+ * check-in and, with two or more, the last is the check-out.
+ */
 export function firstInLastOut(ctx: ReportContext): ReportQuery {
-  const firstIn = sql`min(${P.punched_at}) FILTER (WHERE ${P.punch_state} = 'CHECK_IN')`;
-  const lastOut = sql`max(${P.punched_at}) FILTER (WHERE ${P.punch_state} = 'CHECK_OUT')`;
+  const firstIn = sql`min(${P.punched_at}) FILTER (WHERE ${P.punch_state} IN ('CHECK_IN', 'UNKNOWN'))`;
+  const lastOut = sql`coalesce(
+    max(${P.punched_at}) FILTER (WHERE ${P.punch_state} = 'CHECK_OUT'),
+    CASE WHEN count(*) FILTER (WHERE ${P.punch_state} = 'UNKNOWN') >= 2 THEN max(${P.punched_at}) FILTER (WHERE ${P.punch_state} = 'UNKNOWN') END
+  )`;
   return {
     inner: sql`SELECT ${dayColumns(localDate(P.punched_at))},
         ${hhmm(firstIn)} AS "firstIn",
@@ -94,22 +101,32 @@ export function firstInLastOut(ctx: ReportContext): ReportQuery {
 
 /**
  * Each check-in with the next check-out after it, per person in time order. A check-in whose
- * next punch is another check-in (or none) is open. The punches read run a few days past
+ * next punch is another check-in (or none) is open. A machine that sends plain punches (no in/out
+ * state) is read in order within each day: the 1st punch is an in, the 2nd an out, the 3rd an in... The punches read run a few days past
  * the end date so a night shift's check-out is found.
  */
 export function pairedPunch(ctx: ReportContext): ReportQuery {
   return {
-    inner: sql`WITH ordered AS (
+    inner: sql`WITH base AS (
         SELECT ${dayColumns(localDate(P.punched_at))},
-          ${P.punch_state}::text AS state,
+          ${P.employee_id} AS emp, ${P.id} AS pid,
+          ${P.punch_state}::text AS raw_state,
           ${P.punched_at} AS at,
           ${tz} AS zone,
-          LEAD(${P.punch_state}::text) OVER w AS next_state,
-          LEAD(${P.punched_at}) OVER w AS next_at
+          row_number() OVER (PARTITION BY ${P.employee_id}, ${localDate(P.punched_at)} ORDER BY ${P.punched_at}, ${P.id}) AS n
         ${COUNTED_FROM}
         WHERE ${punchConditions(ctx, { matchedOnly: true, extraDays: 3 })}
-          AND ${P.punch_state} IN ('CHECK_IN', 'CHECK_OUT')
-        WINDOW w AS (PARTITION BY ${P.employee_id} ORDER BY ${P.punched_at}, ${P.id})
+          AND ${P.punch_state} IN ('CHECK_IN', 'CHECK_OUT', 'UNKNOWN')
+      ), eff AS (
+        SELECT b.*,
+          CASE WHEN b.raw_state = 'UNKNOWN' THEN (CASE WHEN b.n % 2 = 1 THEN 'CHECK_IN' ELSE 'CHECK_OUT' END) ELSE b.raw_state END AS state
+        FROM base b
+      ), ordered AS (
+        SELECT e.*,
+          LEAD(e.state) OVER w AS next_state,
+          LEAD(e.at) OVER w AS next_at
+        FROM eff e
+        WINDOW w AS (PARTITION BY e.emp ORDER BY e.at, e.pid)
       )
       SELECT o."date", o."code", o."employee", o."branch", o."department",
         to_char(o.at AT TIME ZONE o.zone, 'YYYY-MM-DD HH24:MI') AS "checkIn",

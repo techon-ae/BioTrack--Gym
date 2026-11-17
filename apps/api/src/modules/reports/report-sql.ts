@@ -139,7 +139,8 @@ export const PERSON_COLUMNS: Sql = sql`${E.employee_code} AS "code", ${fullName}
 export const SUMMARY_COLUMNS: Sql = sql`
   (count(*) FILTER (WHERE ${D.status} = 'PRESENT'))::int AS "present",
   (count(*) FILTER (WHERE ${D.status} = 'HALF_DAY'))::int AS "halfDays",
-  (count(*) FILTER (WHERE ${D.status} = 'ABSENT'))::int AS "absent",
+  -- A day still running is not decided yet ("absent so far"), so it is not counted as absent.
+  (count(*) FILTER (WHERE ${D.status} = 'ABSENT' AND NOT ${D.provisional}))::int AS "absent",
   (count(*) FILTER (WHERE ${D.status} = 'LEAVE'))::int AS "leave",
   (count(*) FILTER (WHERE ${D.status} = 'INCOMPLETE'))::int AS "incomplete",
   (count(*) FILTER (WHERE ${D.late_minutes} > 0))::int AS "lateDays",

@@ -588,6 +588,33 @@ export class RulesService {
     return { message: isActive ? `${existing.name} is on.` : `${existing.name} is off.`, id, isActive };
   }
 
+  /**
+   * Delete a department, group or personal rule set, with its holidays and its list of people.
+   * The people it covered go back to the next rule set, and their recent days are recalculated.
+   * Days already saved keep their result (they just no longer point at the rule set).
+   */
+  async remove(organizationId: string, actor: RulesActor, id: string) {
+    this.assertCanWrite(actor);
+    const existing = await this.findOwned(organizationId, id);
+    if (existing.scope === "GLOBAL") {
+      throw new BadRequestException("The Global rule set cannot be deleted.");
+    }
+    await this.db.transaction(async (tx) => {
+      // Queue first: the list of people is read from the rule set, which is about to go.
+      await this.queueCovered(tx, organizationId, existing);
+      await tx.delete(rule_sets).where(and(eq(rule_sets.id, id), eq(rule_sets.organization_id, organizationId)));
+      await tx.insert(audit_logs).values({
+        organization_id: organizationId,
+        user_id: actor.id,
+        action: "RULE_SET_DELETED",
+        entity: "rule_sets",
+        entity_id: id,
+        details: { name: existing.name, scope: existing.scope },
+      });
+    });
+    return { message: `${existing.name} deleted.`, id };
+  }
+
   /** Request settings that pass the spec's safety rules, or a 400 listing what is wrong. */
   private validSettings(dto: UpdateRuleSetDto) {
     const settings = settingsFromDto(dto);

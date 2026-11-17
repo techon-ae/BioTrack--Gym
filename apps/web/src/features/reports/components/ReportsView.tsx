@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   Button,
@@ -11,6 +12,7 @@ import {
 } from "@biometric/ui";
 import {
   MAX_REPORT_RANGE_DAYS,
+  REPORT_GROUPS,
   columnsFor,
   reportDefinition,
   type ReportKind,
@@ -22,7 +24,7 @@ import { useDebouncedValue } from "../../attendance/hooks/useAttendance";
 import { datesFor, useReportFilters } from "../hooks/useReportFilters";
 import { useReport, useReportDownload, useReportOptions } from "../hooks/useReports";
 import { ReportFilterBar } from "./ReportFilterBar";
-import { ReportsCenter } from "./ReportsCenter";
+import { ReportsCenter, type CenterSection } from "./ReportsCenter";
 import { useReportsMeta } from "../hooks/useReportsMeta";
 import { ReportTable } from "./ReportTable";
 
@@ -38,8 +40,12 @@ interface ReportsViewProps {
 
 /** Reports: a home that lists every report; open one, narrow it at the top, read the answer, download it. */
 export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search }) => {
-  // null = the Reports Center (the list of every report).
-  const [opened, setOpened] = useState<ReportKind | null>(null);
+  // The address says where we are: /reports (all), /reports/daily (a category), /reports/favorites,
+  // or /reports/daily_time_card (that report opened).
+  const { sub } = useParams<{ sub?: string }>();
+  const navigate = useNavigate();
+  const opened: ReportKind | null = sub && reportDefinition(sub as ReportKind) ? (sub as ReportKind) : null;
+  const section: CenterSection = sub === "favorites" || REPORT_GROUPS.some((g) => g.key === sub) ? (sub as CenterSection) : "home";
   const kind: ReportKind = opened ?? "daily_time_card";
   const meta = useReportsMeta();
   const { filters, change, clear, page, setPage } = useReportFilters();
@@ -68,20 +74,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
   const filtered = Boolean(filters.search || filters.departmentId || filters.groupId || searchText);
 
   const open = (next: ReportKind) => {
-    setOpened(next);
     setPage(1);
     meta.markVisited(next);
+    navigate(`/reports/${next}`);
   };
 
   if (opened === null) {
-    return <ReportsCenter favorites={meta.favorites} visited={meta.visited} onToggleFavorite={meta.toggleFavorite} onOpen={open} />;
+    return (
+      <ReportsCenter
+        section={section}
+        onSection={(next) => navigate(next === "home" ? "/reports" : `/reports/${next}`)}
+        favorites={meta.favorites}
+        visited={meta.visited}
+        onToggleFavorite={meta.toggleFavorite}
+        onOpen={open}
+      />
+    );
   }
 
   return (
     <div className="space-y-4">
       <button
         type="button"
-        onClick={() => setOpened(null)}
+        onClick={() => navigate(`/reports/${reportDefinition(opened)?.group ?? ""}`)}
         className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-ink shadow-card hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />

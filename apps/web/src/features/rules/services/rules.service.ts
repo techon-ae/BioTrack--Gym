@@ -36,6 +36,7 @@ export const rulesApi = {
   create: (d: CreateRuleSetPayload) => apiClient<RuleSetDetail>("/rules", { method: "POST", body: json(d) }),
   update: (id: string, d: RuleSetPayload) =>
     apiClient<RuleSetDetail>(`/rules/${id}`, { method: "PATCH", body: json(d) }),
+  remove: (id: string) => apiClient<Msg & { id: string }>(`/rules/${id}`, { method: "DELETE" }),
   setActive: (id: string, isActive: boolean) =>
     apiClient<Msg & { isActive: boolean }>(`/rules/${id}/active`, { method: "PATCH", body: json({ isActive }) }),
   addHoliday: (ruleSetId: string, d: HolidayPayload) =>

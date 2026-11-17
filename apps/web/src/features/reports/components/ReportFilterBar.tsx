@@ -1,5 +1,5 @@
 import React from "react";
-import { FormField, Input, Search, Select, ToggleGroup, ToggleGroupItem, DatePicker } from "@biometric/ui";
+import { Input, Search, Select, DatePicker } from "@biometric/ui";
 import { PRESET_LABEL, presetRange, today, type RangePreset } from "../../attendance/lib/dates";
 import type { ReportOptions } from "../services/reports.service";
 import type { ReportFilterState } from "../hooks/useReportFilters";
@@ -22,10 +22,13 @@ interface ReportFilterBarProps {
 export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChange, monthly, options, branchPicked, problem }) => {
   const max = today();
   return (
-    <div className="space-y-3">
-      {monthly ? (
-        <div className="max-w-xs">
-          <FormField label="Month" htmlFor="report-month">
+    <div className="space-y-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+        {monthly ? (
+          <div className="sm:w-44">
+            <label htmlFor="report-month" className="sr-only">
+              Month
+            </label>
             <Input
               id="report-month"
               type="month"
@@ -33,41 +36,47 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChang
               max={max.slice(0, 7)}
               onChange={(e) => e.target.value && onChange({ month: e.target.value })}
             />
-          </FormField>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <ToggleGroup
-            type="single"
-            value={value.preset}
-            onValueChange={(p) => {
-              if (!p) return;
-              const preset = p as RangePreset;
-              onChange(preset === "custom" ? { preset } : { preset, ...presetRange(preset as Exclude<RangePreset, "custom">) });
-            }}
-            aria-label="Which days"
-            variant="segmented"
-          >
-            {[...PRESETS, "custom" as const].map((p) => (
-              <ToggleGroupItem key={p} value={p}>
-                {PRESET_LABEL[p]}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          {value.preset === "custom" && (
-            <div className="grid max-w-sm grid-cols-2 gap-3">
-              <FormField label="From" htmlFor="report-from">
-                <DatePicker id="report-from" value={value.from} max={max} onChange={(v) => v && onChange({ from: v })} />
-              </FormField>
-              <FormField label="To" htmlFor="report-to">
-                <DatePicker id="report-to" value={value.to} max={max} onChange={(v) => v && onChange({ to: v })} />
-              </FormField>
+          </div>
+        ) : (
+          <>
+            <div className="sm:w-44">
+              <label htmlFor="report-period" className="sr-only">
+                Which days
+              </label>
+              <Select
+                id="report-period"
+                value={value.preset}
+                onChange={(e) => {
+                  const preset = e.target.value as RangePreset;
+                  onChange(preset === "custom" ? { preset } : { preset, ...presetRange(preset as Exclude<RangePreset, "custom">) });
+                }}
+              >
+                {[...PRESETS, "custom" as const].map((p) => (
+                  <option key={p} value={p}>
+                    {PRESET_LABEL[p]}
+                  </option>
+                ))}
+              </Select>
             </div>
-          )}
-        </div>
-      )}
-
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            {value.preset === "custom" && (
+              <div className="flex items-center gap-1.5">
+                <div className="w-40">
+                  <label htmlFor="report-from" className="sr-only">
+                    From
+                  </label>
+                  <DatePicker id="report-from" value={value.from} max={max} onChange={(v) => v && onChange({ from: v })} />
+                </div>
+                <span className="text-sm text-slate-500">to</span>
+                <div className="w-40">
+                  <label htmlFor="report-to" className="sr-only">
+                    To
+                  </label>
+                  <DatePicker id="report-to" value={value.to} max={max} onChange={(v) => v && onChange({ to: v })} />
+                </div>
+              </div>
+            )}
+          </>
+        )}
         <div className="relative sm:w-64">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <label htmlFor="report-search" className="sr-only">

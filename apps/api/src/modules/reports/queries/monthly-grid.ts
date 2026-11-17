@@ -18,13 +18,17 @@ interface GridDay {
   id: string;
   day: number;
   status: DayStatus;
+  /** A day still running: its status can still change. */
+  provisional?: boolean;
   firstIn: string | null;
   lastOut: string | null;
 }
 
 /** What one day shows: the status letter, or "09:02-17:30" for the in/out grid when there are times. */
 export function gridCell(grid: "status" | "times", d: GridDay): string {
-  if (grid === "status" || (!d.firstIn && !d.lastOut)) return STATUS_LETTER[d.status];
+  // "Absent so far" is not final, so it shows as "not in yet" until the day ends.
+  const status: DayStatus = d.status === "ABSENT" && d.provisional ? "NOT_IN" : d.status;
+  if (grid === "status" || (!d.firstIn && !d.lastOut)) return STATUS_LETTER[status];
   return `${d.firstIn ?? "?"}-${d.lastOut ?? "?"}`;
 }
 
@@ -57,6 +61,7 @@ export async function monthlyGrid(
       id: sql<string>`${D.employee_id}::text`,
       day: sql<number>`extract(day FROM ${D.work_date})::int`,
       status: D.status,
+      provisional: D.provisional,
       firstIn: hhmm(D.first_in_at),
       lastOut: hhmm(D.last_out_at),
     })
@@ -81,7 +86,7 @@ export async function monthlyGrid(
     for (const d of byPerson.get(p.id) ?? []) {
       row[`d${d.day}`] = gridCell(grid, d);
       if (d.status === "PRESENT") present++;
-      if (d.status === "ABSENT") absent++;
+      if (d.status === "ABSENT" && !d.provisional) absent++;
     }
     if (grid === "status") {
       row.present = present;

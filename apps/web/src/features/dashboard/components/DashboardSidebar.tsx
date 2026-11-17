@@ -22,8 +22,6 @@ import {
   Bell,
   BarChart3,
   PanelLeftClose,
-  Plus,
-  Minus,
   ChevronDown,
   Check,
   Globe,
@@ -63,16 +61,9 @@ const NAV_GROUPS: { id: string; label: string; categories: string[] }[] = [
 ];
 
 /** "DAILY OPERATION  -": a muted heading that folds its group of pages. */
-const GroupLabel: React.FC<{ label: string; open: boolean; onToggle: () => void }> = ({ label, open, onToggle }) => (
-  <button
-    type="button"
-    onClick={onToggle}
-    aria-expanded={open}
-    className="flex w-full items-center justify-between px-2.5 pb-1.5 pt-4 text-[11px] font-medium uppercase tracking-wider text-ink-3 hover:text-ink-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 rounded"
-  >
-    <span>{label}</span>
-    {open ? <Minus className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-  </button>
+/** A small heading over a group of menu sections. Not a button: every group is always open. */
+const GroupLabel: React.FC<{ label: string }> = ({ label }) => (
+  <p className="px-2.5 pb-1.5 pt-4 text-[11px] font-medium uppercase tracking-wider text-ink-3">{label}</p>
 );
 
 export interface NavSection {
@@ -133,7 +124,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   // On a phone the full menu would leave no room for the page, so it is always the icon rail.
   const isNarrow = useIsNarrowScreen();
   const isSidebarCollapsed = collapsedByUser || isNarrow;
-  const [closedGroups, setClosedGroups] = useState<string[]>([]);
   const closedNavSections = useUiStore((state) => state.closedNavSections);
   const setNavSectionOpen = useUiStore((state) => state.setNavSectionOpen);
   const openOnlyNavSection = useUiStore((state) => state.openOnlyNavSection);
@@ -423,7 +413,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   // A company-made role shows its own name.
   const roleDisplay = user?.customRoleName ? { ...builtInDisplay, label: user.customRoleName } : builtInDisplay;
 
-  const toggleGroup = (id: string) => setClosedGroups((prev) => (prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id]));
   const canOpenRequests = allNavSections.some((sec) => sec.items.some((item) => item.id === "requests"));
 
   const settingsButton = (
@@ -564,29 +553,26 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         ) : (
           <>
             {navGroups.map((group) => {
-              const groupOpen = !closedGroups.includes(group.id);
               const items = toMenuItems(group.sections);
               return (
                 <div key={group.id}>
-                  <GroupLabel label={group.label} open={groupOpen} onToggle={() => toggleGroup(group.id)} />
-                  {groupOpen && (
-                    <BranchedMenu
-                      items={items}
-                      indent={36}
-                      active={activeTab}
-                      open={items.flatMap((sec, i) => (!closedNavSections.includes(sec.label) ? [i] : []))}
-                      onToggle={(i, open) => (open ? openOnlyNavSection(items[i].label, allNavSections.map((s) => s.category)) : setNavSectionOpen(items[i].label, false))}
-                      onSelect={onTabChange}
-                    />
-                  )}
+                  <GroupLabel label={group.label} />
+                  <BranchedMenu
+                    items={items}
+                    indent={36}
+                    active={activeTab}
+                    open={items.flatMap((sec, i) => (!closedNavSections.includes(sec.label) ? [i] : []))}
+                    onToggle={(i, open) => (open ? openOnlyNavSection(items[i].label, allNavSections.map((s) => s.category)) : setNavSectionOpen(items[i].label, false))}
+                    onSelect={onTabChange}
+                  />
                 </div>
               );
             })}
 
             {canAccessSettings && (
               <div>
-                <GroupLabel label="System options" open={!closedGroups.includes("system")} onToggle={() => toggleGroup("system")} />
-                {!closedGroups.includes("system") && settingsButton}
+                <GroupLabel label="System options" />
+                {settingsButton}
               </div>
             )}
           </>

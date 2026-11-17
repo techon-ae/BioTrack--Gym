@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Check, ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown, Search, X } from "lucide-react";
 import { cn } from "../utils";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
@@ -26,6 +26,8 @@ export interface MultiDropdownProps {
   dark?: boolean;
   className?: string;
   "aria-label"?: string;
+  /** A search box above the list. On by default when there are more than 6 options. */
+  searchable?: boolean;
 }
 
 /**
@@ -44,12 +46,17 @@ export const MultiDropdown: React.FC<MultiDropdownProps> = ({
   dark = false,
   className,
   "aria-label": ariaLabel,
+  searchable,
 }) => {
+  const [query, setQuery] = React.useState("");
+  const showSearch = searchable ?? options.length > 6;
+  const q = query.trim().toLowerCase();
+  const visible = q ? options.filter((o) => o.label.toLowerCase().includes(q) || (o.description ?? "").toLowerCase().includes(q)) : options;
   const picked = options.filter((o) => value.includes(o.value));
   const toggle = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
 
   return (
-    <Popover>
+    <Popover onOpenChange={(open) => !open && setQuery("")}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -93,10 +100,40 @@ export const MultiDropdown: React.FC<MultiDropdownProps> = ({
           <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent dark={dark} align="start" className="w-[var(--radix-popover-trigger-width)] min-w-56 overflow-hidden rounded-2xl p-1.5">
-        <div className="max-h-60 space-y-0.5 overflow-y-auto" role="listbox" aria-multiselectable="true">
+      <PopoverContent dark={dark} align="start" className="w-[var(--radix-popover-trigger-width)] min-w-64 overflow-hidden rounded-2xl border-slate-200 p-0 shadow-float">
+        {(showSearch || value.length > 0) && (
+          <div className={cn("space-y-2 border-b p-2.5", dark ? "border-slate-800" : "border-slate-100")}>
+            {showSearch && (
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search"
+                  aria-label="Search the list"
+                  className={cn(
+                    "h-9 w-full rounded-full border pl-9 pr-3 text-sm focus:outline-none focus:ring-2",
+                    dark ? "border-slate-700 bg-slate-950 text-slate-100 focus:ring-blue-500" : "border-slate-200 bg-slate-50 text-ink placeholder:text-ink-3 focus:border-primary focus:ring-primary/20"
+                  )}
+                />
+              </div>
+            )}
+            {value.length > 0 && (
+              <div className="flex items-center justify-between px-1 text-xs">
+                <span className={dark ? "text-slate-400" : "text-slate-500"}>{value.length} selected</span>
+                <button type="button" onClick={() => onChange([])} className="font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                  Clear
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="max-h-64 space-y-0.5 overflow-y-auto p-1.5" role="listbox" aria-multiselectable="true">
           {options.length === 0 && <p className={cn("px-3 py-3 text-xs", dark ? "text-slate-400" : "text-slate-500")}>{emptyText}</p>}
-          {options.map((o) => {
+          {options.length > 0 && visible.length === 0 && <p className={cn("px-3 py-3 text-xs", dark ? "text-slate-400" : "text-slate-500")}>No match for "{query}".</p>}
+          {visible.map((o) => {
             const on = value.includes(o.value);
             const blocked = Boolean(o.disabled) && !on;
             return (
@@ -113,7 +150,9 @@ export const MultiDropdown: React.FC<MultiDropdownProps> = ({
                     ? "cursor-not-allowed opacity-50"
                     : dark
                       ? "hover:bg-slate-800"
-                      : "hover:bg-slate-100"
+                      : on
+                        ? "bg-primary-soft/70 hover:bg-primary-soft"
+                        : "hover:bg-slate-100"
                 )}
               >
                 <span

@@ -100,6 +100,16 @@ export function useRuleSetMutations() {
     onError: onError("Could not switch the rule set."),
   });
 
+  const remove = useMutation({
+    mutationFn: (id: string) => rulesApi.remove(id),
+    onSuccess: (res) => {
+      queryClient.removeQueries({ queryKey: rulesKeys.detail(res.id) });
+      refreshLists();
+      toast.success(res.message);
+    },
+    onError: onError("Could not delete the rule set."),
+  });
+
   /** Holidays save at once. Only the holiday list of the open rule set changes. */
   const refreshHolidays = (ruleSetId: string) => {
     queryClient.invalidateQueries({ queryKey: rulesKeys.detail(ruleSetId) });
@@ -136,5 +146,5 @@ export function useRuleSetMutations() {
     onError: onError("Could not remove the holiday."),
   });
 
-  return { save, create, setActive, addHoliday, updateHoliday, removeHoliday };
+  return { save, create, remove, setActive, addHoliday, updateHoliday, removeHoliday };
 }

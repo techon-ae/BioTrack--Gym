@@ -120,6 +120,16 @@ export class RulesController {
     return this.rulesService.update(this.orgId(user), this.actor(user), id, dto);
   }
 
+  @Delete(":id")
+  @RequirePermission(["policy_rules", "delete"])
+  @ApiOperation({
+    summary: "Delete a department, group or personal rule set",
+    description: "Its people go back to the next rule set. The Global rule set cannot be deleted.",
+  })
+  remove(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
+    return this.rulesService.remove(this.orgId(user), this.actor(user), id);
+  }
+
   @Patch(":id/active")
   @RequirePermission(["policy_rules", "delete"])
   @ApiOperation({

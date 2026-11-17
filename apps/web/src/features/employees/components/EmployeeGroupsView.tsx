@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
-import { FolderKanban, Trash2, Edit3, Users, UserX } from "lucide-react";
-import { DataTable, type ColumnDef, StatCard } from "@biometric/ui";
+import { FolderKanban, Trash2, Pencil, Users, UserX } from "lucide-react";
+import { Avatar, DataTable, RowMenu, type ColumnDef, type RowMenuItem, StatCard } from "@biometric/ui";
 import type { EmployeeGroupRecord } from "@biometric/shared";
 
 interface EmployeeGroupsViewProps {
@@ -29,15 +29,11 @@ export const EmployeeGroupsView: React.FC<EmployeeGroupsViewProps> = ({
             accessorKey: "name",
             header: "Group",
             cell: ({ row }) => (
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                  <FolderKanban className="w-4 h-4" />
-                </div>
+              <div className="flex items-center gap-3">
+                <Avatar name={row.original.name} size="sm" />
                 <div className="min-w-0">
-                  <span className="font-semibold text-slate-900 text-sm block">{row.original.name}</span>
-                  {row.original.description && (
-                    <span className="text-xs text-slate-500 line-clamp-1">{row.original.description}</span>
-                  )}
+                  <span className="block font-medium text-ink">{row.original.name}</span>
+                  {row.original.description && <span className="line-clamp-1 text-xs text-ink-2">{row.original.description}</span>}
                 </div>
               </div>
             ),
@@ -47,36 +43,26 @@ export const EmployeeGroupsView: React.FC<EmployeeGroupsViewProps> = ({
             header: "Members",
             cell: ({ row }) => {
               const count = memberCountOf(row.original);
-              return (
-                <span className="inline-flex items-center gap-1.5 text-sm text-slate-700 tabular-nums">
-                  <Users className="w-3.5 h-3.5 text-slate-400" />
-                  {plural(count, "person", "people")}
-                </span>
-              );
+              return <span className="tabular-nums text-ink-2">{plural(count, "person", "people")}</span>;
             },
           },
           {
             id: "membersList",
             header: "Who is in it",
+            enableSorting: false,
             cell: ({ row }) => {
               const members = row.original.members || [];
-              if (members.length === 0) {
-                return <span className="text-xs text-slate-400">Nobody yet</span>;
-              }
+              if (members.length === 0) return <span className="text-ink-3">Nobody yet</span>;
+              const shown = members.slice(0, 5);
               return (
-                <div className="flex flex-wrap gap-1 max-w-sm">
-                  {members.slice(0, 3).map((m) => (
-                    <span
-                      key={m.employeeCode}
-                      className="inline-flex items-center text-[11px] bg-slate-50 border border-slate-200 px-2 py-0.5 rounded text-slate-700 font-medium"
-                    >
-                      {m.firstName} <span className="ml-1 text-slate-400">{m.employeeCode}</span>
-                    </span>
-                  ))}
-                  {members.length > 3 && (
-                    <span className="text-[11px] bg-blue-50 text-blue-700 font-semibold px-1.5 py-0.5 rounded">
-                      +{members.length - 3} more
-                    </span>
+                <div className="flex items-center">
+                  <div className="flex -space-x-2">
+                    {shown.map((m) => (
+                      <Avatar key={m.employeeCode} name={`${m.firstName} ${m.lastName ?? ""}`.trim()} size="sm" className="ring-2 ring-white" title={`${m.firstName} ${m.lastName ?? ""} (${m.employeeCode})`.trim()} />
+                    ))}
+                  </div>
+                  {members.length > shown.length && (
+                    <span className="ml-2 rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-primary">+{members.length - shown.length}</span>
                   )}
                 </div>
               );
@@ -84,33 +70,16 @@ export const EmployeeGroupsView: React.FC<EmployeeGroupsViewProps> = ({
           },
           {
             id: "actions",
-            header: "Actions",
+            header: () => <span className="sr-only">Actions</span>,
+            enableSorting: false,
             cell: ({ row }) => {
               const grp = row.original;
+              const items: RowMenuItem[] = [];
+              if (canUpdate) items.push({ label: "Edit", icon: Pencil, onSelect: () => onEditGroup(grp) });
+              if (canDelete) items.push({ label: "Delete", icon: Trash2, tone: "danger", separated: canUpdate, onSelect: () => onDeleteGroup(grp.id, grp.name) });
               return (
-                <div className="flex items-center gap-2">
-                  {canUpdate && (
-                    <button
-                      type="button"
-                      onClick={() => onEditGroup(grp)}
-                      title="Edit group"
-                      aria-label={`Edit ${grp.name}`}
-                      className="p-1.5 bg-white hover:bg-blue-50 text-blue-600 rounded-md border border-blue-200 transition-colors shadow-2xs"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                  {canDelete && (
-                    <button
-                      type="button"
-                      onClick={() => onDeleteGroup(grp.id, grp.name)}
-                      title="Delete group"
-                      aria-label={`Delete ${grp.name}`}
-                      className="p-1.5 bg-white hover:bg-rose-50 text-rose-600 rounded-md border border-rose-200 transition-colors shadow-2xs"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
+                <div className="flex justify-end">
+                  <RowMenu items={items} label={`Actions for ${grp.name}`} />
                 </div>
               );
             },
@@ -148,6 +117,7 @@ export const EmployeeGroupsView: React.FC<EmployeeGroupsViewProps> = ({
         columns={groupColumns}
         data={groups}
         pageSize={10}
+        noun="groups"
         emptyMessage="No groups yet. Add one to give a shift or rule to many people at once."
       />
     </div>

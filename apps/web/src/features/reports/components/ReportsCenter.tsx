@@ -3,9 +3,13 @@ import { Card, DataTable, Folder, Home, Search, Star, cn, formatInstantDateTime,
 import { REPORT_DEFINITIONS, REPORT_GROUPS, type ReportDefinition, type ReportGroup, type ReportKind } from "@biometric/shared";
 import { REPORT_ICON } from "../lib/report-icons";
 
-type Section = "home" | "favorites" | ReportGroup;
+export type CenterSection = "home" | "favorites" | ReportGroup;
+type Section = CenterSection;
 
 interface Props {
+  /** The category shown. It lives in the address, so a link or refresh keeps it. */
+  section: CenterSection;
+  onSection: (section: CenterSection) => void;
   favorites: ReportKind[];
   visited: Partial<Record<ReportKind, string>>;
   onToggleFavorite: (kind: ReportKind) => void;
@@ -18,8 +22,7 @@ const groupLabel = (key: ReportGroup) => REPORT_GROUPS.find((g) => g.key === key
  * The reports home: categories on the left, every report in one list on the right with its
  * category, what it shows and when you last opened it. Star a report to find it under Favorites.
  */
-export const ReportsCenter: React.FC<Props> = ({ favorites, visited, onToggleFavorite, onOpen }) => {
-  const [section, setSection] = useState<Section>("home");
+export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, visited, onToggleFavorite, onOpen }) => {
   const [search, setSearch] = useState("");
 
   const rows = useMemo(() => {
@@ -91,7 +94,7 @@ export const ReportsCenter: React.FC<Props> = ({ favorites, visited, onToggleFav
     <button
       key={key}
       type="button"
-      onClick={() => setSection(key)}
+      onClick={() => onSection(key)}
       aria-current={section === key ? "page" : undefined}
       className={cn(
         "flex w-full items-center gap-3 rounded-full px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",

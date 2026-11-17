@@ -10,13 +10,14 @@ const PRESETS: RangePreset[] = ["today", "yesterday", "week", "month", "custom"]
 
 interface Stored {
   filters: FilterState;
-  sort: AttendanceSort;
+  /** null = automatic: by name for one day, newest day first for a range. */
+  sort: AttendanceSort | null;
 }
 
 /** Saved filters, checked field by field; anything odd falls back to the default. Dates of a
  *  quick pick are worked out again, so "Today" means today, not the day it was saved. */
 function read(): Stored {
-  const fallback: Stored = { filters: emptyFilters(), sort: "name:asc" };
+  const fallback: Stored = { filters: emptyFilters(), sort: null };
   try {
     const raw = JSON.parse(window.localStorage.getItem(KEY) ?? "null") as Partial<Stored> | null;
     const f = raw?.filters;
@@ -35,7 +36,8 @@ function read(): Stored {
         attention: f.attention === true,
         late: f.late === true,
       },
-      sort: SORTS.includes(raw?.sort as AttendanceSort) ? (raw!.sort as AttendanceSort) : fallback.sort,
+      // "name:asc" used to be the saved default, so it counts as "not chosen".
+      sort: SORTS.includes(raw?.sort as AttendanceSort) && raw?.sort !== "name:asc" ? (raw!.sort as AttendanceSort) : fallback.sort,
     };
   } catch {
     return fallback;
@@ -46,7 +48,7 @@ function read(): Stored {
 export function useStoredFilters() {
   const [initial] = useState(read);
   const [filters, setFilters] = useState<FilterState>(initial.filters);
-  const [sort, setSort] = useState<AttendanceSort>(initial.sort);
+  const [sort, setSort] = useState<AttendanceSort | null>(initial.sort);
 
   useEffect(() => {
     try {

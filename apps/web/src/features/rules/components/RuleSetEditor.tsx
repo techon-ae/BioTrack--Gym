@@ -21,10 +21,11 @@ export interface RuleAccess {
 
 const SCOPE_LABEL = { GLOBAL: "Global", DEPARTMENT: "Department", GROUP: "Group", EMPLOYEE: "Personal" } as const;
 
-export const RuleSetEditor: React.FC<{ detail: RuleSetDetail; access: RuleAccess; branch: BranchFocus }> = ({
+export const RuleSetEditor: React.FC<{ detail: RuleSetDetail; access: RuleAccess; branch: BranchFocus; inPopup?: boolean }> = ({
   detail,
   access,
   branch,
+  inPopup = false,
 }) => {
   const { draft, update, discard, payload, errors, dirty } = useRuleSetDraft(detail);
   const { save, setActive } = useRuleSetMutations();
@@ -36,7 +37,7 @@ export const RuleSetEditor: React.FC<{ detail: RuleSetDetail; access: RuleAccess
   const sectionProps = { draft, update, readOnly };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white px-5 pb-6 pt-6 shadow-xs sm:px-8">
+    <div className={inPopup ? "px-5 pb-6 pt-8 sm:px-8" : "rounded-2xl border border-slate-200 bg-white px-5 pb-6 pt-6 shadow-xs sm:px-8"}>
       <header className="flex flex-col gap-4 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 flex-1 sm:max-w-md">
           {isGlobal ? (

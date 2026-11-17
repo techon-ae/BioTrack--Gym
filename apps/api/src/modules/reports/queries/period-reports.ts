@@ -51,9 +51,9 @@ export const monthlyAbsences = (ctx: ReportContext) =>
   perPersonByPeriod(
     ctx,
     "month",
-    sql`(count(*) FILTER (WHERE ${D.status} = 'ABSENT'))::int AS "absent",
-      string_agg(extract(day FROM ${D.work_date})::int::text, ', ' ORDER BY ${D.work_date}) FILTER (WHERE ${D.status} = 'ABSENT') AS "dates"`,
-    sql`count(*) FILTER (WHERE ${D.status} = 'ABSENT') > 0`
+    sql`(count(*) FILTER (WHERE ${D.status} = 'ABSENT' AND NOT ${D.provisional}))::int AS "absent",
+      string_agg(extract(day FROM ${D.work_date})::int::text, ', ' ORDER BY ${D.work_date}) FILTER (WHERE ${D.status} = 'ABSENT' AND NOT ${D.provisional}) AS "dates"`,
+    sql`count(*) FILTER (WHERE ${D.status} = 'ABSENT' AND NOT ${D.provisional}) > 0`
   );
 
 export const summaryEmployee = (ctx: ReportContext): ReportQuery => ({

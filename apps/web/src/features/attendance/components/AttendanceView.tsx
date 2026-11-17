@@ -1,3 +1,4 @@
+import type { AttendanceSort } from "../services/attendance.service";
 import React, { useCallback, useMemo, useState } from "react";
 import {
   Button,
@@ -44,7 +45,7 @@ interface AttendanceViewProps {
  * narrowing the list, how the range went (the overview is also the status filter), the days.
  */
 export const AttendanceView: React.FC<AttendanceViewProps> = ({ can, branch, search }) => {
-  const { filters, setFilters, sort, setSort } = useStoredFilters();
+  const { filters, setFilters, sort: chosenSort, setSort } = useStoredFilters();
   const [status, setStatus] = useState<DayStatus | null>(null);
   const [page, setPage] = useState(1);
   const [checking, setChecking] = useState<DayTarget | null>(null);
@@ -54,6 +55,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ can, branch, sea
   const problem = rangeProblem(filters.from, filters.to, MAX_ATTENDANCE_RANGE_DAYS);
   const searchText = useDebouncedValue((filters.search || search).trim());
   const singleDay = filters.from === filters.to;
+  // Until someone picks a sort: by name for one day, newest day first for a range (so a person is not repeated down the page).
+  const sort: AttendanceSort = chosenSort ?? (singleDay ? "name:asc" : "date:desc");
 
   // A new search or header branch starts again from the first page.
   const [lastContext, setLastContext] = useState(`${searchText}|${branch?.id ?? ""}`);

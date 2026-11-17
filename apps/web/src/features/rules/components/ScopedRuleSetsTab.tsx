@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Button, EmptyState, Layers, Plus, Skeleton, cn } from "@biometric/ui";
+import React, { useMemo, useState } from "react";
+import { AlertTriangle, Button, ConfirmDialog, DataTable, Dialog, DialogContent, DialogTitle, EmptyState, Layers, Plus, RowMenu, Skeleton, type ColumnDef, type RowMenuItem } from "@biometric/ui";
+import { Pencil, Power, Trash2 } from "lucide-react";
 import type { RuleSetSummary } from "@biometric/shared";
-import { useGroupOverlaps, useRuleSet, useRuleSetList } from "../hooks/useRuleSets";
+import { useGroupOverlaps, useRuleSet, useRuleSetList, useRuleSetMutations } from "../hooks/useRuleSets";
 import { RuleSetEditor, type RuleAccess } from "./RuleSetEditor";
 import { RuleSetFormDialog } from "./RuleSetFormDialog";
 import type { AddableScope } from "../services/rules.service";
@@ -20,18 +21,18 @@ const coversText = (rs: RuleSetSummary, branch: BranchFocus) =>
     ? (rs.employeeGroupName ?? "Group removed")
     : rs.scope === "EMPLOYEE"
       ? rs.employees.map((p) => p.name).join(", ") || "Nobody"
-      : rs.departments
-        .map((d) => (branch || !d.branchName ? d.name : `${d.name} (${d.branchName})`))
-        .join(", ") || "No departments";
+      : rs.departments.map((d) => (branch || !d.branchName ? d.name : `${d.name} (${d.branchName})`)).join(", ") || "No departments";
 
 const NOUN: Record<AddableScope, string> = { DEPARTMENT: "department", GROUP: "group", EMPLOYEE: "personal" };
 
-/** Department, group or personal rule sets: a list on the left, the chosen one's editor on the right. */
+/** Department, group or personal rule sets: one table, and the settings of the chosen one open in a popup. */
 export const ScopedRuleSetsTab: React.FC<ScopedRuleSetsTabProps> = ({ scope, access, globalId, branch }) => {
   const ruleSets = useRuleSetList(scope);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { remove, setActive } = useRuleSetMutations();
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const selected = useRuleSet(selectedId);
+  const [deleting, setDeleting] = useState<RuleSetSummary | null>(null);
+  const editing = useRuleSet(editingId);
   const globalDetail = useRuleSet(adding ? (globalId ?? null) : null);
   const overlaps = useGroupOverlaps(scope === "GROUP");
 
@@ -49,36 +50,94 @@ export const ScopedRuleSetsTab: React.FC<ScopedRuleSetsTabProps> = ({ scope, acc
     return branch ? all.filter((o) => o.branchId === branch.id) : all;
   }, [overlaps.data, branch]);
   const overlapCount = branch ? overlapItems.length : (overlaps.data?.total ?? 0);
-  // Keep a rule set open: the first one, or the next one if the open one disappears.
-  useEffect(() => {
-    if (items.length && !items.some((r) => r.id === selectedId)) setSelectedId(items[0].id);
-  }, [items, selectedId]);
 
   const noun = NOUN[scope];
-  const addButton = access.canCreate && (
-    <Button size="sm" onClick={() => setAdding(true)} disabled={!globalId}>
-      <Plus className="h-3.5 w-3.5" />
-      Add {noun} rule set
-    </Button>
+
+  const columns = useMemo<ColumnDef<RuleSetSummary>[]>(
+    () => [
+      {
+        accessorKey: "name",
+        header: "Rule set",
+        cell: ({ row }) => <span className="font-medium text-ink">{row.original.name}</span>,
+      },
+      {
+        id: "covers",
+        header: scope === "GROUP" ? "Group" : scope === "EMPLOYEE" ? "People" : "Departments",
+        enableSorting: false,
+        cell: ({ row }) => {
+          const text = coversText(row.original, branch);
+          return (
+            <span className="block max-w-md truncate text-ink-2" title={text}>
+              {text}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: "holidayCount",
+        header: "Holidays",
+        cell: ({ row }) => <span className="tabular-nums text-ink-2">{row.original.holidayCount}</span>,
+      },
+      {
+        accessorKey: "isActive",
+        header: "Status",
+        cell: ({ row }) => (
+          <span className="inline-flex items-center gap-2 text-sm text-ink-2">
+            <span className={`h-2 w-2 rounded-full ${row.original.isActive ? "bg-emerald-500" : "bg-slate-300"}`} aria-hidden="true" />
+            {row.original.isActive ? "On" : "Off"}
+          </span>
+        ),
+      },
+      {
+        id: "actions",
+        header: () => <span className="sr-only">Actions</span>,
+        enableSorting: false,
+        cell: ({ row }) => {
+          const rs = row.original;
+          const items: RowMenuItem[] = [{ label: access.canEdit ? "Edit" : "View", icon: Pencil, onSelect: () => setEditingId(rs.id) }];
+          if (access.canToggle) {
+            items.push({
+              label: rs.isActive ? "Switch off" : "Switch on",
+              icon: Power,
+              onSelect: () => setActive.mutate({ id: rs.id, isActive: !rs.isActive }),
+            });
+            items.push({ label: "Delete", icon: Trash2, tone: "danger", separated: true, onSelect: () => setDeleting(rs) });
+          }
+          return (
+            <div className="flex justify-end">
+              <RowMenu items={items} label={`Actions for ${rs.name}`} />
+            </div>
+          );
+        },
+      },
+    ],
+    [scope, branch, access.canEdit, access.canToggle, setActive]
   );
 
   if (ruleSets.isLoading) return <Skeleton className="h-64 w-full rounded-2xl" />;
 
   return (
     <div className="space-y-5">
-      {scope === "GROUP" && (
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13px] text-slate-500">
-          A group can include people from any branch, so all group rule sets are listed.
+          {scope === "GROUP"
+            ? "A group can include people from any branch, so all group rule sets are listed."
+            : `The ${noun} rule sets. Everyone they do not cover follows the next rule set, then Global.`}
         </p>
-      )}
+        {access.canCreate && items.length > 0 && (
+          <Button size="sm" onClick={() => setAdding(true)} disabled={!globalId}>
+            <Plus className="h-3.5 w-3.5" />
+            Add {noun} rule set
+          </Button>
+        )}
+      </div>
 
       {scope === "GROUP" && overlapCount > 0 && (
         <div role="status" className="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
             <p className="font-medium">
-              {overlapCount} {overlapCount === 1 ? "person is" : "people are"} in two or more groups with rule
-              sets{branch ? ` in ${branch.name}` : ""}.
+              {overlapCount} {overlapCount === 1 ? "person is" : "people are"} in two or more groups with rule sets{branch ? ` in ${branch.name}` : ""}.
             </p>
             <p className="mt-0.5 text-amber-800">
               Only the oldest rule set applies to them. For example:{" "}
@@ -103,62 +162,47 @@ export const ScopedRuleSetsTab: React.FC<ScopedRuleSetsTabProps> = ({ scope, acc
                 ? "Add personal rules when one person works differently from everyone around them, for example a field salesperson or someone on reduced hours."
                 : "Add a group rule set when a hand-picked team works differently from its departments."
           }
-          action={addButton || undefined}
+          action={
+            access.canCreate ? (
+              <Button size="sm" onClick={() => setAdding(true)} disabled={!globalId}>
+                <Plus className="h-3.5 w-3.5" />
+                Add {noun} rule set
+              </Button>
+            ) : undefined
+          }
         />
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
-          <nav aria-label={`${noun} rule sets`} className="space-y-3">
-            {addButton}
-            <ul className="space-y-1.5">
-              {items.map((rs) => (
-                <li key={rs.id}>
-                  <button
-                    type="button"
-                    aria-current={rs.id === selectedId ? "true" : undefined}
-                    onClick={() => setSelectedId(rs.id)}
-                    className={cn(
-                      "w-full rounded-xl border px-3.5 py-3 text-left transition-colors",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500",
-                      rs.id === selectedId
-                        ? "border-blue-300 bg-blue-50/60"
-                        : "border-slate-200 bg-white hover:border-slate-300"
-                    )}
-                  >
-                    <span className="flex items-center gap-2">
-                      <span
-                        className={cn("h-2 w-2 shrink-0 rounded-full", rs.isActive ? "bg-emerald-500" : "bg-slate-300")}
-                        aria-label={rs.isActive ? "On" : "Off"}
-                      />
-                      <span className="truncate text-sm font-medium text-slate-900">{rs.name}</span>
-                    </span>
-                    <span className="mt-1 block truncate text-xs text-slate-500">{coversText(rs, branch)}</span>
-                    <span className="mt-0.5 block text-xs text-slate-400">
-                      {rs.holidayCount} {rs.holidayCount === 1 ? "holiday" : "holidays"}
-                      {!rs.isActive && ", switched off"}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
-          <div className="min-w-0">
-            {selected.data ? (
-              <RuleSetEditor key={selected.data.id} detail={selected.data} access={access} branch={branch} />
-            ) : (
-              <Skeleton className="h-96 w-full rounded-2xl" />
-            )}
-          </div>
-        </div>
+        <DataTable columns={columns} data={items} pageSize={10} noun="rule sets" emptyMessage={`No ${noun} rule sets.`} />
       )}
 
-      <RuleSetFormDialog
-        scope={scope}
-        open={adding}
-        onOpenChange={setAdding}
-        template={globalDetail.data}
-        branch={branch}
-        onCreated={setSelectedId}
+      <Dialog open={Boolean(editingId)} onOpenChange={(o) => !o && setEditingId(null)}>
+        <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto p-0">
+          <DialogTitle className="sr-only">Rule set settings</DialogTitle>
+          {editing.data ? (
+            <RuleSetEditor key={editing.data.id} detail={editing.data} access={access} branch={branch} inPopup />
+          ) : (
+            <div className="p-8">
+              <Skeleton className="h-96 w-full rounded-2xl" />
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <RuleSetFormDialog scope={scope} open={adding} onOpenChange={setAdding} template={globalDetail.data} branch={branch} onCreated={setEditingId} />
+
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        title="Delete rule set?"
+        description={
+          <>
+            <strong className="text-ink">{deleting?.name}</strong> and its holidays are deleted. The people it covered follow the next rule set, and their recent days are recalculated. Days
+            already saved keep their result.
+          </>
+        }
+        confirmLabel="Delete rule set"
+        isLoading={remove.isPending}
+        onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
       />
     </div>
   );
