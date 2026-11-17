@@ -4,7 +4,7 @@ import { useAuth } from "../hooks/useAuth";
 import { canReadAny, REQUEST_MODULES, usePermissions } from "../hooks/usePermissions";
 import { authApi } from "../services/auth.service";
 import { useUiStore } from "../../../stores/useUiStore";
-import { Role, STRUCTURE_LIST_READERS } from "@biometric/shared";
+import { REPORT_GROUPS, Role, STRUCTURE_LIST_READERS, reportDefinition, type ReportKind } from "@biometric/shared";
 import { Button, Card, ConfirmDialog, EmptyState, PageHeader } from "@biometric/ui";
 import { Plus, UserPlus, Building, Search, Lock } from "lucide-react";
 import { pageCopy } from "../../dashboard/page-copy";
@@ -73,7 +73,7 @@ export const DashboardPage: React.FC = () => {
   // The page is chosen by the URL (/employees, /devices, ...), so every page has its own link,
   // and the browser back/forward buttons and a refresh keep you where you were.
   const navigate = useNavigate();
-  const { tab: routeTab } = useParams<{ tab: string }>();
+  const { tab: routeTab, sub: routeSub } = useParams<{ tab: string; sub?: string }>();
   const activeTab = routeTab ?? "dashboard";
   const setActiveTab = (tab: string) => navigate(`/${tab}`);
   const handleTabChange = setActiveTab;
@@ -236,12 +236,15 @@ export const DashboardPage: React.FC = () => {
     };
   }, [selectedBranch, branchesList, employees.employees.length, today.presentCount, today.punchCount, todayAttendance]);
 
-  const page = pageCopy(activeTab, {
+  const basePage = pageCopy(activeTab, {
     employeePortal,
     canReadPunches: canViewAllPunches,
     isManager: role === Role.MANAGER,
     branchLabel: stats.branchLabel,
   });
+  // An opened report names itself in the page header instead of the generic "Reports".
+  const openedReport = activeTab === "reports" && routeSub ? reportDefinition(routeSub as ReportKind) : undefined;
+  const page = openedReport ? { title: openedReport.label, description: openedReport.description } : basePage;
 
   // =========================================================================
   // HANDLERS
@@ -249,7 +252,13 @@ export const DashboardPage: React.FC = () => {
   if (!PAGE_IDS.has(activeTab)) return <Navigate to="/dashboard" replace />;
 
   const meta = PAGE_META[activeTab] ?? FALLBACK_META;
-  const crumbs = [{ label: meta.section }, ...(page.title !== meta.section ? [{ label: page.title }] : [])];
+  const crumbs = openedReport
+    ? [
+        { label: "Reports", onClick: () => navigate("/reports") },
+        { label: REPORT_GROUPS.find((g) => g.key === openedReport.group)?.label ?? "", onClick: () => navigate(`/reports/${openedReport.group}`) },
+        { label: openedReport.label },
+      ]
+    : [{ label: meta.section }, ...(page.title !== meta.section ? [{ label: page.title }] : [])];
   // The page's main action sits in the top bar, beside the breadcrumb.
   const pageActions = !isSettingsTab ? (
       isTabPermitted && (<>
@@ -382,6 +391,8 @@ export const DashboardPage: React.FC = () => {
                   icon={meta.icon}
                   title={page.title}
                   description={page.description}
+                  onBack={openedReport ? () => navigate(`/reports/${openedReport.group}`) : undefined}
+                  backLabel={openedReport ? "Back to reports" : undefined}
                   badges={
                     <>
                       {selectedBranch !== "ALL" && (

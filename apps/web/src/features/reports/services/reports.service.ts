@@ -2,7 +2,7 @@ import { API_BASE_URL, ApiError, apiClient } from "@/lib/api-client";
 import type { ComboboxOption } from "@biometric/ui";
 import type { ReportKind, ReportResult } from "@biometric/shared";
 
-export type ExportFormat = "csv" | "xlsx";
+export type ExportFormat = "csv" | "xlsx" | "pdf";
 
 export interface ReportParams {
   kind: ReportKind;

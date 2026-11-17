@@ -1,7 +1,6 @@
 import React, { useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowLeft,
   Button,
   Card,
   Download,
@@ -94,21 +93,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
 
   return (
     <div className="space-y-4">
-      <button
-        type="button"
-        onClick={() => navigate(`/reports/${reportDefinition(opened)?.group ?? ""}`)}
-        className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-ink shadow-card hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Reports Center
-      </button>
-
       <div className="min-w-0 space-y-4">
         <Card className="space-y-4 border border-slate-200 bg-white p-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="text-base font-semibold text-slate-900">{definition.label}</h2>
-              <p className="max-w-2xl text-sm text-slate-600">{definition.description}</p>
+            <div className="min-w-0 flex-1">
+              <ReportFilterBar
+                value={filters}
+                onChange={change}
+                monthly={monthly}
+                options={options.data}
+                branchPicked={Boolean(branch)}
+                problem={problem}
+              />
             </div>
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
@@ -119,23 +115,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
                   disabled={Boolean(problem) || download.isPending || (report.data?.total ?? 0) === 0}
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />
-                  {download.isPending ? "Preparing..." : "Download"}
+                  {download.isPending ? "Preparing..." : "Export"}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="bottom" align="end" sideOffset={6}>
+                <DropdownMenuItem onSelect={() => download.mutate({ params, format: "pdf" })}>PDF (.pdf)</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => download.mutate({ params, format: "xlsx" })}>Excel (.xlsx)</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => download.mutate({ params, format: "csv" })}>CSV</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <ReportFilterBar
-            value={filters}
-            onChange={change}
-            monthly={monthly}
-            options={options.data}
-            branchPicked={Boolean(branch)}
-            problem={problem}
-          />
+
           {filtered && (
             <button type="button" onClick={clear} className="text-sm text-blue-700 hover:underline">
               Clear name, department and group filters
@@ -152,6 +142,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
             columns={columns}
             rows={problem || report.data?.kind !== kind ? [] : (report.data?.rows ?? [])}
             grid={Boolean(definition.grid)}
+            legend={definition.grid === "status"}
             pagination={{ page, pageSize: PAGE_SIZE, total: problem ? 0 : (report.data?.total ?? 0), onPageChange: setPage }}
             emptyMessage={
               problem

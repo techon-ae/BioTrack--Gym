@@ -51,7 +51,7 @@ export class ReportQueryDto {
   pageSize?: number;
 }
 
-export const EXPORT_FORMATS = ["csv", "xlsx"] as const;
+export const EXPORT_FORMATS = ["csv", "xlsx", "pdf"] as const;
 
 export class ExportReportQueryDto extends ReportQueryDto {
   @ApiPropertyOptional({ enum: EXPORT_FORMATS, default: "csv" })

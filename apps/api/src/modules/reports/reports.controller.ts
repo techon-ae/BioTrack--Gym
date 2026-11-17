@@ -10,6 +10,7 @@ import { scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { ExportReportQueryDto, ReportQueryDto } from "./dto";
 import { reportToXlsx } from "./report-xlsx";
+import { reportToPdf } from "./report-pdf";
 import { ReportsService } from "./reports.service";
 
 const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -53,13 +54,30 @@ export class ReportsController {
     @Res({ passthrough: true }) res: Response
   ) {
     const run = await this.reports.run(orgOf(user), scopeOf(user), kind, q, true);
-    const xlsx = q.format === "xlsx";
+    const format = q.format === "xlsx" || q.format === "pdf" ? q.format : "csv";
+    const xlsx = format === "xlsx";
     res.set({
-      "Content-Type": xlsx ? XLSX_TYPE : "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${run.kind}-${run.from}-to-${run.to}.${xlsx ? "xlsx" : "csv"}"`,
+      "Content-Type": xlsx ? XLSX_TYPE : format === "pdf" ? "application/pdf" : "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${run.kind}-${run.from}-to-${run.to}.${format}"`,
       "X-Report-Truncated": String(run.truncated),
       "Access-Control-Expose-Headers": "X-Report-Truncated, Content-Disposition",
     });
+    if (format === "pdf") {
+      const def = reportDefinition(run.kind);
+      const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+      return new StreamableFile(
+        await reportToPdf({
+          title: def?.label ?? run.kind,
+          description: def?.description ?? "",
+          period: run.from === run.to ? day(run.from) : `${day(run.from)} - ${day(run.to)}`,
+          filters: q.search ? [`Search: ${q.search}`] : [],
+          columns: run.columns,
+          rows: run.rows,
+          truncated: run.truncated,
+          generatedAt: new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) + " UTC",
+        })
+      );
+    }
     if (xlsx) return new StreamableFile(await reportToXlsx(reportDefinition(run.kind)?.label ?? run.kind, run.columns, run.rows));
     return `${BYTE_ORDER_MARK}${reportToCsv(run.columns, run.rows)}`;
   }

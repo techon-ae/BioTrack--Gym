@@ -230,7 +230,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     kind: "monthly_status",
     group: "monthly",
     label: "Status",
-    description: "A day-by-day grid: P present, A absent, HD half day, L leave, H holiday, W weekend, I incomplete.",
+    description: "A day-by-day grid: P present, A absent, HD half day, L leave, H holiday, W weekend, I incomplete, N not in yet.",
     period: "month",
     columns: [...PERSON.slice(0, 2), col("department", "Department")],
     grid: "status",
