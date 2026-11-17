@@ -27,7 +27,7 @@ export const ComparisonMatrix: React.FC<ComparisonMatrixProps> = ({ roles, modul
         </tr>
       </thead>
       <tbody className="divide-y divide-slate-100">
-        {PERMISSION_MODULES.map((module) => {
+        {PERMISSION_MODULES.filter((m) => m.key !== "biometric_pins").map((module) => {
           const key = module.key as ModuleKey;
           return (
             <tr key={key}>

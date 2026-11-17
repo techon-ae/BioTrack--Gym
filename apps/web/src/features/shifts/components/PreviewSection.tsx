@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from "react";
-import { ShiftCheckPanel } from "./ShiftCheckPanel";
 import { Button, CalendarDays, CheckCircle2, EmptyState, Pagination, Skeleton, cn } from "@biometric/ui";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { usePreview, usePreviewFilters } from "../hooks/usePreview";
@@ -89,10 +88,9 @@ export const PreviewSection: React.FC<{
     <>
       <SectionPanel
         id="preview-title"
-        title="Calendar"
         toolbar={toolbar}
       >
-        <div className="space-y-3 border-b border-slate-100 px-5 py-3">
+        <div className="space-y-3 border-b border-slate-100 px-5 py-3 empty:hidden">
           <PreviewSummary summary={isError ? undefined : data?.summary} loading={isLoading} attention={attention} onAttention={setAttention} />
           {/* The week needs no key: a click on a day names its shift. The month's short codes do. */}
           {!isError && data && data.employees.length > 0 && view === "month" && <PreviewLegend data={data} view={view} codes={codes} />}
@@ -136,13 +134,9 @@ export const PreviewSection: React.FC<{
                 noun={attention ? "people who need attention" : "people"}
               />
             </div>
-            <p className="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">
-              Click any day for details. Finished days show what was saved when the day was locked; today and later follow the current settings.
-            </p>
           </div>
         )}
       </SectionPanel>
-      <ShiftCheckPanel />
     </>
   );
 };

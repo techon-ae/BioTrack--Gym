@@ -73,8 +73,7 @@ export const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
       badge={status && <Badge variant={status.variant}>{status.label}</Badge>}
       description={
         <>
-          {employee?.branchName} · {employee?.departmentName}. Use Transfer to change branch or department, and the
-          Biometric PINs page to change the User ID.
+          {employee?.branchName} · {employee?.departmentName}. Use Transfer to change branch or department.
         </>
       }
       size="xl"
@@ -93,11 +92,8 @@ export const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
           onRemoveExisting={onRemovePhoto}
         />
         <div className="space-y-3">
-          <FormField label="Employee ID" htmlFor="edit-employee-code">
+          <FormField label="Employee ID" htmlFor="edit-employee-code" hint="Set when the employee was registered. It cannot be changed.">
             <Input id="edit-employee-code" value={employee?.employeeCode ?? ""} disabled readOnly className="font-mono bg-slate-50" />
-          </FormField>
-          <FormField label="User ID (on the device)" htmlFor="edit-user-id">
-            <Input id="edit-user-id" value={employee?.devicePin ?? ""} disabled readOnly className="font-mono bg-slate-50" />
           </FormField>
         </div>
       </FormSection>

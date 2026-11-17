@@ -43,7 +43,7 @@ export const Pagination: React.FC<PaginationProps> = ({ page, pageCount, onPageC
           <strong className="font-semibold text-ink tabular-nums">{total}</strong> {noun}
         </p>
       )}
-      {pageCount > 1 && (
+      {(pageCount > 1 || summary) && (
         <div className="flex items-center gap-3">
       <button type="button" className={edge} onClick={() => onPageChange(page - 1)} disabled={page <= 1}>
         <ArrowLeft className="h-3.5 w-3.5" />

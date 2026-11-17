@@ -73,8 +73,8 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
           };
     case "pins":
       return {
-        title: "Biometric PINs",
-        description: "The number each person is known by on the machines. Change PINs, fix unknown ones, and send employees to machines.",
+        title: "Employee IDs on machines",
+        description: "The Employee ID each person is known by on the machines.",
       };
     case "rules":
       return {

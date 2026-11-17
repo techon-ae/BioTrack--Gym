@@ -28,6 +28,8 @@ export interface DesignationItem {
   isActive: boolean;
   departmentsCount: number;
   branchesCount: number;
+  departmentIds?: string[];
+  branchIds?: string[];
 }
 
 export const organizationApi = {
@@ -49,6 +51,18 @@ export const organizationApi = {
       body: JSON.stringify(data),
     });
   },
+  updateBranch(id: string, data: { name: string }) {
+    return apiClient<{ message: string }>(`/organization/branches/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  },
+  updateDesignation(id: string, data: { name?: string; departmentIds?: string[]; branchIds?: string[] }) {
+    return apiClient<{ message: string }>(`/organization/designations/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  },
   deactivateBranch(id: string) {
     return apiClient<{ message: string }>(`/organization/branches/${id}/deactivate`, {
       method: "PATCH",
@@ -60,6 +74,12 @@ export const organizationApi = {
   createDepartment(data: { name: string; branchId: string; hodEmployeeId?: string | null }) {
     return apiClient<{ message: string; department: DepartmentItem }>("/organization/departments", {
       method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+  updateDepartment(id: string, data: { name?: string; hodEmployeeId?: string | null; branchId?: string }) {
+    return apiClient<{ message: string }>(`/organization/departments/${id}`, {
+      method: "PATCH",
       body: JSON.stringify(data),
     });
   },

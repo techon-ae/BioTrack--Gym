@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, Clock, FormField, Input, Search, Select, ToggleGroup, ToggleGroupItem, cn, DatePicker } from "@biometric/ui";
+import { Input, Search, Select, ToggleGroup, ToggleGroupItem, cn, DatePicker } from "@biometric/ui";
 import { useAttendanceDepartments } from "../hooks/useAttendance";
 import { PRESET_LABEL, presetRange, today, type RangePreset } from "../lib/dates";
 
@@ -34,8 +34,6 @@ interface AttendanceFiltersProps {
   problem: string | null;
   /** Page action at the end of the first row (Recalculate). */
   action?: React.ReactNode;
-  /** "range": the days (and custom dates). "people": who and what. Both when left out. */
-  part?: "range" | "people";
 }
 
 const PRESETS: Exclude<RangePreset, "custom">[] = ["today", "yesterday", "week", "month"];
@@ -44,17 +42,14 @@ const PRESETS: Exclude<RangePreset, "custom">[] = ["today", "yesterday", "week",
  * The one filter bar: which days on the first row; who and what on the second (search,
  * department, "needs attention"). Custom dates open below when chosen.
  */
-export const AttendanceFilters: React.FC<AttendanceFiltersProps> = ({ value, onChange, branchId, problem, action, part }) => {
-  const showRange = part !== "people";
-  const showPeople = part !== "range";
+export const AttendanceFilters: React.FC<AttendanceFiltersProps> = ({ value, onChange, branchId, problem, action }) => {
   const departments = useAttendanceDepartments(branchId);
   const max = today();
   const set = (patch: Partial<FilterState>) => onChange({ ...value, ...patch });
 
   return (
-    <div className="space-y-3">
-      {showRange && (
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
         <ToggleGroup
           type="single"
           value={value.preset}
@@ -72,13 +67,26 @@ export const AttendanceFilters: React.FC<AttendanceFiltersProps> = ({ value, onC
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        {action}
-      </div>
-      )}
 
-      {showPeople && (
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative sm:w-72">
+        {value.preset === "custom" && (
+          <div className="flex items-center gap-1.5">
+            <div className="w-40">
+              <label htmlFor="att-from" className="sr-only">
+                From
+              </label>
+              <DatePicker id="att-from" value={value.from} max={max} onChange={(v) => v && set({ from: v })} />
+            </div>
+            <span className="text-sm text-slate-500">to</span>
+            <div className="w-40">
+              <label htmlFor="att-to" className="sr-only">
+                To
+              </label>
+              <DatePicker id="att-to" value={value.to} max={max} onChange={(v) => v && set({ to: v })} />
+            </div>
+          </div>
+        )}
+
+        <div className="relative w-full sm:w-56">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <label htmlFor="att-search" className="sr-only">
             Search by name or employee code
@@ -92,7 +100,7 @@ export const AttendanceFilters: React.FC<AttendanceFiltersProps> = ({ value, onC
             className="pl-9"
           />
         </div>
-        <div className="sm:w-56">
+        <div className="w-full sm:w-48">
           <label htmlFor="att-department" className="sr-only">
             Department
           </label>
@@ -105,49 +113,22 @@ export const AttendanceFilters: React.FC<AttendanceFiltersProps> = ({ value, onC
             ))}
           </Select>
         </div>
-        <button
-          type="button"
-          aria-pressed={value.attention}
-          onClick={() => set({ attention: !value.attention })}
-          title="Absent, missing check-out, late or left early"
-          className={cn(
-            "inline-flex h-10 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1",
-            value.attention
-              ? "border-amber-300 bg-amber-50 text-amber-900"
-              : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-          )}
-        >
-          <AlertTriangle className={cn("h-4 w-4", value.attention ? "text-amber-600" : "text-slate-400")} aria-hidden="true" />
-          Needs attention
-        </button>
-        <button
-          type="button"
-          aria-pressed={value.late}
-          onClick={() => set({ late: !value.late })}
-          title="Only people who arrived late"
-          className={cn(
-            "inline-flex h-10 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1",
-            value.late ? "border-amber-300 bg-amber-50 text-amber-900" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-          )}
-        >
-          <Clock className={cn("h-4 w-4", value.late ? "text-amber-600" : "text-slate-400")} aria-hidden="true" />
-          Late comers
-        </button>
-      </div>
-      )}
-
-      {showRange && value.preset === "custom" && (
-        <div className="grid max-w-sm grid-cols-2 gap-3">
-          <FormField label="From" htmlFor="att-from">
-            <DatePicker id="att-from" value={value.from} max={max} onChange={(v) => v && set({ from: v })} />
-          </FormField>
-          <FormField label="To" htmlFor="att-to">
-            <DatePicker id="att-to" value={value.to} max={max} onChange={(v) => v && set({ to: v })} />
-          </FormField>
+        <div className="w-full sm:w-52">
+          <label htmlFor="att-show" className="sr-only">
+            Show
+          </label>
+          <Select
+            id="att-show"
+            value={value.late ? "late" : value.attention ? "exceptions" : "all"}
+            onChange={(e) => set({ attention: e.target.value === "exceptions", late: e.target.value === "late" })}
+          >
+            <option value="all">All days</option>
+            <option value="exceptions">Exceptions only</option>
+            <option value="late">Late arrivals only</option>
+          </Select>
         </div>
-      )}
+        {action && <div className="ml-auto">{action}</div>}
+      </div>
       {problem && (
         <p role="alert" className="text-sm text-rose-700">
           {problem}

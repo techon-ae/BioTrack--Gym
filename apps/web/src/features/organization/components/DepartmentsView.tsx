@@ -1,111 +1,166 @@
-import React, { useMemo } from "react";
-import { Users2, Building, Shield, CheckCircle2 } from "lucide-react";
-import { DataTable, type ColumnDef, Badge, Card } from "@biometric/ui";
-import type { DepartmentItem } from "../services/organization.service";
+import React, { useMemo, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Building2, Pencil, PowerOff } from "lucide-react";
+import { Avatar, ConfirmDialog, DataTable, FormDialog, FormField, Input, RowMenu, Select, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
+import { errorMessage } from "@/lib/error-message";
+import { organizationApi, type BranchItem, type DepartmentItem } from "../services/organization.service";
+import { organizationKeys } from "../hooks/useOrganization";
 
 interface DepartmentsViewProps {
   departments: DepartmentItem[];
+  /** Can edit and deactivate departments. */
+  canUpdate?: boolean;
+  /** Branches a department can be moved to. */
+  branches?: BranchItem[];
 }
 
-export const DepartmentsView: React.FC<DepartmentsViewProps> = ({
-  departments,
-}) => {
-  const departmentColumns = useMemo<ColumnDef<DepartmentItem>[]>(
-    () => [
+/** The departments of each branch: rename one, or switch it off (it is never deleted). */
+export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ departments, canUpdate = false, branches = [] }) => {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState<DepartmentItem | null>(null);
+  const [name, setName] = useState("");
+  const [branchId, setBranchId] = useState("");
+  const [deactivating, setDeactivating] = useState<DepartmentItem | null>(null);
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: organizationKeys.all });
+
+  const rename = useMutation({
+    mutationFn: ({ id, ...data }: { id: string; name?: string; branchId?: string }) => organizationApi.updateDepartment(id, data),
+    onSuccess: (res) => {
+      toast.success(res.message);
+      setEditing(null);
+      refresh();
+    },
+    onError: (err) => toast.error(errorMessage(err, "Could not save the department.")),
+  });
+  const deactivate = useMutation({
+    mutationFn: (id: string) => organizationApi.deactivateDepartment(id),
+    onSuccess: (res) => {
+      toast.success(res.message);
+      setDeactivating(null);
+      refresh();
+    },
+    onError: (err) => toast.error(errorMessage(err, "Could not deactivate the department.")),
+  });
+
+  const columns = useMemo<ColumnDef<DepartmentItem>[]>(() => {
+    const base: ColumnDef<DepartmentItem>[] = [
       {
         accessorKey: "name",
-        header: "Department Name",
+        header: "Department",
         cell: ({ row }) => (
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold">
-              <Users2 className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="font-bold text-slate-900 text-sm block">{row.original.name}</span>
-              <span className="text-[11px] text-slate-400 font-mono">ID: {row.original.id}</span>
-            </div>
+          <div className="flex items-center gap-3">
+            <Avatar name={row.original.name} size="sm" />
+            <span className="font-medium text-ink">{row.original.name}</span>
           </div>
         ),
       },
       {
         accessorKey: "branchName",
-        header: "Parent Branch",
+        header: "Branch",
         cell: ({ row }) => (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-            <Building className="w-3.5 h-3.5" />
+          <span className="inline-flex items-center gap-1.5 text-ink-2">
+            <Building2 className="h-3.5 w-3.5 text-ink-3" aria-hidden="true" />
             {row.original.branchName}
           </span>
         ),
       },
       {
-        accessorKey: "hodEmployeeId",
-        header: "Department Head (HOD)",
-        cell: ({ row }) =>
-          row.original.hodEmployeeId ? (
-            <span className="inline-flex items-center gap-1 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded font-medium">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              Assigned (HOD Locked)
-            </span>
-          ) : (
-            <span className="text-xs text-slate-400 italic">
-              Unassigned (Employees to be seeded)
-            </span>
-          ),
-      },
-      {
         accessorKey: "isActive",
         header: "Status",
-        cell: ({ row }) =>
-          row.original.isActive ? (
-            <Badge variant="success">ACTIVE</Badge>
-          ) : (
-            <Badge variant="danger">INACTIVE</Badge>
-          ),
+        cell: ({ row }) => (
+          <span className="inline-flex items-center gap-2 text-sm text-ink-2">
+            <span className={`h-2 w-2 rounded-full ${row.original.isActive ? "bg-emerald-500" : "bg-slate-300"}`} aria-hidden="true" />
+            {row.original.isActive ? "Active" : "Inactive"}
+          </span>
+        ),
       },
-    ],
-    []
-  );
+    ];
+    if (canUpdate) {
+      base.push({
+        id: "actions",
+        header: () => <span className="sr-only">Actions</span>,
+        enableSorting: false,
+        cell: ({ row }) => {
+          const d = row.original;
+          const items: RowMenuItem[] = [
+            {
+              label: "Edit",
+              icon: Pencil,
+              onSelect: () => {
+                setEditing(d);
+                setName(d.name);
+                setBranchId(d.branchId);
+              },
+            },
+          ];
+          if (d.isActive) items.push({ label: "Deactivate", icon: PowerOff, tone: "danger", separated: true, onSelect: () => setDeactivating(d) });
+          return (
+            <div className="flex justify-end">
+              <RowMenu items={items} label={`Actions for ${d.name}`} />
+            </div>
+          );
+        },
+      });
+    }
+    return base;
+  }, [canUpdate]);
 
   return (
-    <div className="space-y-6">
-      {/* Top Summary Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="p-4 bg-white border border-blue-100 shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-xs text-slate-400 font-semibold uppercase">Total Departments</span>
-            <span className="text-2xl font-bold text-slate-900 block mt-0.5">{departments.length}</span>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-            <Users2 className="w-5 h-5" />
-          </div>
-        </Card>
+    <>
+      <DataTable columns={columns} data={departments} pageSize={10} noun="departments" emptyMessage="No departments yet. Add one to get started." />
 
-        <Card className="p-4 bg-white border border-blue-100 shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-xs text-slate-400 font-semibold uppercase">Hierarchy Integrity</span>
-            <span className="text-2xl font-bold text-emerald-600 block mt-0.5">Branch Tied</span>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <Shield className="w-5 h-5" />
-          </div>
-        </Card>
+      <FormDialog
+        open={Boolean(editing)}
+        onOpenChange={(o) => !o && setEditing(null)}
+        size="sm"
+        title="Edit department"
+        description="Each branch can have one department of each name."
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!editing || !name.trim()) return;
+          // Only what changed is sent.
+          rename.mutate({
+            id: editing.id,
+            ...(name.trim() !== editing.name ? { name: name.trim() } : {}),
+            ...(branchId && branchId !== editing.branchId ? { branchId } : {}),
+          });
+        }}
+        submitLabel="Save changes"
+        loadingLabel="Saving..."
+        isLoading={rename.isPending}
+      >
+        <div className="space-y-4">
+          <FormField label="Department name" htmlFor="edit-department-name" required>
+            <Input id="edit-department-name" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
+          </FormField>
+          <FormField label="Branch" htmlFor="edit-department-branch" hint="A department can move to another branch only while it has no employees.">
+            <Select id="edit-department-branch" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              {branches
+                .filter((b) => b.isActive || b.id === editing?.branchId)
+                .map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+            </Select>
+          </FormField>
+        </div>
+      </FormDialog>
 
-        <Card className="p-4 bg-white border border-blue-100 shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-xs text-slate-400 font-semibold uppercase">Quick Action</span>
-            <span className="text-xs text-slate-500 block mt-1">Unique names per branch</span>
-          </div>
-        </Card>
-      </div>
-
-      {/* TanStack DataTable */}
-      <DataTable
-        columns={departmentColumns}
-        data={departments}
-        pageSize={10}
-        emptyMessage="No departments configured for this branch."
+      <ConfirmDialog
+        open={Boolean(deactivating)}
+        onOpenChange={(o) => !o && setDeactivating(null)}
+        title="Deactivate department?"
+        description={
+          <>
+            <strong className="text-ink">{deactivating?.name}</strong> stops being offered for new employees. People already in it, and their history, stay as they are.
+          </>
+        }
+        confirmLabel="Deactivate"
+        isLoading={deactivate.isPending}
+        onConfirm={() => deactivating && deactivate.mutate(deactivating.id)}
       />
-    </div>
+    </>
   );
 };
-

@@ -104,8 +104,8 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ can, branch, sea
   const departmentName = departments.data?.find((d) => d.value === filters.departmentId)?.label;
   const chips: FilterChip[] = [
     status && { key: "status", label: DAY_STATUS_LABEL[status], onClear: () => changeStatus(null) },
-    filters.attention && { key: "attention", label: "Needs attention", onClear: () => changeFilters({ ...filters, attention: false }) },
-    filters.late && { key: "late", label: "Late comers", onClear: () => changeFilters({ ...filters, late: false }) },
+    filters.attention && { key: "attention", label: "Exceptions", onClear: () => changeFilters({ ...filters, attention: false }) },
+    filters.late && { key: "late", label: "Late arrivals", onClear: () => changeFilters({ ...filters, late: false }) },
     filters.departmentId && {
       key: "dept",
       label: departmentName ?? "One department",
@@ -136,7 +136,6 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ can, branch, sea
     <div className="space-y-5">
       <div>
         <AttendanceFilters
-          part="range"
           value={filters}
           onChange={changeFilters}
           branchId={branch?.id ?? null}
@@ -173,8 +172,6 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({ can, branch, sea
         live={live}
         loading={!problem && list.isLoading}
       />
-
-      <AttendanceFilters part="people" value={filters} onChange={changeFilters} branchId={branch?.id ?? null} problem={problem} />
 
       <QueueNotice queue={queue.data} canRetry={canRecalculate} />
       <ActiveFilters chips={chips} onClearAll={clearAll} />

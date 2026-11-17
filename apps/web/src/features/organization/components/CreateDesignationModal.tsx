@@ -1,5 +1,5 @@
 import React from "react";
-import { FormDialog, FormField, FormSection, Input } from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Input, MultiDropdown } from "@biometric/ui";
 import type { BranchItem, DepartmentItem } from "../services/organization.service";
 
 interface CreateDesignationModalProps {
@@ -20,28 +20,6 @@ interface CreateDesignationModalProps {
   onSubmit: (e: React.FormEvent) => void;
   isLoading: boolean;
 }
-
-/** A box of checkboxes for picking several of a short list. */
-const CheckList: React.FC<{
-  items: { id: string; label: React.ReactNode }[];
-  selected: string[];
-  onChange: (selected: string[]) => void;
-  maxHeight: string;
-}> = ({ items, selected, onChange, maxHeight }) => (
-  <div className={`space-y-1.5 p-2 bg-slate-50 border border-slate-200 rounded-lg overflow-y-auto ${maxHeight}`}>
-    {items.map((item) => (
-      <label key={item.id} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-        <input
-          type="checkbox"
-          checked={selected.includes(item.id)}
-          onChange={(e) => onChange(e.target.checked ? [...selected, item.id] : selected.filter((id) => id !== item.id))}
-          className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-        />
-        <span>{item.label}</span>
-      </label>
-    ))}
-  </div>
-);
 
 export const CreateDesignationModal: React.FC<CreateDesignationModalProps> = ({
   open,
@@ -77,27 +55,24 @@ export const CreateDesignationModal: React.FC<CreateDesignationModalProps> = ({
     </FormSection>
 
     <FormSection title="Where it can be used" columns={1}>
-      <FormField label="Usable branches (at least 1)">
-        <CheckList
-          items={branchesList.map((b) => ({ id: b.id, label: b.name }))}
-          selected={desigData.branchIds}
+      <FormField label="Usable branches" htmlFor="designation-branches" required>
+        <MultiDropdown
+          id="designation-branches"
+          placeholder="Choose branches"
+          aria-label="Branches that can use this designation"
+          value={desigData.branchIds}
           onChange={(branchIds) => onDataChange({ ...desigData, branchIds })}
-          maxHeight="max-h-36"
+          options={branchesList.map((b) => ({ value: b.id, label: b.name }))}
         />
       </FormField>
-      <FormField label="Usable departments (at least 1)">
-        <CheckList
-          items={departmentsList.map((d) => ({
-            id: d.id,
-            label: (
-              <>
-                {d.name} <span className="text-slate-400">({d.branchName})</span>
-              </>
-            ),
-          }))}
-          selected={desigData.departmentIds}
+      <FormField label="Usable departments" htmlFor="designation-departments" required>
+        <MultiDropdown
+          id="designation-departments"
+          placeholder="Choose departments"
+          aria-label="Departments that can use this designation"
+          value={desigData.departmentIds}
           onChange={(departmentIds) => onDataChange({ ...desigData, departmentIds })}
-          maxHeight="max-h-40"
+          options={departmentsList.map((d) => ({ value: d.id, label: d.name, description: d.branchName }))}
         />
       </FormField>
     </FormSection>

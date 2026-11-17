@@ -9,6 +9,7 @@ import {
   departments,
   employees,
   eq,
+  ne,
   and,
   sql,
 } from "@biometric/db";
@@ -168,10 +169,52 @@ export class DepartmentsService {
       }
     }
 
+    const nextName = dto.name ? dto.name.trim() : dept.name;
+    const nextBranchId = dto.branchId ?? dept.branch_id;
+    const moving = nextBranchId !== dept.branch_id;
+
+    if (moving) {
+      const [target] = await this.databaseService.db
+        .select({ id: branches.id, name: branches.name, isActive: branches.is_active })
+        .from(branches)
+        .where(and(eq(branches.id, nextBranchId), eq(branches.organization_id, organizationId)))
+        .limit(1);
+      if (!target) throw new NotFoundException("Branch not found in this company.");
+      if (!target.isActive) throw new BadRequestException(`Branch "${target.name}" is inactive.`);
+
+      // People belong to a branch through their department, so a department with staff cannot just move.
+      const [{ n }] = await this.databaseService.db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(employees)
+        .where(and(eq(employees.department_id, departmentId), ne(employees.status, "TERMINATED")));
+      if (n > 0) {
+        throw new ConflictException(
+          `This department has ${n} employee${n === 1 ? "" : "s"}. Transfer them to another department first, then move it.`
+        );
+      }
+    }
+
+    if (moving || nextName !== dept.name) {
+      const [clash] = await this.databaseService.db
+        .select({ id: departments.id })
+        .from(departments)
+        .where(
+          and(
+            eq(departments.organization_id, organizationId),
+            eq(departments.branch_id, nextBranchId),
+            sql`lower(${departments.name}) = lower(${nextName})`,
+            ne(departments.id, departmentId)
+          )
+        )
+        .limit(1);
+      if (clash) throw new ConflictException(`That branch already has a department named "${nextName}".`);
+    }
+
     const [updated] = await this.databaseService.db
       .update(departments)
       .set({
-        name: dto.name ? dto.name.trim() : dept.name,
+        name: nextName,
+        branch_id: nextBranchId,
         hod_employee_id:
           dto.hodEmployeeId !== undefined ? dto.hodEmployeeId : dept.hod_employee_id,
         updated_at: new Date(),

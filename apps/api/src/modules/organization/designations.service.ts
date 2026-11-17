@@ -10,13 +10,16 @@ import {
   designations,
   designation_departments,
   designation_branches,
+  employees,
   eq,
+  ne,
+  or,
   and,
   sql,
   inArray,
 } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
-import { CreateDesignationDto } from "./dto";
+import { CreateDesignationDto, UpdateDesignationDto } from "./dto";
 
 @Injectable()
 export class DesignationsService {
@@ -157,11 +160,116 @@ export class DesignationsService {
     const branchMap = new Map<string, number>();
     branchLinks.forEach((b) => branchMap.set(b.designationId, b.count));
 
+    // The ids too, for the edit form.
+    const deptIds = await this.databaseService.db
+      .select({ designationId: designation_departments.designation_id, id: designation_departments.department_id })
+      .from(designation_departments)
+      .where(eq(designation_departments.organization_id, organizationId));
+    const branchIds = await this.databaseService.db
+      .select({ designationId: designation_branches.designation_id, id: designation_branches.branch_id })
+      .from(designation_branches)
+      .where(eq(designation_branches.organization_id, organizationId));
+
     return desigs.map((d) => ({
       ...d,
       departmentsCount: deptMap.get(d.id) || 0,
       branchesCount: branchMap.get(d.id) || 0,
+      departmentIds: deptIds.filter((x) => x.designationId === d.id).map((x) => x.id),
+      branchIds: branchIds.filter((x) => x.designationId === d.id).map((x) => x.id),
     }));
+  }
+
+  /** Rename a designation and/or replace where it can be used. People who hold it keep it, so a place in use cannot be removed. */
+  async updateDesignation(organizationId: string, designationId: string, dto: UpdateDesignationDto) {
+    return this.databaseService.db.transaction(async (tx) => {
+      const [desig] = await tx
+        .select()
+        .from(designations)
+        .where(and(eq(designations.id, designationId), eq(designations.organization_id, organizationId)))
+        .limit(1);
+      if (!desig) throw new NotFoundException("Designation not found.");
+
+      const name = dto.name ? dto.name.trim() : desig.name;
+      if (name !== desig.name) {
+        const [clash] = await tx
+          .select({ id: designations.id })
+          .from(designations)
+          .where(
+            and(
+              eq(designations.organization_id, organizationId),
+              sql`lower(${designations.name}) = lower(${name})`,
+              ne(designations.id, designationId)
+            )
+          )
+          .limit(1);
+        if (clash) throw new ConflictException(`A designation named "${name}" already exists in your company.`);
+      }
+
+      if (dto.departmentIds !== undefined) {
+        if (dto.departmentIds.length === 0) throw new BadRequestException("A designation must be usable in at least one department.");
+        const valid = await tx
+          .select({ id: departments.id })
+          .from(departments)
+          .where(and(eq(departments.organization_id, organizationId), inArray(departments.id, dto.departmentIds)));
+        if (valid.length !== dto.departmentIds.length) throw new BadRequestException("One or more selected departments are invalid.");
+        const current = await tx
+          .select({ id: designation_departments.department_id })
+          .from(designation_departments)
+          .where(eq(designation_departments.designation_id, designationId));
+        const removed = current.map((c) => c.id).filter((id) => !dto.departmentIds!.includes(id));
+        if (removed.length > 0) {
+          const [{ n }] = await tx
+            .select({ n: sql<number>`count(*)::int` })
+            .from(employees)
+            .where(and(eq(employees.designation_id, designationId), inArray(employees.department_id, removed), ne(employees.status, "TERMINATED")));
+          if (n > 0) {
+            throw new ConflictException(
+              `${n} employee${n === 1 ? "" : "s"} hold this designation in a department you are removing. Change their designation first.`
+            );
+          }
+        }
+        await tx.delete(designation_departments).where(eq(designation_departments.designation_id, designationId));
+        for (const departmentId of dto.departmentIds) {
+          await tx.insert(designation_departments).values({ designation_id: designationId, department_id: departmentId, organization_id: organizationId });
+        }
+      }
+
+      if (dto.branchIds !== undefined) {
+        if (dto.branchIds.length === 0) throw new BadRequestException("A designation must be usable in at least one branch.");
+        const valid = await tx
+          .select({ id: branches.id })
+          .from(branches)
+          .where(and(eq(branches.organization_id, organizationId), inArray(branches.id, dto.branchIds)));
+        if (valid.length !== dto.branchIds.length) throw new BadRequestException("One or more selected branches are invalid.");
+        const current = await tx
+          .select({ id: designation_branches.branch_id })
+          .from(designation_branches)
+          .where(eq(designation_branches.designation_id, designationId));
+        const removed = current.map((c) => c.id).filter((id) => !dto.branchIds!.includes(id));
+        if (removed.length > 0) {
+          const [{ n }] = await tx
+            .select({ n: sql<number>`count(*)::int` })
+            .from(employees)
+            .where(and(eq(employees.designation_id, designationId), inArray(employees.branch_id, removed), ne(employees.status, "TERMINATED")));
+          if (n > 0) {
+            throw new ConflictException(
+              `${n} employee${n === 1 ? "" : "s"} hold this designation in a branch you are removing. Change their designation first.`
+            );
+          }
+        }
+        await tx.delete(designation_branches).where(eq(designation_branches.designation_id, designationId));
+        for (const branchId of dto.branchIds) {
+          await tx.insert(designation_branches).values({ designation_id: designationId, branch_id: branchId, organization_id: organizationId });
+        }
+      }
+
+      const [updated] = await tx
+        .update(designations)
+        .set({ name, updated_at: new Date() })
+        .where(eq(designations.id, designationId))
+        .returning();
+      return { message: `Designation "${updated.name}" updated.` };
+    });
   }
 
   async deactivateDesignation(organizationId: string, designationId: string) {

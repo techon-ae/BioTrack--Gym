@@ -30,7 +30,7 @@ export const PreviewToolbar: React.FC<{
 }> = (p) => {
   const unit = p.view === "week" ? "week" : "month";
   return (
-    <div className="space-y-3">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <ToggleGroup
           type="single"
@@ -58,8 +58,8 @@ export const PreviewToolbar: React.FC<{
         </p>
       </div>
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        <div className="relative sm:w-64">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:ml-auto">
+        <div className="relative sm:w-56">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <label htmlFor="preview-search" className="sr-only">
             Search by name or employee code
@@ -73,7 +73,7 @@ export const PreviewToolbar: React.FC<{
             className="pl-9"
           />
         </div>
-        <div className="sm:w-52">
+        <div className="sm:w-44">
           <label htmlFor="preview-branch" className="sr-only">
             Branch
           </label>
@@ -86,7 +86,7 @@ export const PreviewToolbar: React.FC<{
             ))}
           </Select>
         </div>
-        <div className="sm:w-52">
+        <div className="sm:w-48">
           <label htmlFor="preview-department" className="sr-only">
             Department
           </label>

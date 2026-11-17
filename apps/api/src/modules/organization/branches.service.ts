@@ -12,6 +12,7 @@ import {
   employees,
   eq,
   and,
+  ne,
   sql,
 } from "@biometric/db";
 import { FULL_SCOPE, type ResolvedScope } from "@biometric/shared";
@@ -190,6 +191,24 @@ export class BranchesService {
       .returning({ name: branches.name });
     if (!updated) throw new NotFoundException("Branch not found in this organization.");
     return { message: `Punching area for ${updated.name} saved.` };
+  }
+
+  /** Rename a branch. The time zone is not changed here: it decides how every punch is read. */
+  async updateBranch(organizationId: string, branchId: string, dto: { name: string }) {
+    const name = dto.name.trim();
+    const [clash] = await this.databaseService.db
+      .select({ id: branches.id })
+      .from(branches)
+      .where(and(eq(branches.organization_id, organizationId), sql`lower(${branches.name}) = lower(${name})`, ne(branches.id, branchId)))
+      .limit(1);
+    if (clash) throw new ConflictException(`A branch named "${name}" already exists.`);
+    const [updated] = await this.databaseService.db
+      .update(branches)
+      .set({ name, updated_at: new Date() })
+      .where(and(eq(branches.id, branchId), eq(branches.organization_id, organizationId)))
+      .returning({ name: branches.name });
+    if (!updated) throw new NotFoundException("Branch not found in this organization.");
+    return { message: `Branch renamed to "${updated.name}".` };
   }
 
   async deactivateBranch(organizationId: string, branchId: string) {

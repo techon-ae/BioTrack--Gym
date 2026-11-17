@@ -16,5 +16,10 @@ export class UpdateDepartmentDto {
   @IsUUID("4", { message: "Invalid HOD employee UUID" })
   @IsOptional()
   hodEmployeeId?: string | null;
+
+  @ApiPropertyOptional({ description: "Move the department to another branch. Only allowed while it has no employees." })
+  @IsUUID("4", { message: "Invalid branch UUID" })
+  @IsOptional()
+  branchId?: string;
 }
 

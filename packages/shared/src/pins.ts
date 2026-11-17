@@ -30,8 +30,8 @@ export const DEVICE_PIN_RULES: Record<string, DevicePinRule> = {
 /** What is wrong with a PIN in general, in plain words, or null when it is fine. */
 export function pinProblem(pin: string): string | null {
   const value = pin.trim();
-  if (!value) return "Enter a PIN.";
-  if (value.length > PIN_MAX_LENGTH) return `A PIN can be at most ${PIN_MAX_LENGTH} characters.`;
+  if (!value) return "Enter an Employee ID.";
+  if (value.length > PIN_MAX_LENGTH) return `An Employee ID can be at most ${PIN_MAX_LENGTH} characters.`;
   if (!PIN_PATTERN.test(value)) return "Use letters and numbers only, with no spaces or symbols.";
   return null;
 }

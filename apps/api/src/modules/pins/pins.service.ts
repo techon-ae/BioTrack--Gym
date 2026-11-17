@@ -228,65 +228,23 @@ export class PinsService {
   }
 
   /**
-   * Give an employee a new PIN. In one transaction: the PIN changes, punches that arrived
-   * with it while nobody owned it become theirs (and those days recalculate), the machines
-   * get the old PIN removed and the new one added, and the change is logged.
+   * A User ID cannot be changed once it is set: it links a person, the machine and every punch.
+   * Asking for the PIN the person already has is accepted; anything else is refused.
    */
   async change(actor: PinActor, employeeId: string, raw: string) {
     const pin = raw.trim();
     const problem = pinProblem(pin);
     if (problem) throw new BadRequestException(problem);
 
-    return this.db
-      .transaction(async (tx) => {
-        const [emp] = await tx
-          .select({ id: employees.id, pin: employees.device_pin, status: employees.status, name: fullName })
-          .from(employees)
-          .where(and(eq(employees.organization_id, actor.organizationId), eq(employees.id, employeeId), employeeWhere(actor.scope)))
-          .for("update");
-        if (!emp) throw new NotFoundException("Employee not found.");
-        if (emp.status === "TERMINATED") {
-          throw new BadRequestException("This person has left. Reactivate them before giving them a PIN.");
-        }
-        if (emp.pin === pin) return { employeeId, pin, linkedPunches: 0, message: "The PIN is unchanged." };
-
-        const [holder] = await tx
-          .select({ id: employees.id })
-          .from(employees)
-          .where(
-            and(
-              eq(employees.organization_id, actor.organizationId),
-              eq(employees.device_pin, pin),
-              ne(employees.status, "TERMINATED"),
-              ne(employees.id, employeeId)
-            )
-          );
-        if (holder) throw new ConflictException(`PIN ${pin} already belongs to someone else.`);
-
-        await tx.update(employees).set({ device_pin: pin, updated_at: new Date() }).where(eq(employees.id, employeeId));
-        const linkedPunches = await linkOrphanPunches(tx, actor.organizationId, employeeId);
-        await this.deviceUsers.planEmployees(tx, actor.organizationId, [employeeId]);
-        await tx.insert(audit_logs).values({
-          organization_id: actor.organizationId,
-          user_id: actor.userId,
-          action: "PIN_CHANGED",
-          entity: "employees",
-          entity_id: employeeId,
-          details: { from: emp.pin, to: pin, linkedPunches },
-        });
-        return {
-          employeeId,
-          pin,
-          linkedPunches,
-          message:
-            `${emp.name} now has PIN ${pin}.` +
-            (linkedPunches > 0 ? ` ${linkedPunches} earlier punch${linkedPunches === 1 ? "" : "es"} with this PIN now count for them.` : ""),
-        };
-      })
-      .catch((err: unknown) => {
-        if (pgCode(err) === "23505") throw new ConflictException(`PIN ${pin} already belongs to someone else.`);
-        throw err;
-      });
+    const [emp] = await this.db
+      .select({ pin: employees.device_pin })
+      .from(employees)
+      .where(and(eq(employees.organization_id, actor.organizationId), eq(employees.id, employeeId), employeeWhere(actor.scope)));
+    if (!emp) throw new NotFoundException("Employee not found.");
+    if (emp.pin === pin) return { employeeId, pin, linkedPunches: 0, message: "The Employee ID is unchanged." };
+    throw new ConflictException(
+      "An Employee ID cannot be changed once it is set. If it was entered wrongly and the person has no punches yet, delete the employee and register them again."
+    );
   }
 
   /** Unknown PINs are machine-level: only accounts that see whole branches (or everyone) see them. */

@@ -42,7 +42,7 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
   }, []);
 
   return (
-    <header className="flex h-[72px] shrink-0 items-center gap-3 px-6 lg:px-8">
+    <header className="flex h-16 shrink-0 items-center gap-3 px-6 lg:px-8">
       <Breadcrumb items={crumbs} onHome={onHome} className="flex-1" />
 
       {showSearch && (

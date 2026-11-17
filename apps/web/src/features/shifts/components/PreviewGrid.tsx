@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from "react";
-import { ChevronDown, Popover, PopoverAnchor, PopoverContent, cn } from "@biometric/ui";
+import { Building2, ChevronDown, Popover, PopoverAnchor, PopoverContent, cn } from "@biometric/ui";
 import type { PreviewResult } from "../services/shifts.service";
 import { cellKind, groupByDepartment, isClash, longDate, type PreviewView } from "../lib/preview-calendar";
 import { PreviewCell, describeCell } from "./PreviewCell";
@@ -33,6 +33,11 @@ export const PreviewGrid: React.FC<{
   // Departments start folded, so a long list is a few headings; open the ones you need. One group stays open.
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const isFolded = (key: string) => groups.length > 1 && !expanded.has(key);
+  // Each department lists its people ten at a time; "Show more" adds ten, "Show all" the rest.
+  const STEP = 10;
+  const [limit, setLimit] = useState<Record<string, number>>({});
+  const shownOf = (key: string) => limit[key] ?? STEP;
+  const showMore = (key: string, by: number) => setLimit((prev) => ({ ...prev, [key]: (prev[key] ?? STEP) + by }));
   const [focus, setFocus] = useState<Spot>({ r: 0, c: 0 });
   // The open popup belongs to the data it was opened on: new data (week, page, filter) closes it.
   const [open, setOpen] = useState<{ spot: Spot; data: PreviewResult } | null>(null);
@@ -40,7 +45,7 @@ export const PreviewGrid: React.FC<{
   const anchorRef = useRef<HTMLElement | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
 
-  const visibleRows = groups.flatMap((g) => (isFolded(g.key) ? [] : g.rows));
+  const visibleRows = groups.flatMap((g) => (isFolded(g.key) ? [] : g.rows.slice(0, shownOf(g.key))));
   const lastCol = data.days.length - 1;
   // Only one day is in the Tab order; arrow keys move it (roving focus).
   const active: Spot = { r: visibleRows.includes(focus.r) ? focus.r : (visibleRows[0] ?? -1), c: Math.min(focus.c, lastCol) };
@@ -128,22 +133,26 @@ export const PreviewGrid: React.FC<{
             return (
               <React.Fragment key={`${g.key}-${g.rows[0]}`}>
                 <tr>
-                  <th colSpan={data.days.length + 1} scope="colgroup" className="border-b border-slate-200 bg-slate-50/80 p-0 text-left">
+                  <th colSpan={data.days.length + 1} scope="colgroup" className="border-b border-slate-200 bg-slate-50 p-0 text-left transition-colors hover:bg-primary-soft/60">
                     <button
                       type="button"
                       aria-expanded={!folded}
                       onClick={() => toggle(g.key)}
-                      className="sticky left-0 flex w-fit items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-700 hover:text-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+                      className="sticky left-0 flex w-[min(100%,34rem)] items-center gap-3 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
                     >
-                      <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", folded && "-rotate-90")} aria-hidden="true" />
-                      {g.name}
-                      {showBranch && <span className="font-normal text-slate-500">{g.branchName}</span>}
-                      <span className="font-normal text-slate-500">{people(g.rows.length)}</span>
+                      <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-500 transition-transform", folded && "-rotate-90")} aria-hidden="true" />
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-slate-600 shadow-sm">
+                        <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 truncate text-sm font-semibold text-slate-800">{g.name}</span>
+                      {showBranch && <span className="truncate text-xs font-normal text-slate-500">{g.branchName}</span>}
+                      <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600 shadow-sm">{people(g.rows.length)}</span>
+                      <span className="ml-auto text-[11px] font-medium text-slate-400">{folded ? "Show" : "Hide"}</span>
                     </button>
                   </th>
                 </tr>
                 {!folded &&
-                  g.rows.map((r) => {
+                  g.rows.slice(0, shownOf(g.key)).map((r) => {
                     const e = data.employees[r];
                     return (
                       <tr key={e.employeeId}>
@@ -185,6 +194,44 @@ export const PreviewGrid: React.FC<{
                       </tr>
                     );
                   })}
+                {!folded && g.rows.length > STEP && (
+                  <tr>
+                    <td colSpan={data.days.length + 1} className="border-b border-slate-200 bg-slate-50/60 p-0">
+                      <div className="sticky left-0 flex w-[min(100%,34rem)] flex-wrap items-center gap-3 px-4 py-2.5 text-xs text-slate-600">
+                        <span>
+                          Showing <strong className="font-semibold text-slate-900">{Math.min(shownOf(g.key), g.rows.length)}</strong> of{" "}
+                          <strong className="font-semibold text-slate-900">{g.rows.length}</strong> in {g.name}
+                        </span>
+                        {shownOf(g.key) < g.rows.length ? (
+                          <span className="ml-auto flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => showMore(g.key, STEP)}
+                              className="rounded-full border border-slate-300 bg-white px-3 py-1 font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                            >
+                              Show {Math.min(STEP, g.rows.length - shownOf(g.key))} more
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => showMore(g.key, g.rows.length)}
+                              className="rounded-full px-2 py-1 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                            >
+                              Show all
+                            </button>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setLimit((prev) => ({ ...prev, [g.key]: STEP }))}
+                            className="ml-auto rounded-full px-2 py-1 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                          >
+                            Show less
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                )}
               </React.Fragment>
             );
           })}

@@ -92,7 +92,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     kind: "transaction",
     group: "transactional",
     label: "Transaction",
-    description: "Every punch in the dates, including punches no employee holds the PIN for (shown to people who see the whole company).",
+    description: "Every punch in the dates, including punches no employee holds the Employee ID for (shown to people who see the whole company).",
     period: "range",
     columns: [
       col("time", "Time", "datetime"),
@@ -101,7 +101,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
       col("branch", "Branch"),
       col("department", "Department"),
       col("device", "Device"),
-      col("pin", "PIN"),
+      col("pin", "Employee ID"),
       col("state", "State"),
       col("source", "Source"),
     ],

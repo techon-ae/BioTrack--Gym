@@ -89,15 +89,15 @@ export const PERMISSION_MODULES = [
   },
   {
     key: "biometric_pins",
-    label: "Biometric PINs",
-    description: "The PIN each employee is known by on the machines, and whether the machines have them.",
+    label: "Employee IDs on machines",
+    description: "The Employee ID each employee is known by on the machines, and whether the machines have them.",
     area: "Workforce",
     enforced: true,
     hints: {
-      read: "See PINs, unknown PINs and machine status",
-      create: "Not used (a PIN is given when an employee is added)",
-      update: "Change a PIN, or give an unknown PIN to someone",
-      delete: "Not used (a PIN is freed when someone leaves)",
+      read: "See Employee IDs, unknown IDs and machine status",
+      create: "Not used (an Employee ID is given when an employee is added)",
+      update: "Give an unknown ID to someone",
+      delete: "Not used (an Employee ID is freed when someone leaves)",
     },
   },
   {

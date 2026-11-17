@@ -52,7 +52,7 @@ export const TerminateEmployeeModal: React.FC<TerminateEmployeeModalProps> = ({
           <li>End date cannot be prior to join date ({employee?.joinDate || "N/A"}).</li>
           <li>No absent days will be generated after the end date.</li>
           <li>
-            User ID (<strong>{employee?.devicePin}</strong>) will be released and can be reused by new employees.
+            Employee ID (<strong>{employee?.devicePin}</strong>) will be released and can be reused by new employees.
           </li>
         </ul>
       </div>

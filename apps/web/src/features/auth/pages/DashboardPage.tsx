@@ -41,7 +41,6 @@ import { MyShiftsView } from "../../shifts/components/MyShiftsView";
 import { RulesView } from "../../rules/components/RulesView";
 import { AttendanceView } from "../../attendance/components/AttendanceView";
 import { MyAttendanceView } from "../../attendance/components/MyAttendanceView";
-import { PinsView } from "../../pins/components/PinsView";
 import { AlertsView } from "../../alerts/components/AlertsView";
 import { ReportsView } from "../../reports/components/ReportsView";
 import { RequestsView } from "../../requests/components/RequestsView";
@@ -64,7 +63,7 @@ import { CreateUserModal } from "../../users/components/CreateUserModal";
 
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
-  "dashboard", "punches", "branches", "departments", "designations", "employees", "groups", "pins",
+  "dashboard", "punches", "branches", "departments", "designations", "employees", "groups",
   "devices", "messages", "shifts", "daily", "my-attendance", "rules", "alerts", "reports",
   "requests", "my-requests", "settings", "users", "permissions", "audit", "profile", "display",
 ]);
@@ -377,7 +376,7 @@ export const DashboardPage: React.FC = () => {
             actions={pageActions}
           />
 
-          <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain p-6 lg:p-8 space-y-6">
+          <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain px-6 pb-6 pt-2 lg:px-8 lg:pb-8 lg:pt-2 space-y-5">
               {!isSettingsTab && (
                 <PageHeader
                   icon={meta.icon}
@@ -471,12 +470,17 @@ export const DashboardPage: React.FC = () => {
                   {activeTab === "departments" && (
                     <DepartmentsView
                       departments={org.filteredDepartments}
+                      canUpdate={can("departments", "update")}
+                      branches={org.branches}
                     />
                   )}
 
                   {activeTab === "designations" && (
                     <DesignationsView
                       designations={org.filteredDesignations}
+                      canUpdate={can("designations", "update")}
+                      branches={org.branches}
+                      departments={org.departments}
                     />
                   )}
 
@@ -576,14 +580,6 @@ export const DashboardPage: React.FC = () => {
                       canDelete={canDeleteMessages}
                       onView={messages.openDetail}
                       onDelete={messages.requestDelete}
-                    />
-                  )}
-
-                  {activeTab === "pins" && (
-                    <PinsView
-                      can={can}
-                      search={searchQuery}
-                      branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
                     />
                   )}
 

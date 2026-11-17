@@ -1,5 +1,5 @@
 import React from "react";
-import { FormField, Input, Tabs, TabsCount, TabsList, TabsTrigger, cn } from "@biometric/ui";
+import { Bell, CalendarDays, CalendarOff, Clock, FormField, Input, Smartphone, Timer, Users, cn } from "@biometric/ui";
 import { earlySentence, formatDuration, lateSentence, shiftClock } from "../lib/clock";
 
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -15,45 +15,66 @@ export const RuleSection: React.FC<{
   <section
     id={`rules-${id}`}
     aria-labelledby={`${id}-title`}
-    className="grid scroll-mt-16 gap-4 py-6 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:gap-10"
+    className="scroll-mt-16 space-y-5"
   >
     <div>
-      <h3 id={`${id}-title`} className="text-[15px] font-semibold text-slate-900">
+      <h3 id={`${id}-title`} className="text-lg font-semibold text-slate-900">
         {title}
       </h3>
-      <p className="mt-1.5 max-w-prose text-[13px] leading-relaxed text-slate-500">{description}</p>
+      <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-500">{description}</p>
     </div>
-    <div className="min-w-0 space-y-5">{children}</div>
+    <div className="min-w-0 max-w-4xl space-y-5">{children}</div>
   </section>
 );
 
 export const RULE_TABS = [
-  { id: "covers", label: "Who follows it" },
-  { id: "holidays", label: "Holidays" },
-  { id: "weekends", label: "Weekends" },
-  { id: "overtime", label: "Overtime" },
-  { id: "calculation", label: "Late and early" },
-  { id: "alerts", label: "Alerts" },
-  { id: "app-punch", label: "App punching" },
+  { id: "covers", label: "Who follows it", hint: "Who these rules apply to", icon: Users },
+  { id: "holidays", label: "Holidays", hint: "Days off for everyone", icon: CalendarDays },
+  { id: "weekends", label: "Weekends", hint: "Days off every week", icon: CalendarOff },
+  { id: "overtime", label: "Overtime", hint: "Time beyond the shift", icon: Timer },
+  { id: "calculation", label: "Late and early", hint: "Grace and missing check-out", icon: Clock },
+  { id: "alerts", label: "Alerts", hint: "When to warn someone", icon: Bell },
+  { id: "app-punch", label: "App punching", hint: "Clock in from the app", icon: Smartphone },
 ] as const;
 export type RuleTab = (typeof RULE_TABS)[number]["id"];
 
-/** One tab per part of a rule set; only the chosen part is shown below. */
-export const RuleTabs: React.FC<{ value: RuleTab; onChange: (tab: RuleTab) => void; counts?: Partial<Record<RuleTab, number>> }> = ({
-  value,
-  onChange,
-  counts,
-}) => (
-  <Tabs value={value} onValueChange={(v) => onChange(v as RuleTab)}>
-    <TabsList aria-label="Rule set sections" className="h-auto max-w-full justify-start overflow-x-auto border border-slate-300 bg-transparent shadow-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {RULE_TABS.map((t) => (
-        <TabsTrigger key={t.id} value={t.id} className="gap-1.5 px-4 py-2 text-[13px] font-semibold text-slate-700 hover:bg-transparent hover:text-ink">
-          {t.label}
-          {counts?.[t.id] ? <TabsCount>{counts[t.id]}</TabsCount> : null}
-        </TabsTrigger>
-      ))}
-    </TabsList>
-  </Tabs>
+/** The parts of a rule set as a menu down the left (across the top on a phone); the chosen part opens beside it. */
+export const RuleTabs: React.FC<{
+  value: RuleTab;
+  onChange: (tab: RuleTab) => void;
+  counts?: Partial<Record<RuleTab, number>>;
+  /** Parts left out of the menu (the Global rule set has no "Who follows it" to pick). */
+  hide?: RuleTab[];
+}> = ({ value, onChange, counts, hide = [] }) => (
+  <nav aria-label="Rule set sections" className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+    {RULE_TABS.filter((t) => !hide.includes(t.id)).map((t) => {
+      const active = t.id === value;
+      const Icon = t.icon;
+      return (
+        <button
+          key={t.id}
+          type="button"
+          onClick={() => onChange(t.id)}
+          aria-current={active ? "page" : undefined}
+          className={cn(
+            "flex shrink-0 items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+            active ? "bg-primary text-white shadow-glow" : "text-slate-700 hover:bg-slate-100"
+          )}
+        >
+          <Icon className={cn("h-[18px] w-[18px] shrink-0", active ? "text-white" : "text-slate-500")} />
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold leading-tight">{t.label}</span>
+            <span className={cn("hidden text-xs leading-tight lg:block", active ? "text-white/80" : "text-slate-500")}>{t.hint}</span>
+          </span>
+          {counts?.[t.id] ? (
+            <span className={cn("ml-auto rounded-full px-1.5 text-[11px] font-semibold tabular-nums", active ? "bg-white/25 text-white" : "bg-slate-200 text-slate-600")}>
+              {counts[t.id]}
+            </span>
+          ) : null}
+        </button>
+      );
+    })}
+  </nav>
 );
 
 /** Whole minutes or empty. Empty is stored as null ("not set"). */

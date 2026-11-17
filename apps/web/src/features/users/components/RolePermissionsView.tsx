@@ -89,14 +89,16 @@ export const RolePermissionsView: React.FC = () => {
 
   const visibleGroups = useMemo(() => {
     const q = search.trim().toLowerCase();
+    // Biometric PINs is hidden: it has no page in the menu, so it has nothing to grant.
+    const shown = PERMISSION_MODULES.filter((m) => m.key !== "biometric_pins");
     const matching = q
-      ? PERMISSION_MODULES.filter(
+      ? shown.filter(
           (m) =>
             m.label.toLowerCase().includes(q) ||
             m.description.toLowerCase().includes(q) ||
             m.area.toLowerCase().includes(q),
         )
-      : PERMISSION_MODULES;
+      : shown;
     return groupByArea(matching);
   }, [search]);
 

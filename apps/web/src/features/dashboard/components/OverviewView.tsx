@@ -181,7 +181,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </div>
 
       {/* Totals */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-6">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
         <KpiTile label="Total employees" value={total} hint="Registered workforce" icon={Users} tone="bg-emerald-50" iconTone="text-emerald-600" />
         <KpiTile
           label={stats.attendance ? "Present today" : "Checked in today"}

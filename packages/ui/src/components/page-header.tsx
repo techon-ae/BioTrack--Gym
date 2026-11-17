@@ -25,11 +25,11 @@ export const PageHeader: React.FC<PageHeaderProps> = ({ title, description, icon
       )}
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-[22px] font-semibold text-ink tracking-tight leading-tight">{title}</h1>
+          <h1 className="text-[21px] font-semibold text-ink tracking-tight leading-tight">{title}</h1>
           <Star className="h-4 w-4 text-ink-3" aria-hidden="true" />
           {badges}
         </div>
-        {description && <p className="text-[13px] text-ink-2 mt-1">{description}</p>}
+        {description && <p className="text-xs text-ink-2 mt-1">{description}</p>}
       </div>
     </div>
     {actions && <div className="flex items-center gap-2.5 shrink-0">{actions}</div>}

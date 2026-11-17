@@ -21,24 +21,29 @@ export interface NextStep {
 export const SectionPanel: React.FC<{
   /** id of the heading, for aria-labelledby. */
   id: string;
-  title: string;
+  /** Left out when the tab above already names the page (the Calendar). */
+  title?: string;
   /** Optional one-line note under the title. */
   description?: string;
   actions?: React.ReactNode;
   toolbar?: React.ReactNode;
   children: React.ReactNode;
 }> = ({ id, title, description, actions, toolbar, children }) => (
-  <section aria-labelledby={id} className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm">
-    <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
-      <div className="min-w-0">
-        <h2 id={id} className="text-base font-semibold text-slate-900">
-          {title}
-        </h2>
-        {description && <p className="mt-0.5 max-w-2xl text-sm text-slate-600">{description}</p>}
+  <section aria-labelledby={title ? id : undefined} aria-label={title ? undefined : "Calendar"} className="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm">
+    {(title || actions) && (
+      <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <div className="min-w-0">
+          {title && (
+            <h2 id={id} className="text-base font-semibold text-slate-900">
+              {title}
+            </h2>
+          )}
+          {description && <p className="mt-0.5 max-w-2xl text-sm text-slate-600">{description}</p>}
+        </div>
+        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
-    </div>
-    {toolbar && <div className="border-t border-slate-100 px-5 py-3">{toolbar}</div>}
+    )}
+    {toolbar && <div className={title || actions ? "border-t border-slate-100 px-5 py-3" : "px-5 py-4"}>{toolbar}</div>}
     <div className="border-t border-slate-200/80">{children}</div>
   </section>
 );

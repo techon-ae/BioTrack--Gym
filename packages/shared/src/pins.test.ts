@@ -15,7 +15,7 @@ test("pinProblem: letters and digits up to 20", () => {
   assert.equal(pinProblem("1050"), null);
   assert.equal(pinProblem("AB12"), null);
   assert.equal(pinProblem("  1050  "), null);
-  assert.match(pinProblem("")!, /Enter a PIN/);
+  assert.match(pinProblem("")!, /Enter an Employee ID/);
   assert.match(pinProblem("10 50")!, /letters and numbers only/);
   assert.match(pinProblem("10-50")!, /letters and numbers only/);
   assert.match(pinProblem("1".repeat(21))!, /at most 20/);

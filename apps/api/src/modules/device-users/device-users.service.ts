@@ -154,7 +154,7 @@ export class DeviceUsersService {
       if (row.wanted === "PRESENT") {
         const problem = pinDeviceProblem(row.pin, "ZKTECO_ADMS");
         if (problem) {
-          unsupported.push({ id: row.id, reason: `PIN ${row.pin}: ${problem}` });
+          unsupported.push({ id: row.id, reason: `Employee ID ${row.pin}: ${problem}` });
           continue;
         }
       }

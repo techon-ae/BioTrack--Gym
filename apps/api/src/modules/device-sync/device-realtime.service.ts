@@ -162,7 +162,7 @@ export class DeviceRealtimeService implements OnModuleInit, OnModuleDestroy {
     await this.db.update(devices).set({ last_seen_at: new Date() }).where(eq(devices.id, state.device.id));
     if (result.saved > 0) {
       this.punchEvents.punchesSaved(state.device.organizationId);
-      this.log.log(`Live punch PIN ${punch.pin} at ${punch.time} from ${state.device.ip}`);
+      this.log.log(`Live punch Employee ID ${punch.pin} at ${punch.time} from ${state.device.ip}`);
     }
   }
 }

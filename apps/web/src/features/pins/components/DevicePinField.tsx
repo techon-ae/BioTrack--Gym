@@ -32,7 +32,7 @@ export const DevicePinField: React.FC<DevicePinFieldProps> = ({ open, value, bra
     }
   }, [open]);
   useEffect(() => {
-    // Wait for the fresh answer: a cached one may be the PIN just given to the last person added.
+    // Wait for the fresh answer: a cached one may be the ID just given to the last person added.
     if (!open || filled.current || !suggestion.data || suggestion.isFetching) return;
     filled.current = true;
     if (!value) onChange(suggestion.data.pin);
@@ -54,14 +54,14 @@ export const DevicePinField: React.FC<DevicePinFieldProps> = ({ open, value, bra
 
   return (
     <FormField
-      label="User ID"
+      label="Employee ID"
       htmlFor="register-pin"
       required
       error={blocking}
       hint={
         manual
           ? "Digits only (up to 9) for the devices in use. It must not belong to anyone else."
-          : "Generated automatically: the next free number. It is also the employee code and the ID on the device."
+          : "Generated automatically: the next free number. It is also the ID on the device, and it cannot be changed later."
       }
     >
       <div className="flex gap-2">

@@ -16,6 +16,8 @@ export const PreviewSummary: React.FC<{
   onAttention: (on: boolean) => void;
 }> = ({ summary, loading, attention, onAttention }) => {
   const problems = summary ? summary.missing + summary.clashes : 0;
+  // Nothing to fix: say nothing. The bar only appears when someone needs attention.
+  if (summary && problems === 0 && !attention) return null;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm" aria-live="polite">

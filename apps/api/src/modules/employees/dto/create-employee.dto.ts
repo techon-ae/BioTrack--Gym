@@ -25,9 +25,9 @@ export class CreateEmployeeDto extends EmployeeProfileDto {
   @MaxLength(50)
   employeeCode: string;
 
-  @ApiProperty({ example: "1001", description: "Biometric hardware device PIN (1-20 chars)" })
+  @ApiProperty({ example: "1001", description: "Employee ID, also the ID on the biometric machine (1-20 chars)" })
   @IsString()
-  @IsNotEmpty({ message: "Device PIN is required" })
+  @IsNotEmpty({ message: "Employee ID is required" })
   @MaxLength(20)
   devicePin: string;
 

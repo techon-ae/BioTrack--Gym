@@ -128,7 +128,7 @@ export class EmployeesService {
 
       if (existingPin) {
         throw new ConflictException(
-          `Device PIN "${dto.devicePin}" is already assigned to an active employee. PINs can only be reused once an employee is TERMINATED.`
+          `Employee ID "${dto.devicePin}" is already assigned to an active employee. An Employee ID can only be reused once that employee has left.`
         );
       }
 
@@ -322,7 +322,7 @@ export class EmployeesService {
 
           if (pinConflict) {
             throw new ConflictException(
-              `Device PIN "${emp.device_pin}" has been assigned to another active employee. Please update PIN before activating.`
+              `Employee ID "${emp.device_pin}" has been assigned to another active employee, so this person cannot be reactivated with it.`
             );
           }
         }

@@ -34,6 +34,8 @@ import {
   CreateDesignationDto,
   UpdateDepartmentDto,
   UpdateBranchLocationDto,
+  UpdateBranchDto,
+  UpdateDesignationDto,
 } from "./dto";
 
 @ApiTags("Organization Structure (Area A)")
@@ -104,6 +106,18 @@ export class OrganizationController {
   }
 
   @RequirePermission(["branches", "update"])
+  @Patch("branches/:id")
+  @ApiOperation({ summary: "Rename a branch" })
+  async updateBranch(
+    @CurrentUser() user: UserResponseDto,
+    @Param("id", ParseUUIDPipe) branchId: string,
+    @Body() dto: UpdateBranchDto
+  ) {
+    assertBranchesWritable(scopeOf(user), branchId);
+    return this.branchesService.updateBranch(this.getOrgId(user), branchId, dto);
+  }
+
+  @RequirePermission(["branches", "update"])
   @Patch("branches/:id/deactivate")
   @ApiOperation({ summary: "Soft delete branch (sets is_active = false)" })
   async deactivateBranch(
@@ -152,6 +166,8 @@ export class OrganizationController {
   ) {
     const orgId = this.getOrgId(user);
     await this.assertDepartmentWritable(user, orgId, deptId);
+    // Moving it to another branch also needs write access to that branch.
+    if (dto.branchId) assertBranchesWritable(scopeOf(user), dto.branchId);
     return this.departmentsService.updateDepartment(orgId, deptId, dto);
   }
 
@@ -191,6 +207,17 @@ export class OrganizationController {
   @ApiOperation({ summary: "List designations with linked department/branch counts" })
   async getDesignations(@CurrentUser() user: UserResponseDto) {
     return this.designationsService.getDesignations(this.getOrgId(user));
+  }
+
+  @RequirePermission(["designations", "update"])
+  @Patch("designations/:id")
+  @ApiOperation({ summary: "Rename a designation and change where it can be used" })
+  async updateDesignation(
+    @CurrentUser() user: UserResponseDto,
+    @Param("id", ParseUUIDPipe) designationId: string,
+    @Body() dto: UpdateDesignationDto
+  ) {
+    return this.designationsService.updateDesignation(this.getOrgId(user), designationId, dto);
   }
 
   @RequirePermission(["designations", "update"])

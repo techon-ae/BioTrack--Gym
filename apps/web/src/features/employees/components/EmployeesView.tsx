@@ -69,7 +69,6 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         cell: ({ row }) => (
           <div>
             <span className="font-mono text-[13px] font-semibold text-ink">{row.original.employeeCode}</span>
-            <span className="block text-[11px] text-ink-3">User ID {row.original.devicePin}</span>
           </div>
         ),
       },

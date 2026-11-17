@@ -29,25 +29,33 @@ export const RuleSetEditor: React.FC<{ detail: RuleSetDetail; access: RuleAccess
   const { draft, update, discard, payload, errors, dirty } = useRuleSetDraft(detail);
   const { save, setActive } = useRuleSetMutations();
   const [confirmToggle, setConfirmToggle] = useState(false);
-  const [tab, setTab] = useState<RuleTab>("covers");
   const readOnly = !access.canEdit;
   const isGlobal = detail.scope === "GLOBAL";
+  // Global has nothing to pick under "Who follows it" (it is everyone else), so it starts at Holidays.
+  const [tab, setTab] = useState<RuleTab>(isGlobal ? "holidays" : "covers");
   const sectionProps = { draft, update, readOnly };
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white px-5 pb-6 pt-6 shadow-xs sm:px-8">
       <header className="flex flex-col gap-4 pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 flex-1 sm:max-w-md">
-          <FormField label="Rule set name" htmlFor="rule-set-name" required>
-            <Input
-              id="rule-set-name"
-              value={draft.name}
-              maxLength={150}
-              disabled={readOnly}
-              onChange={(e) => update({ name: e.target.value })}
-              className="text-base font-semibold"
-            />
-          </FormField>
+          {isGlobal ? (
+            <>
+              <h2 className="text-lg font-semibold text-slate-900">Global rules</h2>
+              <p className="text-sm text-slate-500">Used by everyone who is not covered by a personal, group or department rule set.</p>
+            </>
+          ) : (
+            <FormField label="Rule set name" htmlFor="rule-set-name" required>
+              <Input
+                id="rule-set-name"
+                value={draft.name}
+                maxLength={150}
+                disabled={readOnly}
+                onChange={(e) => update({ name: e.target.value })}
+                className="text-base font-semibold"
+              />
+            </FormField>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="neutral">{SCOPE_LABEL[detail.scope]}</Badge>
@@ -66,14 +74,18 @@ export const RuleSetEditor: React.FC<{ detail: RuleSetDetail; access: RuleAccess
         </p>
       )}
 
-      <RuleTabs value={tab} onChange={setTab} counts={{ holidays: detail.holidays.length }} />
-      {tab === "covers" && <CoversSection detail={detail} draft={draft} update={update} readOnly={readOnly} branch={branch} />}
-      {tab === "holidays" && <HolidaysSection ruleSetId={detail.id} holidays={detail.holidays} isGlobal={isGlobal} readOnly={readOnly} />}
-      {tab === "weekends" && <WeekendsSection {...sectionProps} />}
-      {tab === "overtime" && <OvertimeSection {...sectionProps} />}
-      {tab === "calculation" && <CalculationSection {...sectionProps} />}
-      {tab === "alerts" && <AlertsSection {...sectionProps} />}
-      {tab === "app-punch" && <AppPunchSection {...sectionProps} />}
+      <div className="grid gap-6 border-t border-slate-200 pt-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
+        <RuleTabs value={tab} onChange={setTab} counts={{ holidays: detail.holidays.length }} hide={isGlobal ? ["covers"] : []} />
+        <div className="min-w-0 lg:border-l lg:border-slate-200 lg:pl-8">
+          {tab === "covers" && <CoversSection detail={detail} draft={draft} update={update} readOnly={readOnly} branch={branch} />}
+          {tab === "holidays" && <HolidaysSection ruleSetId={detail.id} holidays={detail.holidays} isGlobal={isGlobal} readOnly={readOnly} />}
+          {tab === "weekends" && <WeekendsSection {...sectionProps} />}
+          {tab === "overtime" && <OvertimeSection {...sectionProps} />}
+          {tab === "calculation" && <CalculationSection {...sectionProps} />}
+          {tab === "alerts" && <AlertsSection {...sectionProps} />}
+          {tab === "app-punch" && <AppPunchSection {...sectionProps} />}
+        </div>
+      </div>
 
       {dirty && !readOnly && (
         <div

@@ -8,7 +8,6 @@ import {
   Tag,
   UserCheck,
   FolderKanban,
-  Binary,
   Cpu,
   MessageSquare,
   Clock,
@@ -232,9 +231,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     if (can("employee_groups", "read")) {
       workforceItems.push({ id: "groups", label: "Employee Groups", icon: FolderKanban, count: `${groupsCount}` });
     }
-    if (can("biometric_pins", "read")) {
-      workforceItems.push({ id: "pins", label: "Biometric PINs", icon: Binary });
-    }
+    // The Biometric PINs page is not in the menu (the page itself and its permission stay).
     if (workforceItems.length > 0) {
       sections.push({ category: role === Role.MANAGER ? "My Department" : "Workforce", icon: Users, items: workforceItems });
     }

@@ -12,13 +12,15 @@ export const KpiTile: React.FC<{
   tone: string;
   iconTone: string;
 }> = ({ label, value, hint, icon: Icon, tone, iconTone }) => (
-  <div className={cn("rounded-3xl p-5 shadow-card transition-transform duration-200 hover:-translate-y-0.5", tone)}>
-    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-sm">
+  <div className="flex items-center gap-4 rounded-3xl border border-white bg-white px-5 py-4 shadow-card transition-transform duration-200 hover:-translate-y-0.5">
+    <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-full", tone)}>
       <Icon className={cn("h-5 w-5", iconTone)} />
     </span>
-    <p className="mt-4 text-[13px] text-ink-2">{label}</p>
-    <p className="mt-0.5 text-3xl font-semibold tabular-nums tracking-tight text-ink">{value}</p>
-    <p className="mt-1 text-xs text-ink-2">{hint}</p>
+    <div className="min-w-0">
+      <p className="text-[13px] text-ink-2">{label}</p>
+      <p className="text-2xl font-semibold leading-tight tabular-nums tracking-tight text-ink">{value}</p>
+      <p className="text-xs text-ink-3">{hint}</p>
+    </div>
   </div>
 );
 
