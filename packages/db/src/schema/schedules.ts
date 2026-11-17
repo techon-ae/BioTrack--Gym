@@ -1,4 +1,5 @@
 import {
+  integer,
   pgTable,
   uuid,
   varchar,
@@ -56,6 +57,9 @@ export const time_tables = pgTable(
     checkin_end: time("checkin_end", { precision: 0 }),
     checkout_start: time("checkout_start", { precision: 0 }),
     checkout_end: time("checkout_end", { precision: 0 }),
+    // Minutes worked for a full day and for a half day. Empty = the working time, and half of it.
+    full_day_minutes: integer("full_day_minutes"),
+    half_day_minutes: integer("half_day_minutes"),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -217,6 +221,9 @@ export const roster_days = pgTable(
     checkin_end: time("checkin_end", { precision: 0 }),
     checkout_start: time("checkout_start", { precision: 0 }),
     checkout_end: time("checkout_end", { precision: 0 }),
+    // Minutes worked for a full day and for a half day. Empty = the working time, and half of it.
+    full_day_minutes: integer("full_day_minutes"),
+    half_day_minutes: integer("half_day_minutes"),
     breaks: jsonb("breaks")
       .$type<{ name: string; startTime: string; endTime: string }[]>()
       .default(sql`'[]'::jsonb`)

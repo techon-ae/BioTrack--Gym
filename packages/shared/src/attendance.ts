@@ -506,8 +506,10 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   const earlyGrace = i.rules?.earlyGraceMinutes ?? 0;
   const rawLate = judged && presenceStart !== null ? minutesOf(presenceStart - window.start.getTime()) : 0;
   const rawEarly = judged && presenceEnd !== null ? minutesOf(window.end.getTime() - presenceEnd) : 0;
+  // While the day runs, the latest punch is not a check-out yet, so nobody has "left early".
+  const open = i.now.getTime() < (window ? window.latest.getTime() : dayEnd);
   const late = rawLate > lateGrace ? rawLate : 0;
-  const early = rawEarly > earlyGrace ? rawEarly : 0;
+  const early = !open && rawEarly > earlyGrace ? rawEarly : 0;
 
   if (firstIn) {
     const parts = [`First in ${localTimeOf(firstIn, tz)}`, lastOut ? `last out ${localTimeOf(lastOut, tz)}` : "no check-out"];
@@ -522,7 +524,7 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
       text: late > 0 ? `Late by ${formatMinutes(late)}.` : `Late by ${formatMinutes(rawLate)}, within the ${lateGrace} min grace: not counted.`,
     });
   }
-  if (judged && rawEarly > 0) {
+  if (judged && rawEarly > 0 && !open) {
     trace.push({
       step: "TIMES",
       text:
@@ -532,7 +534,6 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
     });
   }
 
-  const open = i.now.getTime() < (window ? window.latest.getTime() : dayEnd);
   const row = (status: DayStatus, why: string, opts: { leaveId?: string } = {}): AttendanceOutcome => {
     // An absent day earns no overtime, whatever was punched.
     const overtime = status === "ABSENT" ? 0 : overtimeFor(i, presenceSpan, worked, window, trace);
@@ -578,20 +579,20 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   if (!hasPresence) return open ? row("NOT_IN", "no punch yet; the shift has not finished.") : row("ABSENT", "no punches on a working day.");
   if (noCheckout) return missingCheckout();
 
-  const r = i.rules;
-  if (r?.lateFullDayFromMin != null && late >= r.lateFullDayFromMin) {
-    return row("ABSENT", `late by ${late} min, the rules count ${r.lateFullDayFromMin} min or more as a full day off.`);
+  // Hours worked decide the day, from the timetable: a full day needs its working time (or the
+  // timetable's own "full day" minutes), a half day half of that. While the day runs the result is
+  // provisional: worked time only grows with later punches, so the status can only get better.
+  const planned = window
+    ? Math.max(0, minutesOf(window.end.getTime() - window.start.getTime()) - breakMinutes(i, [], [window.start.getTime(), window.end.getTime()]).minutes)
+    : 0;
+  const dayHours = shift.timeTable;
+  const full = dayHours.fullDayMinutes ?? planned;
+  const half = dayHours.halfDayMinutes ?? Math.round(full / 2);
+  if (worked >= full) return row("PRESENT", `worked ${formatMinutes(worked)}; a full day needs ${formatMinutes(full)}.`);
+  if (worked >= half) {
+    return row("HALF_DAY", `worked ${formatMinutes(worked)}; a full day needs ${formatMinutes(full)}, a half day ${formatMinutes(half)}.`);
   }
-  if (r?.earlyFullDayFromMin != null && early >= r.earlyFullDayFromMin) {
-    return row("ABSENT", `left ${early} min early, the rules count ${r.earlyFullDayFromMin} min or more as a full day off.`);
-  }
-  if (r?.lateHalfDayFromMin != null && late >= r.lateHalfDayFromMin) {
-    return row("HALF_DAY", `late by ${late} min, the rules count ${r.lateHalfDayFromMin} min or more as a half day.`);
-  }
-  if (r?.earlyHalfDayFromMin != null && early >= r.earlyHalfDayFromMin) {
-    return row("HALF_DAY", `left ${early} min early, the rules count ${r.earlyHalfDayFromMin} min or more as a half day.`);
-  }
-  return row("PRESENT", late || early ? "late or early, but under the half-day limits." : "on time.");
+  return row("ABSENT", `worked ${formatMinutes(worked)}; a half day needs at least ${formatMinutes(half)}.`);
 }
 
 // ── API shapes (shared by the API and the web app) ──────────────────

@@ -50,6 +50,9 @@ export interface TimeTableRule {
   checkInEnd?: string | null;
   checkOutStart?: string | null;
   checkOutEnd?: string | null;
+  /** Minutes worked for a full day / a half day. Empty = the working time, and half of it. */
+  fullDayMinutes?: number | null;
+  halfDayMinutes?: number | null;
 }
 
 export interface AssignmentRule {
@@ -184,6 +187,9 @@ export interface ShiftHours {
   checkInEnd?: string | null;
   checkOutStart?: string | null;
   checkOutEnd?: string | null;
+  /** Minutes worked for a full day / a half day. Empty = the working time, and half of it. */
+  fullDayMinutes?: number | null;
+  halfDayMinutes?: number | null;
 }
 
 /** A shift with its own hours and, for daily shifts, other hours on some weekdays (0 = Sunday). */
@@ -214,6 +220,8 @@ export function hoursOn(shift: ShiftWithHours, date: string): ShiftHours {
     checkInEnd: h.checkInEnd ?? null,
     checkOutStart: h.checkOutStart ?? null,
     checkOutEnd: h.checkOutEnd ?? null,
+    fullDayMinutes: h.fullDayMinutes ?? null,
+    halfDayMinutes: h.halfDayMinutes ?? null,
   };
 }
 

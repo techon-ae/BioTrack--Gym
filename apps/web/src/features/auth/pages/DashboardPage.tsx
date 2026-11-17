@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { canReadAny, REQUEST_MODULES, usePermissions } from "../hooks/usePermissions";
@@ -106,6 +106,19 @@ export const DashboardPage: React.FC = () => {
     writableBranchIds,
     employeePortal,
   } = usePermissions(user, activeTab);
+
+  // Reports has its own menu next to the table, so the main sidebar slims down there and comes back after.
+  const slimmedForReports = useRef(false);
+  useEffect(() => {
+    const { isSidebarCollapsed: collapsed, setSidebarCollapsed } = useUiStore.getState();
+    if (activeTab === "reports" && !collapsed) {
+      slimmedForReports.current = true;
+      setSidebarCollapsed(true);
+    } else if (activeTab !== "reports" && slimmedForReports.current) {
+      slimmedForReports.current = false;
+      setSidebarCollapsed(false);
+    }
+  }, [activeTab]);
 
   // Server state and dialogs live in feature hooks; the page only wires them together.
   const org = useOrganization({

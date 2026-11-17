@@ -27,6 +27,9 @@ export interface TimeTableItem {
   checkInEnd: string | null;
   checkOutStart: string | null;
   checkOutEnd: string | null;
+  /** Minutes worked for a full day / a half day; null = the working time, and half of it. */
+  fullDayMinutes: number | null;
+  halfDayMinutes: number | null;
   breaks: BreakItem[];
 }
 export interface TimeTablePayload extends BreakPayload {
@@ -37,6 +40,9 @@ export interface TimeTablePayload extends BreakPayload {
   checkInEnd: string;
   checkOutStart: string;
   checkOutEnd: string;
+  /** Null = the working time, and half of it. */
+  fullDayMinutes?: number | null;
+  halfDayMinutes?: number | null;
 }
 
 export interface ShiftItem {

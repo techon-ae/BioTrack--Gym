@@ -42,7 +42,8 @@ const ALERT_KINDS: readonly AlertKind[] = [
   {
     type: "ABSENCE",
     limit: (rule) => rule.alert_absence_limit,
-    dayCondition: sql`${daily_attendances.status} = 'ABSENT'`,
+    // A day still running can still improve, so only finished days count.
+    dayCondition: sql`${daily_attendances.status} = 'ABSENT' AND NOT ${daily_attendances.provisional}`,
   },
 ];
 

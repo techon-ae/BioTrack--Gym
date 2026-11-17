@@ -142,19 +142,41 @@ test("a check-in late in the evening for a shift starting after midnight belongs
   assert.equal(sameEvening.kind, "SKIP");
 });
 
-test("late arrival: half day and full day thresholds", () => {
-  const rules = { lateHalfDayFromMin: 30, lateFullDayFromMin: 120 };
-  const half = rowOf(computeDay(input({ punches: dayPunches("09:45", "17:00") }, rules)));
-  assert.equal(half.status, "HALF_DAY");
-  assert.equal(half.lateMinutes, 45);
+test("hours worked decide the day: full, half or absent (from the timetable)", () => {
+  // 09:00 to 17:00 with a 13:00 to 14:00 break: 7 h is a full day, 3 h 30 a half day.
+  const full = rowOf(computeDay(input({ punches: dayPunches("09:00", "17:00") })));
+  assert.equal(full.status, "PRESENT");
 
-  const full = rowOf(computeDay(input({ punches: dayPunches("11:30", "18:30") }, { ...rules, overtimeMode: "AUTO" })));
-  assert.equal(full.status, "ABSENT");
-  assert.equal(full.overtimeMinutes, 0);
+  const late = rowOf(computeDay(input({ punches: dayPunches("09:45", "17:00") })));
+  assert.equal(late.status, "HALF_DAY");
+  assert.equal(late.lateMinutes, 45);
 
-  const fine = rowOf(computeDay(input({ punches: dayPunches("09:20", "17:00") }, rules)));
-  assert.equal(fine.status, "PRESENT");
-  assert.equal(fine.lateMinutes, 20);
+  const short = rowOf(computeDay(input({ punches: dayPunches("09:00", "09:20") }, { overtimeMode: "AUTO" })));
+  assert.equal(short.status, "ABSENT");
+  assert.equal(short.overtimeMinutes, 0);
+
+  // A timetable can ask for fewer hours: 6 h is a full day here.
+  const relaxed = { ...GENERAL, timeTable: { ...GENERAL.timeTable, fullDayMinutes: 360 } };
+  const ok = rowOf(computeDay(input({ shifts: { prev: null, day: relaxed, next: null }, punches: dayPunches("09:45", "17:00") })));
+  assert.equal(ok.status, "PRESENT");
+});
+
+test("a day still running is judged by the hours worked so far, and can only improve", () => {
+  // 09:00 to 17:00, 13:00 to 14:00 break: 7 h worked is a full day, 3 h 30 a half day.
+  const so = (now: string, ...times: string[]) => rowOf(computeDay(input({ now: at(D, now), punches: times.map((t) => punch(D, t)) })));
+
+  // 1065: punched 08:56, 09:17 and 10:44. Under the half-day minimum so far, and no early leave is claimed.
+  const a1 = so("10:45", "08:56", "09:17", "10:44");
+  assert.equal(a1.status, "ABSENT");
+  assert.equal(a1.provisional, true);
+  assert.equal(a1.earlyLeaveMinutes, 0);
+
+  // More punches add worked time: past the half-day minimum, then a full day.
+  assert.equal(so("15:05", "09:00", "15:00").status, "HALF_DAY");
+  assert.equal(so("17:05", "09:00", "17:00").status, "PRESENT");
+
+  // Only a check-in so far: waiting for the check-out, not judged on hours.
+  assert.equal(so("10:00", "09:00").status, "INCOMPLETE");
 });
 
 test("grace: lateness inside the grace counts as 0, beyond it counts in full", () => {
@@ -304,9 +326,8 @@ const WINDOWED: ShiftDay = {
 };
 const windowed = (punches: AttendancePunch[]) => input({ shifts: { prev: null, day: WINDOWED, next: null }, punches });
 
-test("on time until: later than it is late by the full minutes, never absent", () => {
+test("on time until: later than it is late by the full minutes", () => {
   const r = rowOf(computeDay(windowed([punch(D, "09:20"), punch(D, "16:30")])));
-  assert.equal(r.status, "PRESENT");
   assert.equal(r.lateMinutes, 20);
   assert.equal(r.earlyLeaveMinutes, 30);
   const veryLate = rowOf(computeDay(windowed([punch(D, "11:30"), punch(D, "17:00")])));

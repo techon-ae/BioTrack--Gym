@@ -59,7 +59,7 @@ const SETTINGS_CATEGORY = "Settings";
 
 /** The sidebar's labelled groups. Each section of the menu belongs to one; the order inside a group follows the menu. */
 const NAV_GROUPS: { id: string; label: string; categories: string[] }[] = [
-  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Workforce", "My Department", "Attendance", "Devices", "Approvals", "Requests"] },
+  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Workforce", "My Department", "Attendance", "Reports", "Devices", "Approvals", "Requests"] },
   { id: "setup", label: "Setup", categories: ["Organization"] },
 ];
 
@@ -270,11 +270,12 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       attendanceItems.push({ id: "rules", label: "Rules & Holidays", icon: Sliders });
       attendanceItems.push({ id: "alerts", label: "Alerts", icon: Bell });
     }
-    if (can("reports", "read")) {
-      attendanceItems.push({ id: "reports", label: "Reports", icon: BarChart3 });
-    }
     if (attendanceItems.length > 0) {
       sections.push({ category: "Attendance", icon: CalendarCheck, items: attendanceItems });
+    }
+    // Reports is one page, so it is its own entry in the menu, not tucked inside Attendance.
+    if (can("reports", "read")) {
+      sections.push({ category: "Reports", icon: BarChart3, items: [{ id: "reports", label: "Reports", icon: BarChart3 }] });
     }
 
     // 6. REQUESTS & APPROVALS (AREA G): one page with a tab per request type.
@@ -384,12 +385,17 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
   // The expanded sidebar: each section is a heading with its pages (icon and count) underneath.
   const toMenuItems = (sections: NavSection[]): BranchedMenuItem[] =>
-    sections.map((sec) => ({
-      label: sec.category,
-      icon: <sec.icon className="h-[18px] w-[18px]" />,
-      // Pages are plain text under their section, like a tree.
-      children: sec.items.map(({ id, label, count }) => ({ value: id, label, badge: count })),
-    }));
+    sections.map((sec) =>
+      // A section that is just one page (Reports) is a plain entry, with nothing to open.
+      sec.category === "Reports" && sec.items.length === 1
+        ? { label: sec.category, icon: <sec.icon className="h-[18px] w-[18px]" />, value: sec.items[0].id }
+        : {
+            label: sec.category,
+            icon: <sec.icon className="h-[18px] w-[18px]" />,
+            // Pages are plain text under their section, like a tree.
+            children: sec.items.map(({ id, label, count }) => ({ value: id, label, badge: count })),
+          }
+    );
 
   const initials = (user?.username || "AD").slice(0, 2).toUpperCase();
   const builtInDisplay = {

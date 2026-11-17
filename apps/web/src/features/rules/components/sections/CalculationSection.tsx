@@ -1,18 +1,13 @@
 import React, { useState } from "react";
 import { Clock, FormField, Select, TimePicker } from "@biometric/ui";
 import type { MissingCheckoutResult } from "@biometric/shared";
-import { MinutesField, RuleSection, StepRuler } from "../parts";
-import { formatDuration, shiftClock } from "../../lib/clock";
+import { MinutesField, RuleSection } from "../parts";
+import { shiftClock } from "../../lib/clock";
 import type { SectionProps } from "./types";
 
 const DEFAULT_START = "09:00";
 const DEFAULT_END = "17:00";
 
-/** 60 on a 09:00 start -> "Arrives at 10:00 or later (1 h late)." */
-const lateMeaning = (start: string, m: number | null) =>
-  m === null ? "Empty: never happens." : `Arrives at ${shiftClock(start, m)} or later (${formatDuration(m)} late).`;
-const earlyMeaning = (end: string, m: number | null) =>
-  m === null ? "Empty: never happens." : `Leaves at ${shiftClock(end, -m)} or earlier (${formatDuration(m)} early).`;
 /** 10 on a 09:00 start -> "Arriving by 09:10 counts as on time. From 09:11 the full lateness counts." */
 const lateGraceMeaning = (start: string, m: number) =>
   m === 0
@@ -32,7 +27,7 @@ export const CalculationSection: React.FC<SectionProps> = ({ draft, update, read
     <RuleSection
       id="calculation"
       title="Late, early and missing check-out"
-      description="Set a grace period, and how many minutes late or early make a half day or a full day. Minutes work for every shift: 30 minutes late means 09:30 on a 09:00 shift and 22:30 on a 22:00 shift."
+      description="Set a grace period for arriving late and leaving early. Whether a day is a full day, a half day or absent now comes from the hours worked, set on each timetable in Shifts."
     >
       <div className="rounded-xl border border-dashed border-blue-200 bg-blue-50/60 p-4">
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-900">
@@ -70,33 +65,6 @@ export const CalculationSection: React.FC<SectionProps> = ({ draft, update, read
             meaning={lateGraceMeaning(start, draft.lateGraceMinutes)}
           />
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <MinutesField
-            id="late-half"
-            label="Half day when late by"
-            unit="min late"
-            value={draft.lateHalfDayFromMin}
-            onChange={(v) => update({ lateHalfDayFromMin: v })}
-            disabled={readOnly}
-            meaning={lateMeaning(start, draft.lateHalfDayFromMin)}
-          />
-          <MinutesField
-            id="late-full"
-            label="Full day when late by"
-            unit="min late"
-            value={draft.lateFullDayFromMin}
-            onChange={(v) => update({ lateFullDayFromMin: v })}
-            disabled={readOnly}
-            meaning={lateMeaning(start, draft.lateFullDayFromMin)}
-          />
-        </div>
-        <StepRuler
-          half={draft.lateHalfDayFromMin}
-          full={draft.lateFullDayFromMin}
-          noun={`On a ${start} start`}
-          anchor={start}
-          direction="after"
-        />
       </div>
 
       <div className="space-y-4 border-t border-dashed border-slate-200 pt-5">
@@ -113,33 +81,6 @@ export const CalculationSection: React.FC<SectionProps> = ({ draft, update, read
             meaning={earlyGraceMeaning(end, draft.earlyGraceMinutes)}
           />
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <MinutesField
-            id="early-half"
-            label="Half day when leaving early by"
-            unit="min early"
-            value={draft.earlyHalfDayFromMin}
-            onChange={(v) => update({ earlyHalfDayFromMin: v })}
-            disabled={readOnly}
-            meaning={earlyMeaning(end, draft.earlyHalfDayFromMin)}
-          />
-          <MinutesField
-            id="early-full"
-            label="Full day when leaving early by"
-            unit="min early"
-            value={draft.earlyFullDayFromMin}
-            onChange={(v) => update({ earlyFullDayFromMin: v })}
-            disabled={readOnly}
-            meaning={earlyMeaning(end, draft.earlyFullDayFromMin)}
-          />
-        </div>
-        <StepRuler
-          half={draft.earlyHalfDayFromMin}
-          full={draft.earlyFullDayFromMin}
-          noun={`On a ${end} end`}
-          anchor={end}
-          direction="before"
-        />
       </div>
 
       <div className="grid gap-4 border-t border-dashed border-slate-200 pt-5 sm:grid-cols-2">

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
+  ArrowLeft,
   Button,
   Card,
   Download,
@@ -21,7 +22,8 @@ import { useDebouncedValue } from "../../attendance/hooks/useAttendance";
 import { datesFor, useReportFilters } from "../hooks/useReportFilters";
 import { useReport, useReportDownload, useReportOptions } from "../hooks/useReports";
 import { ReportFilterBar } from "./ReportFilterBar";
-import { ReportPicker } from "./ReportPicker";
+import { ReportsCenter } from "./ReportsCenter";
+import { useReportsMeta } from "../hooks/useReportsMeta";
 import { ReportTable } from "./ReportTable";
 
 const PAGE_SIZE = 50;
@@ -34,9 +36,12 @@ interface ReportsViewProps {
   search: string;
 }
 
-/** Reports: pick a question on the left, narrow it at the top, read the answer, download it as CSV. */
+/** Reports: a home that lists every report; open one, narrow it at the top, read the answer, download it. */
 export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search }) => {
-  const [kind, setKind] = useState<ReportKind>("daily_time_card");
+  // null = the Reports Center (the list of every report).
+  const [opened, setOpened] = useState<ReportKind | null>(null);
+  const kind: ReportKind = opened ?? "daily_time_card";
+  const meta = useReportsMeta();
   const { filters, change, clear, page, setPage } = useReportFilters();
   const definition = reportDefinition(kind)!;
   const monthly = definition.period === "month";
@@ -58,20 +63,30 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
     }),
     [kind, from, to, branch?.id, filters.departmentId, filters.groupId, searchText]
   );
-  const report = useReport(params, page, PAGE_SIZE, !problem && can("reports", "read"));
+  const report = useReport(params, page, PAGE_SIZE, opened !== null && !problem && can("reports", "read"));
   const columns = report.data?.kind === kind ? report.data.columns : columnsFor(definition, from, to);
   const filtered = Boolean(filters.search || filters.departmentId || filters.groupId || searchText);
 
-  const pick = (next: ReportKind) => {
-    setKind(next);
+  const open = (next: ReportKind) => {
+    setOpened(next);
     setPage(1);
+    meta.markVisited(next);
   };
 
+  if (opened === null) {
+    return <ReportsCenter favorites={meta.favorites} visited={meta.visited} onToggleFavorite={meta.toggleFavorite} onOpen={open} />;
+  }
+
   return (
-    <div className="grid gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <Card className="h-fit border border-slate-200 bg-white p-3 lg:sticky lg:top-4 lg:p-4">
-        <ReportPicker value={kind} onChange={pick} />
-      </Card>
+    <div className="space-y-4">
+      <button
+        type="button"
+        onClick={() => setOpened(null)}
+        className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-ink shadow-card hover:bg-row-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Reports Center
+      </button>
 
       <div className="min-w-0 space-y-4">
         <Card className="space-y-4 border border-slate-200 bg-white p-4">

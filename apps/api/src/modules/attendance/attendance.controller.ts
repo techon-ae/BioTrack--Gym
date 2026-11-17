@@ -18,7 +18,7 @@ import { scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { AttendanceService } from "./attendance.service";
 import { AttendanceFiltersService } from "./attendance-filters.service";
-import { DayQueryDto, ListAttendanceQueryDto, MyDayQueryDto, RecalculateDayDto, RecalculateRangeDto } from "./dto";
+import { DayQueryDto, ListAttendanceQueryDto, MyDayQueryDto, OverviewQueryDto, RecalculateDayDto, RecalculateRangeDto } from "./dto";
 
 const orgOf = (user: UserResponseDto): string => {
   if (!user.organizationId) throw new UnauthorizedException("No active organization context.");
@@ -57,6 +57,13 @@ export class AttendanceController {
   @ApiOperation({ summary: "Saved daily attendance in a date range (paged, newest first)" })
   list(@CurrentUser() user: UserResponseDto, @Query() q: ListAttendanceQueryDto) {
     return this.attendance.list(orgOf(user), scopeOf(user), q);
+  }
+
+  @Get("overview")
+  @RequirePermission(["daily_attendance", "read"])
+  @ApiOperation({ summary: "Daily totals for a range, and the last day per department (dashboard charts)" })
+  overview(@CurrentUser() user: UserResponseDto, @Query() q: OverviewQueryDto) {
+    return this.attendance.overview(orgOf(user), scopeOf(user), q);
   }
 
   @Get("day")

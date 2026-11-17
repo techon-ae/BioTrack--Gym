@@ -33,7 +33,7 @@ import { dayWhere, employeeWhere } from "../../common/scope/scope-filter";
 import { RecalcQueueService, type RecalcTarget } from "../attendance-queue/recalc-queue.service";
 import { AttendanceEngineService, type DayRun } from "./attendance-engine.service";
 import { AttendanceEventsService } from "../attendance-live/attendance-events.service";
-import { SORTS, type ListAttendanceQueryDto, type RecalculateRangeDto } from "./dto";
+import { SORTS, type ListAttendanceQueryDto, type OverviewQueryDto, type RecalculateRangeDto } from "./dto";
 
 const fullName = sql<string>`concat_ws(' ', ${employees.first_name}, ${employees.last_name})`;
 
@@ -87,6 +87,53 @@ export class AttendanceService {
     if (daysBetween(from, to) + 1 > MAX_ATTENDANCE_RANGE_DAYS) {
       throw new BadRequestException(`Choose at most ${MAX_ATTENDANCE_RANGE_DAYS} days.`);
     }
+  }
+
+  /**
+   * The dashboard charts: for each day in the range, how many people were in each state; and for the
+   * last day, how many were present of everyone with a row, per department. Limited to what the
+   * person may see.
+   */
+  async overview(organizationId: string, scope: ResolvedScope | null, q: OverviewQueryDto) {
+    this.checkRange(q.from, q.to);
+    const base = and(
+      eq(daily_attendances.organization_id, organizationId),
+      sql`${daily_attendances.work_date} >= ${q.from}`,
+      sql`${daily_attendances.work_date} <= ${q.to}`,
+      scope ? dayWhere(scope) : undefined,
+      q.branchId ? eq(daily_attendances.branch_id, q.branchId) : undefined
+    );
+    const present = sql`${daily_attendances.status} IN ('PRESENT', 'HALF_DAY', 'INCOMPLETE')`;
+    const [days, byDepartment] = await Promise.all([
+      this.db
+        .select({
+          date: sql<string>`${daily_attendances.work_date}::text`,
+          present: sql<number>`(count(*) FILTER (WHERE ${present}))::int`,
+          absent: sql<number>`(count(*) FILTER (WHERE ${daily_attendances.status} = 'ABSENT'))::int`,
+          notIn: sql<number>`(count(*) FILTER (WHERE ${daily_attendances.status} = 'NOT_IN'))::int`,
+          leave: sql<number>`(count(*) FILTER (WHERE ${daily_attendances.status} = 'LEAVE'))::int`,
+          late: sql<number>`(count(*) FILTER (WHERE ${daily_attendances.late_minutes} > 0))::int`,
+          overtimeMinutes: sql<number>`coalesce(sum(${daily_attendances.overtime_minutes}), 0)::int`,
+        })
+        .from(daily_attendances)
+        .innerJoin(employees, eq(daily_attendances.employee_id, employees.id))
+        .where(base)
+        .groupBy(daily_attendances.work_date)
+        .orderBy(asc(daily_attendances.work_date)),
+      this.db
+        .select({
+          name: sql<string>`coalesce(${departments.name}, 'No department')`,
+          present: sql<number>`(count(*) FILTER (WHERE ${present}))::int`,
+          total: sql<number>`(count(*) FILTER (WHERE ${daily_attendances.status} IN ('PRESENT', 'HALF_DAY', 'INCOMPLETE', 'ABSENT', 'NOT_IN')))::int`,
+        })
+        .from(daily_attendances)
+        .innerJoin(employees, eq(daily_attendances.employee_id, employees.id))
+        .leftJoin(departments, eq(daily_attendances.department_id, departments.id))
+        .where(and(base, sql`${daily_attendances.work_date} = ${q.to}`))
+        .groupBy(departments.name)
+        .orderBy(desc(sql`count(*)`)),
+    ]);
+    return { days, departments: byDepartment.filter((d) => d.total > 0) };
   }
 
   /** Saved days, newest first. `scope` null means "my own days" (already limited by employee). */

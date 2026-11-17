@@ -1,7 +1,7 @@
 import React from "react";
 import { Moon } from "lucide-react";
 import { cn, formatClock } from "@biometric/ui";
-import { HoursSummary } from "./section";
+import { formatDuration } from "./shared";
 
 const DAY = 24 * 60;
 const toMin = (hhmm: string) => {
@@ -21,17 +21,9 @@ const hourLabel = (minute: number) => {
   return `${h % 12 === 0 ? 12 : h % 12} ${h >= 12 ? "PM" : "AM"}`;
 };
 
-const LEGEND = [
-  { label: "On time", swatch: "bg-emerald-300" },
-  { label: "Late", swatch: "bg-rose-300" },
-  { label: "Shift", swatch: "bg-blue-500" },
-  { label: "Break", swatch: "bg-amber-300" },
-  { label: "Counted after the end", swatch: "bg-orange-300" },
-];
-
 /**
- * The timetable laid out on a zoomed timeline, with the punch windows around the shift, then a plain
- * sentence for what each one means. Shown while adding or editing a timetable.
+ * The timetable as one bar (the shift, with its breaks) and three plain lines: the hours, when
+ * arriving is late, and how long the day is. Shown while adding or editing a timetable.
  */
 export const DayPlan: React.FC<{
   start: string;
@@ -43,21 +35,19 @@ export const DayPlan: React.FC<{
   checkOutEnd: string;
   totalMinutes: number;
   breakMinutes: number;
-  /** True when the windows do not fit the shift: they are left off the picture. */
+  /** Hours that make a full day and a half day (the defaults when the timetable sets none). */
+  fullMinutes: number;
+  halfMinutes: number;
+  /** True when the windows do not fit the shift. */
   windowsInvalid?: boolean;
-}> = ({ start, end, crossesMidnight, breaks, checkInStart, checkInEnd, checkOutEnd, totalMinutes, breakMinutes, windowsInvalid }) => {
+}> = ({ start, end, crossesMidnight, breaks, checkInEnd, totalMinutes, breakMinutes, fullMinutes, halfMinutes, windowsInvalid }) => {
   const s = toMin(start);
   const e = crossesMidnight ? toMin(end) + DAY : toMin(end);
-  const useWindows = !windowsInvalid;
+  const clock = formatClock;
 
-  const inFrom = useWindows && checkInStart ? nearest(checkInStart, s) : s;
-  const onTimeTo = useWindows && checkInEnd ? nearest(checkInEnd, s) : s;
-  const outFrom = e;
-  const outTo = useWindows && checkOutEnd ? nearest(checkOutEnd, e) : e;
-
-  // Zoom to the shift and its windows, a half hour of air on each side, on whole hours.
-  const lo = Math.floor((Math.min(s, inFrom) - 30) / 60) * 60;
-  const hi = Math.ceil((Math.max(e, outTo) + 30) / 60) * 60;
+  // Zoom to the shift with a half hour of air on each side, on whole hours.
+  const lo = Math.floor((s - 30) / 60) * 60;
+  const hi = Math.ceil((e + 30) / 60) * 60;
   const width = hi - lo;
   const pct = (m: number) => `${((m - lo) / width) * 100}%`;
   const span = (a: number, b: number) => ({ left: pct(a), width: `${((b - a) / width) * 100}%` });
@@ -69,18 +59,16 @@ export const DayPlan: React.FC<{
   const pauses = breaks
     .map((b) => {
       const a = nearest(b.startTime, s);
-      return { name: b.name, a, b: a + (toMin(b.endTime) - toMin(b.startTime) + DAY) % DAY };
+      return { name: b.name, a, b: a + ((toMin(b.endTime) - toMin(b.startTime) + DAY) % DAY) };
     })
     .filter((p) => p.a >= s && p.b <= e);
 
-  const hasIn = Boolean(useWindows && checkInEnd);
-  const hasOut = Boolean(useWindows && checkOutEnd);
-  const clock = formatClock;
+  const working = Math.max(0, totalMinutes - breakMinutes);
 
   return (
-    <div className="space-y-4 rounded-lg border border-slate-200 p-4" aria-live="polite">
+    <div className="space-y-3 rounded-lg border border-slate-200 p-4" aria-live="polite">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-semibold text-slate-700">Your day at a glance</span>
+        <span className="text-sm font-semibold text-slate-700">Your day</span>
         {crossesMidnight && (
           <span className="inline-flex items-center gap-1 text-xs font-medium text-violet-700">
             <Moon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -89,27 +77,11 @@ export const DayPlan: React.FC<{
         )}
       </div>
 
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600" aria-label="Colour key">
-        {LEGEND.filter((l) => (l.label === "On time" || l.label === "Late" ? hasIn : l.label === "Counted after the end" ? hasOut : l.label === "Break" ? pauses.length > 0 : true)).map((l) => (
-          <li key={l.label} className="inline-flex items-center gap-1.5">
-            <span className={cn("h-2.5 w-2.5 rounded-sm", l.swatch)} aria-hidden="true" />
-            {l.label}
-          </li>
-        ))}
-      </ul>
-
       <div>
-        <div className="relative h-9 overflow-hidden rounded-lg bg-slate-100" role="img" aria-label={`Shift ${clock(start)} to ${clock(end)}`}>
-          {hasIn && onTimeTo > inFrom && (
-            <span className="absolute inset-y-0 bg-emerald-300" style={span(inFrom, onTimeTo)} title={`On time from ${clock(checkInStart)} to ${clock(checkInEnd)}`} />
-          )}
-          {hasIn && e > onTimeTo && (
-            <span className="absolute inset-y-0 bg-rose-300" style={span(onTimeTo, e)} title={`Late after ${clock(checkInEnd)}`} />
-          )}
-          {hasOut && outTo > outFrom && <span className="absolute inset-y-0 bg-orange-300" style={span(outFrom, outTo)} title={`Counted until ${clock(checkOutEnd)}`} />}
-          <span className="absolute inset-y-1.5 rounded-md bg-blue-500" style={span(s, e)} title={`Shift ${clock(start)} to ${clock(end)}`} />
+        <div className="relative h-7 overflow-hidden rounded-lg bg-slate-100" role="img" aria-label={`Shift ${clock(start)} to ${clock(end)}`}>
+          <span className="absolute inset-y-1 rounded-md bg-blue-500" style={span(s, e)} title={`Shift ${clock(start)} to ${clock(end)}`} />
           {pauses.map((p) => (
-            <span key={`${p.name}${p.a}`} className="absolute inset-y-1.5 bg-amber-300" style={span(p.a, p.b)} title={`${p.name} ${clock(`${String(Math.floor((p.a % DAY) / 60)).padStart(2, "0")}:${String(p.a % 60).padStart(2, "0")}`)}`} />
+            <span key={`${p.name}${p.a}`} className="absolute inset-y-1 bg-amber-300" style={span(p.a, p.b)} title={p.name} />
           ))}
         </div>
         <div className="relative mt-1.5 h-4 text-[10px] tabular-nums text-slate-500" aria-hidden="true">
@@ -125,25 +97,25 @@ export const DayPlan: React.FC<{
         </div>
       </div>
 
-      <ul className="space-y-1.5 text-sm text-slate-700">
+      <ul className="space-y-1 text-sm text-slate-700">
         <li>
-          Shift runs <strong className="font-semibold">{clock(start)}</strong> to <strong className="font-semibold">{clock(end)}</strong>.
+          Works <strong className="font-semibold">{clock(start)}</strong> to <strong className="font-semibold">{clock(end)}</strong>
+          {breakMinutes > 0 ? `, with a ${formatDuration(breakMinutes)} break` : ""}.
         </li>
-        {hasIn && (
+        {checkInEnd && !windowsInvalid && (
           <li>
-            {checkInStart ? `Punches from ${clock(checkInStart)} count. ` : ""}Arriving by <strong className="font-semibold">{clock(checkInEnd)}</strong> is on time; after that it is{" "}
-            <strong className="font-semibold">late</strong>.
+            On time until <strong className="font-semibold">{clock(checkInEnd)}</strong>. After that it is late.
           </li>
         )}
         <li>
-          Leaving before {clock(end)} is <strong className="font-semibold">early leave</strong>.
+          Working time <strong className="font-semibold text-blue-600">{formatDuration(working)}</strong>.
         </li>
-        {hasOut && (
-          <li className="text-slate-500">Punches after {clock(checkOutEnd)} are ignored.</li>
-        )}
+        <li>
+          Worked <strong className="font-semibold">{formatDuration(fullMinutes)}</strong> or more is a <strong className="font-semibold">full day</strong>.{" "}
+          <strong className="font-semibold">{formatDuration(halfMinutes)}</strong> up to that is a <strong className="font-semibold">half day</strong>.
+          Less is <strong className="font-semibold">absent</strong>.
+        </li>
       </ul>
-
-      <HoursSummary total={totalMinutes} breaks={breakMinutes} />
     </div>
   );
 };

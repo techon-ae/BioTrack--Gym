@@ -73,6 +73,13 @@ export class ShiftsService {
     }
   }
 
+  /** A half day cannot need more hours than a full day. */
+  private assertDayMinutes(full: number | null, half: number | null) {
+    if (full !== null && half !== null && half > full) {
+      throw new BadRequestException("A half day cannot need more hours than a full day.");
+    }
+  }
+
   /** The punch windows must fit around the shift (see timeTableWindowProblem). */
   private assertPunchWindows(tt: Parameters<typeof timeTableWindowProblem>[0]) {
     const problem = timeTableWindowProblem(tt);
@@ -368,6 +375,8 @@ export class ShiftsService {
       checkInEnd: hhmmOrNull(t.checkin_end),
       checkOutStart: hhmmOrNull(t.checkout_start),
       checkOutEnd: hhmmOrNull(t.checkout_end),
+      fullDayMinutes: t.full_day_minutes,
+      halfDayMinutes: t.half_day_minutes,
       breaks: links
         .filter((l) => l.timeTableId === t.id)
         .map((l) => ({ id: l.id, name: l.name, startTime: hhmm(l.start), endTime: hhmm(l.end) })),
@@ -395,6 +404,7 @@ export class ShiftsService {
       checkOutStart: dto.checkOutStart,
       checkOutEnd: dto.checkOutEnd,
     });
+    this.assertDayMinutes(dto.fullDayMinutes ?? null, dto.halfDayMinutes ?? null);
     await this.assertUniqueName(time_tables, "time table", organizationId, name);
     const attached = await this.loadBreaks(organizationId, dto.breakIds);
     this.assertBreaksFit(
@@ -415,6 +425,8 @@ export class ShiftsService {
           checkin_end: windowValue(dto.checkInEnd),
           checkout_start: windowValue(dto.checkOutStart),
           checkout_end: windowValue(dto.checkOutEnd),
+          full_day_minutes: dto.fullDayMinutes ?? null,
+          half_day_minutes: dto.halfDayMinutes ?? null,
         })
         .returning({ id: time_tables.id });
       if (dto.breakIds.length > 0) {
@@ -464,6 +476,9 @@ export class ShiftsService {
       checkOutEnd: pick(dto.checkOutEnd, existing.checkOutEnd),
     };
     this.assertPunchWindows({ startTime, endTime, crossesMidnight: crosses, ...windows });
+    const fullDay = dto.fullDayMinutes === undefined ? existing.fullDayMinutes : dto.fullDayMinutes;
+    const halfDay = dto.halfDayMinutes === undefined ? existing.halfDayMinutes : dto.halfDayMinutes;
+    this.assertDayMinutes(fullDay, halfDay);
     if (dto.name !== undefined) {
       await this.assertUniqueName(time_tables, "time table", organizationId, name, id);
     }
@@ -483,6 +498,8 @@ export class ShiftsService {
           checkin_end: windows.checkInEnd,
           checkout_start: windows.checkOutStart,
           checkout_end: windows.checkOutEnd,
+          full_day_minutes: fullDay,
+          half_day_minutes: halfDay,
           updated_at: new Date(),
         })
         .where(and(eq(time_tables.id, id), eq(time_tables.organization_id, organizationId)));
@@ -564,6 +581,8 @@ export class ShiftsService {
         checkInEnd: time_tables.checkin_end,
         checkOutStart: time_tables.checkout_start,
         checkOutEnd: time_tables.checkout_end,
+        fullDayMinutes: time_tables.full_day_minutes,
+        halfDayMinutes: time_tables.half_day_minutes,
       })
       .from(shifts)
       .innerJoin(time_tables, eq(shifts.time_table_id, time_tables.id))
@@ -597,6 +616,8 @@ export class ShiftsService {
             checkInEnd: time_tables.checkin_end,
             checkOutStart: time_tables.checkout_start,
             checkOutEnd: time_tables.checkout_end,
+            fullDayMinutes: time_tables.full_day_minutes,
+            halfDayMinutes: time_tables.half_day_minutes,
           })
           .from(time_tables)
           .where(and(eq(time_tables.organization_id, organizationId), inArray(time_tables.id, overrideIds)))
@@ -621,6 +642,8 @@ export class ShiftsService {
               checkInEnd: hhmmOrNull(ct.checkInEnd),
               checkOutStart: hhmmOrNull(ct.checkOutStart),
               checkOutEnd: hhmmOrNull(ct.checkOutEnd),
+              fullDayMinutes: ct.fullDayMinutes,
+              halfDayMinutes: ct.halfDayMinutes,
             };
           }
         }
@@ -636,6 +659,8 @@ export class ShiftsService {
             checkInEnd: hhmmOrNull(t.checkInEnd),
             checkOutStart: hhmmOrNull(t.checkOutStart),
             checkOutEnd: hhmmOrNull(t.checkOutEnd),
+            fullDayMinutes: t.fullDayMinutes,
+            halfDayMinutes: t.halfDayMinutes,
           };
         }
       }
@@ -664,6 +689,8 @@ export class ShiftsService {
         checkInEnd: hhmmOrNull(r.checkInEnd),
         checkOutStart: hhmmOrNull(r.checkOutStart),
         checkOutEnd: hhmmOrNull(r.checkOutEnd),
+        fullDayMinutes: r.fullDayMinutes,
+        halfDayMinutes: r.halfDayMinutes,
         weeks: mine
           .filter((i) => i.week_no !== null)
           .map((i) => i.week_no as number)

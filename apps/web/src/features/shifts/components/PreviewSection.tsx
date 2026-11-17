@@ -94,7 +94,8 @@ export const PreviewSection: React.FC<{
       >
         <div className="space-y-3 border-b border-slate-100 px-5 py-3">
           <PreviewSummary summary={isError ? undefined : data?.summary} loading={isLoading} attention={attention} onAttention={setAttention} />
-          {!isError && data && data.employees.length > 0 && <PreviewLegend data={data} view={view} codes={codes} />}
+          {/* The week needs no key: a click on a day names its shift. The month's short codes do. */}
+          {!isError && data && data.employees.length > 0 && view === "month" && <PreviewLegend data={data} view={view} codes={codes} />}
         </div>
 
         {isError ? (

@@ -30,7 +30,9 @@ export const PreviewGrid: React.FC<{
   const shiftById = useMemo(() => new Map(data.shifts.map((s) => [s.id, s])), [data.shifts]);
   const groups = useMemo(() => groupByDepartment(data.employees), [data.employees]);
   const showBranch = new Set(groups.map((g) => g.branchName)).size > 1;
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  // Departments start folded, so a long list is a few headings; open the ones you need. One group stays open.
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const isFolded = (key: string) => groups.length > 1 && !expanded.has(key);
   const [focus, setFocus] = useState<Spot>({ r: 0, c: 0 });
   // The open popup belongs to the data it was opened on: new data (week, page, filter) closes it.
   const [open, setOpen] = useState<{ spot: Spot; data: PreviewResult } | null>(null);
@@ -38,13 +40,13 @@ export const PreviewGrid: React.FC<{
   const anchorRef = useRef<HTMLElement | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
 
-  const visibleRows = groups.flatMap((g) => (collapsed.has(g.key) ? [] : g.rows));
+  const visibleRows = groups.flatMap((g) => (isFolded(g.key) ? [] : g.rows));
   const lastCol = data.days.length - 1;
   // Only one day is in the Tab order; arrow keys move it (roving focus).
   const active: Spot = { r: visibleRows.includes(focus.r) ? focus.r : (visibleRows[0] ?? -1), c: Math.min(focus.c, lastCol) };
 
   const toggle = (key: string) =>
-    setCollapsed((prev) => {
+    setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
@@ -72,8 +74,6 @@ export const PreviewGrid: React.FC<{
     tableRef.current?.querySelector<HTMLElement>(`[data-r="${to.r}"][data-c="${to.c}"]`)?.focus();
   };
 
-  const summary = data.summary;
-  const anyMissing = !!summary?.perDay.some((p) => p.missing > 0);
   const opened = openSpot ? data.employees[openSpot.r] : null;
   const openedCell = opened && openSpot ? opened.cells[openSpot.c] : null;
 
@@ -121,16 +121,10 @@ export const PreviewGrid: React.FC<{
               );
             })}
           </tr>
-          {summary && (
-            <CountRow label={week ? "Scheduled to work" : "Scheduled"} values={summary.perDay.map((p) => p.scheduled)} days={data.days} today={today} />
-          )}
-          {summary && anyMissing && (
-            <CountRow label="No shift" values={summary.perDay.map((p) => p.missing)} days={data.days} today={today} amber />
-          )}
         </thead>
         <tbody onKeyDown={onKeyDown}>
           {groups.map((g) => {
-            const folded = collapsed.has(g.key);
+            const folded = isFolded(g.key);
             return (
               <React.Fragment key={`${g.key}-${g.rows[0]}`}>
                 <tr>
@@ -230,30 +224,3 @@ export const PreviewGrid: React.FC<{
     </div>
   );
 };
-
-/** A row of daily totals under the dates (over everyone matching the filters). */
-const CountRow: React.FC<{
-  label: string;
-  values: number[];
-  days: PreviewResult["days"];
-  today: string;
-  amber?: boolean;
-}> = ({ label, values, days, today, amber = false }) => (
-  <tr>
-    <th scope="row" className="sticky left-0 z-30 border-b border-r border-slate-200 bg-white px-4 py-1.5 text-left text-xs font-medium text-slate-600">
-      {label}
-    </th>
-    {values.map((v, i) => (
-      <td
-        key={days[i].date}
-        className={cn(
-          "border-b border-slate-200 py-1.5 text-center text-xs tabular-nums",
-          days[i].date === today ? "bg-blue-50" : "bg-white",
-          amber ? (v > 0 ? "font-semibold text-amber-700" : "text-slate-300") : "font-semibold text-slate-700"
-        )}
-      >
-        {v}
-      </td>
-    ))}
-  </tr>
-);

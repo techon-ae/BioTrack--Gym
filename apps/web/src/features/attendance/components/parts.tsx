@@ -49,6 +49,7 @@ export const STATUS_STYLE: Record<DayStatus, { dot: string; badge: string; hint:
 /** The order statuses are listed in: what needs attention first. */
 export const STATUS_ORDER: DayStatus[] = ["ABSENT", "INCOMPLETE", "NOT_IN", "HALF_DAY", "PRESENT", "LEAVE", "HOLIDAY", "WEEKEND"];
 
+/** While the day runs the status is "so far": more punches only add worked time, so it can only get better. */
 export const StatusBadge: React.FC<{ status: DayStatus; provisional?: boolean; className?: string }> = ({ status, provisional, className }) => (
   <UiStatusBadge
     status={status}

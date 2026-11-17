@@ -91,6 +91,20 @@ export class CreateTimeTableDto {
   @Matches(OPTIONAL_TIME_RE, { message: TIME_MSG })
   checkOutEnd?: string;
 
+  @ApiPropertyOptional({ example: 480, description: "Minutes worked for a full day. Empty = the working time." })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1440)
+  fullDayMinutes?: number | null;
+
+  @ApiPropertyOptional({ example: 240, description: "Minutes worked for a half day. Empty = half of a full day." })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1440)
+  halfDayMinutes?: number | null;
+
   @ApiProperty({ type: [String], description: "Break time ids attached to this time table" })
   @IsArray()
   @ArrayUnique()

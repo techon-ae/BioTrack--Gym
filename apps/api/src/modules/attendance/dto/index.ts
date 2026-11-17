@@ -20,6 +20,14 @@ export class DateRangeQueryDto {
   to: string;
 }
 
+/** Daily totals for a range, and the last day's totals per department (the dashboard charts). */
+export class OverviewQueryDto extends DateRangeQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID("4")
+  branchId?: string;
+}
+
 export class ListAttendanceQueryDto extends DateRangeQueryDto {
   @ApiPropertyOptional()
   @IsOptional()

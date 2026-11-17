@@ -42,7 +42,7 @@ export const CheckOutCell: React.FC<{ r: AttendanceRecord }> = ({ r }) => {
   if (!r.firstInAt) return <span className="text-slate-300">-</span>;
   if (!r.lastOutAt) {
     return r.provisional ? (
-      <Cell time={<span className="text-slate-400">Not yet</span>} note="still at work" />
+      <Cell time={<span className="text-slate-400">No punch yet</span>} note="after the check-in" />
     ) : (
       <Cell time={<span className="text-orange-700">Missing</span>} note="ask for a manual punch" tone="missing" />
     );
@@ -54,6 +54,8 @@ export const CheckOutCell: React.FC<{ r: AttendanceRecord }> = ({ r }) => {
       {nextDay && <span className="ml-1 text-xs text-slate-500">next day</span>}
     </>
   );
+  // The shift is not over: say only what is known, that this is the last punch so far.
+  if (r.provisional) return <Cell time={time} note="last punch so far" />;
   if (r.earlyLeaveMinutes > 0) return <Cell time={time} note={`left ${minutesText(r.earlyLeaveMinutes)} early`} tone="warn" />;
   if (r.overtimeMinutes > 0) return <Cell time={time} note={`${minutesText(r.overtimeMinutes)} overtime`} tone="extra" />;
   return <Cell time={time} note={r.shiftName ? "on time" : undefined} />;

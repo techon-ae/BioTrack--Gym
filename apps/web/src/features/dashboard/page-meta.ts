@@ -47,7 +47,7 @@ export const PAGE_META: Record<string, PageMeta> = {
   "my-attendance": { section: "Attendance", icon: CalendarCheck },
   rules: { section: "Attendance", icon: Sliders },
   alerts: { section: "Attendance", icon: Bell },
-  reports: { section: "Attendance", icon: BarChart3 },
+  reports: { section: "Reports", icon: BarChart3 },
   requests: { section: "Approvals", icon: FileText },
   "my-requests": { section: "Approvals", icon: Timer },
   settings: { section: "Settings", icon: Settings },

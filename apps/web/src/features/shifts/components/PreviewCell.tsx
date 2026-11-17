@@ -45,7 +45,7 @@ export const PreviewCell = React.forwardRef<
     shift: week ? tone.soft : cn("ring-1 ring-inset", tone.chip),
     weekend: "text-slate-500",
     holiday: "bg-orange-50 text-orange-800",
-    missing: "border border-dashed border-amber-400 bg-amber-50 text-amber-800",
+    missing: "text-amber-700",
     notEmployed: "bg-slate-50 text-slate-400",
   };
 
@@ -58,7 +58,7 @@ export const PreviewCell = React.forwardRef<
       className={cn(
         "relative flex w-full min-w-0 overflow-hidden rounded-md text-left transition-[box-shadow,filter]",
         "hover:brightness-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1",
-        week ? "h-12 flex-col justify-center px-2" : "h-8 items-center justify-center",
+        week ? "h-9 items-center px-2" : "h-8 items-center justify-center",
         look[kind],
         clash && "ring-2 ring-inset ring-amber-400",
         className
@@ -91,28 +91,19 @@ const WeekContent: React.FC<{ kind: CellKind; day: PreviewDayType; shift?: Previ
           {shift.startTime}-{shift.endTime}
           {shift.crossesMidnight && <Moon className="h-3 w-3 shrink-0" aria-hidden="true" />}
         </span>
-        <span className="block truncate pl-1 text-[11px] opacity-80">{shift.name}</span>
       </>
     );
   }
   if (kind === "holiday") {
-    return (
-      <>
-        <span className="block text-xs font-semibold">Holiday</span>
-        {day.holidayName && <span className="block truncate text-[11px]">{day.holidayName}</span>}
-      </>
-    );
+    return <span className="truncate pl-1 text-xs font-semibold">{day.holidayName ?? "Holiday"}</span>;
   }
   if (kind === "missing") {
     return (
-      <span className="flex items-center gap-1.5 text-xs font-semibold">
-        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
-        No shift
-      </span>
+      <span className="pl-1 text-xs font-medium">No shift</span>
     );
   }
-  if (kind === "weekend") return <span className="text-xs font-medium">Weekend</span>;
-  return <span className="text-[11px]">Not employed</span>;
+  if (kind === "weekend") return <span className="pl-1 text-xs font-medium">Off</span>;
+  return <span className="pl-1 text-[11px]">-</span>;
 };
 
 const MonthContent: React.FC<{ kind: CellKind; code?: string }> = ({ kind, code }) => {

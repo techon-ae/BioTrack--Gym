@@ -6,7 +6,12 @@ import { shiftsApi, type BreakItem, type TimeTableItem, type TimeTablePayload } 
 import { DayPlan } from "./DayPlan";
 import { endsNextDay, spanMinutes, clock12 } from "./shared";
 
-type Form = Omit<TimeTablePayload, "crossesMidnight">;
+type Form = Omit<TimeTablePayload, "crossesMidnight" | "fullDayMinutes" | "halfDayMinutes">;
+
+/** 480 -> "8", 450 -> "7.5": minutes as hours for the boxes. */
+const asHours = (minutes: number | null | undefined) => (minutes == null ? "" : String(Math.round((minutes / 60) * 100) / 100));
+/** "7.5" -> 450; empty -> null (use the default). */
+const asMinutes = (hours: string) => (hours.trim() === "" ? null : Math.round(Number(hours) * 60));
 type WindowKey = "checkInStart" | "checkInEnd" | "checkOutEnd";
 const WINDOW_KEYS: WindowKey[] = ["checkInStart", "checkInEnd", "checkOutEnd"];
 
@@ -47,14 +52,18 @@ export const TimeTableDialog: React.FC<{
   const [saving, setSaving] = useState(false);
   /** Windows still on their starting value; they move with the hours until typed over. */
   const [auto, setAuto] = useState(ALL_AUTO);
+  /** Hours needed for a full and a half day, as typed (empty = the default). */
+  const [days, setDays] = useState({ full: "", half: "" });
 
   useEffect(() => {
     if (!open) return;
     if (!editing) {
       setForm(EMPTY);
       setAuto(ALL_AUTO);
+      setDays({ full: "", half: "" });
       return;
     }
+    setDays({ full: asHours(editing.fullDayMinutes), half: asHours(editing.halfDayMinutes) });
     const defaults = defaultWindows(editing.startTime, editing.endTime);
     const saved: Record<WindowKey, string | null> = {
       checkInStart: editing.checkInStart,
@@ -130,13 +139,28 @@ export const TimeTableDialog: React.FC<{
   const picked = breaks.filter((b) => form.breakIds.includes(b.id));
   const totalMinutes = hoursReady && !sameTime ? spanMinutes(form.startTime, form.endTime) : 0;
   const breakMinutes = picked.reduce((sum, b) => sum + spanMinutes(b.startTime, b.endTime), 0);
+  const workMinutes = Math.max(0, totalMinutes - breakMinutes);
+  const fullMinutes = asMinutes(days.full) ?? workMinutes;
+  const halfMinutes = asMinutes(days.half) ?? Math.round(fullMinutes / 2);
+  const dayProblem =
+    [days.full, days.half].some((v) => v.trim() !== "" && (Number.isNaN(Number(v)) || Number(v) < 0 || Number(v) > 24))
+      ? "Enter hours between 0 and 24."
+      : halfMinutes > fullMinutes
+        ? "A half day cannot need more hours than a full day."
+        : null;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (sameTime || windowProblem) return;
+    if (sameTime || windowProblem || dayProblem) return;
     setSaving(true);
     try {
-      const payload: TimeTablePayload = { ...form, name: form.name.trim(), crossesMidnight: hours.crossesMidnight };
+      const payload: TimeTablePayload = {
+        ...form,
+        name: form.name.trim(),
+        crossesMidnight: hours.crossesMidnight,
+        fullDayMinutes: asMinutes(days.full),
+        halfDayMinutes: asMinutes(days.half),
+      };
       const res = editing ? await shiftsApi.updateTimeTable(editing.id, payload) : await shiftsApi.createTimeTable(payload);
       toast.success(res.message);
       onOpenChange(false);
@@ -233,6 +257,46 @@ export const TimeTableDialog: React.FC<{
         )}
       </div>
 
+      <div className="space-y-2 rounded-lg border border-slate-200 p-4">
+        <div>
+          <p className="text-sm font-semibold text-slate-700">Full day and half day</p>
+          <p className="text-xs text-slate-500">
+            Hours someone must work. Less than a half day is absent. Leave empty to use the working time and half of it. Judged when the day is over.
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <FormField label="Full day needs (hours)" htmlFor="tt-full-day" hint={`Empty = ${asHours(workMinutes) || "the working time"} h`}>
+            <Input
+              id="tt-full-day"
+              type="number"
+              min={0}
+              max={24}
+              step={0.25}
+              placeholder={asHours(workMinutes)}
+              value={days.full}
+              onChange={(e) => setDays((d) => ({ ...d, full: e.target.value }))}
+            />
+          </FormField>
+          <FormField label="Half day needs (hours)" htmlFor="tt-half-day" hint={`Empty = ${asHours(Math.round(fullMinutes / 2))} h`}>
+            <Input
+              id="tt-half-day"
+              type="number"
+              min={0}
+              max={24}
+              step={0.25}
+              placeholder={asHours(Math.round(fullMinutes / 2))}
+              value={days.half}
+              onChange={(e) => setDays((d) => ({ ...d, half: e.target.value }))}
+            />
+          </FormField>
+        </div>
+        {dayProblem && (
+          <p className="text-sm font-medium text-rose-600" role="alert">
+            {dayProblem}
+          </p>
+        )}
+      </div>
+
       {/* The day at a glance, updated as the hours and breaks change. */}
       </div>
 
@@ -253,6 +317,8 @@ export const TimeTableDialog: React.FC<{
             checkOutEnd={form.checkOutEnd}
             totalMinutes={totalMinutes}
             breakMinutes={breakMinutes}
+            fullMinutes={fullMinutes}
+            halfMinutes={halfMinutes}
             windowsInvalid={Boolean(windowProblem)}
           />
         )
