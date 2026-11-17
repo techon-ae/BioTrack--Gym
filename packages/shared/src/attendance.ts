@@ -141,6 +141,7 @@ export const DAY_STATUS_LABEL: Record<DayStatus, string> = {
   HOLIDAY: "Holiday",
   WEEKEND: "Weekend",
   INCOMPLETE: "Incomplete",
+  NOT_IN: "Not in yet",
 };
 
 export const SKIP_REASON_LABEL: Record<SkipReason, string> = {
@@ -574,7 +575,7 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
     return noCheckout ? missingCheckout() : row("PRESENT", "punched in and out on a day with no shift.");
   }
   const hasPresence = used.length > 0 || training.length > 0;
-  if (!hasPresence) return open ? skip("NOT_STARTED") : row("ABSENT", "no punches on a working day.");
+  if (!hasPresence) return open ? row("NOT_IN", "no punch yet; the shift has not finished.") : row("ABSENT", "no punches on a working day.");
   if (noCheckout) return missingCheckout();
 
   const r = i.rules;

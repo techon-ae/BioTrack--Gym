@@ -7,8 +7,7 @@ import { shiftsApi, type AssignTarget, type AssignmentItem, type ShiftItem } fro
 import { ASSIGNMENTS_PAGE_SIZE, useAssignmentsPage, useDebounced } from "../hooks/useAssignments";
 import { ChangeShiftDialog, EndAssignmentDialog, addDaysIso } from "./AssignmentActionDialogs";
 import { AssignShiftDialog } from "./AssignShiftDialog";
-import { ShiftCheckPanel } from "./ShiftCheckPanel";
-import { AlignedTable, Pager, formatDay, type TableColumn } from "./shared";
+import { AlignedTable, formatDay, type TableColumn } from "./shared";
 import { SectionActions, SectionPanel, type NextStep, type SectionRights } from "./section";
 import { localToday } from "@/lib/local-date";
 
@@ -186,15 +185,10 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, rights, next, setu
             />
           )
         }
-        footer={
-          pageData && (
-            <Pager page={pageData.page} pageSize={ASSIGNMENTS_PAGE_SIZE} total={pageData.total} onPage={setPage} noun="assignments" />
-          )
-        }
+        noun="assignments"
+        pagination={{ page: pageData?.page ?? page, pageSize: ASSIGNMENTS_PAGE_SIZE, total: pageData?.total ?? 0, onPageChange: setPage }}
       />
       </SectionPanel>
-
-      <ShiftCheckPanel />
 
       <AssignShiftDialog open={assigning} onOpenChange={setAssigning} shifts={shifts} onDone={onChanged} />
       <ChangeShiftDialog assignment={changing} shifts={shifts} onClose={() => setChanging(null)} onDone={onChanged} />

@@ -228,9 +228,9 @@ test("missing check-out follows the rule: incomplete or absent", () => {
 
 test("a day still running: nothing yet, or a provisional row", () => {
   const now = at(D, "10:00");
-  const none = computeDay(input({ now }));
-  assert.equal(none.kind, "SKIP");
-  assert.equal(none.kind === "SKIP" && none.reason, "NOT_STARTED");
+  const none = rowOf(computeDay(input({ now })));
+  assert.equal(none.status, "NOT_IN");
+  assert.equal(none.provisional, true);
 
   const started = rowOf(computeDay(input({ now, punches: dayPunches("09:05") })));
   assert.equal(started.status, "INCOMPLETE");

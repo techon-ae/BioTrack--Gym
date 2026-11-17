@@ -143,6 +143,8 @@ export const dayStatusEnum = pgEnum("day_status", [
   "HOLIDAY",
   "WEEKEND",
   "INCOMPLETE",
+  // A working day that has started or is coming, with no punch yet. Becomes ABSENT when the day ends.
+  "NOT_IN",
 ]);
 
 // 18. RequestType

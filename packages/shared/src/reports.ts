@@ -357,6 +357,7 @@ export const STATUS_LETTER: Record<DayStatus, string> = {
   HOLIDAY: "H",
   WEEKEND: "W",
   INCOMPLETE: "I",
+  NOT_IN: "N",
 };
 
 /** 450 -> "7:30": hours and minutes as a spreadsheet reads them (used in CSV files). */

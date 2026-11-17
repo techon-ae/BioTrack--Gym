@@ -53,6 +53,8 @@ export class AttendanceQueueConsumer implements OnModuleInit, OnModuleDestroy {
   private starter?: NodeJS.Timeout;
   private running = false;
   private lastSweep = 0;
+  /** The last day queued for each company, so "today" is queued once a day (people with no punch get their row). */
+  private readonly todayQueued = new Map<string, string>();
 
   constructor(
     private readonly databaseService: DatabaseService,
@@ -192,6 +194,17 @@ export class AttendanceQueueConsumer implements OnModuleInit, OnModuleDestroy {
     for (const org of result.rows as { id: string; tz: string; swept: string | null }[]) {
       const finished = addDays(localDateOf(new Date(now - DAY_SETTLE_MS), org.tz), -1);
       const start = org.swept ? addDays(org.swept, 1) : this.queue.retroFloor(localDateOf(new Date(now), org.tz));
+      // Today, once a day: everyone with a shift gets a "Not in yet" row until their first punch.
+      const today = localDateOf(new Date(now), org.tz);
+      if (this.todayQueued.get(org.id) !== today) {
+        try {
+          const queuedToday = await runWithTenant(org.id, () => this.db.transaction((tx) => this.queue.queueRange(tx, org.id, { all: true }, today, today)));
+          this.todayQueued.set(org.id, today);
+          if (queuedToday > 0) this.events.queueChanged(org.id);
+        } catch (err) {
+          this.logger.warn(`Queueing today for company ${org.id} failed: ${(err as Error).message}`);
+        }
+      }
       if (start > finished) continue;
       const lastCandidate = addDays(start, SWEEP_DAYS_PER_TICK - 1);
       const end = lastCandidate < finished ? lastCandidate : finished;

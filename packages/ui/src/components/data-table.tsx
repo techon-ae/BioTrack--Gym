@@ -37,6 +37,10 @@ interface DataTableProps<TData, TValue> {
   serverPagination?: ServerPagination;
   /** Shows shimmering placeholder rows. Left out, it turns on while `emptyMessage` starts with "Loading". */
   isLoading?: boolean;
+  /** Shown instead of `emptyMessage` when there are no rows (for example an empty state with a button). */
+  empty?: React.ReactNode;
+  /** What the rows are called in "Showing 1-10 of 141 ___". */
+  noun?: string;
 }
 
 export function DataTable<TData, TValue>({
@@ -50,6 +54,8 @@ export function DataTable<TData, TValue>({
   onGlobalFilterChange,
   serverPagination,
   isLoading: isLoadingProp,
+  empty,
+  noun = "results",
 }: DataTableProps<TData, TValue>) {
   const isLoading = isLoadingProp ?? /^loading/i.test(emptyMessage);
   const [sorting, setSorting] = React.useState<SortingState>([]);
@@ -211,9 +217,9 @@ export function DataTable<TData, TValue>({
                 <tr>
                   <td
                     colSpan={columns.length}
-                    className="h-24 text-center text-slate-400"
+                    className={empty ? "p-0" : "h-24 text-center text-slate-400"}
                   >
-                    {emptyMessage}
+                    {empty ?? emptyMessage}
                   </td>
                 </tr>
               )}
@@ -221,11 +227,14 @@ export function DataTable<TData, TValue>({
           </table>
         </div>
 
-        <div className={cn("shrink-0 border-t px-4 py-2.5", dark ? "border-slate-800 bg-slate-950" : "border-line bg-white")}>
+        <div className={cn("shrink-0 border-t px-4 py-2.5 empty:hidden", dark ? "border-slate-800 bg-slate-950" : "border-line bg-white")}>
           <Pagination
             page={table.getState().pagination.pageIndex + 1}
             pageCount={table.getPageCount()}
             onPageChange={(page) => table.setPageIndex(page - 1)}
+            total={isLoading ? 0 : (serverPagination ? serverPagination.total : table.getFilteredRowModel().rows.length)}
+            pageSize={table.getState().pagination.pageSize}
+            noun={noun}
           />
         </div>
       </div>

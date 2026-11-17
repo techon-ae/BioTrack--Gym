@@ -43,7 +43,7 @@ export const AttendanceOverview: React.FC<AttendanceOverviewProps> = (props) => 
   const s = page?.summary ?? {};
   const total = STATUS_ORDER.reduce((sum, st) => sum + (s[st] ?? 0), 0);
   const attended = (s.PRESENT ?? 0) + (s.HALF_DAY ?? 0) + (s.INCOMPLETE ?? 0);
-  const working = attended + (s.ABSENT ?? 0);
+  const working = attended + (s.ABSENT ?? 0) + (s.NOT_IN ?? 0);
   const late = page?.totals.lateDays ?? 0;
   const updating = queue ? queue.pending - queue.failedCount : 0;
   const self = audience === "self";

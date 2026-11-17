@@ -147,6 +147,7 @@ export const DayStatus = {
   HOLIDAY: "HOLIDAY",
   WEEKEND: "WEEKEND",
   INCOMPLETE: "INCOMPLETE",
+  NOT_IN: "NOT_IN",
 } as const;
 export type DayStatus = (typeof DayStatus)[keyof typeof DayStatus];
 

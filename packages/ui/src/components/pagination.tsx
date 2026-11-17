@@ -8,6 +8,10 @@ export interface PaginationProps {
   pageCount: number;
   onPageChange: (page: number) => void;
   className?: string;
+  /** With these, a "Showing 1-10 of 141 results" line is shown on the left. */
+  total?: number;
+  pageSize?: number;
+  noun?: string;
 }
 
 /** The page numbers to show: always the first and last, the current page and its neighbours, "..." for gaps. */
@@ -26,10 +30,21 @@ const edge =
   "inline-flex h-8 items-center gap-1.5 rounded-full border border-white bg-white shadow-card px-4 text-[13px] font-medium text-ink hover:bg-row-hover transition-colors disabled:opacity-40 disabled:hover:bg-white disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30";
 
 /** "<- Previous  1 2 ... 9 10  Next ->", the active page as a solid accent square. */
-export const Pagination: React.FC<PaginationProps> = ({ page, pageCount, onPageChange, className }) => {
-  if (pageCount <= 1) return null;
+export const Pagination: React.FC<PaginationProps> = ({ page, pageCount, onPageChange, className, total, pageSize, noun = "results" }) => {
+  const summary = total !== undefined && pageSize !== undefined;
+  if (pageCount <= 1 && !(summary && total > 0)) return null;
+  const from = summary ? (total === 0 ? 0 : (page - 1) * pageSize + 1) : 0;
+  const to = summary ? Math.min(total, page * pageSize) : 0;
   return (
-    <nav aria-label="Pagination" className={cn("flex items-center justify-center gap-3", className)}>
+    <nav aria-label="Pagination" className={cn("flex flex-wrap items-center gap-3", summary ? "justify-between" : "justify-center", className)}>
+      {summary && (
+        <p className="text-[13px] text-ink-2">
+          Showing <strong className="font-semibold text-ink tabular-nums">{from}-{to}</strong> of{" "}
+          <strong className="font-semibold text-ink tabular-nums">{total}</strong> {noun}
+        </p>
+      )}
+      {pageCount > 1 && (
+        <div className="flex items-center gap-3">
       <button type="button" className={edge} onClick={() => onPageChange(page - 1)} disabled={page <= 1}>
         <ArrowLeft className="h-3.5 w-3.5" />
         Previous
@@ -60,6 +75,8 @@ export const Pagination: React.FC<PaginationProps> = ({ page, pageCount, onPageC
         Next
         <ArrowRight className="h-3.5 w-3.5" />
       </button>
+        </div>
+      )}
     </nav>
   );
 };

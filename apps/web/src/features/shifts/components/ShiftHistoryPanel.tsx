@@ -80,13 +80,13 @@ export const ShiftHistoryPanel: React.FC<{ employee: EmployeeOption | null }> = 
         change when shifts, hours or assignments are edited later.
       </p>
       <div className="flex flex-col sm:flex-row gap-3 sm:items-end">
-        <FormField label="From" htmlFor="history-from">
+        <FormField label="From" htmlFor="history-from" className="min-w-0 sm:basis-0 sm:flex-1">
           <DatePicker id="history-from" value={from} max={to} onChange={(v) => setFrom(v)} />
         </FormField>
-        <FormField label="To" htmlFor="history-to">
+        <FormField label="To" htmlFor="history-to" className="min-w-0 sm:basis-0 sm:flex-1">
           <DatePicker id="history-to" value={to} min={from} onChange={(v) => setTo(v)} />
         </FormField>
-        <Button variant="outline" size="sm" type="button" onClick={load} disabled={loading}>
+        <Button variant="outline" size="sm" type="button" onClick={load} disabled={loading} className="shrink-0 whitespace-nowrap">
           {loading ? "Loading..." : "Show history"}
         </Button>
       </div>

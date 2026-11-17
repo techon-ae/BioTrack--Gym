@@ -56,13 +56,13 @@ export const ShiftCheckPanel: React.FC = () => {
       </CollapsibleTrigger>
       <CollapsibleContent className="border-t border-slate-100 px-5 pb-5 pt-4">
         <form onSubmit={run} className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <FormField label="Employee" className="min-w-0 flex-1">
+          <FormField label="Employee" className="min-w-0 sm:basis-0 sm:flex-[2]">
             <EmployeePicker value={employee} onChange={setEmployee} />
           </FormField>
-          <FormField label="Date" htmlFor="check-date">
+          <FormField label="Date" htmlFor="check-date" className="min-w-0 sm:basis-0 sm:flex-1">
             <DatePicker id="check-date" value={date} onChange={(v) => setDate(v)} required />
           </FormField>
-          <Button variant="outline" size="sm" type="submit" isLoading={checking} className="sm:mb-0.5">
+          <Button variant="outline" size="sm" type="submit" isLoading={checking} className="shrink-0 whitespace-nowrap sm:mb-0.5">
             Check
           </Button>
         </form>

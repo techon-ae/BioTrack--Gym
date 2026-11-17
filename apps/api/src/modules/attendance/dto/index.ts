@@ -8,7 +8,7 @@ const DATE_MESSAGE = "Use a date like 2026-11-10.";
 export const SORTS = [
   "date:asc", "date:desc", "name:asc", "name:desc", "in:asc", "in:desc", "worked:asc", "worked:desc",
 ] as const;
-const STATUSES: DayStatus[] = ["PRESENT", "ABSENT", "HALF_DAY", "LEAVE", "HOLIDAY", "WEEKEND", "INCOMPLETE"];
+const STATUSES: DayStatus[] = ["PRESENT", "ABSENT", "HALF_DAY", "LEAVE", "HOLIDAY", "WEEKEND", "INCOMPLETE", "NOT_IN"];
 
 export class DateRangeQueryDto {
   @ApiProperty({ example: "2026-11-01" })

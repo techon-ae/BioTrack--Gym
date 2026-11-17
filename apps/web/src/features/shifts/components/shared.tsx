@@ -1,6 +1,6 @@
 import React from "react";
-import { ChevronLeft, ChevronRight, Edit3, Trash2, type LucideIcon } from "lucide-react";
-import { Button, cn, formatClock } from "@biometric/ui";
+import { Edit3, Trash2, type LucideIcon } from "lucide-react";
+import { DataTable, cn, formatClock, type ColumnDef, type ServerPagination } from "@biometric/ui";
 
 /** The signed-in person's edit and delete rights on one section's module. */
 export interface RowRights {
@@ -68,38 +68,6 @@ export const TimeRange: React.FC<{ start: string; end: string; showDuration?: bo
 export const formatDay = (date: string) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-/** Previous / next controls for server-paged lists. Hidden when everything fits on one page. */
-export const Pager: React.FC<{
-  page: number;
-  pageSize: number;
-  total: number;
-  onPage: (page: number) => void;
-  noun: string;
-}> = ({ page, pageSize, total, onPage, noun }) => {
-  const pages = Math.max(1, Math.ceil(total / pageSize));
-  if (total <= pageSize) return null;
-  const from = (page - 1) * pageSize + 1;
-  const to = Math.min(total, page * pageSize);
-  return (
-    <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-2.5 text-xs text-slate-600">
-      <span>
-        {from}-{to} of {total} {noun}
-      </span>
-      <div className="flex items-center gap-2">
-        <Button variant="outline" size="sm" type="button" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page">
-          <ChevronLeft className="h-3.5 w-3.5" />
-        </Button>
-        <span className="font-medium">
-          Page {page} of {pages}
-        </span>
-        <Button variant="outline" size="sm" type="button" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Next page">
-          <ChevronRight className="h-3.5 w-3.5" />
-        </Button>
-      </div>
-    </div>
-  );
-};
-
 // ── Table ────────────────────────────────────────────────────────────
 
 export interface TableColumn<T> {
@@ -120,10 +88,9 @@ const TONE: Record<IconTone, string> = {
 };
 
 /**
- * One table layout for Breaks, Time Tables, Shifts and Assignments, so every step lines up
- * the same: an icon tile on the first column, a fixed Actions column on the right, and a
- * friendly empty state with the step's main action. It sits inside a SectionPanel card, and
- * its header row matches the app's other tables.
+ * The table of Breaks, Time Tables, Shifts and Assignments. It is the app's one DataTable (sticky header,
+ * pagination at the bottom) with an icon tile on the first column, an Actions column on the right and a
+ * friendly empty state with the step's main action. Pass `pagination` for server paging; otherwise it pages here.
  */
 export function AlignedTable<T extends { id: string }>({
   columns,
@@ -140,7 +107,9 @@ export function AlignedTable<T extends { id: string }>({
   canEdit,
   canDelete,
   showActions = true,
-  footer,
+  noun = "results",
+  pagination,
+  pageSize = 10,
 }: {
   columns: TableColumn<T>[];
   data: T[];
@@ -163,88 +132,62 @@ export function AlignedTable<T extends { id: string }>({
   canDelete?: (row: T) => boolean;
   /** False when the person may neither edit nor delete: the Actions column is left out. */
   showActions?: boolean;
-  footer?: React.ReactNode;
+  /** What the rows are called in "Showing 1-10 of 12 ___". */
+  noun?: string;
+  /** Server paging (the parent holds the page); leave out to page the loaded rows here. */
+  pagination?: ServerPagination;
+  pageSize?: number;
 }) {
-  const template = `${columns.map((c) => `minmax(0, ${c.width ?? 1}fr)`).join(" ")}${showActions ? ` ${ACTIONS_WIDTH}` : ""}`;
-  return (
-    <div>
-      {isLoading ? (
-        <div className="space-y-2 p-4" aria-busy="true">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-12 animate-pulse rounded-lg bg-slate-100 motion-reduce:animate-none" />
-          ))}
-        </div>
-      ) : data.length === 0 ? (
-        empty
-      ) : (
-        <div className="overflow-x-auto">
-          {/* Narrow screens scroll sideways instead of squeezing every column. */}
-          <div role="table" style={{ minWidth: columns.length * 170 + (showActions ? 96 : 0) }}>
-            <div
-              role="row"
-              className="grid items-center gap-x-6 border-b border-slate-200 bg-slate-50 px-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-600"
-              style={{ gridTemplateColumns: template }}
-            >
-              {columns.map((c) => (
-                <span role="columnheader" key={c.key}>
-                  {c.header}
-                </span>
-              ))}
-              {showActions && (
-                <span role="columnheader" className="sr-only">
-                  Actions
-                </span>
+  const defs = React.useMemo<ColumnDef<T>[]>(() => {
+    const cols: ColumnDef<T>[] = columns.map((c, i) => ({
+      id: c.key,
+      header: c.header,
+      enableSorting: false,
+      cell: ({ row }) => {
+        if (i !== 0) return c.cell(row.original);
+        const look = iconFor?.(row.original);
+        const RowIcon = look?.icon ?? Icon;
+        return (
+          <div className="flex min-w-0 items-center gap-3">
+            <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", TONE[look?.tone ?? "blue"])}>
+              <RowIcon className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">{c.cell(row.original)}</div>
+          </div>
+        );
+      },
+    }));
+    if (showActions) {
+      cols.push({
+        id: "actions",
+        header: () => <span className="sr-only">Actions</span>,
+        enableSorting: false,
+        cell: ({ row }) => {
+          const r = row.original;
+          const label = rowLabel(r);
+          const del = typeof deleteTitle === "function" ? deleteTitle(r) : deleteTitle;
+          return (
+            <div className="flex items-center justify-end gap-1">
+              {onEdit && (canEdit ? canEdit(r) : true) && (
+                <RowButton label={`${editTitle}: ${label}`} title={editTitle} onClick={() => onEdit(r)}>
+                  <Edit3 className="h-4 w-4" />
+                </RowButton>
+              )}
+              {(canDelete ? canDelete(r) : true) && (
+                <RowButton label={`${del}: ${label}`} title={del} danger onClick={() => onDelete(r)}>
+                  <Trash2 className="h-4 w-4" />
+                </RowButton>
               )}
             </div>
-            <div className="divide-y divide-slate-100">
-              {data.map((row) => {
-                const label = rowLabel(row);
-                const del = typeof deleteTitle === "function" ? deleteTitle(row) : deleteTitle;
-                const look = iconFor?.(row);
-                const RowIcon = look?.icon ?? Icon;
-                return (
-                  <div
-                    role="row"
-                    key={row.id}
-                    className="grid items-center gap-x-6 px-5 py-3.5 transition-colors hover:bg-slate-50/70"
-                    style={{ gridTemplateColumns: template }}
-                  >
-                    {columns.map((c, i) => (
-                      <div role="cell" key={c.key} className="flex min-w-0 items-center gap-3">
-                        {i === 0 && (
-                          <span
-                            className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", TONE[look?.tone ?? "blue"])}
-                          >
-                            <RowIcon className="h-4 w-4" aria-hidden="true" />
-                          </span>
-                        )}
-                        <div className="min-w-0 flex-1">{c.cell(row)}</div>
-                      </div>
-                    ))}
-                    {showActions && (
-                      <div role="cell" className="flex items-center justify-end gap-1">
-                        {onEdit && (canEdit ? canEdit(row) : true) && (
-                          <RowButton label={`${editTitle}: ${label}`} title={editTitle} onClick={() => onEdit(row)}>
-                            <Edit3 className="h-4 w-4" />
-                          </RowButton>
-                        )}
-                        {(canDelete ? canDelete(row) : true) && (
-                          <RowButton label={`${del}: ${label}`} title={del} danger onClick={() => onDelete(row)}>
-                            <Trash2 className="h-4 w-4" />
-                          </RowButton>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-      {footer}
-    </div>
-  );
+          );
+        },
+      });
+    }
+    return cols;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the callbacks are re-read on every render by the parent
+  }, [columns, showActions, Icon, iconFor, rowLabel, onEdit, onDelete, editTitle, deleteTitle, canEdit, canDelete]);
+
+  return <DataTable columns={defs} data={data} isLoading={isLoading} empty={empty} noun={noun} pageSize={pageSize} serverPagination={pagination} />;
 }
 
 const RowButton: React.FC<{

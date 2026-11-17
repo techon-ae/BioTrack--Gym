@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { Button, CalendarDays, CheckCircle2, EmptyState, Skeleton, cn } from "@biometric/ui";
+import { ShiftCheckPanel } from "./ShiftCheckPanel";
+import { Button, CalendarDays, CheckCircle2, EmptyState, Pagination, Skeleton, cn } from "@biometric/ui";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { usePreview, usePreviewFilters } from "../hooks/usePreview";
 import { rangeFor, rangeLabel, shortCodes, stepAnchor, todayIso, type PreviewView } from "../lib/preview-calendar";
@@ -7,7 +8,6 @@ import { PreviewGrid } from "./PreviewGrid";
 import { PreviewLegend } from "./PreviewLegend";
 import { PreviewSummary } from "./PreviewSummary";
 import { PreviewToolbar } from "./PreviewToolbar";
-import { Pager } from "./shared";
 import { SectionPanel } from "./section";
 
 const PAGE_SIZE = 50;
@@ -86,56 +86,62 @@ export const PreviewSection: React.FC<{
   );
 
   return (
-    <SectionPanel
-      id="preview-title"
-      title="Calendar"
-      toolbar={toolbar}
-    >
-      <div className="space-y-3 border-b border-slate-100 px-5 py-3">
-        <PreviewSummary summary={isError ? undefined : data?.summary} loading={isLoading} attention={attention} onAttention={setAttention} />
-        {!isError && data && data.employees.length > 0 && <PreviewLegend data={data} view={view} codes={codes} />}
-      </div>
+    <>
+      <SectionPanel
+        id="preview-title"
+        title="Calendar"
+        toolbar={toolbar}
+      >
+        <div className="space-y-3 border-b border-slate-100 px-5 py-3">
+          <PreviewSummary summary={isError ? undefined : data?.summary} loading={isLoading} attention={attention} onAttention={setAttention} />
+          {!isError && data && data.employees.length > 0 && <PreviewLegend data={data} view={view} codes={codes} />}
+        </div>
 
-      {isError ? (
-        <p role="alert" className="m-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-          {error instanceof Error ? error.message : "Could not load the preview."}
-        </p>
-      ) : isLoading || !data ? (
-        <div className="space-y-2 p-4" aria-busy="true">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-12 w-full" />
-          ))}
-        </div>
-      ) : data.employees.length === 0 ? (
-        attention ? (
-          <EmptyState
-            icon={CheckCircle2}
-            title="Nothing needs attention"
-            description="Everyone in this list has a shift on every working day, and no shifts clash."
-            action={
-              <Button variant="outline" size="sm" onClick={() => setAttention(false)}>
-                Show everyone
-              </Button>
-            }
-          />
-        ) : (
-          <EmptyState icon={CalendarDays} title="No one matches these filters" description="Clear the search or pick another branch or department." />
-        )
-      ) : (
-        <div className={cn("transition-opacity", isFetching && isPlaceholderData && "opacity-60")} aria-busy={isFetching && isPlaceholderData}>
-          <PreviewGrid data={data} view={view} codes={codes} today={today} onOpenAssignments={onOpenAssignments} />
-          <Pager
-            page={data.page}
-            pageSize={data.pageSize}
-            total={data.total}
-            onPage={(p) => setPaging({ key: filterKey, page: p })}
-            noun={attention ? "people who need attention" : "people"}
-          />
-          <p className="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">
-            Click any day for details. Finished days show what was saved when the day was locked; today and later follow the current settings.
+        {isError ? (
+          <p role="alert" className="m-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            {error instanceof Error ? error.message : "Could not load the preview."}
           </p>
-        </div>
-      )}
-    </SectionPanel>
+        ) : isLoading || !data ? (
+          <div className="space-y-2 p-4" aria-busy="true">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} className="h-12 w-full" />
+            ))}
+          </div>
+        ) : data.employees.length === 0 ? (
+          attention ? (
+            <EmptyState
+              icon={CheckCircle2}
+              title="Nothing needs attention"
+              description="Everyone in this list has a shift on every working day, and no shifts clash."
+              action={
+                <Button variant="outline" size="sm" onClick={() => setAttention(false)}>
+                  Show everyone
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState icon={CalendarDays} title="No one matches these filters" description="Clear the search or pick another branch or department." />
+          )
+        ) : (
+          <div className={cn("transition-opacity", isFetching && isPlaceholderData && "opacity-60")} aria-busy={isFetching && isPlaceholderData}>
+            <PreviewGrid data={data} view={view} codes={codes} today={today} onOpenAssignments={onOpenAssignments} />
+            <div className="border-t border-slate-100 px-4 py-2.5 empty:hidden">
+              <Pagination
+                page={data.page}
+                pageCount={Math.max(1, Math.ceil(data.total / data.pageSize))}
+                pageSize={data.pageSize}
+                total={data.total}
+                onPageChange={(p) => setPaging({ key: filterKey, page: p })}
+                noun={attention ? "people who need attention" : "people"}
+              />
+            </div>
+            <p className="border-t border-slate-100 px-5 py-2.5 text-xs text-slate-500">
+              Click any day for details. Finished days show what was saved when the day was locked; today and later follow the current settings.
+            </p>
+          </div>
+        )}
+      </SectionPanel>
+      <ShiftCheckPanel />
+    </>
   );
 };

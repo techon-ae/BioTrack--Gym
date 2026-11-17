@@ -24,6 +24,11 @@ export const STATUS_STYLE: Record<DayStatus, { dot: string; badge: string; hint:
     badge: "bg-orange-50 text-orange-800 ring-orange-200",
     hint: "Checked in but not out. A missed punch request can fix it.",
   },
+  NOT_IN: {
+    dot: "bg-slate-400",
+    badge: "bg-slate-100 text-slate-600 ring-slate-200",
+    hint: "Has a shift today and has not punched yet.",
+  },
   LEAVE: {
     dot: "bg-sky-500",
     badge: "bg-sky-50 text-sky-800 ring-sky-200",
@@ -42,7 +47,7 @@ export const STATUS_STYLE: Record<DayStatus, { dot: string; badge: string; hint:
 };
 
 /** The order statuses are listed in: what needs attention first. */
-export const STATUS_ORDER: DayStatus[] = ["ABSENT", "INCOMPLETE", "HALF_DAY", "PRESENT", "LEAVE", "HOLIDAY", "WEEKEND"];
+export const STATUS_ORDER: DayStatus[] = ["ABSENT", "INCOMPLETE", "NOT_IN", "HALF_DAY", "PRESENT", "LEAVE", "HOLIDAY", "WEEKEND"];
 
 export const StatusBadge: React.FC<{ status: DayStatus; provisional?: boolean; className?: string }> = ({ status, provisional, className }) => (
   <UiStatusBadge
@@ -52,7 +57,7 @@ export const StatusBadge: React.FC<{ status: DayStatus; provisional?: boolean; c
     label={
       <>
         {DAY_STATUS_LABEL[status]}
-        {provisional && <span className="ml-1 font-normal opacity-75">(so far)</span>}
+        {provisional && status !== "NOT_IN" && <span className="ml-1 font-normal opacity-75">(so far)</span>}
       </>
     }
   />
