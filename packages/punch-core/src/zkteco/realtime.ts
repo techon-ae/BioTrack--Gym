@@ -109,6 +109,8 @@ export async function openZkRealtime(
   let pending: Buffer = Buffer.alloc(0);
   let lastReceived = Date.now();
   let closed = false;
+  // Assigned after the socket handlers below (finish() reads it), so it cannot be a const.
+  // eslint-disable-next-line prefer-const
   let keepAlive: NodeJS.Timeout | undefined;
 
   const send = (command: number, data: Buffer | string) => {

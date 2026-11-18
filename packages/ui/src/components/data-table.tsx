@@ -57,7 +57,7 @@ export function DataTable<TData, TValue>({
   empty,
   noun = "results",
 }: DataTableProps<TData, TValue>) {
-  const isLoading = isLoadingProp ?? /^loading/i.test(emptyMessage);
+  const isLoading = isLoadingProp ?? /^loading\b/i.test(emptyMessage);
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [internalGlobalFilter, setInternalGlobalFilter] = React.useState("");
 

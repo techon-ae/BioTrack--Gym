@@ -77,7 +77,7 @@ export function formatInstantTime(value: Date | string | number, opts: { timeZon
   if (Number.isNaN(d.getTime())) return "";
   return new Intl.DateTimeFormat("en-GB", { ...timeFormatOptions(opts.seconds), ...(opts.timeZone && { timeZone: opts.timeZone }) })
     .format(d)
-    .replace(/ /g, " ")
+    .replace(/\u202f/g, " ")
     .replace(/\b(am|pm)\b/i, (s) => s.toUpperCase());
 }
 
