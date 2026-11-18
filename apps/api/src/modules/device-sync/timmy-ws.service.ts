@@ -16,6 +16,16 @@ const PUSH_BATCH = 50;
 /** Device ID 99999999 is an "unknown face" record; ID 0 is a door event with no person (such as the exit button). Neither is a punch. */
 const UNKNOWN_ID = 99999999;
 
+// One public listener serves every client's terminals, so strangers and scanners are cut off early.
+/** A connection must say who it is (`reg`) within this time. */
+const REG_TIMEOUT_MS = 20_000;
+/** This many refused attempts from one address within the window bans it for BAN_MS. */
+const MAX_REFUSALS = 10;
+const REFUSAL_WINDOW_MS = 10 * 60_000;
+const BAN_MS = 15 * 60_000;
+/** An office can have many terminals behind one public address, so this is generous. */
+const MAX_CONNECTIONS_PER_ADDRESS = 100;
+
 interface DeviceRow {
   id: string;
   organizationId: string;
@@ -83,6 +93,10 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger(TimmyWsService.name);
   private server: Server | null = null;
   private readonly links = new Map<string, Link>();
+  /** Source address -> refused attempts (see MAX_REFUSALS). */
+  private readonly refusals = new Map<string, { count: number; since: number; bannedUntil: number }>();
+  /** Source address -> open connections. */
+  private readonly openByAddress = new Map<string, number>();
 
   constructor(
     private readonly databaseService: DatabaseService,
@@ -110,8 +124,42 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     this.server?.close();
   }
 
+  private isBanned(address: string) {
+    const r = this.refusals.get(address);
+    return !!r && r.bannedUntil > Date.now();
+  }
+
+  /** Counts a refused attempt; too many in a short time ban the address for a while. */
+  private noteRefusal(address: string) {
+    const now = Date.now();
+    const r = this.refusals.get(address);
+    if (!r || now - r.since > REFUSAL_WINDOW_MS) {
+      this.refusals.set(address, { count: 1, since: now, bannedUntil: 0 });
+      return;
+    }
+    r.count += 1;
+    if (r.count >= MAX_REFUSALS && r.bannedUntil < now) {
+      r.bannedUntil = now + BAN_MS;
+      this.log.warn(`Address ${address} sent ${r.count} refused requests: ignored for ${BAN_MS / 60_000} minutes`);
+    }
+    if (this.refusals.size > 5000) {
+      for (const [k, v] of this.refusals) if (v.bannedUntil < now && now - v.since > REFUSAL_WINDOW_MS) this.refusals.delete(k);
+    }
+  }
+
   private accept(socket: MiniSocket) {
+    const address = socket.remote;
+    if (this.isBanned(address) || (this.openByAddress.get(address) ?? 0) >= MAX_CONNECTIONS_PER_ADDRESS) {
+      socket.close();
+      return;
+    }
+    this.openByAddress.set(address, (this.openByAddress.get(address) ?? 0) + 1);
     let link: Link | null = null;
+    // A connection that never says who it is (a scanner, a browser) is dropped.
+    const regTimer = setTimeout(() => {
+      if (!link) socket.close();
+    }, REG_TIMEOUT_MS);
+    regTimer.unref();
     // Messages of one terminal are handled one at a time, in the order they arrived.
     let chain: Promise<void> = Promise.resolve();
     socket.onMessage((text) => {
@@ -122,6 +170,10 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         .catch((err) => this.log.warn(`Message from ${socket.remote} failed: ${err instanceof Error ? err.message : err}`));
     });
     socket.onClose(() => {
+      clearTimeout(regTimer);
+      const n = (this.openByAddress.get(address) ?? 1) - 1;
+      if (n <= 0) this.openByAddress.delete(address);
+      else this.openByAddress.set(address, n);
       if (link) this.drop(link);
     });
   }
@@ -148,6 +200,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
 
     if (!link) {
       // Anything before a successful `reg` is refused.
+      this.noteRefusal(socket.remote);
       if (typeof msg.cmd === "string") socket.send(JSON.stringify({ ret: msg.cmd, result: false, reason: 1 }));
       return null;
     }
@@ -187,6 +240,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     const dev = serial ? await this.lookup(serial) : null;
     if (!dev || dev.protocol !== "TIMMY_WS" || !dev.isActive || dev.orgStatus === "CANCELLED") {
       this.log.warn(`Refused terminal "${serial || "?"}" from ${socket.remote}: not a registered, active Timmy (WebSocket) device`);
+      this.noteRefusal(socket.remote);
       socket.send(JSON.stringify({ ret: "reg", result: false, reason: 1 }));
       socket.close();
       return null;

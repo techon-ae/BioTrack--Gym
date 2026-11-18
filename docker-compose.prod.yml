@@ -23,7 +23,10 @@ services:
     cpu_shares: 128
   api:
     image: ghcr.io/techon-ae/biometric-api:latest
-    ports: !reset []
+    # Only the host's nginx may reach the Timmy terminals' WebSocket listener (device.biotec.techon.ae on port 80
+    # is forwarded to it, see docs/DEPLOYMENT.md). Never publish it on a public address.
+    ports: !override
+      - "127.0.0.1:7788:7788"
     environment:
       TRUST_PROXY: "2"
     mem_limit: 768m

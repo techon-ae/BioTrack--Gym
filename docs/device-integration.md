@@ -225,3 +225,45 @@ Final semantics (three boxes, all filled in automatically from Starts and Ends, 
 - Mode `0` for a real person on the Timmy terminal (only door events were seen with mode 0) maps to "Other".
 - Per-device Postgres LISTEN/NOTIFY bridge for several API copies (live status and punch events are per process).
 - Weekly overtime and comp-off, payroll lock (listed in `CLAUDE.md`, unchanged).
+
+---
+
+## 9. Cloud deployment for many clients (decided 2026-11-18)
+
+The product runs once, in the cloud (`biotec.techon.ae`, Ubuntu with host nginx 1.24), and many clients' terminals connect to it. What was learned from the first real cloud attempt:
+
+- The Timmy terminal's server screen has: Server Req, Use domainNm, DomainNm, Server IP, SerPortNo, Heartbeat, Server approval. With "Use domainNm = Yes" it connects to the domain and port it shows and the Server IP is ignored. It speaks plain `ws://` (no TLS option is known).
+- The cloud server's firewall only let ports 80 and 443 in, so connections to 7788 timed out (a firewall drop, not a refusal). Office networks almost always allow outbound traffic to any port, so the fix is on the server, once, not per client.
+- The competing product (BioTime, `http://biotimedxb.com:8007/`) uses a non-standard port the same way: the vendor's app listens on a port of its own and every client points terminals at it. It is a common default, not a security feature.
+
+Chosen design (one setup on the server, nothing per client except the device's own server screen):
+
+1. **Use port 80 through nginx instead of opening a new port.** Add a server block for a device subdomain (create the DNS A record `device.biotec.techon.ae` -> the server) that forwards WebSocket upgrades to the API's `127.0.0.1:7788`:
+
+   ```nginx
+   server {
+       listen 80;
+       server_name device.biotec.techon.ae;
+       location / {
+           proxy_pass http://127.0.0.1:7788;
+           proxy_http_version 1.1;
+           proxy_set_header Upgrade $http_upgrade;
+           proxy_set_header Connection "upgrade";
+           proxy_set_header Host $host;
+           proxy_set_header X-Forwarded-For $remote_addr;
+           proxy_read_timeout 1d;
+           proxy_send_timeout 1d;
+       }
+   }
+   ```
+   Do not redirect this server block to https: the terminal cannot follow a redirect.
+2. **Publish 7788 to the host only.** In production `docker-compose.prod.yml` publishes `127.0.0.1:7788:7788` for the api (the VPS never builds: push to `master` and the deploy pipeline pulls the new images; see `docs/DEPLOYMENT.md` section 9). On a developer machine `DEVICE_WS_BIND` controls the published address.
+3. **Each client**: register their terminal in the app (serial number exactly as printed, device type Timmy, "Device sends punches to server"), then on the terminal set `Server Req = Yes`, `Use domainNm = Yes`, `DomainNm = device.biotec.techon.ae`, `SerPortNo = 80`. No VPN, no router changes, no fixed IP.
+4. **Tenancy is by serial number**: `devices.serial_number` is unique across all companies, so a connection resolves to exactly one company through its device record. A serial that is not registered, inactive, of another protocol or in a cancelled company is refused.
+
+Hardening that is in the code for a public listener (`timmy-ws.service.ts`, `mini-ws.ts`):
+
+- The real client address is read from `X-Forwarded-For` when the connection comes from a private/loopback address (the proxy), otherwise the socket address is used.
+- A connection that does not send `reg` within 20 s is closed (scanners, browsers).
+- 10 refused attempts from one address within 10 minutes ban that address for 15 minutes; an address can hold at most 100 open connections.
+- Caveat: the protocol has no secret, so anyone who knows a registered serial number could connect as that device. Mitigations to add per client if needed: an allow-list of the client's office public IP per device, and asking the vendor for a shared secret or `wss://`. On the local Docker Desktop test machine every LAN client appears as the Docker gateway address (172.18.0.1), so the ban would hit all of them at once; this only matters for local tests.

@@ -20,6 +20,10 @@ Browser -> https://biotec.techon.ae
               /api/    -> api container (NestJS, port 4000, not published)
                             -> postgres container (5432, not published)
         worker container -> postgres (pulls punches from ZKTeco/Timmy devices)
+
+Timmy terminals -> http://device.biotec.techon.ae (port 80, plain WebSocket)
+        -> host nginx (file /etc/nginx/sites-available/device)
+        -> api container, 127.0.0.1:7788 (the device WebSocket listener)
 ```
 
 - The single-domain, single-port behaviour comes from `apps/web/nginx.conf` (rules `location /` and `location /api/`), copied into the image by `apps/web/Dockerfile`. It is not related to Turborepo; Turborepo only runs `pnpm build` while the images are built.
@@ -91,7 +95,41 @@ CI itself (`.github/workflows/ci.yml`): `pnpm typecheck`, `pnpm lint`, `pnpm bui
 ## 8. Not done / open items
 
 - Alert emails need `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` in `~/biometric/.env`; without them alerts are logged as failed.
-- Biometric machines: the VPS cannot reach machines on a private office network. ZKTeco pull (worker connects out to port 4370) needs a VPN or a forwarded port. Timmy terminals that connect in need port 7788 published (it is closed in production now) and restricted to the terminals' IPs because that protocol has no secret or TLS.
+- ZKTeco machines: the VPS cannot reach machines on a private office network. ZKTeco pull (worker connects out to port 4370) needs a VPN or a forwarded port.
+- Timmy terminals (see section 9): set up for clients, but the protocol has no secret or TLS, so add a per-device office IP allow-list for clients that need it.
 - Automatic nightly backup (cron) and off-server copies.
 - Image tags per commit for rollback.
 - Moving the repo's GitHub Actions to Node 24-ready action versions (GitHub warns that the current ones run on Node 20).
+
+## 9. Biometric terminals that connect in (Timmy, many clients)
+
+Timmy terminals connect OUT to the server over a plain WebSocket, so a client needs no VPN or router change. The first attempt used port 7788 directly and failed because the VPS only accepts 80 and 443 (ports 22 and 8443 time out too), and `docker-compose.prod.yml` published nothing for the API. The chosen design reuses port 80 through the host nginx, like the site itself.
+
+Pieces:
+- `docker-compose.prod.yml`: the `api` service publishes `127.0.0.1:7788:7788` (host only, never public). This reaches the server through the normal deploy (push to `master`, CI, images, `up -d`); the server does not build or `git pull`.
+- DNS: A record `device.biotec` for `techon.ae` -> the VPS IP (same as `biotec`).
+- Host nginx, new file `/etc/nginx/sites-available/device`, linked into `sites-enabled` like `biotec`. Existing site files are not edited. No certbot and no redirect to https for this block (the terminal cannot follow a redirect or use TLS):
+
+```nginx
+server {
+    listen 80;
+    server_name device.biotec.techon.ae;
+    location / {
+        proxy_pass http://127.0.0.1:7788;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_read_timeout 1d;
+        proxy_send_timeout 1d;
+    }
+}
+```
+
+One-time server steps (after the deploy that publishes the port): `sudo ln -s /etc/nginx/sites-available/device /etc/nginx/sites-enabled/device && sudo nginx -t && sudo systemctl reload nginx`.
+
+Test (should answer `101 Switching Protocols`):
+`curl -i -m 5 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" http://device.biotec.techon.ae/`
+
+For each client: register the terminal in the app (serial number exactly as printed, type Timmy, "Device sends punches to server"), then on the terminal set Server Req = Yes, Use domainNm = Yes, DomainNm = `device.biotec.techon.ae`, SerPortNo = `80`. Tenancy is by the unique serial number. The listener refuses unknown serials, drops connections that do not say who they are within 20 s, and bans an address after 10 refused attempts (details in `docs/device-integration.md`, section 9).

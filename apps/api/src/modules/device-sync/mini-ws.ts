@@ -161,8 +161,19 @@ export class MiniSocket {
   }
 }
 
+const isPrivate = (ip: string | undefined) =>
+  !ip || /^(::1|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::ffff:(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|fc|fd)/i.test(ip);
+
+/** The device's own address: the proxy's X-Forwarded-For when the connection comes from a proxy on this host or network. */
+function clientAddress(directAddress: string | undefined, forwarded: string | string[] | undefined): string {
+  const first = String(Array.isArray(forwarded) ? forwarded[0] : (forwarded ?? ""))
+    .split(",")[0]
+    .trim();
+  return first && isPrivate(directAddress) ? first : (directAddress ?? "unknown").replace(/^::ffff:/, "");
+}
+
 /** Listens on `port` and hands each new WebSocket connection to `onConnection`. */
-export function startMiniWsServer(port: number, onConnection: (socket: MiniSocket) => void): Server {
+export function startMiniWsServer(port: number, onConnection: (socket: MiniSocket) => void, host = "0.0.0.0"): Server {
   const server = createServer((_req, res) => {
     res.writeHead(426, { "Content-Type": "text/plain" });
     res.end("WebSocket connections only.");
@@ -180,10 +191,10 @@ export function startMiniWsServer(port: number, onConnection: (socket: MiniSocke
     const raw = socket as Duplex & { setNoDelay?: (v: boolean) => void; setKeepAlive?: (v: boolean, ms: number) => void };
     raw.setNoDelay?.(true);
     raw.setKeepAlive?.(true, 30_000);
-    const mini = new MiniSocket(socket, req.socket.remoteAddress ?? "unknown");
+    const mini = new MiniSocket(socket, clientAddress(req.socket.remoteAddress, req.headers["x-forwarded-for"]));
     onConnection(mini);
     mini.feed(head);
   });
-  server.listen(port, "0.0.0.0");
+  server.listen(port, host);
   return server;
 }

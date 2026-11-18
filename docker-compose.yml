@@ -63,7 +63,8 @@ services:
     ports:
       - "4000:4000"
       # Timmy terminals connect in here. Nothing listens on 4370: the server connects OUT to ZKTeco terminals on it.
-      - "${DEVICE_WS_PORT:-7788}:7788"
+      # On a cloud server behind nginx set DEVICE_WS_BIND=127.0.0.1 so only nginx can reach it.
+      - "${DEVICE_WS_BIND:-0.0.0.0}:${DEVICE_WS_PORT:-7788}:7788"
 
   # =========================================================================
   # 3b. WORKER: pulls punches from PULL devices of every company (apps/worker)
