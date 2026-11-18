@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
-import { FormDialog, FormField, FormSection, Select, toast, ToggleGroup, ToggleGroupItem, DatePicker } from "@biometric/ui";
+import { FormDialog, FormField, FormSection, ListSearch, Select, toast, ToggleGroup, ToggleGroupItem, DatePicker } from "@biometric/ui";
 import { shiftsApi, type AssignTarget, type EmployeeOption, type ShiftItem } from "../services/shifts.service";
 import { useAssignmentTargets } from "../hooks/useAssignments";
 import { EmployeeMultiPicker } from "./EmployeePicker";
@@ -22,9 +22,14 @@ const CheckList: React.FC<{
   onChange: (ids: string[]) => void;
   noun: string;
 }> = ({ options, selected, onChange, noun }) => {
+  const [query, setQuery] = useState("");
   if (options.length === 0) return <p className="text-sm text-slate-500">No {noun} to choose from.</p>;
   const allSelected = selected.length === options.length;
+  const q = query.trim().toLowerCase();
+  const visible = q ? options.filter((o) => o.name.toLowerCase().includes(q)) : options;
   return (
+    <div className="space-y-1.5">
+    <ListSearch value={query} onValueChange={setQuery} />
     <div className="overflow-hidden rounded-lg border border-slate-200">
       <label className="flex cursor-pointer items-center gap-2.5 border-b border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700">
         <input
@@ -39,7 +44,8 @@ const CheckList: React.FC<{
         </span>
       </label>
       <div className="max-h-48 divide-y divide-slate-100 overflow-y-auto">
-        {options.map((o) => (
+        {visible.length === 0 && <p className="px-3 py-3 text-xs text-slate-500">No match for "{query}".</p>}
+        {visible.map((o) => (
           <label key={o.id} className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-slate-800 hover:bg-slate-50">
             <input
               type="checkbox"
@@ -51,6 +57,7 @@ const CheckList: React.FC<{
           </label>
         ))}
       </div>
+    </div>
     </div>
   );
 };

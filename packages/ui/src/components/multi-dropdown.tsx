@@ -1,6 +1,7 @@
 import * as React from "react";
-import { Check, ChevronDown, Search, X } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
 import { cn } from "../utils";
+import { ListSearch, matchOptions } from "./list-search";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
 export interface MultiDropdownOption {
@@ -26,7 +27,7 @@ export interface MultiDropdownProps {
   dark?: boolean;
   className?: string;
   "aria-label"?: string;
-  /** A search box above the list. On by default when there are more than 6 options. */
+  /** A search box above the list. On by default whenever there are options. */
   searchable?: boolean;
 }
 
@@ -49,9 +50,8 @@ export const MultiDropdown: React.FC<MultiDropdownProps> = ({
   searchable,
 }) => {
   const [query, setQuery] = React.useState("");
-  const showSearch = searchable ?? options.length > 6;
-  const q = query.trim().toLowerCase();
-  const visible = q ? options.filter((o) => o.label.toLowerCase().includes(q) || (o.description ?? "").toLowerCase().includes(q)) : options;
+  const showSearch = searchable ?? options.length > 0;
+  const visible = matchOptions(options, query);
   const picked = options.filter((o) => value.includes(o.value));
   const toggle = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
 
@@ -103,23 +103,7 @@ export const MultiDropdown: React.FC<MultiDropdownProps> = ({
       <PopoverContent dark={dark} align="start" className="w-[var(--radix-popover-trigger-width)] min-w-64 overflow-hidden rounded-2xl border-slate-200 p-0 shadow-float">
         {(showSearch || value.length > 0) && (
           <div className={cn("space-y-2 border-b p-2.5", dark ? "border-slate-800" : "border-slate-100")}>
-            {showSearch && (
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-                <input
-                  type="text"
-                  autoFocus
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search"
-                  aria-label="Search the list"
-                  className={cn(
-                    "h-9 w-full rounded-full border pl-9 pr-3 text-sm focus:outline-none focus:ring-2",
-                    dark ? "border-slate-700 bg-slate-950 text-slate-100 focus:ring-blue-500" : "border-slate-200 bg-slate-50 text-ink placeholder:text-ink-3 focus:border-primary focus:ring-primary/20"
-                  )}
-                />
-              </div>
-            )}
+            {showSearch && <ListSearch autoFocus value={query} onValueChange={setQuery} dark={dark} />}
             {value.length > 0 && (
               <div className="flex items-center justify-between px-1 text-xs">
                 <span className={dark ? "text-slate-400" : "text-slate-500"}>{value.length} selected</span>

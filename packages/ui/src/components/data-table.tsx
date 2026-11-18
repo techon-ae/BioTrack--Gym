@@ -146,7 +146,7 @@ export function DataTable<TData, TValue>({
                         title={canSort ? "Click to sort column" : undefined}
                       >
                         <div className="flex items-center gap-1.5">
-                          <span>
+                          <span className="min-w-0 flex-1">
                             {header.isPlaceholder
                               ? null
                               : flexRender(

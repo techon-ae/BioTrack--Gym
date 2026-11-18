@@ -22,6 +22,7 @@ export { type ColumnDef } from "@tanstack/react-table";
 export { Button, type ButtonProps } from "./components/button";
 export { Input, type InputProps } from "./components/input";
 export { MultiDropdown, type MultiDropdownOption, type MultiDropdownProps } from "./components/multi-dropdown";
+export { ListSearch, matchOptions, type ListSearchProps } from "./components/list-search";
 export { TimePicker, parseClock, type TimePickerProps } from "./components/time-picker";
 export { DatePicker, formatDate, parseDateText, type DatePickerProps } from "./components/date-picker";
 export {

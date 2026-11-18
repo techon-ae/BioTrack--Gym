@@ -1,6 +1,7 @@
 import React, { Children, isValidElement, useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { cn } from "../utils";
+import { ListSearch } from "./list-search";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
 type Item =
@@ -148,22 +149,16 @@ export const SelectBase: React.FC<SelectBaseProps> = ({
         }}
       >
         {showSearch && (
-          <div className="relative mb-1.5">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-            <input
-              ref={searchRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "ArrowDown") move(e);
-              }}
-              placeholder="Search..."
-              className={cn(
-                "h-8 w-full rounded-lg border pl-8 pr-2 text-xs focus:outline-none focus:ring-2",
-                dark ? "border-slate-700 bg-slate-950 text-slate-100 focus:ring-blue-500" : "border-slate-200 bg-white text-slate-800 focus:ring-primary/20"
-              )}
-            />
-          </div>
+          <ListSearch
+            ref={searchRef}
+            className="mb-1.5"
+            dark={dark}
+            value={query}
+            onValueChange={setQuery}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") move(e);
+            }}
+          />
         )}
         <div ref={listRef} onKeyDown={move} role="listbox" className="max-h-64 space-y-0.5 overflow-y-auto">
           {visible.map((item, i) =>
