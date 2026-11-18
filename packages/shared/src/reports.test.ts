@@ -11,6 +11,7 @@ import {
   clockMinutes,
   datesIn,
   monthRange,
+  payableDays,
   reportDayStatus,
   reportDefinition,
   reportToCsv,
@@ -27,6 +28,14 @@ test("every category has reports, and old category addresses and quick links poi
   for (const d of REPORT_DEFINITIONS) if (d.defaultRange) assert.equal(d.period, "range", d.kind);
   // Missing punch looks at finished days, so it opens on yesterday.
   assert.equal(reportDefinition("missing_punch")?.defaultRange, "yesterday");
+});
+
+test("payable days: present, half a half day, leave, holidays and weekends", () => {
+  assert.equal(payableDays({ present: 20, halfDays: 1, leave: 2, holidays: 1, weekends: 8 }), 31.5);
+  assert.equal(payableDays({ present: 0, halfDays: 0, leave: 0, holidays: 0, weekends: 0 }), 0);
+  const def = reportDefinition("summary_payroll");
+  assert.equal(def?.period, "month");
+  assert.ok(def?.columns.some((c) => c.key === "payable"));
 });
 
 test("a running day shows as not in yet or at work; a finished day keeps its status", () => {

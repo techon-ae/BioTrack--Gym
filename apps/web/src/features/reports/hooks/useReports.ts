@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
+import { MAX_REPORT_EXPORT_ROWS, MAX_REPORT_PDF_ROWS } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import { reportsApi, type ExportFormat, type ReportParams } from "../services/reports.service";
 
@@ -27,9 +28,11 @@ export function useReportOptions() {
 export function useReportDownload() {
   return useMutation({
     mutationFn: ({ params, format }: { params: ReportParams; format: ExportFormat }) => reportsApi.download(params, format),
-    onSuccess: (truncated) =>
+    onSuccess: (truncated, { format }) =>
       truncated
-        ? toast.warning("The file holds the first 50,000 rows. Narrow the dates or filters to get the rest.")
+        ? toast.warning(
+            `The file holds the first ${(format === "pdf" ? MAX_REPORT_PDF_ROWS : MAX_REPORT_EXPORT_ROWS).toLocaleString("en-US")} rows. Narrow the dates or filters to get the rest.`
+          )
         : toast.success("Report downloaded."),
     onError: (error) => toast.error(errorMessage(error, "The report could not be downloaded.")),
   });

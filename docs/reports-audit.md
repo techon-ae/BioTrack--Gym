@@ -254,4 +254,13 @@ Also done:
   - Each row has a "Check and fix" button that opens the day check, where HR can add the punch.
   - Checked against the database: 90 rows for 1-18 Nov, the same as a direct count.
 
-Still open: all P2/P3 items.
+P2 done:
+- **Payroll attendance report** (`summary_payroll`, under Summaries and payroll): one month per person, finished days only.
+  - Payable days = present + half days x 0.5 + leave + holidays + weekends (`payableDays`).
+  - Checked: no person's payable total differs from that sum, and one person was checked day by day against the database.
+- **Early-out days and minutes** added to the Employee, Department and Group summaries. They match the database totals.
+- **PDF export capped** at 5,000 rows (`MAX_REPORT_PDF_ROWS`); CSV and XLSX keep 50,000.
+  - The truncation messages now give the actual limit.
+  - The cut itself was not triggered locally: the largest export had 1,333 rows.
+
+Still open: the summary strip, the merged worked hours/overtime reports, the designation and shift filters, Shift vs actual, Leave report fixes (P2-1), and all P3 items.

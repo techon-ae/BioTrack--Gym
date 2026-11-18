@@ -63,6 +63,33 @@ export const summaryEmployee = (ctx: ReportContext): ReportQuery => ({
   order: BY_PERSON,
 });
 
+/**
+ * Payroll attendance: one month per person over finished days only (today is still running).
+ * Payable days are worked out as `payableDays` in shared.
+ */
+export const summaryPayroll = (ctx: ReportContext): ReportQuery => {
+  const n = (status: string) => sql`(count(*) FILTER (WHERE ${D.status} = ${status}))`;
+  return {
+    inner: sql`SELECT ${PERSON_COLUMNS},
+        ${n("PRESENT")}::int AS "present",
+        ${n("HALF_DAY")}::int AS "halfDays",
+        ${n("LEAVE")}::int AS "leave",
+        ${n("HOLIDAY")}::int AS "holidays",
+        ${n("WEEKEND")}::int AS "weekends",
+        ${n("ABSENT")}::int AS "absent",
+        ${n("INCOMPLETE")}::int AS "incomplete",
+        (${n("PRESENT")} + ${n("HALF_DAY")} * 0.5 + ${n("LEAVE")} + ${n("HOLIDAY")} + ${n("WEEKEND")})::float8 AS "payable",
+        coalesce(sum(${D.late_minutes}), 0)::int AS "lateMinutes",
+        coalesce(sum(${D.early_leave_minutes}), 0)::int AS "earlyMinutes",
+        coalesce(sum(${D.worked_minutes}), 0)::int AS "worked",
+        coalesce(sum(${D.overtime_minutes}), 0)::int AS "overtime"
+      ${PERSON_FROM}
+      WHERE ${dayConditions(ctx)} AND NOT ${D.provisional}
+      GROUP BY ${PERSON_GROUP}`,
+    order: BY_PERSON,
+  };
+};
+
 /** Per department the day was worked in (the same department the day filter uses). */
 export const summaryDepartment = (ctx: ReportContext): ReportQuery => ({
   inner: sql`SELECT ${branches.name} AS "branch", ${departments.name} AS "department",

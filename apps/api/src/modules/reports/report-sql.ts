@@ -152,5 +152,7 @@ export const SUMMARY_COLUMNS: Sql = sql`
   (count(*) FILTER (WHERE ${D.status} = 'INCOMPLETE' AND NOT ${D.provisional}))::int AS "incomplete",
   (count(*) FILTER (WHERE ${D.late_minutes} > 0))::int AS "lateDays",
   coalesce(sum(${D.late_minutes}), 0)::int AS "lateMinutes",
+  (count(*) FILTER (WHERE ${D.early_leave_minutes} > 0))::int AS "earlyDays",
+  coalesce(sum(${D.early_leave_minutes}), 0)::int AS "earlyMinutes",
   coalesce(sum(${D.worked_minutes}), 0)::int AS "worked",
   coalesce(sum(${D.overtime_minutes}), 0)::int AS "overtime"`;

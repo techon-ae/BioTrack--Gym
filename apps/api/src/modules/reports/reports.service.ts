@@ -48,6 +48,7 @@ const QUERIES: Partial<Record<ReportKind, Builder>> = {
   monthly_overtime: period.monthlyOvertime,
   monthly_absences: period.monthlyAbsences,
   summary_employee: period.summaryEmployee,
+  summary_payroll: period.summaryPayroll,
   summary_department: period.summaryDepartment,
   summary_group: period.summaryGroup,
   summary_leave_balance: period.summaryLeaveBalance,
@@ -86,14 +87,19 @@ export class ReportsService {
     return { from: q.from, to: q.to };
   }
 
-  /** One page of a report, or (for an export) the first rows up to the file limit. */
+  /**
+   * One page of a report, or (for an export) the first `exportLimit` rows: the file limit, smaller
+   * for a PDF. One extra row is read to know whether the file was cut.
+   */
   async run(
     organizationId: string,
     scope: ResolvedScope,
     kind: string,
     q: ReportQueryDto,
-    forExport = false
+    exportLimit?: number
   ): Promise<ReportRun> {
+    const forExport = exportLimit !== undefined;
+    const limit = exportLimit ?? MAX_REPORT_EXPORT_ROWS;
     const def = reportDefinition(kind);
     if (!def) throw new NotFoundException("There is no such report.");
     const { from, to } = this.dates(def.kind, q);
@@ -105,7 +111,7 @@ export class ReportsService {
       filters: { branchId: q.branchId, departmentId: q.departmentId, groupId: q.groupId, search: q.search },
     };
     const page = forExport ? 1 : (q.page ?? 1);
-    const pageSize = forExport ? MAX_REPORT_EXPORT_ROWS + 1 : (q.pageSize ?? DEFAULT_PAGE_SIZE);
+    const pageSize = forExport ? limit + 1 : (q.pageSize ?? DEFAULT_PAGE_SIZE);
     const offset = (page - 1) * pageSize;
 
     let rows: ReportRow[];
@@ -116,16 +122,16 @@ export class ReportsService {
       const finish = def.kind === "summary_leave_balance" ? (raw: Record<string, unknown>[]) => this.leaveWaiting(ctx, raw) : undefined;
       ({ rows, total } = await this.page(QUERIES[def.kind]!(ctx), pageSize, offset, finish));
     }
-    const truncated = forExport && rows.length > MAX_REPORT_EXPORT_ROWS;
+    const truncated = forExport && rows.length > limit;
     return {
       kind: def.kind,
       from,
       to,
       columns: columnsFor(def, from, to),
-      rows: truncated ? rows.slice(0, MAX_REPORT_EXPORT_ROWS) : rows,
+      rows: truncated ? rows.slice(0, limit) : rows,
       total,
       page,
-      pageSize: forExport ? MAX_REPORT_EXPORT_ROWS : pageSize,
+      pageSize: forExport ? limit : pageSize,
       truncated,
     };
   }

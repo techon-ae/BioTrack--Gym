@@ -127,7 +127,7 @@ export function reportToPdf(input: ReportPdfInput): Promise<Buffer> {
   });
 
   if (input.truncated) {
-    doc.font("Helvetica-Oblique").fontSize(8).fillColor("#b45309").text("Only the first 50,000 rows are shown. Narrow the dates or filters to see the rest.", MARGIN, y + 8, { width: inner, lineBreak: false });
+    doc.font("Helvetica-Oblique").fontSize(8).fillColor("#b45309").text(`Only the first ${rows.length.toLocaleString("en-US")} rows are shown. Narrow the dates or filters, or export to Excel for up to 50,000 rows.`, MARGIN, y + 8, { width: inner, lineBreak: false });
   }
 
   // Footer on every page

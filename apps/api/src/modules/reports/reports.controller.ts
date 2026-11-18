@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Query, Res, StreamableFile, UnauthorizedException, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
-import { reportDefinition, reportToCsv } from "@biometric/shared";
+import { MAX_REPORT_EXPORT_ROWS, MAX_REPORT_PDF_ROWS, reportDefinition, reportToCsv } from "@biometric/shared";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
@@ -53,8 +53,9 @@ export class ReportsController {
     @Query() q: ExportReportQueryDto,
     @Res({ passthrough: true }) res: Response
   ) {
-    const run = await this.reports.run(orgOf(user), scopeOf(user), kind, q, true);
     const format = q.format === "xlsx" || q.format === "pdf" ? q.format : "csv";
+    // A PDF is built in memory page by page, so it holds fewer rows than a spreadsheet file.
+    const run = await this.reports.run(orgOf(user), scopeOf(user), kind, q, format === "pdf" ? MAX_REPORT_PDF_ROWS : MAX_REPORT_EXPORT_ROWS);
     const xlsx = format === "xlsx";
     res.set({
       "Content-Type": xlsx ? XLSX_TYPE : format === "pdf" ? "application/pdf" : "text/csv; charset=utf-8",

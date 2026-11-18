@@ -57,6 +57,7 @@ export const REPORT_ICON: Record<ReportKind, ReportIcon> = {
   monthly_overtime: Hourglass,
   monthly_absences: UserX,
   summary_employee: User,
+  summary_payroll: Receipt,
   summary_department: Building2,
   summary_group: Users,
   summary_leave_balance: Plane,

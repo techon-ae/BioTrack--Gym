@@ -63,6 +63,7 @@ export const REPORT_KINDS = [
   "monthly_overtime",
   "monthly_absences",
   "summary_employee",
+  "summary_payroll",
   "summary_department",
   "summary_group",
   "summary_leave_balance",
@@ -98,6 +99,8 @@ const SUMMARY_COUNTS = [
   col("incomplete", "Incomplete", "number"),
   col("lateDays", "Late days", "number"),
   col("lateMinutes", "Late time", "minutes"),
+  col("earlyDays", "Early out days", "number"),
+  col("earlyMinutes", "Early out time", "minutes"),
   col("worked", "Worked", "minutes"),
   col("overtime", "Overtime", "minutes"),
 ];
@@ -214,6 +217,29 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     description: "Attendance and overtime totals for each person.",
     period: "range",
     columns: [...PERSON, ...SUMMARY_COUNTS],
+  },
+  {
+    kind: "summary_payroll",
+    group: "summary",
+    label: "Payroll attendance",
+    description:
+      "One month per person, finished days only. Payable days = present + half days x 0.5 + leave + holidays + weekends. Incomplete days are not payable until the missing punch is added.",
+    period: "month",
+    columns: [
+      ...PERSON,
+      col("present", "Present", "number"),
+      col("halfDays", "Half days", "number"),
+      col("leave", "Leave", "number"),
+      col("holidays", "Holidays", "number"),
+      col("weekends", "Weekends", "number"),
+      col("absent", "Absent", "number"),
+      col("incomplete", "Incomplete", "number"),
+      col("payable", "Payable days", "number"),
+      col("lateMinutes", "Late time", "minutes"),
+      col("earlyMinutes", "Early out time", "minutes"),
+      col("worked", "Worked", "minutes"),
+      col("overtime", "Overtime", "minutes"),
+    ],
   },
   {
     kind: "summary_department",
@@ -364,6 +390,9 @@ export const MAX_REPORT_RANGE_DAYS = MAX_ATTENDANCE_RANGE_DAYS;
 /** Rows in one CSV file; a bigger report is cut and the file says so. */
 export const MAX_REPORT_EXPORT_ROWS = 50_000;
 
+/** Rows in one PDF (about 150 pages); it is built in memory, so it is kept smaller than a CSV or Excel file. */
+export const MAX_REPORT_PDF_ROWS = 5_000;
+
 export interface ReportResult {
   kind: ReportKind;
   /** The dates actually used (a monthly report widens them to the whole month). */
@@ -443,6 +472,14 @@ const nextDate = (date: string): string => {
   const next = new Date(Date.UTC(y, m - 1, d + 1));
   return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
 };
+
+/**
+ * Days to pay for in the Payroll attendance report (the SQL there does the same sum). Absent,
+ * incomplete, and days with no result (no shift, outside employment) are not payable.
+ */
+export function payableDays(d: { present: number; halfDays: number; leave: number; holidays: number; weekends: number }): number {
+  return d.present + d.halfDays * 0.5 + d.leave + d.holidays + d.weekends;
+}
 
 /** Every date from `from` to `to`, both included. */
 export function datesIn(from: string, to: string): string[] {
