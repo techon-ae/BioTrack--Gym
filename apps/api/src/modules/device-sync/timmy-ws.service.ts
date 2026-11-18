@@ -40,6 +40,8 @@ interface Link {
   listRead: boolean;
   listPages: number;
   pendingUsers: Map<string, string>;
+  /** PINs of each `setusername` sent and not answered yet, oldest first (the terminal answers in order). */
+  sentBatches: string[][];
   flushTimer?: NodeJS.Timeout;
   heartbeat?: NodeJS.Timeout;
 }
@@ -204,6 +206,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       listRead: false,
       listPages: 0,
       pendingUsers: new Map(),
+      sentBatches: [],
     };
     this.links.set(serial, link);
     this.live.set(dev.id, dev.organizationId, true);
@@ -320,6 +323,11 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private onReply(link: Link, msg: Json) {
+    if (msg.ret === "setusername") {
+      const batch = link.sentBatches.shift() ?? [];
+      // Refused: these people are not on the terminal after all, so the next sync sends them again.
+      if (msg.result === false) for (const pin of batch) link.known.delete(pin);
+    }
     if (msg.result === false) {
       this.log.warn(`Terminal ${link.serial} refused "${String(msg.ret)}" (reason ${String(msg.reason ?? "?")})`);
     }
@@ -360,6 +368,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
           })
         );
         for (const r of batch) link.known.add(r.pin);
+        link.sentBatches.push(batch.map((r) => r.pin));
         this.log.log(`Added ${batch.length} employee(s) to terminal ${link.serial}: ${batch.map((r) => r.pin).join(", ")}`);
       }
     } catch (err) {

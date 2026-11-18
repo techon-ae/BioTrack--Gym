@@ -75,7 +75,9 @@ export class DeviceRealtimeService implements OnModuleInit, OnModuleDestroy {
     const ids = [...this.links.entries()].filter(([, s]) => s.link).map(([id]) => id);
     if (ids.length === 0) return;
     try {
-      await this.db.update(devices).set({ last_seen_at: new Date() }).where(inArray(devices.id, ids));
+      // live_link_at tells the pull worker the punches are already arriving live, so it reads less often.
+      const now = new Date();
+      await this.db.update(devices).set({ last_seen_at: now, live_link_at: now }).where(inArray(devices.id, ids));
     } catch (err) {
       this.log.warn(`Could not record device heartbeat: ${err instanceof Error ? err.message : err}`);
     }
@@ -134,6 +136,7 @@ export class DeviceRealtimeService implements OnModuleInit, OnModuleDestroy {
       );
       state.failures = 0;
       this.live.set(device.id, device.organizationId, true);
+      void this.touchLive();
       this.reported.delete(device.id);
       this.log.log(`Live punches connected to ${device.ip}:${device.port}`);
     } catch (err) {

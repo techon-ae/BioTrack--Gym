@@ -17,6 +17,8 @@ const CHUNK = 500;
 const OVERLAP_MS = 24 * 60 * 60 * 1000;
 const RETRY_AFTER_FAILURE_SECONDS = 300;
 const LEASE_SECONDS = 600;
+/** The API's live link stamps `live_link_at` every 20 s; older than this means the link is down. */
+const LIVE_LINK_FRESH_SECONDS = 90;
 
 const log = (msg: string) => console.log(`[worker] ${msg}`);
 const warn = (msg: string) => console.warn(`[worker] ${msg}`);
@@ -33,6 +35,11 @@ export class PullScheduler {
 
   private readonly intervalSeconds = Number(process.env.PULL_INTERVAL_SECONDS) || 60;
   private readonly concurrency = Number(process.env.PULL_CONCURRENCY) || 5;
+  /**
+   * A terminal whose punches already arrive over the API's live link is still pulled, as a safety
+   * net, but only this often: each pull opens another session, and terminals allow only a few.
+   */
+  private readonly liveIntervalSeconds = Number(process.env.PULL_LIVE_INTERVAL_SECONDS) || 900;
 
   constructor(private readonly db: Database) {}
 
@@ -85,7 +92,9 @@ export class PullScheduler {
         SELECT id FROM devices
         WHERE connection_mode = 'PULL' AND is_active
           AND (pull_lease_until IS NULL OR pull_lease_until < now())
-          AND (last_sync_at IS NULL OR last_sync_at < now() - make_interval(secs => ${this.intervalSeconds}::int))
+          AND (last_sync_at IS NULL OR last_sync_at < now() - make_interval(secs => (
+            CASE WHEN live_link_at > now() - make_interval(secs => ${LIVE_LINK_FRESH_SECONDS}::int)
+                 THEN ${this.liveIntervalSeconds}::int ELSE ${this.intervalSeconds}::int END)))
         ORDER BY last_sync_at NULLS FIRST
         LIMIT ${limit}
         FOR UPDATE SKIP LOCKED

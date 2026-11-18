@@ -62,9 +62,8 @@ services:
       WEB_URL: ${WEB_URL:-http://localhost:3000}
     ports:
       - "4000:4000"
+      # Timmy terminals connect in here. Nothing listens on 4370: the server connects OUT to ZKTeco terminals on it.
       - "${DEVICE_WS_PORT:-7788}:7788"
-      - "4370:4370/tcp"
-      - "4370:4370/udp"
 
   # =========================================================================
   # 3b. WORKER: pulls punches from PULL devices of every company (apps/worker)

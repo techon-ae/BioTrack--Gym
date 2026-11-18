@@ -1,0 +1,43 @@
+# Production overrides for a shared VPS. Use together with docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml pull && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build
+# (CI builds the images and pushes them to ghcr.io; the server never builds.)
+# Nothing is opened to the internet: the web container listens only on 127.0.0.1:8085
+# and the host's nginx forwards the domain to it. Each container has a memory and CPU cap
+# so this project can never starve the other apps on the same server.
+services:
+  postgres:
+    ports: !reset []
+    mem_limit: 768m
+    oom_score_adj: 500
+    cpu_shares: 128
+    cpus: 1.0
+  db-init:
+    image: ghcr.io/techon-ae/biometric-api:latest
+    environment:
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    mem_limit: 1g
+    oom_score_adj: 500
+    cpu_shares: 128
+  api:
+    image: ghcr.io/techon-ae/biometric-api:latest
+    ports: !reset []
+    environment:
+      TRUST_PROXY: "2"
+    mem_limit: 768m
+    oom_score_adj: 500
+    cpu_shares: 128
+    cpus: 1.0
+  worker:
+    image: ghcr.io/techon-ae/biometric-worker:latest
+    mem_limit: 256m
+    oom_score_adj: 500
+    cpu_shares: 128
+    cpus: 0.5
+  web:
+    image: ghcr.io/techon-ae/biometric-web:latest
+    ports: !override
+      - "127.0.0.1:8085:80"
+    mem_limit: 128m
+    oom_score_adj: 500
+    cpu_shares: 128
+    cpus: 0.5
