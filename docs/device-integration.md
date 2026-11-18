@@ -267,3 +267,21 @@ Hardening that is in the code for a public listener (`timmy-ws.service.ts`, `min
 - A connection that does not send `reg` within 20 s is closed (scanners, browsers).
 - 10 refused attempts from one address within 10 minutes ban that address for 15 minutes; an address can hold at most 100 open connections.
 - Caveat: the protocol has no secret, so anyone who knows a registered serial number could connect as that device. Mitigations to add per client if needed: an allow-list of the client's office public IP per device, and asking the vendor for a shared secret or `wss://`. On the local Docker Desktop test machine every LAN client appears as the Docker gateway address (172.18.0.1), so the ban would hit all of them at once; this only matters for local tests.
+
+---
+
+## 10. Domain mode: the terminal talks in plain web requests (`POST /pub/api`)
+
+Found on 2026-11-18 from a real capture (nginx request-body log on the cloud server). A Timmy/AiFace terminal (model `AiFace`, firmware `ai806_fp06v_v5.22`) behaves differently by how its Server screen is set:
+
+- **Use domainNm = No** (Server IP + port): it opens a WebSocket (section 3.2).
+- **Use domainNm = Yes** (DomainNm + SerPortNo): it sends the SAME JSON messages as plain HTTP, `POST /pub/api` with `Content-Type: application/json`, retries about every 3 s (heartbeat 3) and takes the reply from the response body. The first message is `{"cmd":"reg","sn":"<serial>","devinfo":{...}}`. The vendor samples/PDFs do not describe this mode (they only show WebSocket on `/` and `/pub/chat`), so it was learned from the capture.
+
+Implemented in `timmy-ws.service.ts` (`handleHttp`) with the HTTP hook in `mini-ws.ts` (`startMiniWsServer(..., onHttp)`), on the same listener (`DEVICE_WS_PORT`, so the nginx block for `device.biotec.techon.ae` needs no change):
+
+- The device record is the same: type Timmy, "Device sends punches to server" (protocol `TIMMY_WS`). The serial number in the message identifies the device (checked on every request, no secret, same abuse guard: refused requests count towards the address ban).
+- `reg` is answered with `{"ret":"reg","result":true,"cloudtime":"<branch local time>"}`; `sendlog` stores the punches exactly like the WebSocket path (`storeLog`, shared) and replies like it; `senduser` imports unknown people as employees; any other command is acknowledged with `{"ret":"<cmd>","result":true,"cloudtime":...}`.
+- Online/offline: every request marks the device online (`DeviceLiveStatus`) and refreshes `last_seen_at` (at most every 20 s); 45 s without a request marks it offline.
+- **Not possible in this mode:** a plain request/response cannot carry commands from the server, so employees are NOT written to such a terminal (`setusername`) and its user list is not read (`getuserlist`). People still flow terminal -> app through `senduser`. Pushing employees would need the terminal to be set to IP mode (WebSocket), or the vendor's protocol for polling commands, which is unknown.
+- Cleanup after the capture: remove the `access_log ... devicebody` line from `/etc/nginx/sites-available/device` and `/etc/nginx/conf.d/device-log.conf`, then reload nginx (the body log grows and holds device information).
+- Tested locally with a simulated terminal (reg, sendlog with an invalid time and with id 0, other command, unknown serial). Not yet seen with the real terminal at the time of writing.

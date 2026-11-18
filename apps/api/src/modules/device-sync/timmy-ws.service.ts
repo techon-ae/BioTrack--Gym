@@ -19,6 +19,8 @@ const UNKNOWN_ID = 99999999;
 // One public listener serves every client's terminals, so strangers and scanners are cut off early.
 /** A connection must say who it is (`reg`) within this time. */
 const REG_TIMEOUT_MS = 20_000;
+/** A terminal that talks in plain web requests (domain mode) counts as offline after this long without one. */
+const HTTP_OFFLINE_MS = 45_000;
 /** This many refused attempts from one address within the window bans it for BAN_MS. */
 const MAX_REFUSALS = 10;
 const REFUSAL_WINDOW_MS = 10 * 60_000;
@@ -97,6 +99,8 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
   private readonly refusals = new Map<string, { count: number; since: number; bannedUntil: number }>();
   /** Source address -> open connections. */
   private readonly openByAddress = new Map<string, number>();
+  /** Terminals that talk in plain web requests: when last heard, and the timer that marks them offline. */
+  private readonly httpSeen = new Map<string, { timer: NodeJS.Timeout; touchedAt: number }>();
 
   constructor(
     private readonly databaseService: DatabaseService,
@@ -114,7 +118,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     const port = Number(process.env.DEVICE_WS_PORT ?? 7788);
     if (!Number.isFinite(port) || port <= 0) return;
     this.signal.onRequest((organizationId) => void this.pushOrganization(organizationId));
-    this.server = startMiniWsServer(port, (socket) => this.accept(socket));
+    this.server = startMiniWsServer(port, (socket) => this.accept(socket), "0.0.0.0", (body, address) => this.handleHttp(body, address));
     this.server.on("error", (err) => this.log.error(`Device WebSocket server could not start on port ${port}: ${err.message}`));
     this.log.log(`Device WebSocket server listening on port ${port}`);
   }
@@ -297,6 +301,11 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
   // ---------------------------------------------------------------- punches
 
   private async onSendLog(link: Link, msg: Json) {
+    link.socket.send(JSON.stringify(await this.storeLog(link.ctx, link.dev, link.serial, msg)));
+  }
+
+  /** Saves the punches of a `sendlog` message and returns the reply the terminal expects (WebSocket and web request alike). */
+  private async storeLog(ctx: DeviceContext, dev: DeviceRow, serial: string, msg: Json): Promise<Json> {
     const records = Array.isArray(msg.record) ? (msg.record as Json[]) : [];
     const punches: DevicePunch[] = [];
     for (const r of records) {
@@ -308,22 +317,97 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
 
     try {
       if (punches.length > 0) {
-        const result = await storePunches(this.db, link.ctx, punches, "DEVICE_PUSH");
-        if (result.saved > 0) this.punchEvents.punchesSaved(link.dev.organizationId);
+        const result = await storePunches(this.db, ctx, punches, "DEVICE_PUSH");
+        if (result.saved > 0) this.punchEvents.punchesSaved(dev.organizationId);
       }
     } catch (err) {
       // The terminal keeps the records and sends them again.
-      this.log.warn(`Could not store punches from ${link.serial}: ${err instanceof Error ? err.message : err}`);
-      link.socket.send(JSON.stringify({ ret: "sendlog", result: false, reason: 1 }));
-      return;
+      this.log.warn(`Could not store punches from ${serial}: ${err instanceof Error ? err.message : err}`);
+      return { ret: "sendlog", result: false, reason: 1 };
     }
 
-    const reply: Json = { ret: "sendlog", result: true, cloudtime: clockIn(link.dev.timezone) };
+    const reply: Json = { ret: "sendlog", result: true, cloudtime: clockIn(dev.timezone) };
     if (msg.logindex !== undefined && Number(msg.logindex) >= 0) {
       reply.count = msg.count;
       reply.logindex = msg.logindex;
     }
-    link.socket.send(JSON.stringify(reply));
+    return reply;
+  }
+
+  // ---------------------------------------------------------------- terminals that talk in plain web requests
+
+  /**
+   * A terminal set to a DOMAIN NAME sends the same JSON messages as over WebSocket, but as `POST /pub/api`
+   * (seen on a real AiFace terminal, firmware ai806_fp06v_v5.22), and takes the reply from the response.
+   * Handled: `reg`, `sendlog` (punches) and `senduser` (people become employees). The server cannot push
+   * commands over a plain request, so employees are not written to such a terminal and its user list is not read.
+   * Anything else is acknowledged.
+   */
+  private async handleHttp(body: string, address: string): Promise<{ status: number; body: string }> {
+    if (this.isBanned(address)) return { status: 403, body: JSON.stringify({ result: false, reason: 1 }) };
+    let msg: Json;
+    try {
+      msg = JSON.parse(body.replace(/,\s*]/g, "]")) as Json;
+    } catch {
+      this.noteRefusal(address);
+      return { status: 400, body: JSON.stringify({ result: false, reason: 1 }) };
+    }
+    const cmd = typeof msg.cmd === "string" ? msg.cmd : "";
+    const serial = typeof msg.sn === "string" ? msg.sn.trim() : "";
+    const dev = serial ? await this.lookup(serial) : null;
+    if (!cmd || !dev || dev.protocol !== "TIMMY_WS" || !dev.isActive || dev.orgStatus === "CANCELLED") {
+      this.log.warn(`Refused web request from terminal "${serial || "?"}" at ${address}: not a registered, active Timmy device`);
+      this.noteRefusal(address);
+      return { status: 200, body: JSON.stringify({ ret: cmd || "reg", result: false, reason: 1 }) };
+    }
+
+    this.markSeen(dev, serial);
+    const ctx: DeviceContext = { deviceId: dev.id, organizationId: dev.organizationId, timezone: dev.timezone, orgStatus: dev.orgStatus, isActive: dev.isActive };
+    let reply: Json;
+    if (cmd === "sendlog") {
+      reply = await this.storeLog(ctx, dev, serial, msg);
+    } else if (cmd === "senduser") {
+      const id = msg.enrollid;
+      if (id !== undefined && id !== null && Number(id) !== 0 && Number(id) !== UNKNOWN_ID) {
+        const name = typeof msg.name === "string" ? msg.name.trim() : "";
+        try {
+          await runWithTenant(dev.organizationId, () =>
+            this.sync.importUsers(
+              { organizationId: dev.organizationId, branchId: dev.branchId, ip: serial, importUsers: dev.importUsers },
+              [{ pin: String(id), name, isDeviceAdmin: false, cardNumber: null }]
+            )
+          );
+        } catch (err) {
+          this.log.warn(`Could not import a person from ${serial}: ${err instanceof Error ? err.message : err}`);
+        }
+      }
+      reply = { ret: "senduser", result: true, cloudtime: clockIn(dev.timezone) };
+    } else {
+      // reg, and anything else: acknowledged with the time (the terminal sets its clock from it).
+      reply = { ret: cmd, result: true, cloudtime: clockIn(dev.timezone) };
+    }
+    return { status: 200, body: JSON.stringify(reply) };
+  }
+
+  /** Online while requests keep coming; offline HTTP_OFFLINE_MS after the last one. */
+  private markSeen(dev: DeviceRow, serial: string) {
+    const prev = this.httpSeen.get(serial);
+    clearTimeout(prev?.timer);
+    const timer = setTimeout(() => {
+      this.httpSeen.delete(serial);
+      this.live.set(dev.id, dev.organizationId, false);
+    }, HTTP_OFFLINE_MS);
+    timer.unref();
+    const now = Date.now();
+    const stale = !prev || now - prev.touchedAt >= 20_000;
+    this.httpSeen.set(serial, { timer, touchedAt: stale ? now : prev.touchedAt });
+    this.live.set(dev.id, dev.organizationId, true);
+    if (!prev) this.log.log(`Terminal ${serial} (${dev.name}) is talking in web requests (domain mode)`);
+    if (stale) {
+      void runWithTenant(dev.organizationId, () =>
+        this.db.update(devices).set({ last_seen_at: new Date(), ...(!prev && { last_sync_error: null }) }).where(eq(devices.id, dev.id))
+      ).catch((err) => this.log.warn(`Could not record the heartbeat of ${serial}: ${err instanceof Error ? err.message : err}`));
+    }
   }
 
   // ---------------------------------------------------------------- users

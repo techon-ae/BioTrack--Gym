@@ -173,8 +173,43 @@ function clientAddress(directAddress: string | undefined, forwarded: string | st
 }
 
 /** Listens on `port` and hands each new WebSocket connection to `onConnection`. */
-export function startMiniWsServer(port: number, onConnection: (socket: MiniSocket) => void, host = "0.0.0.0"): Server {
-  const server = createServer((_req, res) => {
+export function startMiniWsServer(
+  port: number,
+  onConnection: (socket: MiniSocket) => void,
+  host = "0.0.0.0",
+  /** Terminals set to a domain name send their JSON messages as `POST /pub/api`; the answer is the response body. */
+  onHttp?: (body: string, address: string) => Promise<{ status: number; body: string }>
+): Server {
+  const server = createServer((req, res) => {
+    if (onHttp && req.method === "POST" && (req.url ?? "").split("?")[0].startsWith("/pub/api")) {
+      const address = clientAddress(req.socket.remoteAddress, req.headers["x-forwarded-for"]);
+      const chunks: Buffer[] = [];
+      let size = 0;
+      let tooBig = false;
+      req.on("data", (chunk: Buffer) => {
+        size += chunk.length;
+        if (size > MAX_MESSAGE) {
+          tooBig = true;
+          req.destroy();
+          return;
+        }
+        chunks.push(chunk);
+      });
+      req.on("error", () => undefined);
+      req.on("end", () => {
+        if (tooBig) return;
+        onHttp(Buffer.concat(chunks).toString("utf8"), address)
+          .then((r) => {
+            res.writeHead(r.status, { "Content-Type": "application/json" });
+            res.end(r.body);
+          })
+          .catch(() => {
+            res.writeHead(500, { "Content-Type": "application/json" });
+            res.end('{"result":false,"reason":1}');
+          });
+      });
+      return;
+    }
     res.writeHead(426, { "Content-Type": "text/plain" });
     res.end("WebSocket connections only.");
   });
