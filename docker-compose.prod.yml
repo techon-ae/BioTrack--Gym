@@ -15,6 +15,9 @@ services:
     image: ghcr.io/techon-ae/biometric-api:latest
     environment:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    # No db:seed here: the seed re-creates the demo employees and logins, so anything you delete
+    # would come back on the next deploy. Run it by hand once on a fresh server (see the deploy guide).
+    command: sh -c "pnpm --filter @biometric/db db:push && pnpm --filter @biometric/db db:rls"
     mem_limit: 1g
     oom_score_adj: 500
     cpu_shares: 128
