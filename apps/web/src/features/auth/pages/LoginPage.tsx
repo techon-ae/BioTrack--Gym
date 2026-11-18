@@ -18,7 +18,7 @@ export const LoginPage: React.FC = () => {
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center mb-6">
         <BrandMark className="mx-auto mb-4 h-16 w-16 drop-shadow-lg" />
         <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-          Tempo
+          Biotec
         </h1>
         <p className="mt-1.5 text-sm text-slate-500">
           Biometric workforce attendance, in sync with every device
@@ -48,7 +48,7 @@ export const LoginPage: React.FC = () => {
             </Link>
           </p>
           <p className="text-[11px] text-slate-400">
-            &copy; {new Date().getFullYear()} Biometric Mphasis Global. All rights reserved.
+            &copy; {new Date().getFullYear()} Biotec. All rights reserved.
           </p>
         </div>
       </div>

@@ -67,7 +67,7 @@ async function bootstrap() {
 
   // OpenAPI / Swagger Documentation
   const swaggerConfig = new DocumentBuilder()
-    .setTitle("Biometric Mphasis API")
+    .setTitle("Biotec API")
     .setDescription(
       "Enterprise Multi-Tenant Workforce Management & Biometric Attendance System API documentation with PostgreSQL Row-Level Security."
     )
@@ -111,7 +111,7 @@ async function bootstrap() {
     swaggerOptions: {
       persistAuthorization: true,
     },
-    customSiteTitle: "Biometric Mphasis API Documentation",
+    customSiteTitle: "Biotec API Documentation",
   });
 
   // CORS configuration (Allows browsers to send & receive cookies across origins)

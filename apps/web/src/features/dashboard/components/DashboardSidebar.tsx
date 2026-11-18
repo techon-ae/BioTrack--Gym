@@ -23,6 +23,7 @@ import {
   BarChart3,
   PanelLeftClose,
   ChevronDown,
+  ChevronsUpDown,
   Check,
   Globe,
   Building,
@@ -445,19 +446,20 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   const switcherHint = isBranchScoped ? "Your branch" : `${branchesList.length} branch${branchesList.length === 1 ? "" : "es"}`;
 
   const switcherCard = (
-    <span className="flex w-full items-center gap-2.5 rounded-2xl border border-white bg-white p-2 text-left shadow-card">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-[13px] font-semibold text-white">
-        {switcherTitle.charAt(0).toUpperCase()}
+    <span className="group flex w-full items-center gap-3 rounded-2xl border border-white bg-white p-2.5 text-left shadow-card transition-shadow group-hover:shadow-float">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary ring-1 ring-inset ring-primary/10">
+        <Building className="h-[18px] w-[18px]" />
       </span>
       {!isSidebarCollapsed && (
         <>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-semibold leading-tight text-ink">{switcherTitle}</span>
+            <span className="block text-[10px] font-semibold uppercase leading-none tracking-wider text-ink-3">Branch</span>
+            <span className="mt-1 block truncate text-[13px] font-semibold leading-tight text-ink">{switcherTitle}</span>
             <span className="block truncate text-[11px] leading-tight text-ink-3">{switcherHint}</span>
           </span>
           {!isBranchScoped && (
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-line text-ink-2">
-              <ChevronDown className="h-3.5 w-3.5" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-50 text-ink-2 transition-colors group-hover:bg-primary-soft group-hover:text-primary">
+              <ChevronsUpDown className="h-3.5 w-3.5" />
             </span>
           )}
         </>
@@ -472,7 +474,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       } bg-transparent flex flex-col shrink-0 min-h-0 h-full overflow-hidden transition-[width] duration-200 ease-in-out select-none`}
     >
       {/* Brand + collapse */}
-      <div className={`flex h-16 shrink-0 items-center ${isSidebarCollapsed ? "justify-center" : "justify-between px-4"}`}>
+      <div className={`flex h-[72px] shrink-0 items-center ${isSidebarCollapsed ? "justify-center" : "justify-between px-4"}`}>
         {isSidebarCollapsed ? (
           <button
             type="button"
@@ -485,13 +487,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           </button>
         ) : (
           <>
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center">
-                <BrandMark className="h-9 w-9" />
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] shadow-glow">
+                <BrandMark className="h-10 w-10" />
               </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold leading-tight text-ink">Tempo</p>
-                <p className="truncate text-[11px] leading-tight text-ink-3">Biometric attendance</p>
+                <p className="truncate text-[17px] font-bold leading-none tracking-tight text-ink">Biotec</p>
+                <p className="mt-1 truncate text-[11px] leading-none text-ink-3">Attendance, in sync</p>
               </div>
             </div>
             {onToggleSidebar && !isNarrow && (
@@ -517,7 +519,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" className="w-full rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 hover:bg-row-hover transition-colors" title={switcherTitle}>
+                <button type="button" className="group w-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30" title={switcherTitle}>
                   {switcherCard}
                 </button>
               </DropdownMenuTrigger>
