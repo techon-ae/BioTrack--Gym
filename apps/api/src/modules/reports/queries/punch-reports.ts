@@ -1,4 +1,5 @@
 import { branches, departments, devices, employees, punches, requests, sql } from "@biometric/db";
+import { DUPLICATE_PUNCH_SECONDS } from "@biometric/shared";
 import {
   dayColumns,
   fullName,
@@ -30,7 +31,8 @@ export function transaction(ctx: ReportContext): ReportQuery {
         ${branches.name} AS "branch", ${departments.name} AS "department",
         ${devices.name} AS "device", ${P.device_pin} AS "pin",
         (CASE WHEN ${P.punch_state} = 'UNKNOWN' THEN 'Punch' ELSE initcap(replace(${P.punch_state}::text, '_', ' ')) END) AS "state",
-        CASE WHEN ${P.source} <> 'MANUAL' THEN 'Device'
+        CASE WHEN ${P.source} = 'WEB' THEN 'App'
+             WHEN ${P.source} <> 'MANUAL' THEN 'Device'
              WHEN ${requests.status} = 'APPROVED' THEN 'Manual'
              ELSE 'Manual (not approved)' END AS "source",
         ${P.punched_at} AS "_at", ${P.id} AS "_id"
@@ -107,16 +109,21 @@ export function firstInLastOut(ctx: ReportContext): ReportQuery {
  */
 export function pairedPunch(ctx: ReportContext): ReportQuery {
   return {
-    inner: sql`WITH base AS (
+    inner: sql`WITH raw AS (
         SELECT ${dayColumns(localDate(P.punched_at))},
           ${P.employee_id} AS emp, ${P.id} AS pid,
           ${P.punch_state}::text AS raw_state,
           ${P.punched_at} AS at,
           ${tz} AS zone,
-          row_number() OVER (PARTITION BY ${P.employee_id}, ${localDate(P.punched_at)} ORDER BY ${P.punched_at}, ${P.id}) AS n
+          LAG(${P.punched_at}) OVER (PARTITION BY ${P.employee_id} ORDER BY ${P.punched_at}, ${P.id}) AS prev_at
         ${COUNTED_FROM}
         WHERE ${punchConditions(ctx, { matchedOnly: true, extraDays: 3 })}
           AND ${P.punch_state} IN ('CHECK_IN', 'CHECK_OUT', 'UNKNOWN')
+      ), base AS (
+        -- A second tap within the duplicate window is dropped, as the attendance engine does.
+        SELECT r.*, row_number() OVER (PARTITION BY r.emp, r."date" ORDER BY r.at, r.pid) AS n
+        FROM raw r
+        WHERE r.prev_at IS NULL OR r.at - r.prev_at >= make_interval(secs => ${DUPLICATE_PUNCH_SECONDS})
       ), eff AS (
         SELECT b.*,
           CASE WHEN b.raw_state = 'UNKNOWN' THEN (CASE WHEN b.n % 2 = 1 THEN 'CHECK_IN' ELSE 'CHECK_OUT' END) ELSE b.raw_state END AS state

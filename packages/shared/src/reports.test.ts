@@ -1,16 +1,61 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  MOST_USED_REPORTS,
+  OLD_REPORT_GROUP,
+  REPORT_GROUPS,
   REPORT_DEFINITIONS,
   REPORT_KINDS,
   cellText,
   columnsFor,
   clockMinutes,
+  datesIn,
   monthRange,
+  reportDayStatus,
   reportDefinition,
   reportToCsv,
+  workingDaysIn,
   type ReportColumn,
 } from "./reports.ts";
+
+test("every category has reports, and old category addresses and quick links point at real ones", () => {
+  for (const g of REPORT_GROUPS) assert.ok(REPORT_DEFINITIONS.some((d) => d.group === g.key), g.key);
+  for (const d of REPORT_DEFINITIONS) assert.ok(REPORT_GROUPS.some((g) => g.key === d.group), d.kind);
+  for (const target of Object.values(OLD_REPORT_GROUP)) assert.ok(REPORT_GROUPS.some((g) => g.key === target), target);
+  for (const kind of MOST_USED_REPORTS) assert.ok(reportDefinition(kind), kind);
+  // A month report always reads its whole month, so a day default would be ignored.
+  for (const d of REPORT_DEFINITIONS) if (d.defaultRange) assert.equal(d.period, "range", d.kind);
+  // Missing punch looks at finished days, so it opens on yesterday.
+  assert.equal(reportDefinition("missing_punch")?.defaultRange, "yesterday");
+});
+
+test("a running day shows as not in yet or at work; a finished day keeps its status", () => {
+  assert.equal(reportDayStatus("ABSENT", true), "NOT_IN");
+  assert.equal(reportDayStatus("INCOMPLETE", true), "AT_WORK");
+  assert.equal(reportDayStatus("PRESENT", true), "PRESENT");
+  assert.equal(reportDayStatus("ABSENT", false), "ABSENT");
+  assert.equal(reportDayStatus("INCOMPLETE", false), "INCOMPLETE");
+  assert.equal(cellText({ key: "s", label: "S", type: "status" }, "AT_WORK"), "At work");
+});
+
+test("datesIn lists every date, across a month end", () => {
+  assert.deepEqual(datesIn("2026-01-30", "2026-02-02"), ["2026-01-30", "2026-01-31", "2026-02-01", "2026-02-02"]);
+  assert.deepEqual(datesIn("2026-03-05", "2026-03-05"), ["2026-03-05"]);
+});
+
+test("pending leave counts working days only, cut to the report dates", () => {
+  // Leave Fri 6 Nov to Tue 10 Nov 2026 (stored end = Wed 11, exclusive); weekend Sat 7 and Sun 8.
+  const weekend = new Set(["2026-11-07", "2026-11-08"]);
+  const working = (d: string) => !weekend.has(d);
+  assert.equal(workingDaysIn("2026-11-06", "2026-11-11", "2026-11-01", "2026-11-30", working), 3);
+  // Report dates cut the span on both sides.
+  assert.equal(workingDaysIn("2026-11-06", "2026-11-11", "2026-11-09", "2026-11-09", working), 1);
+  assert.equal(workingDaysIn("2026-11-06", "2026-11-11", "2026-11-07", "2026-11-08", working), 0);
+  // A holiday inside the span is not a leave day either.
+  assert.equal(workingDaysIn("2026-11-09", "2026-11-11", "2026-11-01", "2026-11-30", (d) => d !== "2026-11-10"), 1);
+  // Leave entirely outside the dates.
+  assert.equal(workingDaysIn("2026-12-01", "2026-12-03", "2026-11-01", "2026-11-30", () => true), 0);
+});
 
 const text: ReportColumn = { key: "a", label: "A", type: "text" };
 

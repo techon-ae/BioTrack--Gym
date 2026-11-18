@@ -70,7 +70,7 @@ export class ReportsController {
           title: def?.label ?? run.kind,
           description: def?.description ?? "",
           period: run.from === run.to ? day(run.from) : `${day(run.from)} - ${day(run.to)}`,
-          filters: q.search ? [`Search: ${q.search}`] : [],
+          filters: await this.reports.filterLabels(orgOf(user), q),
           columns: run.columns,
           rows: run.rows,
           truncated: run.truncated,

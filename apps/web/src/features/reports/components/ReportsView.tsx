@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Button,
@@ -11,6 +11,7 @@ import {
 } from "@biometric/ui";
 import {
   MAX_REPORT_RANGE_DAYS,
+  OLD_REPORT_GROUP,
   REPORT_GROUPS,
   columnsFor,
   reportDefinition,
@@ -18,8 +19,9 @@ import {
 } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import type { CanFn } from "../../auth/lib/permissions";
-import { rangeProblem } from "../../attendance/lib/dates";
-import { useDebouncedValue } from "../../attendance/hooks/useAttendance";
+import { presetRange, rangeProblem } from "../../attendance/lib/dates";
+import { useDebouncedValue, type DayTarget } from "../../attendance/hooks/useAttendance";
+import { DayCheckDialog } from "../../attendance/components/DayCheckDialog";
 import { datesFor, useReportFilters } from "../hooks/useReportFilters";
 import { useReport, useReportDownload, useReportOptions } from "../hooks/useReports";
 import { ReportFilterBar } from "./ReportFilterBar";
@@ -44,7 +46,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
   const { sub } = useParams<{ sub?: string }>();
   const navigate = useNavigate();
   const opened: ReportKind | null = sub && reportDefinition(sub as ReportKind) ? (sub as ReportKind) : null;
-  const section: CenterSection = sub === "favorites" || REPORT_GROUPS.some((g) => g.key === sub) ? (sub as CenterSection) : "home";
+  const groupKey = sub ? (OLD_REPORT_GROUP[sub] ?? sub) : undefined;
+  const section: CenterSection =
+    sub === "favorites" ? "favorites" : REPORT_GROUPS.some((g) => g.key === groupKey) ? (groupKey as CenterSection) : "home";
+  // The day opened from a Missing punch row, to see its punches and add the missing one.
+  const [dayTarget, setDayTarget] = useState<DayTarget | null>(null);
+  const canOpenDay = can("daily_attendance", "read");
   const kind: ReportKind = opened ?? "daily_time_card";
   const meta = useReportsMeta();
   const { filters, change, clear, page, setPage } = useReportFilters();
@@ -53,6 +60,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
   const options = useReportOptions();
   const download = useReportDownload();
   const searchText = useDebouncedValue((filters.search || search).trim());
+
+  // Day reports open on today (Missing punch on yesterday) every time, also from a direct link.
+  const startOn = definition.defaultRange;
+  useEffect(() => {
+    if (opened && startOn) change({ preset: startOn, ...presetRange(startOn) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opened, startOn]);
 
   const { from, to } = datesFor(filters, monthly);
   const problem = monthly ? null : rangeProblem(from, to, MAX_REPORT_RANGE_DAYS);
@@ -143,6 +157,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
             rows={problem || report.data?.kind !== kind ? [] : (report.data?.rows ?? [])}
             grid={Boolean(definition.grid)}
             legend={definition.grid === "status"}
+            rowAction={
+              kind === "missing_punch" && canOpenDay
+                ? (row) => (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setDayTarget({ employeeId: String(row.employeeId), date: String(row.date) })}
+                    >
+                      Check and fix
+                    </Button>
+                  )
+                : undefined
+            }
             pagination={{ page, pageSize: PAGE_SIZE, total: problem ? 0 : (report.data?.total ?? 0), onPageChange: setPage }}
             emptyMessage={
               problem
@@ -156,6 +184,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
           />
         )}
       </div>
+      {canOpenDay && (
+        <DayCheckDialog
+          target={dayTarget}
+          onClose={() => {
+            setDayTarget(null);
+            // A punch added there is saved as the day is recalculated; read the list again.
+            report.refetch();
+          }}
+          canRecalculate={can("daily_attendance", "update")}
+          canAddPunch={can("manual_logs", "create") && can("manual_logs", "update")}
+        />
+      )}
     </div>
   );
 };

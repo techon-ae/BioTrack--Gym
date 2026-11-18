@@ -1,19 +1,26 @@
 import React, { useMemo } from "react";
-import { DataTable, cn, type ColumnDef, type ServerPagination, formatClock } from "@biometric/ui";
+import { DataTable, StatusBadge as UiStatusBadge, cn, type ColumnDef, type ServerPagination, formatClock } from "@biometric/ui";
 import {
-  DAY_STATUS_LABEL,
+  REPORT_STATUS_LABEL,
   STATUS_LETTER,
   cellText,
   type DayStatus,
   type ReportColumn,
+  type ReportDayStatus,
   type ReportRow,
 } from "@biometric/shared";
 import { formatDay } from "../../attendance/lib/dates";
 import { STATUS_STYLE, StatusBadge } from "../../attendance/components/parts";
 
+/** Day status colours, plus "At work" (today, checked in and not out yet), which only reports show. */
+const REPORT_STYLE: Record<ReportDayStatus, { badge: string }> = {
+  ...STATUS_STYLE,
+  AT_WORK: { badge: "bg-sky-50 text-sky-800 ring-sky-200" },
+};
+
 const LETTER_STATUS = Object.fromEntries(
-  (Object.entries(STATUS_LETTER) as [DayStatus, string][]).map(([status, letter]) => [letter, status])
-) as Record<string, DayStatus>;
+  (Object.entries(STATUS_LETTER) as [ReportDayStatus, string][]).map(([status, letter]) => [letter, status])
+) as Record<string, ReportDayStatus>;
 
 interface ReportTableProps {
   columns: ReportColumn[];
@@ -24,17 +31,19 @@ interface ReportTableProps {
   grid: boolean;
   /** Show the key to the status letters above the table. */
   legend?: boolean;
+  /** A button at the end of each row (for example, open the day to fix it). */
+  rowAction?: (row: ReportRow) => React.ReactNode;
 }
 
-const LEGEND_ORDER: DayStatus[] = ["PRESENT", "ABSENT", "HALF_DAY", "INCOMPLETE", "NOT_IN", "LEAVE", "HOLIDAY", "WEEKEND"];
+const LEGEND_ORDER: ReportDayStatus[] = ["PRESENT", "ABSENT", "HALF_DAY", "INCOMPLETE", "AT_WORK", "NOT_IN", "LEAVE", "HOLIDAY", "WEEKEND"];
 
 /** What each letter in the status grid means. */
 const Legend: React.FC = () => (
   <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-xs text-slate-500" aria-label="Status letters">
     {LEGEND_ORDER.map((status) => (
       <span key={status} className="inline-flex items-center gap-1.5">
-        <span className={cn("inline-block min-w-6 rounded px-1 text-center font-medium ring-1 ring-inset", STATUS_STYLE[status].badge)}>{STATUS_LETTER[status]}</span>
-        {DAY_STATUS_LABEL[status]}
+        <span className={cn("inline-block min-w-6 rounded px-1 text-center font-medium ring-1 ring-inset", REPORT_STYLE[status].badge)}>{STATUS_LETTER[status]}</span>
+        {REPORT_STATUS_LABEL[status]}
       </span>
     ))}
   </div>
@@ -49,13 +58,22 @@ const CHIP: Record<string, Record<string, string>> = {
 function renderCell(column: ReportColumn, row: ReportRow, grid: boolean): React.ReactNode {
   const value = row[column.key];
   if (value === null || value === undefined || value === "") return <span className="text-slate-300">-</span>;
-  if (column.type === "status") return <StatusBadge status={value as DayStatus} />;
+  if (column.type === "status") {
+    return value === "AT_WORK" ? (
+      <UiStatusBadge status="AT_WORK" tone="info" label={REPORT_STATUS_LABEL.AT_WORK} title="Checked in, not checked out yet. The day is still running." />
+    ) : (
+      <StatusBadge status={value as DayStatus} />
+    );
+  }
   if (column.type === "date") return <span className="whitespace-nowrap">{formatDay(String(value))}</span>;
   if (grid && /^d\d+$/.test(column.key)) {
     const text = String(value);
     const status = LETTER_STATUS[text];
     return status ? (
-      <span className={cn("inline-block min-w-6 rounded px-1 text-center text-xs font-medium ring-1 ring-inset", STATUS_STYLE[status].badge)}>
+      <span
+        title={REPORT_STATUS_LABEL[status]}
+        className={cn("inline-block min-w-6 cursor-help rounded px-1 text-center text-xs font-medium ring-1 ring-inset", REPORT_STYLE[status].badge)}
+      >
         {text}
       </span>
     ) : (
@@ -107,10 +125,10 @@ function renderCell(column: ReportColumn, row: ReportRow, grid: boolean): React.
 }
 
 /** Any report's rows as a table: the server sends the columns, so one component serves them all. */
-export const ReportTable: React.FC<ReportTableProps> = ({ columns, rows, pagination, emptyMessage, grid, legend = false }) => {
+export const ReportTable: React.FC<ReportTableProps> = ({ columns, rows, pagination, emptyMessage, grid, legend = false, rowAction }) => {
   const defs = useMemo<ColumnDef<ReportRow>[]>(
-    () =>
-      columns.map((column) => ({
+    () => [
+      ...columns.map((column): ColumnDef<ReportRow> => ({
         id: column.key,
         header: () => (
           <span className={cn(column.type === "minutes" || column.type === "number" ? "block text-right" : undefined)}>{column.label}</span>
@@ -127,7 +145,11 @@ export const ReportTable: React.FC<ReportTableProps> = ({ columns, rows, paginat
           </div>
         ),
       })),
-    [columns, grid]
+      ...(rowAction
+        ? [{ id: "_action", header: "", enableSorting: false, cell: ({ row }) => <div className="flex justify-end">{rowAction(row.original)}</div> } as ColumnDef<ReportRow>]
+        : []),
+    ],
+    [columns, grid, rowAction]
   );
 
   return (

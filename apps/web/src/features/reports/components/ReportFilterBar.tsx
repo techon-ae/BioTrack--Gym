@@ -4,7 +4,7 @@ import { PRESET_LABEL, presetRange, today, type RangePreset } from "../../attend
 import type { ReportOptions } from "../services/reports.service";
 import type { ReportFilterState } from "../hooks/useReportFilters";
 
-const PRESETS: Exclude<RangePreset, "custom" | "today">[] = ["yesterday", "week", "month"];
+const PRESETS: Exclude<RangePreset, "custom">[] = ["today", "yesterday", "week", "month"];
 
 interface ReportFilterBarProps {
   value: ReportFilterState;

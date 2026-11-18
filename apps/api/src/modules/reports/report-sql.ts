@@ -135,6 +135,12 @@ export const dayColumns = (date: Sql | AnyColumn = D.work_date): Sql =>
 export const PERSON_COLUMNS: Sql = sql`${E.employee_code} AS "code", ${fullName} AS "employee",
   ${branches.name} AS "branch", ${departments.name} AS "department"`;
 
+/** The status a report shows for a saved day (the SQL twin of `reportDayStatus` in shared). */
+export const REPORT_STATUS: Sql = sql`(CASE
+  WHEN ${D.provisional} AND ${D.status} = 'ABSENT' THEN 'NOT_IN'
+  WHEN ${D.provisional} AND ${D.status} = 'INCOMPLETE' THEN 'AT_WORK'
+  ELSE ${D.status}::text END)`;
+
 /** Counts and totals over saved days, used by every summary report. */
 export const SUMMARY_COLUMNS: Sql = sql`
   (count(*) FILTER (WHERE ${D.status} = 'PRESENT'))::int AS "present",
@@ -142,7 +148,8 @@ export const SUMMARY_COLUMNS: Sql = sql`
   -- A day still running is not decided yet ("absent so far"), so it is not counted as absent.
   (count(*) FILTER (WHERE ${D.status} = 'ABSENT' AND NOT ${D.provisional}))::int AS "absent",
   (count(*) FILTER (WHERE ${D.status} = 'LEAVE'))::int AS "leave",
-  (count(*) FILTER (WHERE ${D.status} = 'INCOMPLETE'))::int AS "incomplete",
+  -- Likewise an open check-in today is someone at work, not a missing check-out.
+  (count(*) FILTER (WHERE ${D.status} = 'INCOMPLETE' AND NOT ${D.provisional}))::int AS "incomplete",
   (count(*) FILTER (WHERE ${D.late_minutes} > 0))::int AS "lateDays",
   coalesce(sum(${D.late_minutes}), 0)::int AS "lateMinutes",
   coalesce(sum(${D.worked_minutes}), 0)::int AS "worked",

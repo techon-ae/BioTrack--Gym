@@ -1,4 +1,4 @@
-import { daily_attendances, departments, employee_groups, employee_group_members, employees, requests, branches, eq, and, sql } from "@biometric/db";
+import { daily_attendances, departments, employee_groups, employee_group_members, employees, branches, eq, and, sql } from "@biometric/db";
 import { employeeWhere } from "../../../common/scope/scope-filter";
 import {
   BY_PERSON,
@@ -8,7 +8,6 @@ import {
   SUMMARY_COLUMNS,
   dayConditions,
   peopleConditions,
-  tz,
   type ReportContext,
   type ReportQuery,
 } from "../report-sql";
@@ -90,19 +89,17 @@ export const summaryGroup = (ctx: ReportContext): ReportQuery => ({
 });
 
 /**
- * Leave per active person: days taken (saved LEAVE days in the dates) and days waiting (pending
- * leave requests, cut to the dates). Everyone in reach is listed, including those with none.
+ * Leave per active person: days taken (saved LEAVE days in the dates). Days waiting (pending leave,
+ * working days only) need each person's rule set, so `ReportsService` fills them in from `_id`/`_dept`.
+ * Everyone in reach is listed, including those with none.
  */
 export const summaryLeaveBalance = (ctx: ReportContext): ReportQuery => ({
   inner: sql`SELECT ${PERSON_COLUMNS},
       (SELECT count(*)::int FROM ${D}
         WHERE ${D.employee_id} = ${E.id} AND ${D.status} = 'LEAVE'
           AND ${D.work_date} >= ${ctx.from} AND ${D.work_date} <= ${ctx.to}) AS "taken",
-      (SELECT coalesce(sum(greatest(0,
-          least((${requests.end_at} AT TIME ZONE ${tz})::date, ${ctx.to}::date + 1)
-          - greatest((${requests.start_at} AT TIME ZONE ${tz})::date, ${ctx.from}::date))), 0)::int
-        FROM ${requests}
-        WHERE ${requests.employee_id} = ${E.id} AND ${requests.type} = 'LEAVE' AND ${requests.status} = 'PENDING') AS "waiting"
+      0 AS "waiting",
+      ${E.id}::text AS "_id", ${E.department_id}::text AS "_dept"
     FROM ${E}
     JOIN ${branches} ON ${branches.id} = ${E.branch_id}
     JOIN ${departments} ON ${departments.id} = ${E.department_id}

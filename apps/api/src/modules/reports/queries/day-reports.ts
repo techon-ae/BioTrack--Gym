@@ -1,5 +1,5 @@
 import { daily_attendances, requests, sql } from "@biometric/db";
-import { DAY_FROM, NEWEST_FIRST, dayColumns, dayConditions, hhmm, tz, type ReportContext, type ReportQuery, type Sql } from "../report-sql";
+import { DAY_FROM, NEWEST_FIRST, REPORT_STATUS, dayColumns, dayConditions, hhmm, tz, type ReportContext, type ReportQuery, type Sql } from "../report-sql";
 
 const D = daily_attendances;
 
@@ -19,7 +19,7 @@ const lastOut = sql`${hhmm(D.last_out_at)} AS "lastOut"`;
 export const dailyTimeCard = (ctx: ReportContext) =>
   dayReport(
     ctx,
-    sql`(CASE WHEN ${D.status} = 'ABSENT' AND ${D.provisional} THEN 'NOT_IN' ELSE ${D.status}::text END) AS "status", ${firstIn}, ${lastOut},
+    sql`${REPORT_STATUS} AS "status", ${firstIn}, ${lastOut},
       ${D.worked_minutes} AS "worked", ${D.break_minutes} AS "breaks", ${D.late_minutes} AS "late",
       ${D.early_leave_minutes} AS "early", ${D.overtime_minutes} AS "overtime"`
   );
@@ -47,4 +47,17 @@ export const dailyLateIn = (ctx: ReportContext) =>
 export const dailyEarlyOut = (ctx: ReportContext) =>
   dayReport(ctx, sql`${lastOut}, ${D.early_leave_minutes} AS "early"`, sql`${D.early_leave_minutes} > 0`);
 
-export const dailyAbsent = (ctx: ReportContext) => dayReport(ctx, undefined, sql`${D.status} = 'ABSENT' AND NOT ${D.provisional}`);
+/**
+ * Finished days with a check-in and no counted check-out, whatever the rule set made of them
+ * (incomplete, absent or half day). `employeeId` is not a column: the page uses it to open the day.
+ */
+export const missingPunch = (ctx: ReportContext) =>
+  dayReport(
+    ctx,
+    sql`${firstIn}, ${REPORT_STATUS} AS "status", ${D.employee_id}::text AS "employeeId"`,
+    sql`NOT ${D.provisional} AND ${D.first_in_at} IS NOT NULL AND ${D.last_out_at} IS NULL`
+  );
+
+/** Final absences, plus today's people with no punch yet ("Not in yet"), so the list is useful in the morning. */
+export const dailyAbsent = (ctx: ReportContext) =>
+  dayReport(ctx, sql`${REPORT_STATUS} AS "status"`, sql`${D.status} IN ('ABSENT', 'NOT_IN')`);

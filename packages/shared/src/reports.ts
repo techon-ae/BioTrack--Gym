@@ -7,15 +7,27 @@
 import type { DayStatus } from "./enums.ts";
 import { DAY_STATUS_LABEL, MAX_ATTENDANCE_RANGE_DAYS, formatMinutes } from "./attendance.ts";
 
-export type ReportGroup = "transactional" | "daily" | "weekly" | "monthly" | "summary";
+/** Report categories, by what they are for, most used first. */
+export type ReportGroup = "attendance" | "registers" | "summary" | "hours" | "punches";
 
 export const REPORT_GROUPS: { key: ReportGroup; label: string; description: string }[] = [
-  { key: "transactional", label: "Transactional", description: "The raw punches, as the machines sent them." },
-  { key: "daily", label: "Daily", description: "One line per person per day." },
-  { key: "weekly", label: "Weekly", description: "Totals per person for each week (Monday to Sunday)." },
-  { key: "monthly", label: "Monthly", description: "One month at a time, per person." },
-  { key: "summary", label: "Summary", description: "Totals for people, departments and groups over the chosen dates." },
+  { key: "attendance", label: "Attendance", description: "Who came, who did not, who was late: one line per person per day." },
+  { key: "registers", label: "Monthly registers", description: "One month per person on one page." },
+  { key: "summary", label: "Summaries and payroll", description: "Totals for people, departments and groups over the chosen dates." },
+  { key: "hours", label: "Hours and overtime", description: "Worked time and overtime per day, week or month." },
+  { key: "punches", label: "Punch logs", description: "Raw punches, as the machines and the app sent them." },
 ];
+
+/** Category addresses from before the regrouping (/reports/daily and so on), still accepted. */
+export const OLD_REPORT_GROUP: Record<string, ReportGroup> = {
+  transactional: "punches",
+  daily: "attendance",
+  weekly: "hours",
+  monthly: "registers",
+};
+
+/** The reports the reports home offers first. */
+export const MOST_USED_REPORTS = ["daily_time_card", "daily_absent", "missing_punch", "monthly_status", "summary_employee"] as const;
 
 /** What a cell holds, which decides how it is shown and written to a file. */
 export type ReportColumnType = "text" | "date" | "time" | "datetime" | "minutes" | "number" | "status";
@@ -42,6 +54,7 @@ export const REPORT_KINDS = [
   "daily_early_out",
   "daily_absent",
   "daily_paired_punch",
+  "missing_punch",
   "weekly_worked_hours",
   "weekly_overtime",
   "monthly_status",
@@ -63,6 +76,8 @@ export interface ReportDefinition {
   description: string;
   /** "month": the dates are one calendar month, picked as a month. */
   period: "range" | "month";
+  /** The dates a report opens on, when not the shared range: day reports open on today, Missing punch on yesterday. */
+  defaultRange?: "today" | "yesterday";
   /** The columns before the day columns (monthly grids) or all of them. */
   columns: ReportColumn[];
   /** One column per day of the month is added after `columns`. */
@@ -87,55 +102,19 @@ const SUMMARY_COUNTS = [
   col("overtime", "Overtime", "minutes"),
 ];
 
+/**
+ * Every report, in the order the reports home lists them: within each group, the ones HR uses
+ * most come first. The `kind` keys never change (they are in addresses, favorites and history).
+ */
 export const REPORT_DEFINITIONS: ReportDefinition[] = [
-  {
-    kind: "transaction",
-    group: "transactional",
-    label: "Transaction",
-    description: "Every punch in the dates, including punches no employee holds the Employee ID for (shown to people who see the whole company).",
-    period: "range",
-    columns: [
-      col("time", "Time", "datetime"),
-      col("code", "Code"),
-      col("employee", "Employee"),
-      col("branch", "Branch"),
-      col("department", "Department"),
-      col("device", "Device"),
-      col("pin", "Employee ID"),
-      col("state", "State"),
-      col("source", "Source"),
-    ],
-  },
-  {
-    kind: "time_card",
-    group: "transactional",
-    label: "Time card",
-    description: "All of a person's punch times for each day, in order.",
-    period: "range",
-    columns: [...DAY_PERSON, col("count", "Punches", "number"), col("times", "Punch times")],
-  },
-  {
-    kind: "first_last",
-    group: "transactional",
-    label: "First and last",
-    description: "The first and the last punch of each day, whatever kind they are.",
-    period: "range",
-    columns: [...DAY_PERSON, col("first", "First punch", "time"), col("last", "Last punch", "time"), col("count", "Punches", "number")],
-  },
-  {
-    kind: "first_in_last_out",
-    group: "transactional",
-    label: "First in, last out",
-    description: "The first check-in and the last check-out of each day.",
-    period: "range",
-    columns: [...DAY_PERSON, col("firstIn", "First in", "time"), col("lastOut", "Last out", "time"), col("span", "Time between", "minutes")],
-  },
+  // Attendance: the daily questions.
   {
     kind: "daily_time_card",
-    group: "daily",
+    group: "attendance",
     label: "Total time card",
     description: "Each day with first in, last out, hours, late, early and overtime.",
     period: "range",
+    defaultRange: "today",
     columns: [
       ...DAY_PERSON,
       col("status", "Status", "status"),
@@ -149,125 +128,85 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     ],
   },
   {
-    kind: "daily_worked_hours",
-    group: "daily",
-    label: "Worked hours",
-    description: "Days where time was worked, with the break taken.",
+    kind: "daily_absent",
+    group: "attendance",
+    label: "Absent and not in yet",
+    description: "Days someone was absent. For today, people with no punch yet are listed as not in yet.",
     period: "range",
-    columns: [...DAY_PERSON, col("firstIn", "In", "time"), col("lastOut", "Out", "time"), col("worked", "Worked", "minutes"), col("breaks", "Break", "minutes")],
-  },
-  {
-    kind: "daily_overtime",
-    group: "daily",
-    label: "Overtime",
-    description: "Days with overtime.",
-    period: "range",
-    columns: [...DAY_PERSON, col("worked", "Worked", "minutes"), col("overtime", "Overtime", "minutes")],
-  },
-  {
-    kind: "daily_leave",
-    group: "daily",
-    label: "Leave",
-    description: "Days taken as approved leave.",
-    period: "range",
-    columns: [...DAY_PERSON, col("leaveFrom", "Leave from", "date"), col("leaveTo", "Leave to", "date"), col("reason", "Reason")],
+    defaultRange: "today",
+    columns: [...DAY_PERSON, col("status", "Status", "status")],
   },
   {
     kind: "daily_late_in",
-    group: "daily",
+    group: "attendance",
     label: "Late in",
     description: "Days someone arrived after the grace time.",
     period: "range",
+    defaultRange: "today",
     columns: [...DAY_PERSON, col("firstIn", "In", "time"), col("late", "Late by", "minutes")],
   },
   {
-    kind: "daily_early_out",
-    group: "daily",
-    label: "Early out",
-    description: "Days someone left before the shift ended.",
+    kind: "missing_punch",
+    group: "attendance",
+    label: "Missing punch",
+    description:
+      "Finished days with a check-in but no check-out, to fix before payroll. Open a day to see its punches and add the missing one.",
     period: "range",
-    columns: [...DAY_PERSON, col("lastOut", "Out", "time"), col("early", "Early by", "minutes")],
-  },
-  {
-    kind: "daily_absent",
-    group: "daily",
-    label: "Absent",
-    description: "Days someone was absent.",
-    period: "range",
-    columns: DAY_PERSON,
-  },
-  {
-    kind: "daily_paired_punch",
-    group: "daily",
-    label: "Paired punch",
-    description: "Each check-in matched with the next check-out. A check-in with no check-out after it is shown as open.",
-    period: "range",
+    defaultRange: "yesterday",
     columns: [
       ...DAY_PERSON,
-      col("checkIn", "Check-in", "datetime"),
-      col("checkOut", "Check-out", "datetime"),
-      col("minutes", "Time", "minutes"),
-      col("result", "Result"),
+      col("firstIn", "In", "time"),
+      col("status", "Counted as", "status"),
     ],
   },
   {
-    kind: "weekly_worked_hours",
-    group: "weekly",
-    label: "Worked hours",
-    description: "Hours worked each week. A week cut by the dates shows only the days inside them.",
+    kind: "daily_early_out",
+    group: "attendance",
+    label: "Early out",
+    description: "Days someone left before the shift ended.",
     period: "range",
-    columns: [...WEEK_PERSON, col("days", "Days worked", "number"), col("worked", "Worked", "minutes"), col("breaks", "Break", "minutes")],
+    defaultRange: "today",
+    columns: [...DAY_PERSON, col("lastOut", "Out", "time"), col("early", "Early by", "minutes")],
   },
   {
-    kind: "weekly_overtime",
-    group: "weekly",
-    label: "Overtime",
-    description: "Overtime each week.",
+    kind: "daily_leave",
+    group: "attendance",
+    label: "On leave",
+    description: "Days taken as approved leave.",
     period: "range",
-    columns: [...WEEK_PERSON, col("days", "Days with overtime", "number"), col("overtime", "Overtime", "minutes")],
+    defaultRange: "today",
+    columns: [...DAY_PERSON, col("leaveFrom", "Leave from", "date"), col("leaveTo", "Leave to", "date"), col("reason", "Reason")],
   },
+
+  // Monthly registers: one month per person on one page.
   {
     kind: "monthly_status",
-    group: "monthly",
-    label: "Status",
-    description: "A day-by-day grid: P present, A absent, HD half day, L leave, H holiday, W weekend, I incomplete, N not in yet.",
+    group: "registers",
+    label: "Monthly status",
+    description: "A day-by-day grid: P present, A absent, HD half day, L leave, H holiday, W weekend, I incomplete, N not in yet, IN at work now.",
     period: "month",
     columns: [...PERSON.slice(0, 2), col("department", "Department")],
     grid: "status",
   },
   {
     kind: "monthly_check_in_out",
-    group: "monthly",
-    label: "Check in and out",
+    group: "registers",
+    label: "Monthly check in and out",
     description: "A day-by-day grid of first in and last out.",
     period: "month",
     columns: [...PERSON.slice(0, 2), col("department", "Department")],
     grid: "times",
   },
   {
-    kind: "monthly_worked_hours",
-    group: "monthly",
-    label: "Worked hours",
-    description: "Hours worked in the month.",
-    period: "month",
-    columns: [...MONTH_PERSON, col("days", "Days worked", "number"), col("worked", "Worked", "minutes"), col("breaks", "Break", "minutes")],
-  },
-  {
-    kind: "monthly_overtime",
-    group: "monthly",
-    label: "Overtime",
-    description: "Overtime in the month.",
-    period: "month",
-    columns: [...MONTH_PERSON, col("days", "Days with overtime", "number"), col("overtime", "Overtime", "minutes")],
-  },
-  {
     kind: "monthly_absences",
-    group: "monthly",
-    label: "Absences",
+    group: "registers",
+    label: "Monthly absences",
     description: "How many days each person was absent in the month, and which.",
     period: "month",
     columns: [...MONTH_PERSON, col("absent", "Absent days", "number"), col("dates", "Dates")],
   },
+
+  // Summaries and payroll: totals over the dates.
   {
     kind: "summary_employee",
     group: "summary",
@@ -295,10 +234,124 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
   {
     kind: "summary_leave_balance",
     group: "summary",
-    label: "Leave balance",
-    description: "Leave days taken and waiting for a decision in the dates. No yearly allowance is set up yet, so nothing is subtracted.",
+    label: "Leave taken and pending",
+    description:
+      "Leave days taken and waiting for a decision in the dates, counting working days only (weekends and holidays are not leave days). No yearly allowance is set up yet, so nothing is subtracted.",
     period: "range",
     columns: [...PERSON, col("taken", "Days taken", "number"), col("waiting", "Days waiting", "number")],
+  },
+
+  // Hours and overtime: per day, week and month.
+  {
+    kind: "daily_worked_hours",
+    group: "hours",
+    label: "Worked hours per day",
+    description: "Days where time was worked, with the break taken.",
+    period: "range",
+    defaultRange: "today",
+    columns: [...DAY_PERSON, col("firstIn", "In", "time"), col("lastOut", "Out", "time"), col("worked", "Worked", "minutes"), col("breaks", "Break", "minutes")],
+  },
+  {
+    kind: "weekly_worked_hours",
+    group: "hours",
+    label: "Worked hours per week",
+    description: "Hours worked each week. A week cut by the dates shows only the days inside them.",
+    period: "range",
+    columns: [...WEEK_PERSON, col("days", "Days worked", "number"), col("worked", "Worked", "minutes"), col("breaks", "Break", "minutes")],
+  },
+  {
+    kind: "monthly_worked_hours",
+    group: "hours",
+    label: "Worked hours per month",
+    description: "Hours worked in the month.",
+    period: "month",
+    columns: [...MONTH_PERSON, col("days", "Days worked", "number"), col("worked", "Worked", "minutes"), col("breaks", "Break", "minutes")],
+  },
+  {
+    kind: "daily_overtime",
+    group: "hours",
+    label: "Overtime per day",
+    description: "Days with overtime.",
+    period: "range",
+    defaultRange: "today",
+    columns: [...DAY_PERSON, col("worked", "Worked", "minutes"), col("overtime", "Overtime", "minutes")],
+  },
+  {
+    kind: "weekly_overtime",
+    group: "hours",
+    label: "Overtime per week",
+    description: "Overtime each week.",
+    period: "range",
+    columns: [...WEEK_PERSON, col("days", "Days with overtime", "number"), col("overtime", "Overtime", "minutes")],
+  },
+  {
+    kind: "monthly_overtime",
+    group: "hours",
+    label: "Overtime per month",
+    description: "Overtime in the month.",
+    period: "month",
+    columns: [...MONTH_PERSON, col("days", "Days with overtime", "number"), col("overtime", "Overtime", "minutes")],
+  },
+
+  // Punch logs: raw punches, as the machines and the app sent them.
+  {
+    kind: "transaction",
+    group: "punches",
+    label: "Transaction",
+    description: "Every punch in the dates, including punches no employee holds the Employee ID for (shown to people who see the whole company).",
+    period: "range",
+    columns: [
+      col("time", "Time", "datetime"),
+      col("code", "Code"),
+      col("employee", "Employee"),
+      col("branch", "Branch"),
+      col("department", "Department"),
+      col("device", "Device"),
+      col("pin", "Employee ID"),
+      col("state", "State"),
+      col("source", "Source"),
+    ],
+  },
+  {
+    kind: "time_card",
+    group: "punches",
+    label: "Punch times",
+    description: "All of a person's punch times for each day, in order, exactly as recorded (repeat taps included).",
+    period: "range",
+    columns: [...DAY_PERSON, col("count", "Punches", "number"), col("times", "Punch times")],
+  },
+  {
+    kind: "daily_paired_punch",
+    group: "punches",
+    label: "Paired punch",
+    description:
+      "Each check-in matched with the next check-out. A check-in with no check-out after it is shown as open. A repeat tap within 60 seconds is ignored, as in attendance.",
+    period: "range",
+    defaultRange: "today",
+    columns: [
+      ...DAY_PERSON,
+      col("checkIn", "Check-in", "datetime"),
+      col("checkOut", "Check-out", "datetime"),
+      col("minutes", "Time", "minutes"),
+      col("result", "Result"),
+    ],
+  },
+  {
+    kind: "first_in_last_out",
+    group: "punches",
+    label: "First in, last out",
+    description:
+      "The first check-in and the last check-out of each day, from raw punches. Attendance ignores a check-out under 5 minutes after the check-in, so Total time card can show Incomplete for the same day.",
+    period: "range",
+    columns: [...DAY_PERSON, col("firstIn", "First in", "time"), col("lastOut", "Last out", "time"), col("span", "Time between", "minutes")],
+  },
+  {
+    kind: "first_last",
+    group: "punches",
+    label: "First and last",
+    description: "The first and the last punch of each day, whatever kind they are. Raw punches: Total time card has the attendance result.",
+    period: "range",
+    columns: [...DAY_PERSON, col("first", "First punch", "time"), col("last", "Last punch", "time"), col("count", "Punches", "number")],
   },
 ];
 
@@ -348,8 +401,58 @@ export function columnsFor(def: ReportDefinition, from: string, to: string): Rep
   return [...def.columns, ...dayColumns(from, to), ...extra];
 }
 
+/**
+ * The status a report shows. Same as the saved day status, plus AT_WORK: today's day for someone who
+ * has checked in and not out yet (saved as INCOMPLETE while the day runs), so they are not shown
+ * as a missing check-out before their shift has even ended.
+ */
+export type ReportDayStatus = DayStatus | "AT_WORK";
+
+export const REPORT_STATUS_LABEL: Record<ReportDayStatus, string> = { ...DAY_STATUS_LABEL, AT_WORK: "At work" };
+
+/** What a report shows for a saved day: a running day's "absent so far" is NOT_IN, its open check-in AT_WORK. */
+export function reportDayStatus(status: DayStatus, provisional: boolean): ReportDayStatus {
+  if (!provisional) return status;
+  if (status === "ABSENT") return "NOT_IN";
+  if (status === "INCOMPLETE") return "AT_WORK";
+  return status;
+}
+
+/**
+ * Days of a leave span ("YYYY-MM-DD", end exclusive as leave is stored) that fall inside the report
+ * dates and are working days for the person, so pending leave is counted the way taken leave is
+ * (weekends and holidays are never leave days).
+ */
+export function workingDaysIn(
+  start: string,
+  endExclusive: string,
+  from: string,
+  to: string,
+  isWorking: (date: string) => boolean
+): number {
+  let count = 0;
+  const first = start > from ? start : from;
+  for (let date = first; date < endExclusive && date <= to; date = nextDate(date)) {
+    if (isWorking(date)) count++;
+  }
+  return count;
+}
+
+const nextDate = (date: string): string => {
+  const [y, m, d] = date.split("-").map(Number);
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
+};
+
+/** Every date from `from` to `to`, both included. */
+export function datesIn(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let date = from; date <= to; date = nextDate(date)) out.push(date);
+  return out;
+}
+
 /** Short letters for the monthly status grid. */
-export const STATUS_LETTER: Record<DayStatus, string> = {
+export const STATUS_LETTER: Record<ReportDayStatus, string> = {
   PRESENT: "P",
   ABSENT: "A",
   HALF_DAY: "HD",
@@ -358,6 +461,7 @@ export const STATUS_LETTER: Record<DayStatus, string> = {
   WEEKEND: "W",
   INCOMPLETE: "I",
   NOT_IN: "N",
+  AT_WORK: "IN",
 };
 
 /** 450 -> "7:30": hours and minutes as a spreadsheet reads them (used in CSV files). */
@@ -373,7 +477,7 @@ export function cellText(column: ReportColumn, value: ReportCell | undefined, st
     case "minutes":
       return typeof value === "number" ? (style === "clock" ? clockMinutes(value) : formatMinutes(value)) : String(value);
     case "status":
-      return DAY_STATUS_LABEL[value as DayStatus] ?? String(value);
+      return REPORT_STATUS_LABEL[value as ReportDayStatus] ?? String(value);
     default:
       return String(value);
   }

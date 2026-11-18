@@ -1,5 +1,5 @@
 import { daily_attendances, departments, employees, branches, inArray, and, eq, sql } from "@biometric/db";
-import { STATUS_LETTER, type DayStatus, type ReportRow } from "@biometric/shared";
+import { STATUS_LETTER, reportDayStatus, type DayStatus, type ReportRow } from "@biometric/shared";
 import type { Database } from "@biometric/db";
 import { dayConditions, fullName, hhmm, type ReportContext } from "../report-sql";
 
@@ -26,8 +26,8 @@ interface GridDay {
 
 /** What one day shows: the status letter, or "09:02-17:30" for the in/out grid when there are times. */
 export function gridCell(grid: "status" | "times", d: GridDay): string {
-  // "Absent so far" is not final, so it shows as "not in yet" until the day ends.
-  const status: DayStatus = d.status === "ABSENT" && d.provisional ? "NOT_IN" : d.status;
+  // A running day is not final: "absent so far" shows as not in yet, an open check-in as at work.
+  const status = reportDayStatus(d.status, Boolean(d.provisional));
   if (grid === "status" || (!d.firstIn && !d.lastOut)) return STATUS_LETTER[status];
   return `${d.firstIn ?? "?"}-${d.lastOut ?? "?"}`;
 }
@@ -56,6 +56,8 @@ export async function monthlyGrid(
   const people = peopleResult.rows as unknown as GridPerson[];
   if (people.length === 0) return { rows: [], total: 0 };
 
+  // The same conditions as the people above (data access, branch and department of the day), so a
+  // person moved to another branch or department shows only the days the viewer may see and asked for.
   const days = (await db
     .select({
       id: sql<string>`${D.employee_id}::text`,
@@ -66,13 +68,12 @@ export async function monthlyGrid(
       lastOut: hhmm(D.last_out_at),
     })
     .from(D)
+    .innerJoin(E, eq(E.id, D.employee_id))
     .innerJoin(branches, eq(branches.id, D.branch_id))
     .where(
       and(
-        eq(D.organization_id, ctx.organizationId),
-        inArray(D.employee_id, people.map((p) => p.id)),
-        sql`${D.work_date} >= ${ctx.from}`,
-        sql`${D.work_date} <= ${ctx.to}`
+        dayConditions(ctx),
+        inArray(D.employee_id, people.map((p) => p.id))
       )
     )) as unknown as GridDay[];
 

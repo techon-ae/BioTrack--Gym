@@ -27,11 +27,11 @@ export type ReportIcon = React.ComponentType<{ className?: string; "aria-hidden"
 
 /** One icon and one tint per group, so the five groups are told apart at a glance. */
 export const GROUP_STYLE: Record<ReportGroup, { icon: ReportIcon; tint: string }> = {
-  transactional: { icon: Fingerprint, tint: "bg-violet-50 text-violet-600" },
-  daily: { icon: CalendarCheck, tint: "bg-blue-50 text-blue-600" },
-  weekly: { icon: CalendarDays, tint: "bg-emerald-50 text-emerald-600" },
-  monthly: { icon: CalendarRange, tint: "bg-amber-50 text-amber-600" },
+  attendance: { icon: CalendarCheck, tint: "bg-blue-50 text-blue-600" },
+  registers: { icon: CalendarRange, tint: "bg-amber-50 text-amber-600" },
   summary: { icon: PieChart, tint: "bg-rose-50 text-rose-600" },
+  hours: { icon: CalendarDays, tint: "bg-emerald-50 text-emerald-600" },
+  punches: { icon: Fingerprint, tint: "bg-violet-50 text-violet-600" },
 };
 
 /** An icon for every report, picked for what it shows. */
@@ -48,6 +48,7 @@ export const REPORT_ICON: Record<ReportKind, ReportIcon> = {
   daily_early_out: LogOut,
   daily_absent: UserX,
   daily_paired_punch: Link2,
+  missing_punch: LogIn,
   weekly_worked_hours: Timer,
   weekly_overtime: Hourglass,
   monthly_status: Grid3x3,

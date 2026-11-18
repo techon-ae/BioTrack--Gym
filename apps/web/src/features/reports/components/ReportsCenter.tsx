@@ -1,7 +1,14 @@
 import React, { useMemo, useState } from "react";
 import { Card, DataTable, Folder, Home, Search, Star, cn, formatInstantDateTime, type ColumnDef } from "@biometric/ui";
-import { REPORT_DEFINITIONS, REPORT_GROUPS, type ReportDefinition, type ReportGroup, type ReportKind } from "@biometric/shared";
-import { REPORT_ICON } from "../lib/report-icons";
+import {
+  MOST_USED_REPORTS,
+  REPORT_DEFINITIONS,
+  REPORT_GROUPS,
+  reportDefinition,
+  type ReportDefinition,
+  type ReportGroup,
+  type ReportKind,
+} from "@biometric/shared";
 
 export type CenterSection = "home" | "favorites" | ReportGroup;
 type Section = CenterSection;
@@ -16,7 +23,7 @@ interface Props {
   onOpen: (kind: ReportKind) => void;
 }
 
-const groupLabel = (key: ReportGroup) => REPORT_GROUPS.find((g) => g.key === key)?.label ?? key;
+const groupLabel =(key: ReportGroup) => REPORT_GROUPS.find((g) => g.key === key)?.label ?? key;
 
 /**
  * The reports home: categories on the left, every report in one list on the right with its
@@ -38,36 +45,39 @@ export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, 
     () => [
       {
         id: "name",
-        header: "Report name",
+        header: "Report",
         enableSorting: false,
         cell: ({ row }) => {
           const d = row.original;
-          const Icon = REPORT_ICON[d.kind];
           const starred = favorites.includes(d.kind);
           return (
-            <div className="flex min-w-0 items-center gap-3">
+            <div className="flex min-w-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => onToggleFavorite(d.kind)}
                 aria-pressed={starred}
                 aria-label={starred ? `Remove ${d.label} from favorites` : `Add ${d.label} to favorites`}
-                className="shrink-0 rounded-full p-1 text-slate-300 hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="shrink-0 rounded-full p-1 text-slate-300 transition-colors hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 <Star className={cn("h-4 w-4", starred && "fill-amber-400 text-amber-500")} />
               </button>
               <button
                 type="button"
                 onClick={() => onOpen(d.kind)}
-                className="flex min-w-0 items-center gap-2 text-left font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="min-w-0 text-left font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
-                <Icon className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-                <span className="truncate">{d.label}</span>
+                <span className="block truncate">{d.label}</span>
               </button>
             </div>
           );
         },
       },
-      { id: "category", header: "Category", enableSorting: false, cell: ({ row }) => groupLabel(row.original.group) },
+      {
+        id: "category",
+        header: "Category",
+        enableSorting: false,
+        cell: ({ row }) => groupLabel(row.original.group),
+      },
       {
         id: "about",
         header: "What it shows",
@@ -138,6 +148,25 @@ export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, 
             />
           </div>
         </div>
+        {section === "home" && !search ? (
+          <p className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm text-ink-2">
+            <span className="mr-1">Most used:</span>
+            {MOST_USED_REPORTS.map((kind, i) => (
+              <React.Fragment key={kind}>
+                {i > 0 && <span aria-hidden="true" className="text-ink-3">·</span>}
+                <button
+                  type="button"
+                  onClick={() => onOpen(kind)}
+                  className="rounded font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                  {reportDefinition(kind)?.label}
+                </button>
+              </React.Fragment>
+            ))}
+          </p>
+        ) : section !== "home" && section !== "favorites" ? (
+          <p className="text-sm text-ink-2">{REPORT_GROUPS.find((g) => g.key === section)?.description}</p>
+        ) : null}
         <DataTable
           columns={columns}
           data={rows}

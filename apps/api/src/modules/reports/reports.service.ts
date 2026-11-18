@@ -1,10 +1,12 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { branches, departments, employee_groups, employees, and, asc, eq, sql } from "@biometric/db";
+import { branches, departments, employee_group_members, employee_groups, employees, requests, and, asc, eq, inArray, sql } from "@biometric/db";
 import {
   MAX_REPORT_EXPORT_ROWS,
   MAX_REPORT_RANGE_DAYS,
   columnsFor,
+  datesIn,
   daysBetween,
+  workingDaysIn,
   isRealDate,
   monthRange,
   reportDefinition,
@@ -14,6 +16,7 @@ import {
   type ResolvedScope,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { PreviewService } from "../shifts/preview.service";
 import { departmentWhere, employeeWhere } from "../../common/scope/scope-filter";
 import type { ReportContext, ReportQuery } from "./report-sql";
 import type { ReportQueryDto } from "./dto";
@@ -38,6 +41,7 @@ const QUERIES: Partial<Record<ReportKind, Builder>> = {
   daily_early_out: day.dailyEarlyOut,
   daily_absent: day.dailyAbsent,
   daily_paired_punch: punchReports.pairedPunch,
+  missing_punch: day.missingPunch,
   weekly_worked_hours: period.weeklyWorkedHours,
   weekly_overtime: period.weeklyOvertime,
   monthly_worked_hours: period.monthlyWorkedHours,
@@ -62,7 +66,10 @@ export interface ReportRun extends ReportResult {
  */
 @Injectable()
 export class ReportsService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly preview: PreviewService
+  ) {}
 
   private get db() {
     return this.databaseService.db;
@@ -106,7 +113,8 @@ export class ReportsService {
     if (def.grid) {
       ({ rows, total } = await monthlyGrid(this.db, ctx, def.grid, pageSize, offset));
     } else {
-      ({ rows, total } = await this.page(QUERIES[def.kind]!(ctx), pageSize, offset));
+      const finish = def.kind === "summary_leave_balance" ? (raw: Record<string, unknown>[]) => this.leaveWaiting(ctx, raw) : undefined;
+      ({ rows, total } = await this.page(QUERIES[def.kind]!(ctx), pageSize, offset, finish));
     }
     const truncated = forExport && rows.length > MAX_REPORT_EXPORT_ROWS;
     return {
@@ -122,14 +130,23 @@ export class ReportsService {
     };
   }
 
-  /** Wraps a report query with the total count, ordering and paging. Keys starting with "_" are internal. */
-  private async page(query: ReportQuery, limit: number, offset: number): Promise<{ rows: ReportRow[]; total: number }> {
+  /**
+   * Wraps a report query with the total count, ordering and paging. Keys starting with "_" are internal;
+   * `finish` may use them to fill in cells that SQL cannot work out, before they are dropped.
+   */
+  private async page(
+    query: ReportQuery,
+    limit: number,
+    offset: number,
+    finish?: (raw: Record<string, unknown>[]) => Promise<void>
+  ): Promise<{ rows: ReportRow[]; total: number }> {
     const result = await this.db.execute(sql`
       SELECT count(*) OVER ()::int AS "__total", r.*
       FROM (${query.inner}) r
       ORDER BY ${query.order}
       LIMIT ${limit} OFFSET ${offset}`);
     const raw = result.rows as Record<string, unknown>[];
+    if (finish && raw.length) await finish(raw);
     const rows = raw.map((row) => {
       const out: ReportRow = {};
       for (const [key, value] of Object.entries(row)) {
@@ -138,6 +155,71 @@ export class ReportsService {
       return out;
     });
     return { rows, total: raw.length ? Number(raw[0].__total) : 0 };
+  }
+
+  /**
+   * Leave balance "Days waiting": pending leave cut to the dates, counting only the person's working
+   * days (their own rule set's weekends and holidays), the same days that become LEAVE once approved.
+   */
+  private async leaveWaiting(ctx: ReportContext, raw: Record<string, unknown>[]): Promise<void> {
+    const ids = raw.map((r) => String(r._id));
+    const pending = await this.db
+      .select({
+        employeeId: requests.employee_id,
+        start: sql<string>`((${requests.start_at} AT TIME ZONE ${branches.timezone})::date)::text`,
+        end: sql<string>`((${requests.end_at} AT TIME ZONE ${branches.timezone})::date)::text`,
+      })
+      .from(requests)
+      .innerJoin(employees, eq(employees.id, requests.employee_id))
+      .innerJoin(branches, eq(branches.id, employees.branch_id))
+      .where(
+        and(
+          eq(requests.organization_id, ctx.organizationId),
+          eq(requests.type, "LEAVE"),
+          eq(requests.status, "PENDING"),
+          inArray(requests.employee_id, ids),
+          sql`${requests.start_at} < (${ctx.to}::date + 2)::timestamptz`,
+          sql`${requests.end_at} > (${ctx.from}::date - 1)::timestamptz`
+        )
+      );
+    if (pending.length === 0) return;
+
+    const people = [...new Set(pending.map((p) => p.employeeId))];
+    const memberships = await this.db
+      .select({ employeeId: employee_group_members.employee_id, groupId: employee_group_members.employee_group_id })
+      .from(employee_group_members)
+      .where(and(eq(employee_group_members.organization_id, ctx.organizationId), inArray(employee_group_members.employee_id, people)));
+    const dates = datesIn(ctx.from, ctx.to);
+    const calendar = await this.preview.dayCalendar(ctx.organizationId, dates);
+    const byRow = new Map(raw.map((r) => [String(r._id), r]));
+
+    for (const p of pending) {
+      const row = byRow.get(p.employeeId);
+      if (!row) continue;
+      const ruleSet = calendar.ruleSetFor({
+        employeeId: p.employeeId,
+        departmentId: (row._dept as string | null) ?? null,
+        groupIds: memberships.filter((m) => m.employeeId === p.employeeId).map((m) => m.groupId),
+      });
+      const working = new Set(calendar.daysFor(ruleSet).filter((d) => d.dayType === "WORKING").map((d) => d.date));
+      row.waiting = Number(row.waiting ?? 0) + workingDaysIn(p.start, p.end, ctx.from, ctx.to, (date) => working.has(date));
+    }
+  }
+
+  /** The filters a report was run with, in words, for the header of a printed (PDF) report. */
+  async filterLabels(organizationId: string, q: ReportQueryDto): Promise<string[]> {
+    const none = "00000000-0000-0000-0000-000000000000";
+    const result = await this.db.execute(sql`SELECT
+      (SELECT ${branches.name} FROM ${branches} WHERE ${branches.id} = ${q.branchId ?? none} AND ${branches.organization_id} = ${organizationId}) AS "branch",
+      (SELECT ${departments.name} FROM ${departments} WHERE ${departments.id} = ${q.departmentId ?? none} AND ${departments.organization_id} = ${organizationId}) AS "department",
+      (SELECT ${employee_groups.name} FROM ${employee_groups} WHERE ${employee_groups.id} = ${q.groupId ?? none} AND ${employee_groups.organization_id} = ${organizationId}) AS "group"`);
+    const { branch, department, group } = (result.rows[0] ?? {}) as { branch?: string | null; department?: string | null; group?: string | null };
+    return [
+      branch && `Branch: ${branch}`,
+      department && `Department: ${department}`,
+      group && `Group: ${group}`,
+      q.search && `Search: ${q.search}`,
+    ].filter((label): label is string => Boolean(label));
   }
 
   /** Departments and groups the viewer may pick in the filter bar. */
