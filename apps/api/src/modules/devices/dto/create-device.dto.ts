@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsIn,
   IsInt,
   IsIP,
@@ -69,6 +70,14 @@ export class CreateDeviceDto {
   @IsString()
   @MaxLength(100)
   devicePassword?: string;
+
+  @ApiPropertyOptional({
+    default: true,
+    description: "People enrolled on this terminal who have no employee yet become employees (department Unassigned)",
+  })
+  @IsOptional()
+  @IsBoolean()
+  importUsers?: boolean;
 
   @ApiPropertyOptional({ example: 4370, description: "Device TCP port (used in PULL mode)" })
   @IsOptional()

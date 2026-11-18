@@ -8,13 +8,18 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@biometric/ui";
 import {
   MAX_REPORT_RANGE_DAYS,
   OLD_REPORT_GROUP,
   REPORT_GROUPS,
   columnsFor,
+  needsEmployee,
+  reportDates,
   reportDefinition,
+  reportFilters,
   type ReportKind,
 } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
@@ -27,6 +32,8 @@ import { useReport, useReportDownload, useReportOptions } from "../hooks/useRepo
 import { ReportFilterBar } from "./ReportFilterBar";
 import { ReportsCenter, type CenterSection } from "./ReportsCenter";
 import { useReportsMeta } from "../hooks/useReportsMeta";
+import { EmployeeCalendar } from "./EmployeeCalendar";
+import { ReportSummary } from "./ReportSummary";
 import { ReportTable } from "./ReportTable";
 
 const PAGE_SIZE = 50;
@@ -52,6 +59,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
   // The day opened from a Missing punch row, to see its punches and add the missing one.
   const [dayTarget, setDayTarget] = useState<DayTarget | null>(null);
   const canOpenDay = can("daily_attendance", "read");
+  // One person's month: shown as a calendar, or the same days as a list.
+  const [historyView, setHistoryView] = useState<"calendar" | "list">("calendar");
   const kind: ReportKind = opened ?? "daily_time_card";
   const meta = useReportsMeta();
   const { filters, change, clear, page, setPage } = useReportFilters();
@@ -59,10 +68,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
   const monthly = definition.period === "month";
   const options = useReportOptions();
   const download = useReportDownload();
-  const searchText = useDebouncedValue((filters.search || search).trim());
+  // Each report offers its own date choices and "who" filters. A filter it does not offer is not
+  // sent either, so a name typed in another report cannot narrow this one out of sight.
+  const dateChoices = reportDates(definition);
+  const allowed = reportFilters(definition);
+  const departmentId = allowed.includes("department") ? filters.departmentId : "";
+  const groupId = allowed.includes("group") ? filters.groupId : "";
+  const employeeId = allowed.includes("employee") ? filters.employeeId : "";
+  // A one-person report waits for a person to be picked.
+  const waitingForEmployee = needsEmployee(definition) && !employeeId;
+  const searchText = useDebouncedValue(allowed.includes("search") ? (filters.search || search).trim() : "");
 
-  // Day reports open on today (Missing punch on yesterday) every time, also from a direct link.
-  const startOn = definition.defaultRange;
+  // A report opens on its first date choice every time (today for day reports, this month for
+  // totals, yesterday for Missing punch), also from a direct link.
+  const startOn = dateChoices[0];
   useEffect(() => {
     if (opened && startOn) change({ preset: startOn, ...presetRange(startOn) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -75,16 +94,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
       kind,
       from,
       to,
+      employeeId: employeeId || null,
       branchId: branch?.id ?? null,
-      departmentId: filters.departmentId || null,
-      groupId: filters.groupId || null,
+      departmentId: departmentId || null,
+      groupId: groupId || null,
       search: searchText || null,
     }),
-    [kind, from, to, branch?.id, filters.departmentId, filters.groupId, searchText]
+    [kind, from, to, employeeId, branch?.id, departmentId, groupId, searchText]
   );
-  const report = useReport(params, page, PAGE_SIZE, opened !== null && !problem && can("reports", "read"));
+  const report = useReport(params, page, PAGE_SIZE, opened !== null && !problem && !waitingForEmployee && can("reports", "read"));
   const columns = report.data?.kind === kind ? report.data.columns : columnsFor(definition, from, to);
-  const filtered = Boolean(filters.search || filters.departmentId || filters.groupId || searchText);
+  const filtered = Boolean(departmentId || groupId || searchText);
 
   const open = (next: ReportKind) => {
     setPage(1);
@@ -115,6 +135,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
                 value={filters}
                 onChange={change}
                 monthly={monthly}
+                dates={dateChoices}
+                filters={allowed}
                 options={options.data}
                 branchPicked={Boolean(branch)}
                 problem={problem}
@@ -142,7 +164,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
 
           {filtered && (
             <button type="button" onClick={clear} className="text-sm text-blue-700 hover:underline">
-              Clear name, department and group filters
+              Clear filters
             </button>
           )}
         </Card>
@@ -152,13 +174,36 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
             {errorMessage(report.error, "Could not load this report. Check your connection and try again.")}
           </p>
         ) : (
+          <>
+            {kind === "employee_history" && report.data?.kind === kind && report.data.summary && !waitingForEmployee && (
+              <ReportSummary items={report.data.summary} />
+            )}
+            {kind === "employee_history" && !waitingForEmployee && (
+              <div className="flex justify-end">
+                <ToggleGroup type="single" variant="segmented" value={historyView} onValueChange={(v) => v && setHistoryView(v as "calendar" | "list")}>
+                  <ToggleGroupItem value="calendar">Calendar</ToggleGroupItem>
+                  <ToggleGroupItem value="list">List</ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+            )}
+            {kind === "employee_history" && historyView === "calendar" && !waitingForEmployee ? (
+              report.data?.kind === kind && !report.isFetching ? (
+                <EmployeeCalendar
+                  from={from}
+                  rows={report.data.rows}
+                  onOpenDay={canOpenDay ? (date) => setDayTarget({ employeeId, date }) : undefined}
+                />
+              ) : (
+                <p className="rounded-3xl bg-white px-4 py-10 text-center text-sm text-ink-2 shadow-card">Loading report...</p>
+              )
+            ) : (
           <ReportTable
             columns={columns}
-            rows={problem || report.data?.kind !== kind ? [] : (report.data?.rows ?? [])}
+            rows={problem || waitingForEmployee || report.data?.kind !== kind ? [] : (report.data?.rows ?? [])}
             grid={Boolean(definition.grid)}
-            legend={definition.grid === "status"}
+            legend={Boolean(definition.grid)}
             rowAction={
-              kind === "missing_punch" && canOpenDay
+              canOpenDay && kind === "missing_punch"
                 ? (row) => (
                     <Button
                       type="button"
@@ -169,19 +214,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
                       Check and fix
                     </Button>
                   )
-                : undefined
+                : canOpenDay && kind === "employee_history"
+                  ? (row) => (
+                      <Button type="button" variant="outline" size="sm" onClick={() => setDayTarget({ employeeId, date: String(row.date) })}>
+                        Check day
+                      </Button>
+                    )
+                  : undefined
             }
-            pagination={{ page, pageSize: PAGE_SIZE, total: problem ? 0 : (report.data?.total ?? 0), onPageChange: setPage }}
+            pagination={{ page, pageSize: PAGE_SIZE, total: problem || waitingForEmployee ? 0 : (report.data?.total ?? 0), onPageChange: setPage }}
             emptyMessage={
               problem
                 ? "Fix the dates above to see this report."
-                : report.isLoading || report.data?.kind !== kind
-                  ? "Loading report..."
-                  : filtered
-                    ? "Nothing matches these filters. Remove one to see more."
-                    : "Nothing to report for these dates."
+                : waitingForEmployee
+                  ? "Pick an employee above to see their days."
+                  : report.isLoading || report.data?.kind !== kind
+                    ? "Loading report..."
+                    : filtered
+                      ? "Nothing matches these filters. Remove one to see more."
+                      : "Nothing to report for these dates."
             }
           />
+            )}
+          </>
         )}
       </div>
       {canOpenDay && (

@@ -11,6 +11,9 @@ export interface ReportFilterState {
   search: string;
   departmentId: string;
   groupId: string;
+  /** The person in a one-employee report, and the name shown for them. */
+  employeeId: string;
+  employeeLabel: string;
 }
 
 export const initialReportFilters = (): ReportFilterState => ({
@@ -20,6 +23,8 @@ export const initialReportFilters = (): ReportFilterState => ({
   search: "",
   departmentId: "",
   groupId: "",
+  employeeId: "",
+  employeeLabel: "",
 });
 
 /** The dates a report reads: the picked month for a monthly report, else the chosen range. */
@@ -36,7 +41,7 @@ export function useReportFilters() {
     setFilters((current) => ({ ...current, ...patch }));
     setPage(1);
   };
-  const clear = () => change({ search: "", departmentId: "", groupId: "" });
+  const clear = () => change({ search: "", departmentId: "", groupId: "", employeeId: "", employeeLabel: "" });
 
   return { filters, change, clear, page, setPage };
 }

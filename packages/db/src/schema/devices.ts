@@ -51,6 +51,13 @@ export const devices = pgTable(
     // Send the branch's employees (PIN and name) to this machine and remove leavers.
     // Off by default so nothing changes on real hardware until an admin switches it on.
     sync_users: boolean("sync_users").default(false).notNull(),
+    // People enrolled on this terminal who have no employee yet become employees (department
+    // "Unassigned"). On by default, as it always worked; switch off so test enrolments and
+    // visitors stay off the employee list (their punches are still kept, unmatched).
+    import_users: boolean("import_users").default(true).notNull(),
+    // Last time the API's live link to this terminal was up. While it is recent, the pull worker
+    // reads the terminal less often, so the two do not fight over the terminal's few connections.
+    live_link_at: timestamp("live_link_at", { withTimezone: true }),
     is_active: boolean("is_active").default(true).notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

@@ -23,6 +23,8 @@ export interface SyncDevice {
   password: string | null;
   /** Time zone of the terminal's branch, used to keep its clock right. */
   timezone: string;
+  /** People found on the terminal with no employee become employees (the device's "import" switch). */
+  importUsers: boolean;
 }
 
 /** "Jane" + "Mary Doe" -> "Jane Mary Doe", as the terminal will show it. */
@@ -123,6 +125,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
         protocol: devices.protocol,
         password: devices.device_password,
         timezone: branches.timezone,
+        importUsers: devices.import_users,
       })
       .from(devices)
       .innerJoin(organizations, eq(devices.organization_id, organizations.id))
@@ -219,11 +222,16 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Terminal -> software: each person on the terminal that nobody owns becomes an employee. */
-  async importUsers(device: Pick<SyncDevice, "organizationId" | "branchId" | "ip">, users: ZkDeviceUser[]) {
+  async importUsers(device: Pick<SyncDevice, "organizationId" | "branchId" | "ip" | "importUsers">, users: ZkDeviceUser[]) {
     await this.importMissingEmployees(device, users);
   }
 
-  private async importMissingEmployees(device: Pick<SyncDevice, "organizationId" | "branchId" | "ip">, onDevice: ZkDeviceUser[]) {
+  private async importMissingEmployees(
+    device: Pick<SyncDevice, "organizationId" | "branchId" | "ip" | "importUsers">,
+    onDevice: ZkDeviceUser[]
+  ) {
+    // Switched off for this terminal: its unknown people stay off the employee list (punches are kept, unmatched).
+    if (!device.importUsers) return;
     const known = await this.knownPins(device.organizationId);
     const fresh = onDevice.filter((u) => !known.has(u.pin) && pinProblem(u.pin) === null);
     if (fresh.length === 0) return;

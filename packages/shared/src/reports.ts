@@ -47,6 +47,7 @@ export const REPORT_KINDS = [
   "first_last",
   "first_in_last_out",
   "daily_time_card",
+  "employee_history",
   "daily_worked_hours",
   "daily_overtime",
   "daily_leave",
@@ -77,13 +78,42 @@ export interface ReportDefinition {
   description: string;
   /** "month": the dates are one calendar month, picked as a month. */
   period: "range" | "month";
-  /** The dates a report opens on, when not the shared range: day reports open on today, Missing punch on yesterday. */
-  defaultRange?: "today" | "yesterday";
+  /**
+   * Quick date choices for a range report, the first being the one it opens on ("Custom" is always
+   * offered too). A month report has none: it picks a month.
+   */
+  dates?: ReportDatePreset[];
+  /** Which "who" filters fit the report. Left out: name or code, department and group. */
+  filters?: ReportFilterKey[];
   /** The columns before the day columns (monthly grids) or all of them. */
   columns: ReportColumn[];
   /** One column per day of the month is added after `columns`. */
   grid?: "status" | "times";
 }
+
+/** Quick date choices. "week" is the last 7 days; weeks start on Monday, as in the weekly reports. */
+export type ReportDatePreset = "today" | "yesterday" | "week" | "this_week" | "last_week" | "month" | "last_month";
+
+/** The filters that narrow down who a report covers. */
+export type ReportFilterKey = "search" | "department" | "group" | "employee";
+
+const PEOPLE_FILTERS: ReportFilterKey[] = ["search", "department", "group"];
+
+/** Date choices by kind of report. */
+const DAY_DATES: ReportDatePreset[] = ["today", "yesterday", "week", "month"];
+const PAST_DAY_DATES: ReportDatePreset[] = ["yesterday", "week", "month", "last_month"];
+const WEEK_DATES: ReportDatePreset[] = ["this_week", "last_week", "month", "last_month"];
+const PUNCH_DATES: ReportDatePreset[] = ["today", "yesterday", "week"];
+const TOTAL_DATES: ReportDatePreset[] = ["month", "last_month", "this_week", "last_week"];
+
+/** The quick date choices a report offers (none for a month report). */
+export const reportDates = (def: ReportDefinition): ReportDatePreset[] => (def.period === "month" ? [] : (def.dates ?? DAY_DATES));
+
+/** The "who" filters a report offers. */
+export const reportFilters = (def: ReportDefinition): ReportFilterKey[] => def.filters ?? PEOPLE_FILTERS;
+
+/** A report about one person: it shows nothing until an employee is picked. */
+export const needsEmployee = (def: ReportDefinition): boolean => reportFilters(def).includes("employee");
 
 const col = (key: string, label: string, type: ReportColumnType = "text"): ReportColumn => ({ key, label, type });
 
@@ -117,10 +147,29 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Total time card",
     description: "Each day with in, out, hours, late, early and overtime.",
     period: "range",
-    defaultRange: "today",
     columns: [
       ...DAY_PERSON,
       col("status", "Status", "status"),
+      col("firstIn", "In", "time"),
+      col("lastOut", "Out", "time"),
+      col("worked", "Worked", "minutes"),
+      col("breaks", "Break", "minutes"),
+      col("late", "Late", "minutes"),
+      col("early", "Early out", "minutes"),
+      col("overtime", "Overtime", "minutes"),
+    ],
+  },
+  {
+    kind: "employee_history",
+    group: "attendance",
+    label: "Employee history",
+    description: "One employee's month as a calendar, with their totals.",
+    period: "month",
+    filters: ["employee"],
+    columns: [
+      col("date", "Date", "date"),
+      col("status", "Status", "status"),
+      col("shift", "Shift"),
       col("firstIn", "In", "time"),
       col("lastOut", "Out", "time"),
       col("worked", "Worked", "minutes"),
@@ -136,7 +185,6 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Absent and not in yet",
     description: "Days someone was absent. Today also shows who has not punched yet.",
     period: "range",
-    defaultRange: "today",
     columns: [...DAY_PERSON, col("status", "Status", "status")],
   },
   {
@@ -145,7 +193,6 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Late in",
     description: "Days someone came in late.",
     period: "range",
-    defaultRange: "today",
     columns: [...DAY_PERSON, col("firstIn", "In", "time"), col("late", "Late by", "minutes")],
   },
   {
@@ -154,7 +201,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Missing punch",
     description: "Finished days with a check-in but no check-out.",
     period: "range",
-    defaultRange: "yesterday",
+    dates: PAST_DAY_DATES,
     columns: [
       ...DAY_PERSON,
       col("firstIn", "In", "time"),
@@ -167,7 +214,6 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Early out",
     description: "Days someone left early.",
     period: "range",
-    defaultRange: "today",
     columns: [...DAY_PERSON, col("lastOut", "Out", "time"), col("early", "Early by", "minutes")],
   },
   {
@@ -176,7 +222,6 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "On leave",
     description: "Days on approved leave.",
     period: "range",
-    defaultRange: "today",
     columns: [...DAY_PERSON, col("leaveFrom", "Leave from", "date"), col("leaveTo", "Leave to", "date"), col("reason", "Reason")],
   },
 
@@ -185,7 +230,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     kind: "monthly_status",
     group: "registers",
     label: "Monthly status",
-    description: "Status of each day in the month: P present, A absent, HD half day, L leave, H holiday, W weekend, I incomplete, N not in yet, IN at work.",
+    description: "Status of each person for each day of the month. The key below explains the letters.",
     period: "month",
     columns: [...PERSON.slice(0, 2), col("department", "Department")],
     grid: "status",
@@ -215,6 +260,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Employee attendance",
     description: "Attendance and overtime totals for each person.",
     period: "range",
+    dates: TOTAL_DATES,
     columns: [...PERSON, ...SUMMARY_COUNTS],
   },
   {
@@ -245,6 +291,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Department attendance",
     description: "Attendance and overtime totals for each department.",
     period: "range",
+    dates: TOTAL_DATES,
+    filters: ["department"],
     columns: [col("branch", "Branch"), col("department", "Department"), col("people", "People", "number"), ...SUMMARY_COUNTS],
   },
   {
@@ -253,6 +301,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Group attendance",
     description: "Attendance and overtime totals for each employee group.",
     period: "range",
+    dates: TOTAL_DATES,
+    filters: ["group"],
     columns: [col("group", "Group"), col("people", "People", "number"), ...SUMMARY_COUNTS],
   },
   {
@@ -261,6 +311,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Leave taken and pending",
     description: "Leave days taken and waiting for approval.",
     period: "range",
+    dates: TOTAL_DATES,
     columns: [...PERSON, col("taken", "Days taken", "number"), col("waiting", "Days waiting", "number")],
   },
 
@@ -271,7 +322,6 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Worked hours per day",
     description: "Days with time worked, and the break taken.",
     period: "range",
-    defaultRange: "today",
     columns: [...DAY_PERSON, col("firstIn", "In", "time"), col("lastOut", "Out", "time"), col("worked", "Worked", "minutes"), col("breaks", "Break", "minutes")],
   },
   {
@@ -280,6 +330,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Worked hours per week",
     description: "Hours worked each week.",
     period: "range",
+    dates: WEEK_DATES,
     columns: [...WEEK_PERSON, col("days", "Days worked", "number"), col("worked", "Worked", "minutes"), col("breaks", "Break", "minutes")],
   },
   {
@@ -296,7 +347,6 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Overtime per day",
     description: "Days with overtime.",
     period: "range",
-    defaultRange: "today",
     columns: [...DAY_PERSON, col("worked", "Worked", "minutes"), col("overtime", "Overtime", "minutes")],
   },
   {
@@ -305,6 +355,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Overtime per week",
     description: "Overtime each week.",
     period: "range",
+    dates: WEEK_DATES,
     columns: [...WEEK_PERSON, col("days", "Days with overtime", "number"), col("overtime", "Overtime", "minutes")],
   },
   {
@@ -323,6 +374,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Transaction",
     description: "Every punch, including ones with an unknown Employee ID.",
     period: "range",
+    dates: PUNCH_DATES,
     columns: [
       col("time", "Time", "datetime"),
       col("code", "Code"),
@@ -341,6 +393,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Punch times",
     description: "Each person's punch times for the day, as recorded.",
     period: "range",
+    dates: PUNCH_DATES,
     columns: [...DAY_PERSON, col("count", "Punches", "number"), col("times", "Punch times")],
   },
   {
@@ -349,7 +402,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "Paired punch",
     description: "Each check-in with its next check-out. No check-out shows as open.",
     period: "range",
-    defaultRange: "today",
+    dates: PUNCH_DATES,
     columns: [
       ...DAY_PERSON,
       col("checkIn", "Check-in", "datetime"),
@@ -364,6 +417,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "First in, last out",
     description: "First check-in and last check-out of each day, from raw punches.",
     period: "range",
+    dates: PUNCH_DATES,
     columns: [...DAY_PERSON, col("firstIn", "First in", "time"), col("lastOut", "Last out", "time"), col("span", "Time between", "minutes")],
   },
   {
@@ -372,6 +426,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     label: "First and last",
     description: "First and last punch of each day.",
     period: "range",
+    dates: PUNCH_DATES,
     columns: [...DAY_PERSON, col("first", "First punch", "time"), col("last", "Last punch", "time"), col("count", "Punches", "number")],
   },
 ];
@@ -385,11 +440,24 @@ export const MAX_REPORT_RANGE_DAYS = MAX_ATTENDANCE_RANGE_DAYS;
 /** Rows in one CSV file; a bigger report is cut and the file says so. */
 export const MAX_REPORT_EXPORT_ROWS = 50_000;
 
+/** People the employee picker lists at once; the picker says "type to narrow" when it is reached. */
+export const REPORT_EMPLOYEE_OPTIONS_LIMIT = 50;
+
 /** Rows in one PDF (about 150 pages); it is built in memory, so it is kept smaller than a CSV or Excel file. */
 export const MAX_REPORT_PDF_ROWS = 5_000;
 
+/** One total shown above a one-person report. */
+export interface ReportSummaryItem {
+  key: string;
+  label: string;
+  value: number;
+  type: "number" | "minutes";
+}
+
 export interface ReportResult {
   kind: ReportKind;
+  /** Totals for the whole range (not only this page), for reports about one person. */
+  summary?: ReportSummaryItem[];
   /** The dates actually used (a monthly report widens them to the whole month). */
   from: string;
   to: string;
@@ -434,10 +502,14 @@ export type ReportDayStatus = DayStatus | "AT_WORK";
 
 export const REPORT_STATUS_LABEL: Record<ReportDayStatus, string> = { ...DAY_STATUS_LABEL, AT_WORK: "At work" };
 
-/** What a report shows for a saved day: a running day's "absent so far" is NOT_IN, its open check-in AT_WORK. */
-export function reportDayStatus(status: DayStatus, provisional: boolean): ReportDayStatus {
+/**
+ * What a report shows for a saved day. A running day is not final: "absent so far" is NOT_IN when
+ * there is no punch yet and AT_WORK when there is one (too little time worked so far), and an open
+ * check-in is AT_WORK.
+ */
+export function reportDayStatus(status: DayStatus, provisional: boolean, hasPunch = false): ReportDayStatus {
   if (!provisional) return status;
-  if (status === "ABSENT") return "NOT_IN";
+  if (status === "ABSENT") return hasPunch ? "AT_WORK" : "NOT_IN";
   if (status === "INCOMPLETE") return "AT_WORK";
   return status;
 }

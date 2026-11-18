@@ -29,6 +29,11 @@ export class ReportQueryDto {
   @IsUUID("4")
   groupId?: string;
 
+  @ApiPropertyOptional({ description: "One employee (reports about a single person)" })
+  @IsOptional()
+  @IsUUID("4")
+  employeeId?: string;
+
   @ApiPropertyOptional({ description: "Part of the employee's name or code" })
   @IsOptional()
   @IsString()

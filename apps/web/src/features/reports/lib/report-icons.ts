@@ -41,6 +41,7 @@ export const REPORT_ICON: Record<ReportKind, ReportIcon> = {
   first_last: ArrowLeftRight,
   first_in_last_out: LogIn,
   daily_time_card: ClipboardList,
+  employee_history: User,
   daily_worked_hours: Timer,
   daily_overtime: Hourglass,
   daily_leave: Plane,

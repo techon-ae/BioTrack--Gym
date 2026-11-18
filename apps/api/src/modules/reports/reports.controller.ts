@@ -38,6 +38,12 @@ export class ReportsController {
     return this.reports.options(orgOf(user), scopeOf(user));
   }
 
+  @Get("employee-options")
+  @ApiOperation({ summary: "People I can pick in a one-employee report (search by name or code)" })
+  employeeOptions(@CurrentUser() user: UserResponseDto, @Query("search") search?: string) {
+    return this.reports.employeeOptions(orgOf(user), scopeOf(user), search);
+  }
+
   @Get(":kind")
   @ApiOperation({ summary: "Run a report: one page of rows for the dates and filters" })
   async run(@CurrentUser() user: UserResponseDto, @Param("kind") kind: string, @Query() q: ReportQueryDto) {

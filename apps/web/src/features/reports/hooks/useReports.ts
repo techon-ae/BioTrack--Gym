@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { useDebouncedValue } from "../../attendance/hooks/useAttendance";
 import { toast } from "@biometric/ui";
 import { MAX_REPORT_EXPORT_ROWS, MAX_REPORT_PDF_ROWS } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
@@ -13,6 +15,18 @@ export function useReport(params: ReportParams, page: number, pageSize: number, 
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   });
+}
+
+/** Employee picker for one-person reports: searches as the person types (debounced). */
+export function useReportEmployeeSearch() {
+  const [text, setText] = useState("");
+  const debounced = useDebouncedValue(text.trim());
+  const query = useQuery({
+    queryKey: ["reports", "employee-options", debounced] as const,
+    queryFn: () => reportsApi.employeeOptions(debounced),
+    staleTime: 30_000,
+  });
+  return { results: query.data ?? [], isLoading: query.isFetching, onSearchChange: setText };
 }
 
 /** Departments and groups for the filter bar (only those the person can see). */

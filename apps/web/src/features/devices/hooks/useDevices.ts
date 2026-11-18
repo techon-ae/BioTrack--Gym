@@ -25,6 +25,7 @@ const EMPTY_DEVICE: DevicePayload = {
   brand: "ZKTECO",
   devicePassword: "",
   port: 4370,
+  importUsers: true,
 };
 
 interface UseDevicesOptions {
@@ -164,6 +165,7 @@ export function useDevices({
       brand: d.protocol?.startsWith("TIMMY") ? "TIMMY" : "ZKTECO",
       devicePassword: "",
       port: d.port,
+      importUsers: d.importUsers ?? true,
     });
     setIsFormOpen(true);
   };

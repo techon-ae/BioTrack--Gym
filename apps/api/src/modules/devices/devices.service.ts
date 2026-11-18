@@ -19,6 +19,9 @@ import { CreateDeviceDto, UpdateDeviceDto, type DeviceType } from "./dto";
 const protocolFor = (mode: "PUSH" | "PULL", brand: "ZKTECO" | "TIMMY" = "ZKTECO") =>
   brand === "TIMMY" ? (mode === "PULL" ? "TIMMY_HTTP" : "TIMMY_WS") : mode === "PULL" ? "ZKTECO_PULL" : "GENERIC_JSON";
 
+/** The one protocol that authenticates with the device secret (POST /api/device/punches). */
+const SECRET_PROTOCOL = "GENERIC_JSON";
+
 type DeviceRole = "REGISTRATION" | "ATTENDANCE";
 
 const typeToRoles = (t: DeviceType): DeviceRole[] =>
@@ -113,6 +116,7 @@ export class DevicesService {
         port: devices.port,
         protocol: devices.protocol,
         hasDevicePassword: sql<boolean>`${devices.device_password} is not null`,
+        importUsers: devices.import_users,
         lastSyncAt: devices.last_sync_at,
         lastSyncError: devices.last_sync_error,
         isActive: devices.is_active,
@@ -162,6 +166,7 @@ export class DevicesService {
         protocol: protocolFor(dto.connectionMode ?? "PUSH", dto.brand),
         ...(dto.devicePassword && { device_password: dto.devicePassword }),
         ...(dto.port !== undefined && { port: dto.port }),
+        ...(dto.importUsers !== undefined && { import_users: dto.importUsers }),
         roles: typeToRoles(dto.deviceType),
         secret_hash: await bcrypt.hash(secret, 10),
         secret_rotated_at: new Date(),
@@ -170,7 +175,10 @@ export class DevicesService {
       .returning({ id: devices.id });
 
     const [row] = await this.findRows(organizationId, created.id, branchScope);
-    return { message: `Device "${name}" registered.`, device: this.toItem(row), secret };
+    // Only a device that pushes to the JSON endpoint signs in with the secret; Timmy terminals and
+    // devices the server reads never use it, so it is not shown for them.
+    const usesSecret = protocolFor(dto.connectionMode ?? "PUSH", dto.brand) === SECRET_PROTOCOL;
+    return { message: `Device "${name}" registered.`, device: this.toItem(row), ...(usesSecret && { secret }) };
   }
 
   private newSecret() {
@@ -187,10 +195,18 @@ export class DevicesService {
         and(
           eq(devices.id, id),
           eq(devices.organization_id, organizationId),
+          eq(devices.protocol, SECRET_PROTOCOL),
           inIds(devices.branch_id, branchScope ?? null)
         )
       )
       .returning({ id: devices.id, name: devices.name });
+    if (!updated) {
+      const [exists] = await this.db
+        .select({ id: devices.id })
+        .from(devices)
+        .where(and(eq(devices.id, id), eq(devices.organization_id, organizationId), inIds(devices.branch_id, branchScope ?? null)));
+      if (exists) throw new BadRequestException("This device does not use a secret: only a device that pushes punches to the JSON endpoint does.");
+    }
     if (!updated) throw new NotFoundException("Device not found in this organization.");
     return { message: `New secret issued for "${updated.name}". Copy it now; it is not shown again.`, secret };
   }
@@ -237,6 +253,7 @@ export class DevicesService {
         }),
         ...(dto.devicePassword && { device_password: dto.devicePassword }),
         ...(dto.port !== undefined && { port: dto.port }),
+        ...(dto.importUsers !== undefined && { import_users: dto.importUsers }),
         updated_at: new Date(),
       })
       .where(and(eq(devices.id, id), eq(devices.organization_id, organizationId)));

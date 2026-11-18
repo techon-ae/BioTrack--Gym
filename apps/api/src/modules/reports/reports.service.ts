@@ -3,22 +3,25 @@ import { branches, departments, employee_group_members, employee_groups, employe
 import {
   MAX_REPORT_EXPORT_ROWS,
   MAX_REPORT_RANGE_DAYS,
+  REPORT_EMPLOYEE_OPTIONS_LIMIT,
   columnsFor,
   datesIn,
   daysBetween,
   workingDaysIn,
   isRealDate,
   monthRange,
+  needsEmployee,
   reportDefinition,
   type ReportKind,
   type ReportResult,
   type ReportRow,
+  type ReportSummaryItem,
   type ResolvedScope,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { PreviewService } from "../shifts/preview.service";
 import { departmentWhere, employeeWhere } from "../../common/scope/scope-filter";
-import type { ReportContext, ReportQuery } from "./report-sql";
+import { DAY_FROM, SUMMARY_COLUMNS, dayConditions, fullName, nameOrCode, type ReportContext, type ReportQuery } from "./report-sql";
 import type { ReportQueryDto } from "./dto";
 import * as day from "./queries/day-reports";
 import * as period from "./queries/period-reports";
@@ -34,6 +37,7 @@ const QUERIES: Partial<Record<ReportKind, Builder>> = {
   first_last: punchReports.firstLast,
   first_in_last_out: punchReports.firstInLastOut,
   daily_time_card: day.dailyTimeCard,
+  employee_history: day.employeeHistory,
   daily_worked_hours: day.dailyWorkedHours,
   daily_overtime: day.dailyOvertime,
   daily_leave: day.dailyLeave,
@@ -108,7 +112,7 @@ export class ReportsService {
       scope,
       from,
       to,
-      filters: { branchId: q.branchId, departmentId: q.departmentId, groupId: q.groupId, search: q.search },
+      filters: { employeeId: q.employeeId, branchId: q.branchId, departmentId: q.departmentId, groupId: q.groupId, search: q.search },
     };
     const page = forExport ? 1 : (q.page ?? 1);
     const pageSize = forExport ? limit + 1 : (q.pageSize ?? DEFAULT_PAGE_SIZE);
@@ -116,7 +120,18 @@ export class ReportsService {
 
     let rows: ReportRow[];
     let total: number;
-    if (def.grid) {
+    let summary: ReportSummaryItem[] | undefined;
+    if (needsEmployee(def)) {
+      // A report about one person: nothing until someone is picked. Days outside the viewer's data
+      // access are filtered out by the same conditions as every other day report.
+      if (!q.employeeId) {
+        rows = [];
+        total = 0;
+      } else {
+        ({ rows, total } = await this.page(QUERIES[def.kind]!(ctx), pageSize, offset));
+        summary = await this.personTotals(ctx);
+      }
+    } else if (def.grid) {
       ({ rows, total } = await monthlyGrid(this.db, ctx, def.grid, pageSize, offset));
     } else {
       const finish = def.kind === "summary_leave_balance" ? (raw: Record<string, unknown>[]) => this.leaveWaiting(ctx, raw) : undefined;
@@ -125,6 +140,7 @@ export class ReportsService {
     const truncated = forExport && rows.length > limit;
     return {
       kind: def.kind,
+      summary,
       from,
       to,
       columns: columnsFor(def, from, to),
@@ -134,6 +150,42 @@ export class ReportsService {
       pageSize: forExport ? limit : pageSize,
       truncated,
     };
+  }
+
+  /** Totals of one person's saved days in the dates (the whole range, not only the page shown). */
+  private async personTotals(ctx: ReportContext): Promise<ReportSummaryItem[]> {
+    const result = await this.db.execute(sql`
+      SELECT ${SUMMARY_COLUMNS}
+      ${DAY_FROM}
+      WHERE ${dayConditions(ctx)}`);
+    const t = (result.rows[0] ?? {}) as Record<string, number>;
+    const n = (key: string) => Number(t[key] ?? 0);
+    return [
+      { key: "present", label: "Present", value: n("present"), type: "number" },
+      { key: "halfDays", label: "Half days", value: n("halfDays"), type: "number" },
+      { key: "absent", label: "Absent", value: n("absent"), type: "number" },
+      { key: "leave", label: "Leave", value: n("leave"), type: "number" },
+      { key: "incomplete", label: "Incomplete", value: n("incomplete"), type: "number" },
+      { key: "lateMinutes", label: "Late", value: n("lateMinutes"), type: "minutes" },
+      { key: "earlyMinutes", label: "Early out", value: n("earlyMinutes"), type: "minutes" },
+      { key: "worked", label: "Worked", value: n("worked"), type: "minutes" },
+      { key: "overtime", label: "Overtime", value: n("overtime"), type: "minutes" },
+    ];
+  }
+
+  /** People in the viewer's reach for the employee picker (name or code, at most `REPORT_EMPLOYEE_OPTIONS_LIMIT`). */
+  async employeeOptions(organizationId: string, scope: ResolvedScope, search?: string) {
+    return this.db
+      .select({
+        value: employees.id,
+        label: fullName,
+        description: sql<string>`concat_ws(', ', ${employees.employee_code}, ${departments.name})`,
+      })
+      .from(employees)
+      .leftJoin(departments, eq(employees.department_id, departments.id))
+      .where(and(eq(employees.organization_id, organizationId), employeeWhere(scope), nameOrCode(search)))
+      .orderBy(asc(employees.first_name), asc(employees.employee_code))
+      .limit(REPORT_EMPLOYEE_OPTIONS_LIMIT);
   }
 
   /**
@@ -218,9 +270,16 @@ export class ReportsService {
     const result = await this.db.execute(sql`SELECT
       (SELECT ${branches.name} FROM ${branches} WHERE ${branches.id} = ${q.branchId ?? none} AND ${branches.organization_id} = ${organizationId}) AS "branch",
       (SELECT ${departments.name} FROM ${departments} WHERE ${departments.id} = ${q.departmentId ?? none} AND ${departments.organization_id} = ${organizationId}) AS "department",
-      (SELECT ${employee_groups.name} FROM ${employee_groups} WHERE ${employee_groups.id} = ${q.groupId ?? none} AND ${employee_groups.organization_id} = ${organizationId}) AS "group"`);
-    const { branch, department, group } = (result.rows[0] ?? {}) as { branch?: string | null; department?: string | null; group?: string | null };
+      (SELECT ${employee_groups.name} FROM ${employee_groups} WHERE ${employee_groups.id} = ${q.groupId ?? none} AND ${employee_groups.organization_id} = ${organizationId}) AS "group",
+      (SELECT concat(${fullName}, ' (', ${employees.employee_code}, ')') FROM ${employees} WHERE ${employees.id} = ${q.employeeId ?? none} AND ${employees.organization_id} = ${organizationId}) AS "employee"`);
+    const { branch, department, group, employee } = (result.rows[0] ?? {}) as {
+      branch?: string | null;
+      department?: string | null;
+      group?: string | null;
+      employee?: string | null;
+    };
     return [
+      employee && `Employee: ${employee}`,
       branch && `Branch: ${branch}`,
       department && `Department: ${department}`,
       group && `Group: ${group}`,

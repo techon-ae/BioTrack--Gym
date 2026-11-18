@@ -8,6 +8,8 @@ export interface ReportParams {
   kind: ReportKind;
   from: string;
   to: string;
+  /** One person, for reports about a single employee. */
+  employeeId?: string | null;
   branchId?: string | null;
   departmentId?: string | null;
   groupId?: string | null;
@@ -34,6 +36,7 @@ export const reportsApi = {
   run: (p: ReportParams, page: number, pageSize: number) =>
     apiClient<ReportResult>(`/reports/${p.kind}?${query({ ...filterQuery(p), page, pageSize })}`),
   options: () => apiClient<ReportOptions>("/reports/options"),
+  employeeOptions: (search: string) => apiClient<ComboboxOption[]>(`/reports/employee-options?${query({ search })}`),
 
   /** Downloads the report as a file. Returns true when the file was cut at the row limit. */
   async download(p: ReportParams, format: ExportFormat): Promise<boolean> {

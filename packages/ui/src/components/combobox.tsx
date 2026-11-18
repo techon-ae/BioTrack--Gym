@@ -1,4 +1,5 @@
 import React from "react";
+import { Search } from "lucide-react";
 import { cn } from "../utils";
 
 export interface ComboboxOption {
@@ -95,6 +96,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
 
   return (
     <div ref={rootRef} className={cn("relative w-full", className)}>
+      <Search className={cn("pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2", muted)} aria-hidden="true" />
       <input
         id={id}
         role="combobox"
@@ -114,7 +116,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
           onSearchChange(e.target.value);
         }}
         className={cn(
-          "w-full px-3.5 py-2.5 pr-9 border rounded-lg text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-blue-500",
+          "w-full py-2.5 pl-9 pr-9 border rounded-lg text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-blue-500",
           surface
         )}
       />
@@ -136,7 +138,7 @@ export const Combobox: React.FC<ComboboxProps> = ({
             surface
           )}
         >
-          <ul id={listId} role="listbox" className="max-h-56 overflow-y-auto">
+          <ul id={listId} role="listbox" className="max-h-72 overflow-y-auto">
             {isLoading && <li className={cn("px-3 py-2 text-xs", muted)}>Searching...</li>}
             {!isLoading && options.length === 0 && (
               <li className={cn("px-3 py-2 text-xs", muted)}>{emptyText}</li>

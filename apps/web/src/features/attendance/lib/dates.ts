@@ -12,13 +12,17 @@ export function shiftDays(date: string, days: number): string {
   return toDateString(new Date(y, m - 1, d + days));
 }
 
-export type RangePreset = "today" | "yesterday" | "week" | "month" | "custom";
+/** Quick date choices. "week" is the last 7 days; this and last week start on Monday. */
+export type RangePreset = "today" | "yesterday" | "week" | "this_week" | "last_week" | "month" | "last_month" | "custom";
 
 export const PRESET_LABEL: Record<RangePreset, string> = {
   today: "Today",
   yesterday: "Yesterday",
   week: "Last 7 days",
+  this_week: "This week",
+  last_week: "Last week",
   month: "This month",
+  last_month: "Last month",
   custom: "Custom",
 };
 
@@ -27,9 +31,19 @@ export const RANGE_PHRASE: Record<RangePreset, string> = {
   today: "today",
   yesterday: "yesterday",
   week: "in the last 7 days",
+  this_week: "this week",
+  last_week: "last week",
   month: "this month",
+  last_month: "last month",
   custom: "in these dates",
 };
+
+/** Monday of the week holding `date`. */
+function mondayOf(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  const weekday = new Date(y, m - 1, d).getDay(); // 0 Sunday
+  return shiftDays(date, -((weekday + 6) % 7));
+}
 
 export function presetRange(preset: Exclude<RangePreset, "custom">): { from: string; to: string } {
   const t = today();
@@ -40,8 +54,18 @@ export function presetRange(preset: Exclude<RangePreset, "custom">): { from: str
       return { from: shiftDays(t, -1), to: shiftDays(t, -1) };
     case "week":
       return { from: shiftDays(t, -6), to: t };
+    case "this_week":
+      return { from: mondayOf(t), to: t };
+    case "last_week": {
+      const monday = shiftDays(mondayOf(t), -7);
+      return { from: monday, to: shiftDays(monday, 6) };
+    }
     case "month":
       return { from: `${t.slice(0, 8)}01`, to: t };
+    case "last_month": {
+      const lastOfPrevious = shiftDays(`${t.slice(0, 8)}01`, -1);
+      return { from: `${lastOfPrevious.slice(0, 8)}01`, to: lastOfPrevious };
+    }
   }
 }
 

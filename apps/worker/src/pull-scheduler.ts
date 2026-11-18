@@ -127,18 +127,26 @@ export class PullScheduler {
 
       let saved = 0;
       let skipped = 0;
+      let reason = "";
       for (let i = 0; i < fresh.length; i += CHUNK) {
         const result = await storePunches(this.db, ctx, fresh.slice(i, i + CHUNK), "DEVICE_PULL");
         saved += result.saved;
         skipped += result.rejected.length;
+        // A wrong clock says more than a badly written time, so it wins as the reason shown.
+        const first = result.rejected.find((r) => r.reason.startsWith("Device clock")) ?? result.rejected[0];
+        if (first && (!reason || first.reason.startsWith("Device clock"))) reason = first.reason;
       }
 
       // Stamp with the START time so punches made while we were downloading are re-read next time.
       // A pull that answered proves the device is reachable, so it counts as seen even with no new punches.
       await this.db
         .update(devices)
-        .set({ last_sync_at: startedAt, last_seen_at: new Date(), last_sync_error: skipped > 0 ? `${skipped} punch(es) skipped: invalid time from device` : null,
-          pull_lease_until: null })
+        .set({
+          last_sync_at: startedAt,
+          last_seen_at: new Date(),
+          last_sync_error: skipped > 0 ? `${skipped} punch(es) not saved. ${reason}.` : null,
+          pull_lease_until: null,
+        })
         .where(eq(devices.id, device.id));
       return { saved, failed: false };
     } catch (err) {

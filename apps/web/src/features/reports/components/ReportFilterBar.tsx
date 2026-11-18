@@ -1,16 +1,20 @@
 import React from "react";
-import { Input, Search, Select, DatePicker } from "@biometric/ui";
+import { Combobox, Input, Search, Select, DatePicker } from "@biometric/ui";
+import { REPORT_EMPLOYEE_OPTIONS_LIMIT, type ReportDatePreset, type ReportFilterKey } from "@biometric/shared";
 import { PRESET_LABEL, presetRange, today, type RangePreset } from "../../attendance/lib/dates";
 import type { ReportOptions } from "../services/reports.service";
 import type { ReportFilterState } from "../hooks/useReportFilters";
-
-const PRESETS: Exclude<RangePreset, "custom">[] = ["today", "yesterday", "week", "month"];
+import { useReportEmployeeSearch } from "../hooks/useReports";
 
 interface ReportFilterBarProps {
   value: ReportFilterState;
   onChange: (patch: Partial<ReportFilterState>) => void;
   /** A monthly report: one month is picked instead of a range of dates. */
   monthly: boolean;
+  /** The quick date choices this report offers ("Custom" is added). */
+  dates: ReportDatePreset[];
+  /** The "who" filters this report offers. */
+  filters: ReportFilterKey[];
   options: ReportOptions | undefined;
   /** Branch picked in the header: the department list is shown with it. */
   branchPicked: boolean;
@@ -18,9 +22,38 @@ interface ReportFilterBarProps {
   problem: string | null;
 }
 
-/** Which days (or which month), then who: name, department and group. */
-export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChange, monthly, options, branchPicked, problem }) => {
+/** Pick one person (searches by name or code). Mounted only by reports about a single employee. */
+const EmployeePicker: React.FC<{ value: ReportFilterState; onChange: (patch: Partial<ReportFilterState>) => void }> = ({ value, onChange }) => {
+  const search = useReportEmployeeSearch();
+  return (
+    <div className="sm:w-72">
+      <label htmlFor="report-employee" className="sr-only">
+        Employee
+      </label>
+      <Combobox
+        id="report-employee"
+        options={search.results}
+        value={value.employeeId}
+        selectedLabel={value.employeeLabel}
+        onChange={(id, option) => onChange({ employeeId: id, employeeLabel: option?.label ?? "" })}
+        onSearchChange={search.onSearchChange}
+        isLoading={search.isLoading}
+        placeholder="Search employee by name or code"
+        emptyText="No one you can see matches."
+        footer={
+          search.results.length >= REPORT_EMPLOYEE_OPTIONS_LIMIT
+            ? `Showing the first ${REPORT_EMPLOYEE_OPTIONS_LIMIT}. Type a name or code to narrow the list.`
+            : undefined
+        }
+      />
+    </div>
+  );
+};
+
+/** Which days (or which month), then who: name, department and group (or one employee). */
+export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChange, monthly, dates, filters, options, branchPicked, problem }) => {
   const max = today();
+  const has = (key: ReportFilterKey) => filters.includes(key);
   return (
     <div className="space-y-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -51,7 +84,7 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChang
                   onChange(preset === "custom" ? { preset } : { preset, ...presetRange(preset as Exclude<RangePreset, "custom">) });
                 }}
               >
-                {[...PRESETS, "custom" as const].map((p) => (
+                {[...dates, "custom" as const].map((p) => (
                   <option key={p} value={p}>
                     {PRESET_LABEL[p]}
                   </option>
@@ -77,46 +110,53 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChang
             )}
           </>
         )}
-        <div className="relative sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-          <label htmlFor="report-search" className="sr-only">
-            Search by name or employee code
-          </label>
-          <Input
-            id="report-search"
-            type="search"
-            value={value.search}
-            onChange={(e) => onChange({ search: e.target.value })}
-            placeholder="Search name or code"
-            className="pl-9"
-          />
-        </div>
-        <div className="sm:w-56">
-          <label htmlFor="report-department" className="sr-only">
-            Department
-          </label>
-          <Select id="report-department" value={value.departmentId} onChange={(e) => onChange({ departmentId: e.target.value })}>
-            <option value="">All departments</option>
-            {(options?.departments ?? []).map((d) => (
-              <option key={d.value} value={d.value}>
-                {branchPicked ? d.label : `${d.label} (${d.description})`}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="sm:w-56">
-          <label htmlFor="report-group" className="sr-only">
-            Employee group
-          </label>
-          <Select id="report-group" value={value.groupId} onChange={(e) => onChange({ groupId: e.target.value })}>
-            <option value="">All groups</option>
-            {(options?.groups ?? []).map((g) => (
-              <option key={g.value} value={g.value}>
-                {g.label}
-              </option>
-            ))}
-          </Select>
-        </div>
+        {has("employee") && <EmployeePicker value={value} onChange={onChange} />}
+        {has("search") && (
+          <div className="relative sm:w-64">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <label htmlFor="report-search" className="sr-only">
+              Search by name or employee code
+            </label>
+            <Input
+              id="report-search"
+              type="search"
+              value={value.search}
+              onChange={(e) => onChange({ search: e.target.value })}
+              placeholder="Search name or code"
+              className="pl-9"
+            />
+          </div>
+        )}
+        {has("department") && (
+          <div className="sm:w-56">
+            <label htmlFor="report-department" className="sr-only">
+              Department
+            </label>
+            <Select id="report-department" value={value.departmentId} onChange={(e) => onChange({ departmentId: e.target.value })}>
+              <option value="">All departments</option>
+              {(options?.departments ?? []).map((d) => (
+                <option key={d.value} value={d.value}>
+                  {branchPicked ? d.label : `${d.label} (${d.description})`}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
+        {has("group") && (
+          <div className="sm:w-56">
+            <label htmlFor="report-group" className="sr-only">
+              Employee group
+            </label>
+            <Select id="report-group" value={value.groupId} onChange={(e) => onChange({ groupId: e.target.value })}>
+              <option value="">All groups</option>
+              {(options?.groups ?? []).map((g) => (
+                <option key={g.value} value={g.value}>
+                  {g.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
       </div>
 
       {problem && (

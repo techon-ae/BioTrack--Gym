@@ -17,6 +17,8 @@ export type Sql = ReturnType<typeof sql>;
 type AnyColumn = Parameters<typeof eq>[0];
 
 export interface ReportFilters {
+  /** One person (the Employee history report). */
+  employeeId?: string;
   branchId?: string;
   departmentId?: string;
   groupId?: string;
@@ -56,7 +58,7 @@ export const NEWEST_FIRST: Sql = sql.raw(`r."date" DESC, r."employee", r."code"`
 export const BY_PERSON: Sql = sql.raw(`r."employee", r."code"`);
 
 /** Name or code contains the text (LIKE wildcards escaped). */
-function nameOrCode(search?: string): Sql | undefined {
+export function nameOrCode(search?: string): Sql | undefined {
   const q = search?.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
   if (!q) return undefined;
   const like = `%${q}%`;
@@ -88,6 +90,7 @@ export function dayConditions(ctx: ReportContext, withGroup = true): Sql {
     dayWhere(ctx.scope),
     ctx.filters.branchId ? eq(D.branch_id, ctx.filters.branchId) : undefined,
     ctx.filters.departmentId ? eq(D.department_id, ctx.filters.departmentId) : undefined,
+    ctx.filters.employeeId ? eq(D.employee_id, ctx.filters.employeeId) : undefined,
     ...peopleConditions(ctx, withGroup)
   )!;
 }
@@ -137,6 +140,7 @@ export const PERSON_COLUMNS: Sql = sql`${E.employee_code} AS "code", ${fullName}
 
 /** The status a report shows for a saved day (the SQL twin of `reportDayStatus` in shared). */
 export const REPORT_STATUS: Sql = sql`(CASE
+  WHEN ${D.provisional} AND ${D.status} = 'ABSENT' AND ${D.first_in_at} IS NOT NULL THEN 'AT_WORK'
   WHEN ${D.provisional} AND ${D.status} = 'ABSENT' THEN 'NOT_IN'
   WHEN ${D.provisional} AND ${D.status} = 'INCOMPLETE' THEN 'AT_WORK'
   ELSE ${D.status}::text END)`;

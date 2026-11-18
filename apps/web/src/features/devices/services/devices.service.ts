@@ -18,6 +18,8 @@ export interface DeviceItem {
   port: number;
   protocol?: string;
   hasDevicePassword?: boolean;
+  /** People enrolled on the terminal with no employee become employees. */
+  importUsers?: boolean;
   /** true / false while the server holds a live link to the device; null/undefined = unknown. */
   liveOnline?: boolean | null;
   lastSyncAt?: string | null;
@@ -36,6 +38,8 @@ export interface DevicePayload {
   /** Web admin password of a Timmy device. On edit, empty keeps the saved one. */
   devicePassword: string;
   port: number;
+  /** People enrolled on the terminal with no employee become employees (department Unassigned). */
+  importUsers: boolean;
 }
 
 export const devicesApi = {

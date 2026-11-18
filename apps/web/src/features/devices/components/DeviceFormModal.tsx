@@ -1,5 +1,5 @@
 import React from "react";
-import { FormDialog, FormField, FormSection, Input, Select } from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Input, Select, ToggleGroup, ToggleGroupItem } from "@biometric/ui";
 import type { ConnectionMode, DeviceBrand, DevicePayload, DeviceType } from "../services/devices.service";
 import type { BranchItem } from "../../organization/services/organization.service";
 
@@ -68,6 +68,8 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
   const isEdit = mode === "edit";
   const activeBranches = branchesList.filter((b) => b.isActive);
   const set = (patch: Partial<DevicePayload>) => onDataChange({ ...deviceData, ...patch });
+  // Only terminals the server reads (ZKTeco, Timmy) or a Timmy that connects over WebSocket send their people.
+  const showImport = deviceData.connectionMode === "PULL" || deviceData.brand === "TIMMY";
 
   return (
     <FormDialog
@@ -182,6 +184,26 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
               onChange={(e) => set({ port: Number(e.target.value) || 4370 })}
               className="font-mono"
             />
+          </FormField>
+        )}
+        {showImport && (
+          <FormField
+            label="People enrolled on this device"
+            hint={
+              deviceData.importUsers
+                ? "Someone enrolled on the device who is not an employee yet is added as an employee in the Unassigned department."
+                : "Not added as employees. Their punches are still kept, without a name, until HR adds them."
+            }
+          >
+            <ToggleGroup
+              type="single"
+              variant="segmented"
+              value={deviceData.importUsers ? "yes" : "no"}
+              onValueChange={(v) => v && set({ importUsers: v === "yes" })}
+            >
+              <ToggleGroupItem value="yes">Add as employees</ToggleGroupItem>
+              <ToggleGroupItem value="no">Do not add</ToggleGroupItem>
+            </ToggleGroup>
           </FormField>
         )}
       </FormSection>

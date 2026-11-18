@@ -25,6 +25,8 @@ interface DeviceRow {
   timezone: string;
   orgStatus: string;
   name: string;
+  /** People sent by the terminal with no employee become employees (the device's "import" switch). */
+  importUsers: boolean;
 }
 
 interface Link {
@@ -168,6 +170,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         timezone: branches.timezone,
         orgStatus: organizations.status,
         name: devices.name,
+        importUsers: devices.import_users,
       })
       .from(devices)
       .innerJoin(branches, eq(devices.branch_id, branches.id))
@@ -289,7 +292,10 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     if (users.length === 0) return;
     try {
       await runWithTenant(link.dev.organizationId, () =>
-        this.sync.importUsers({ organizationId: link.dev.organizationId, branchId: link.dev.branchId, ip: link.serial }, users)
+        this.sync.importUsers(
+          { organizationId: link.dev.organizationId, branchId: link.dev.branchId, ip: link.serial, importUsers: link.dev.importUsers },
+          users
+        )
       );
     } catch (err) {
       this.log.warn(`Could not import people from ${link.serial}: ${err instanceof Error ? err.message : err}`);

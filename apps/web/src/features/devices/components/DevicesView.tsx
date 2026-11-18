@@ -107,7 +107,10 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ devices, canUpdate, ca
             ...(canUpdate
               ? [
                   { label: "Edit device", icon: Edit3, onSelect: () => onEdit(device) },
-                  { label: "Issue a new secret", icon: KeyRound, onSelect: () => onRotateSecret(device) },
+                  // Only a device pushing to the JSON endpoint signs in with a secret.
+                  ...(device.protocol === "GENERIC_JSON"
+                    ? [{ label: "Issue a new secret", icon: KeyRound, onSelect: () => onRotateSecret(device) }]
+                    : []),
                 ]
               : []),
             ...(canDelete ? [{ label: "Delete device", icon: Trash2, tone: "danger" as const, separated: canUpdate, onSelect: () => onDelete(device) }] : []),

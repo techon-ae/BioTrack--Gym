@@ -50,9 +50,25 @@ export async function loadDeviceContext(db: Database, deviceId: string): Promise
   return ctx;
 }
 
+/** A punch earlier than this comes from a terminal whose clock was reset (they fall back to 2000). */
+export const EARLIEST_PUNCH = Date.UTC(2010, 0, 1);
+/** A punch further ahead than this comes from a terminal whose clock runs ahead. */
+export const MAX_PUNCH_AHEAD_MS = 24 * 60 * 60 * 1000;
+
+/** Why a punch time cannot be right, or null when it is plausible. */
+export function implausiblePunchTime(at: Date, now: number = Date.now()): string | null {
+  if (at.getTime() < EARLIEST_PUNCH) return "Device clock looks wrong: the time is before 2010";
+  if (at.getTime() > now + MAX_PUNCH_AHEAD_MS) return "Device clock looks wrong: the time is in the future";
+  return null;
+}
+
 /**
  * The shared brain of punch collection. Every way a punch can arrive (push endpoint, pull
- * worker, future brand drivers) ends here with the standard punch shape.
+ * worker, live link, Timmy WebSocket) ends here with the standard punch shape.
+ *
+ * A punch with an impossible time (a terminal clock reset to 2000, or running days ahead) is not
+ * stored: it is reported back in `rejected` and the device is flagged in `last_sync_error`. The
+ * terminal still holds it, since nothing ever deletes records on a terminal.
  */
 export async function storePunches(
   db: Database,
@@ -72,10 +88,16 @@ export async function storePunches(
       verify: string | null;
     }[] = [];
 
+    const now = Date.now();
     input.forEach((p, index) => {
       const when = localToUtc(p.time, device.timezone);
       if (!when) {
         rejected.push({ index, reason: "Invalid time" });
+        return;
+      }
+      const wrongClock = implausiblePunchTime(when.at, now);
+      if (wrongClock) {
+        rejected.push({ index, reason: `${wrongClock} (${p.time})` });
         return;
       }
       parsed.push({
@@ -91,11 +113,13 @@ export async function storePunches(
     let saved = 0;
     let unmatched = 0;
 
-    if (parsed.length > 0) {
+    // The punches and their recalculation are saved together: if queueing failed after the
+    // insert, a resend would skip the punches as duplicates and they would never be counted.
+    if (parsed.length > 0) await db.transaction(async (tx) => {
       // Everyone who ever held these PINs: a PIN can be reused after someone leaves, so the
       // owner of each punch is chosen by the punch date (pickEmployeeForPin), never at random.
       const pins = [...new Set(parsed.map((p) => p.pin))];
-      const holders = await db
+      const holders = await tx
         .select({
           id: employees.id,
           pin: employees.device_pin,
@@ -109,7 +133,7 @@ export async function storePunches(
       for (const h of holders) holdersByPin.set(h.pin, [...(holdersByPin.get(h.pin) ?? []), h]);
       const ownerOf = (p: { pin: string; workDate: string }) => pickEmployeeForPin(holdersByPin.get(p.pin) ?? [], p.workDate);
 
-      const inserted = await db
+      const inserted = await tx
         .insert(punches)
         .values(
           parsed.map((p) => ({
@@ -144,10 +168,18 @@ export async function storePunches(
           days.push({ organization_id: device.organizationId, employee_id: r.employeeId, work_date: date });
         }
       }
-      await enqueueRecalcDays(db, days);
-    }
+      await enqueueRecalcDays(tx, days);
+    });
 
-    await db.update(devices).set({ last_seen_at: new Date() }).where(eq(devices.id, device.deviceId));
+    // Flag a terminal whose clock is wrong, so the Devices page shows it; a good batch leaves the flag as it is.
+    const clockProblem = rejected.find((r) => r.reason.startsWith("Device clock looks wrong"));
+    await db
+      .update(devices)
+      .set({
+        last_seen_at: new Date(),
+        ...(clockProblem && { last_sync_error: `${rejected.length} punch(es) not saved. ${clockProblem.reason}. Set the terminal's date and time.` }),
+      })
+      .where(eq(devices.id, device.deviceId));
 
     return {
       received: input.length,

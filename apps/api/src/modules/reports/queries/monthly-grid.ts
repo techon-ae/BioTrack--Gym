@@ -27,7 +27,7 @@ interface GridDay {
 /** What one day shows: the status letter, or "09:02-17:30" for the in/out grid when there are times. */
 export function gridCell(grid: "status" | "times", d: GridDay): string {
   // A running day is not final: "absent so far" shows as not in yet, an open check-in as at work.
-  const status = reportDayStatus(d.status, Boolean(d.provisional));
+  const status = reportDayStatus(d.status, Boolean(d.provisional), Boolean(d.firstIn || d.lastOut));
   if (grid === "status" || (!d.firstIn && !d.lastOut)) return STATUS_LETTER[status];
   return `${d.firstIn ?? "?"}-${d.lastOut ?? "?"}`;
 }

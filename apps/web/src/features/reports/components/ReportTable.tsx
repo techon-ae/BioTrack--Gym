@@ -39,10 +39,17 @@ const LEGEND_ORDER: ReportDayStatus[] = ["PRESENT", "ABSENT", "HALF_DAY", "INCOM
 
 /** What each letter in the status grid means. */
 const Legend: React.FC = () => (
-  <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 px-1 text-xs text-slate-500" aria-label="Status letters">
+  <div
+    className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl bg-white px-4 py-2.5 shadow-card"
+    role="group"
+    aria-label="What the letters mean"
+  >
+    <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-3">Key</span>
     {LEGEND_ORDER.map((status) => (
-      <span key={status} className="inline-flex items-center gap-1.5">
-        <span className={cn("inline-block min-w-6 rounded px-1 text-center font-medium ring-1 ring-inset", REPORT_STYLE[status].badge)}>{STATUS_LETTER[status]}</span>
+      <span key={status} className="inline-flex items-center gap-2 text-[13px] text-ink-2">
+        <span className={cn("inline-flex h-6 min-w-7 items-center justify-center rounded-md px-1.5 text-xs font-semibold ring-1 ring-inset", REPORT_STYLE[status].badge)}>
+          {STATUS_LETTER[status]}
+        </span>
         {REPORT_STATUS_LABEL[status]}
       </span>
     ))}

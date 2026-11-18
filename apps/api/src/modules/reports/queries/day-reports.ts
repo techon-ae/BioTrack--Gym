@@ -1,4 +1,4 @@
-import { daily_attendances, requests, sql } from "@biometric/db";
+import { daily_attendances, requests, shifts, sql } from "@biometric/db";
 import { DAY_FROM, NEWEST_FIRST, REPORT_STATUS, dayColumns, dayConditions, hhmm, tz, type ReportContext, type ReportQuery, type Sql } from "../report-sql";
 
 const D = daily_attendances;
@@ -24,7 +24,18 @@ export const dailyTimeCard = (ctx: ReportContext) =>
       ${D.early_leave_minutes} AS "early", ${D.overtime_minutes} AS "overtime"`
   );
 
-export const dailyWorkedHours = (ctx: ReportContext) =>
+/** One person, oldest day first (a history reads downwards). The person is chosen in `ctx.filters.employeeId`. */
+export const employeeHistory = (ctx: ReportContext): ReportQuery => ({
+  inner: sql`SELECT ${D.work_date}::text AS "date", ${REPORT_STATUS} AS "status", ${shifts.name} AS "shift",
+      ${firstIn}, ${lastOut}, ${D.worked_minutes} AS "worked", ${D.break_minutes} AS "breaks",
+      ${D.late_minutes} AS "late", ${D.early_leave_minutes} AS "early", ${D.overtime_minutes} AS "overtime"
+    ${DAY_FROM}
+    LEFT JOIN ${shifts} ON ${shifts.id} = ${D.shift_id}
+    WHERE ${dayConditions(ctx)}`,
+  order: sql.raw(`r."date" ASC`),
+});
+
+export const dailyWorkedHours =(ctx: ReportContext) =>
   dayReport(ctx, sql`${firstIn}, ${lastOut}, ${D.worked_minutes} AS "worked", ${D.break_minutes} AS "breaks"`, sql`${D.worked_minutes} > 0`);
 
 export const dailyOvertime = (ctx: ReportContext) =>
@@ -60,4 +71,4 @@ export const missingPunch = (ctx: ReportContext) =>
 
 /** Final absences, plus today's people with no punch yet ("Not in yet"), so the list is useful in the morning. */
 export const dailyAbsent = (ctx: ReportContext) =>
-  dayReport(ctx, sql`${REPORT_STATUS} AS "status"`, sql`${D.status} IN ('ABSENT', 'NOT_IN')`);
+  dayReport(ctx, sql`${REPORT_STATUS} AS "status"`, sql`${D.status} IN ('ABSENT', 'NOT_IN') AND NOT (${D.provisional} AND ${D.first_in_at} IS NOT NULL)`);

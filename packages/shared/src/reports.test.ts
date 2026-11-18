@@ -11,8 +11,11 @@ import {
   clockMinutes,
   datesIn,
   monthRange,
+  needsEmployee,
   payableDays,
+  reportDates,
   reportDayStatus,
+  reportFilters,
   reportDefinition,
   reportToCsv,
   workingDaysIn,
@@ -24,10 +27,35 @@ test("every category has reports, and old category addresses and quick links poi
   for (const d of REPORT_DEFINITIONS) assert.ok(REPORT_GROUPS.some((g) => g.key === d.group), d.kind);
   for (const target of Object.values(OLD_REPORT_GROUP)) assert.ok(REPORT_GROUPS.some((g) => g.key === target), target);
   for (const kind of MOST_USED_REPORTS) assert.ok(reportDefinition(kind), kind);
-  // A month report always reads its whole month, so a day default would be ignored.
-  for (const d of REPORT_DEFINITIONS) if (d.defaultRange) assert.equal(d.period, "range", d.kind);
-  // Missing punch looks at finished days, so it opens on yesterday.
-  assert.equal(reportDefinition("missing_punch")?.defaultRange, "yesterday");
+});
+
+test("each report offers only the dates and filters that fit it", () => {
+  const def = (kind: string) => reportDefinition(kind)!;
+  for (const d of REPORT_DEFINITIONS) {
+    // A month report picks a month; a range report has at least one quick choice, without repeats.
+    if (d.period === "month") assert.deepEqual(reportDates(d), [], d.kind);
+    else assert.ok(reportDates(d).length > 0 && new Set(reportDates(d)).size === reportDates(d).length, d.kind);
+    assert.ok(reportFilters(d).length > 0, d.kind);
+  }
+  assert.equal(reportDates(def("daily_time_card"))[0], "today");
+  // Missing punch looks at finished days, so it never offers today.
+  assert.equal(reportDates(def("missing_punch"))[0], "yesterday");
+  assert.ok(!reportDates(def("missing_punch")).includes("today"));
+  // Totals open on this month and do not offer single days.
+  assert.equal(reportDates(def("summary_employee"))[0], "month");
+  assert.ok(!reportDates(def("summary_employee")).includes("yesterday"));
+  assert.equal(reportDates(def("weekly_overtime"))[0], "this_week");
+  // A department total is narrowed by department only, a group total by group only.
+  assert.deepEqual(reportFilters(def("summary_department")), ["department"]);
+  assert.deepEqual(reportFilters(def("summary_group")), ["group"]);
+  assert.deepEqual(reportFilters(def("daily_time_card")), ["search", "department", "group"]);
+  // Employee history is about one person: it needs one picked, and offers no other "who" filter.
+  assert.deepEqual(reportFilters(def("employee_history")), ["employee"]);
+  assert.ok(needsEmployee(def("employee_history")));
+  assert.ok(REPORT_DEFINITIONS.filter((d) => d.kind !== "employee_history").every((d) => !needsEmployee(d)));
+  // It is one month at a time (the calendar), so it picks a month and has no quick date choices.
+  assert.equal(def("employee_history").period, "month");
+  assert.deepEqual(reportDates(def("employee_history")), []);
 });
 
 test("payable days: present, half a half day, leave, holidays and weekends", () => {
@@ -40,6 +68,9 @@ test("payable days: present, half a half day, leave, holidays and weekends", () 
 
 test("a running day shows as not in yet or at work; a finished day keeps its status", () => {
   assert.equal(reportDayStatus("ABSENT", true), "NOT_IN");
+  // Absent so far, but already punched: they are at work, not missing.
+  assert.equal(reportDayStatus("ABSENT", true, true), "AT_WORK");
+  assert.equal(reportDayStatus("ABSENT", false, true), "ABSENT");
   assert.equal(reportDayStatus("INCOMPLETE", true), "AT_WORK");
   assert.equal(reportDayStatus("PRESENT", true), "PRESENT");
   assert.equal(reportDayStatus("ABSENT", false), "ABSENT");
