@@ -116,6 +116,8 @@ server {
     server_name device.biotec.techon.ae;
     location / {
         proxy_pass http://127.0.0.1:7788;
+        # The terminal hangs up right after sending an answer to a command; without this nginx drops that answer (status 499).
+        proxy_ignore_client_abort on;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";

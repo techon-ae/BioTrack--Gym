@@ -77,6 +77,8 @@ interface Link {
   /** The terminal's whole user list has been read, so it is safe to add people who are missing. */
   listRead: boolean;
   listPages: number;
+  /** When the user list was last asked for over web requests (it is asked again while no answer has been handled). */
+  listAskedAt?: number;
   pendingUsers: Map<string, string>;
   /** PINs of each `setusername` sent and not answered yet, oldest first (the terminal answers in order). */
   sentBatches: string[][];
@@ -418,6 +420,11 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     } else if (cmd === "reg") {
       reply = ack("reg"); // the terminal sets its clock from this; commands follow on the next checklive
     } else {
+      // The first user-list request, or its answer, can get lost: ask again until an answer has been handled.
+      if (!link.listRead && link.listPages === 0 && Date.now() - (link.listAskedAt ?? 0) > 30_000) {
+        link.listAskedAt = Date.now();
+        outbox.send(JSON.stringify({ cmd: "getuserlist", stn: true }));
+      }
       reply = outbox.take() ?? ack(cmd);
     }
     if (typeof reply === "string") this.log.log(`Sent ${reply.slice(0, 80)} to terminal ${serial} in a web reply`);
@@ -496,6 +503,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     this.log.log(`Terminal ${serial} (${dev.name}) is talking in web requests (domain mode) from ${address}`);
     // Learn who is already on the terminal before adding anyone; the command rides on a later reply.
     link.socket.send(JSON.stringify({ cmd: "getuserlist", stn: true }));
+    link.listAskedAt = Date.now();
     return link;
   }
 
