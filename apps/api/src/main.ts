@@ -9,7 +9,7 @@ import { AppModule } from "./app.module";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    logger: ["error", "warn"], // Suppress framework startup chatter for a clean developer terminal
+    logger: (process.env.API_LOG_LEVELS ?? "error,warn").split(",").map((l) => l.trim()) as ("log" | "error" | "warn" | "debug" | "verbose")[], // API_LOG_LEVELS=error,warn,log shows device connection lines
   });
 
   // Behind nginx every request would otherwise appear to come from the proxy's IP, so the rate

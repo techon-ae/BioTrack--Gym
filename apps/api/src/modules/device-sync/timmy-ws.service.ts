@@ -72,6 +72,8 @@ interface Link {
   ctx: DeviceContext;
   /** IDs known to be on the terminal (read from its user list and uploads). */
   known: Set<string>;
+  /** First credential number seen per PIN in the user list: `getuserinfo` needs one to return the person's name. */
+  backupnums: Map<string, number>;
   /** The terminal's whole user list has been read, so it is safe to add people who are missing. */
   listRead: boolean;
   listPages: number;
@@ -285,6 +287,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       dev,
       ctx: { deviceId: dev.id, organizationId: dev.organizationId, timezone: dev.timezone, orgStatus: dev.orgStatus, isActive: dev.isActive },
       known: new Set(),
+      backupnums: new Map(),
       listRead: false,
       listPages: 0,
       pendingUsers: new Map(),
@@ -403,24 +406,13 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     } else if (cmd === "senduser") {
       const id = msg.enrollid;
       if (id !== undefined && id !== null && Number(id) !== 0 && Number(id) !== UNKNOWN_ID) {
-        const pin = String(id);
-        link.known.add(pin);
-        const name = typeof msg.name === "string" ? msg.name.trim() : "";
-        try {
-          await runWithTenant(dev.organizationId, () =>
-            this.sync.importUsers(
-              { organizationId: dev.organizationId, branchId: dev.branchId, ip: serial, importUsers: dev.importUsers },
-              [{ pin, name, isDeviceAdmin: false, cardNumber: null }]
-            )
-          );
-        } catch (err) {
-          this.log.warn(`Could not import a person from ${serial}: ${err instanceof Error ? err.message : err}`);
-        }
+        await this.importOne(link, String(id), typeof msg.name === "string" ? msg.name.trim() : "");
       }
       reply = ack("senduser");
     } else if (ret) {
       // The terminal's answer to a command we gave it in an earlier reply.
       if (ret === "getuserlist") this.onUserList(link, msg);
+      else if (ret === "getuserinfo") await this.onUserInfo(link, msg);
       else this.onReply(link, msg);
       reply = outbox.take() ?? ack(ret);
     } else if (cmd === "reg") {
@@ -430,6 +422,48 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     }
     if (typeof reply === "string") this.log.log(`Sent ${reply.slice(0, 80)} to terminal ${serial} in a web reply`);
     return { status: 200, body: typeof reply === "string" ? reply : JSON.stringify(reply) };
+  }
+
+  /** Creates the employee for one person the terminal reported (only while the device's import switch is on). */
+  private async importOne(link: Link, pin: string, name: string) {
+    link.known.add(pin);
+    try {
+      await runWithTenant(link.dev.organizationId, () =>
+        this.sync.importUsers(
+          { organizationId: link.dev.organizationId, branchId: link.dev.branchId, ip: link.serial, importUsers: link.dev.importUsers },
+          [{ pin, name, isDeviceAdmin: false, cardNumber: null }]
+        )
+      );
+    } catch (err) {
+      this.log.warn(`Could not import PIN ${pin} from ${link.serial}: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  /** The terminal's answer to `getuserinfo`: the person's name (its templates in `record` are not kept). */
+  private async onUserInfo(link: Link, msg: Json) {
+    if (msg.result === false || msg.enrollid === undefined || msg.enrollid === null) return;
+    const pin = String(msg.enrollid);
+    if (Number(pin) === 0 || Number(pin) === UNKNOWN_ID) return;
+    await this.importOne(link, pin, typeof msg.name === "string" ? msg.name.trim() : "");
+  }
+
+  /** Asks (one command per reply) for the details of every person on the terminal that has no employee yet. */
+  private async requestNames(link: Link) {
+    try {
+      const rows = await runWithTenant(link.dev.organizationId, () =>
+        this.db.select({ pin: employees.device_pin }).from(employees).where(eq(employees.organization_id, link.dev.organizationId))
+      );
+      const owned = new Set(rows.map((r) => r.pin));
+      let asked = 0;
+      for (const pin of link.known) {
+        if (owned.has(pin) || Number(pin) === 0 || Number(pin) === UNKNOWN_ID) continue;
+        link.socket.send(JSON.stringify({ cmd: "getuserinfo", enrollid: Number(pin), backupnum: link.backupnums.get(pin) ?? 0 }));
+        asked += 1;
+      }
+      if (asked > 0) this.log.log(`Asked terminal ${link.serial} for the names of ${asked} people`);
+    } catch (err) {
+      this.log.warn(`Could not ask ${link.serial} for names: ${err instanceof Error ? err.message : err}`);
+    }
   }
 
   /** The link of a terminal that talks in web requests: one per serial, kept while requests keep coming. */
@@ -451,6 +485,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       dev,
       ctx,
       known: new Set(),
+      backupnums: new Map(),
       listRead: false,
       listPages: 0,
       pendingUsers: new Map(),
@@ -521,7 +556,12 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
 
   private onUserList(link: Link, msg: Json) {
     const records = Array.isArray(msg.record) ? (msg.record as Json[]) : [];
-    for (const r of records) if (r.enrollid !== undefined && r.enrollid !== null) link.known.add(String(r.enrollid));
+    for (const r of records) {
+      if (r.enrollid === undefined || r.enrollid === null) continue;
+      const pin = String(r.enrollid);
+      link.known.add(pin);
+      if (!link.backupnums.has(pin) && r.backupnum !== undefined) link.backupnums.set(pin, Number(r.backupnum) || 0);
+    }
 
     const count = Number(msg.count) || 0;
     const to = msg.to === undefined ? undefined : Number(msg.to);
@@ -534,6 +574,8 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     // Only now is it safe to add people: nobody who is already there is touched.
     link.listRead = msg.result !== false;
     if (link.listRead) void this.pushMissing(link);
+    // A terminal in web-request mode never uploads its people by itself, and the list has no names: ask for each stranger.
+    if (link.listRead && link.socket instanceof HttpOutbox) void this.requestNames(link);
   }
 
   private onReply(link: Link, msg: Json) {
