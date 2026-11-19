@@ -89,15 +89,15 @@ export const PERMISSION_MODULES = [
   },
   {
     key: "biometric_pins",
-    label: "Employee IDs on machines",
-    description: "The Employee ID each employee is known by on the machines, and whether the machines have them.",
+    label: "User IDs on machines",
+    description: "The User ID each employee is known by on the machines, and whether the machines have them.",
     area: "Workforce",
     enforced: true,
     hints: {
-      read: "See Employee IDs, unknown IDs and machine status",
-      create: "Not used (an Employee ID is given when an employee is added)",
+      read: "See User IDs, unknown IDs and machine status",
+      create: "Not used (a User ID is given when an employee is added)",
       update: "Give an unknown ID to someone",
-      delete: "Not used (an Employee ID is freed when someone leaves)",
+      delete: "Not used (a User ID is freed when someone leaves)",
     },
   },
   {

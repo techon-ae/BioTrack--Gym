@@ -3,21 +3,25 @@ import { loadDeviceContext, storePunches } from "@biometric/punch-core";
 import {
   branches,
   devices,
+  employee_photos,
   employees,
   message_deliveries,
   message_targets,
   messages,
+  runWithTenant,
   and,
   asc,
   eq,
   inArray,
   sql,
 } from "@biometric/db";
+import { EMPLOYEE_PHOTO_MAX_BYTES } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { DeviceUsersService, isUserPart } from "../device-users/device-users.service";
 import { PunchEventsService } from "../punches/punch-events.service";
 import {
   parseAttLog,
+  parsePhotoUploads,
   buildHandshake,
   buildSmsCommands,
   formatCommandLines,
@@ -64,20 +68,25 @@ export class DevicePushService {
     if (!sn || sn.length > 100) throw new BadRequestException("Missing or invalid device serial number.");
 
     const [device] = await this.db
-      .select({ id: devices.id, organizationId: devices.organization_id })
+      .select({ id: devices.id, organizationId: devices.organization_id, syncUsers: devices.sync_users })
       .from(devices)
       .where(and(eq(devices.serial_number, sn), eq(devices.is_active, true)))
       .limit(1);
     if (!device) throw new NotFoundException("Unknown device.");
 
     // Only ZKTeco ADMS machines call these routes, so record that this one speaks it: the PIN
-    // rules for its user list depend on the brand (packages/shared/src/pins.ts).
-    await this.db
-      .update(devices)
-      .set({ last_seen_at: new Date(), protocol: "ZKTECO_ADMS" })
-      .where(eq(devices.id, device.id));
+    // rules for its user list depend on the brand (packages/shared/src/pins.ts). Employees are
+    // sent to ADMS machines automatically (there is no switch in the app), so the first poll
+    // turns user sync on and queues everyone of the machine's branch.
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(devices)
+        .set({ last_seen_at: new Date(), protocol: "ZKTECO_ADMS", ...(!device.syncUsers && { sync_users: true }) })
+        .where(eq(devices.id, device.id));
+      if (!device.syncUsers) await this.deviceUsers.planDevice(tx, device.organizationId, device.id);
+    });
 
-    return { ...device, serialNumber: sn };
+    return { id: device.id, organizationId: device.organizationId, serialNumber: sn };
   }
 
   /** First call a device makes: confirms it is registered and tells it how often to poll. */
@@ -94,7 +103,12 @@ export class DevicePushService {
    */
   async receiveUpload(serialNumber: string | undefined, table: string | undefined, body: unknown): Promise<string> {
     const device = await this.authenticate(serialNumber);
-    if (table?.toUpperCase() !== "ATTLOG") return "OK";
+    const kind = table?.toUpperCase();
+    if (kind === "BIOPHOTO" || kind === "OPERLOG") {
+      const saved = await this.savePhotos(device, body);
+      return `OK: ${saved}`;
+    }
+    if (kind !== "ATTLOG") return "OK";
 
     const { punches, bad } = parseAttLog(body);
     if (bad > 0) this.log.warn(`${device.serialNumber}: skipped ${bad} unreadable ATTLOG line(s).`);
@@ -110,6 +124,43 @@ export class DevicePushService {
       throw new ServiceUnavailableException("Could not store punches.");
     }
     return `OK: ${punches.length}`;
+  }
+
+  /**
+   * Machine -> app faces: a face photo enrolled on the terminal becomes the employee's photo when
+   * they have none yet (an existing photo is never replaced, as with Timmy). The machine is marked
+   * as already holding it, so it is not sent back. Unknown PINs are skipped. Failures are logged and
+   * acknowledged: a photo is not worth making the terminal resend its whole log.
+   */
+  private async savePhotos(device: AuthenticatedDevice, body: unknown): Promise<number> {
+    const photos = parsePhotoUploads(body, EMPLOYEE_PHOTO_MAX_BYTES);
+    if (photos.length === 0) return 0;
+    let saved = 0;
+    try {
+      await runWithTenant(device.organizationId, async () => {
+        for (const p of photos) {
+          const [emp] = await this.db
+            .select({ id: employees.id })
+            .from(employees)
+            .where(and(eq(employees.organization_id, device.organizationId), eq(employees.device_pin, p.pin)))
+            .limit(1);
+          if (!emp) continue;
+          const inserted = await this.db
+            .insert(employee_photos)
+            .values({ employee_id: emp.id, organization_id: device.organizationId, content_type: "image/jpeg", data: p.data })
+            .onConflictDoNothing()
+            .returning({ id: employee_photos.employee_id });
+          if (inserted.length > 0) {
+            saved += 1;
+            await this.deviceUsers.markPhotoOnMachine(this.db, device.id, emp.id);
+          }
+        }
+      });
+    } catch (err) {
+      this.log.warn(`Could not keep face photos from ${device.serialNumber}: ${err instanceof Error ? err.message : err}`);
+    }
+    if (saved > 0) this.log.log(`Kept ${saved} face photo(s) from terminal ${device.serialNumber}`);
+    return saved;
   }
 
   /** The `getrequest` reply: commands for this device's pending deliveries, or `OK`. */

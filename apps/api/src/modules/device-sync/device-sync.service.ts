@@ -93,13 +93,13 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
       for (const device of list) {
         try {
           const result = await removeZkUsers({ ip: device.ip, port: device.port }, [pin]);
-          if (result.removed.length > 0) this.log.log(`Removed Employee ID ${pin} from ${device.ip}`);
+          if (result.removed.length > 0) this.log.log(`Removed User ID ${pin} from ${device.ip}`);
         } catch (err) {
-          this.log.warn(`Could not remove Employee ID ${pin} from ${device.ip}: ${err instanceof Error ? err.message : err}. Remove it on the terminal.`);
+          this.log.warn(`Could not remove User ID ${pin} from ${device.ip}: ${err instanceof Error ? err.message : err}. Remove it on the terminal.`);
         }
       }
     } catch (err) {
-      this.log.warn(`Could not remove Employee ID ${pin} from the terminals: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not remove User ID ${pin} from the terminals: ${err instanceof Error ? err.message : err}`);
     }
   }
 
@@ -184,7 +184,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     const result = await writeZkUsers(target, wanted);
     if (result.added.length > 0) this.log.log(`Added ${result.added.length} employee(s) to ${device.ip}: ${result.added.join(", ")}`);
     if (result.updated.length > 0) this.log.log(`Updated ${result.updated.length} employee(s) on ${device.ip}: ${result.updated.join(", ")}`);
-    for (const f of result.failed) this.reportOnce(`write:${device.id}:${f.pin}`, `Could not add Employee ID ${f.pin} to ${device.ip}: ${f.reason}`);
+    for (const f of result.failed) this.reportOnce(`write:${device.id}:${f.pin}`, `Could not add User ID ${f.pin} to ${device.ip}: ${f.reason}`);
   }
 
   /** A terminal that lost power falls back to the year 2000; every punch would then get a useless date. */
@@ -248,11 +248,11 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
           branchId: device.branchId,
           departmentId,
         });
-        this.log.log(`Imported Employee ID ${user.pin} (${user.name || "no name"}) from ${device.ip} as an employee`);
+        this.log.log(`Imported User ID ${user.pin} (${user.name || "no name"}) from ${device.ip} as an employee`);
       } catch (err) {
         // Plan limit, duplicate code and similar: per person, so report and go on.
         if (!(err instanceof HttpException)) throw err;
-        this.reportOnce(`import:${device.organizationId}:${user.pin}`, `Could not import Employee ID ${user.pin} from ${device.ip}: ${err.message}`);
+        this.reportOnce(`import:${device.organizationId}:${user.pin}`, `Could not import User ID ${user.pin} from ${device.ip}: ${err.message}`);
       }
     }
   }
@@ -282,7 +282,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
       if (problem) {
         this.reportOnce(
           `pin:${device.id}:${r.pin}`,
-          `${displayName(r.first, r.last)} (Employee ID "${r.pin}") cannot be put on ${device.ip}: ${problem}`
+          `${displayName(r.first, r.last)} (User ID "${r.pin}") cannot be put on ${device.ip}: ${problem}`
         );
       }
     }

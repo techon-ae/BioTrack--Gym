@@ -469,7 +469,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         )
       );
     } catch (err) {
-      this.log.warn(`Could not import PIN ${pin} from ${link.serial}: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not import User ID ${pin} from ${link.serial}: ${err instanceof Error ? err.message : err}`);
     }
   }
 
@@ -503,7 +503,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         await this.db.insert(employee_photos).values({ employee_id: emp.id, organization_id: org, content_type: "image/jpeg", data: bytes }).onConflictDoNothing();
       });
     } catch (err) {
-      this.log.warn(`Could not keep the face photo of Employee ID ${pin}: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not keep the face photo of User ID ${pin}: ${err instanceof Error ? err.message : err}`);
     }
   }
 
@@ -614,7 +614,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
           .onConflictDoUpdate({ target: [device_removals.organization_id, device_removals.branch_id, device_removals.pin], set: { done_at: null, created_at: new Date() } })
       );
     } catch (err) {
-      this.log.warn(`Could not remember that Employee ID ${pin} was deleted: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not remember that User ID ${pin} was deleted: ${err instanceof Error ? err.message : err}`);
       return;
     }
     for (const link of this.links.values()) {
@@ -644,7 +644,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         if (link.removalsAsked.includes(pin)) continue;
         link.removalsAsked.push(pin);
         link.socket.send(JSON.stringify({ cmd: "deleteuser", enrollid: Number(pin), backupnum: 13 }));
-        this.log.warn(`Removing Employee ID ${pin} from terminal ${link.serial}: the employee was deleted in the app`);
+        this.log.warn(`Removing User ID ${pin} from terminal ${link.serial}: the employee was deleted in the app`);
       }
     } catch (err) {
       this.log.warn(`Could not remove deleted people from ${link.serial}: ${err instanceof Error ? err.message : err}`);
@@ -656,14 +656,14 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     const pin = link.removalsAsked?.shift();
     if (!pin) return;
     if (msg.result === false) {
-      this.log.warn(`Terminal ${link.serial} refused to remove Employee ID ${pin}; it is tried again on the next connection`);
+      this.log.warn(`Terminal ${link.serial} refused to remove User ID ${pin}; it is tried again on the next connection`);
       return;
     }
     link.known.delete(pin);
     try {
       await this.finishRemoval(link.dev.organizationId, link.dev.branchId, pin);
     } catch (err) {
-      this.log.warn(`Could not record the removal of Employee ID ${pin}: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not record the removal of User ID ${pin}: ${err instanceof Error ? err.message : err}`);
     }
   }
 
@@ -853,10 +853,10 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     if (msg.ret === "setuserinfo") {
       const pin = link.photoSent?.shift();
       if (pin) {
-        if (msg.result === false) this.log.warn(`Terminal ${link.serial} refused the face photo of Employee ID ${pin} (it may be too small, blurry or not a clear front view)`);
+        if (msg.result === false) this.log.warn(`Terminal ${link.serial} refused the face photo of User ID ${pin} (it may be too small, blurry or not a clear front view)`);
         else {
           (link.faces ??= new Set()).add(pin);
-          this.log.log(`Face photo of Employee ID ${pin} accepted by terminal ${link.serial}`);
+          this.log.log(`Face photo of User ID ${pin} accepted by terminal ${link.serial}`);
         }
       }
       return;

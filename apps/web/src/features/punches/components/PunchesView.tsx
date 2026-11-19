@@ -43,7 +43,7 @@ export const PunchesView: React.FC<PunchesViewProps> = ({ punches, total, isLoad
               {row.original.pin && <span className="mt-0.5 block pl-1 font-mono text-[11px] text-ink-3">ID {row.original.pin}</span>}
             </div>
           ) : (
-            <div title="No employee has this Employee ID yet. The punch is kept and links when the ID is registered.">
+            <div title="No employee has this User ID yet. The punch is kept and links when the ID is registered.">
               <span className="inline-flex items-center gap-1 text-[13px] font-medium text-warn">
                 <UserX className="h-3.5 w-3.5" />
                 Unmatched

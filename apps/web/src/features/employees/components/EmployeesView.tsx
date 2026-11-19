@@ -65,7 +65,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
     const base: ColumnDef<EmployeeRecord>[] = [
       {
         accessorKey: "employeeCode",
-        header: "Employee ID",
+        header: "User ID",
         cell: ({ row }) => (
           <div>
             <span className="font-mono text-[13px] font-semibold text-ink">{row.original.employeeCode}</span>

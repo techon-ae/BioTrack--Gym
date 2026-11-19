@@ -54,7 +54,7 @@ export const DevicePinField: React.FC<DevicePinFieldProps> = ({ open, value, bra
 
   return (
     <FormField
-      label="Employee ID"
+      label="User ID"
       htmlFor="register-pin"
       required
       error={blocking}

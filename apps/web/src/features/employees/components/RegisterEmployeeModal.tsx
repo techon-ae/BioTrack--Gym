@@ -60,7 +60,7 @@ export const RegisterEmployeeModal: React.FC<RegisterEmployeeModalProps> = ({
       open={open}
       onOpenChange={onOpenChange}
       title="Register employee"
-      description="Add a person to your payroll. Punches already made with their Employee ID on or after the join date are linked to them automatically."
+      description="Add a person to your payroll. Punches already made with their User ID on or after the join date are linked to them automatically."
       size="xl"
       onSubmit={onSubmit}
       submitLabel="Register employee"
@@ -68,7 +68,7 @@ export const RegisterEmployeeModal: React.FC<RegisterEmployeeModalProps> = ({
       isLoading={isLoading}
       footerNote={
         <>
-          Punches with Employee ID <span className="font-mono font-bold text-slate-700">{employeeData.devicePin || "..."}</span> from{" "}
+          Punches with User ID <span className="font-mono font-bold text-slate-700">{employeeData.devicePin || "..."}</span> from{" "}
           {employeeData.joinDate || "the join date"} on are linked to this person.
         </>
       }

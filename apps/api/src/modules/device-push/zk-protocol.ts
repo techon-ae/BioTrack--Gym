@@ -127,7 +127,8 @@ export function buildHandshake(serialNumber: string): string {
     "Stamp=9999",
     "ATTLOGStamp=None",
     "Realtime=1",
-    "TransFlag=TransData AttLog",
+    // AttLog: punches. OpLog, UserPic, BioPhoto: face photos enrolled on the terminal.
+    "TransFlag=TransData AttLog OpLog EnrollUser ChgUser UserPic BioPhoto",
     "TransInterval=1",
   ].join("\n");
 }
@@ -203,4 +204,40 @@ export function parseAttLog(body: unknown): { punches: DevicePunch[]; bad: numbe
     });
   }
   return { punches, bad };
+}
+
+export interface UploadedPhoto {
+  pin: string;
+  /** Decoded image bytes (JPEG only; anything else is dropped). */
+  data: Buffer;
+}
+
+/**
+ * Reads face photos a terminal uploads: `POST /iclock/cdata?table=BIOPHOTO` and the `USERPIC` /
+ * `BIOPHOTO` lines of `table=OPERLOG`. Each line is `[USERPIC|BIOPHOTO ]PIN=1\tFileName=..\tSize=..\tContent=<base64>`.
+ * Only JPEG photos are kept; template-only lines (no Content) and other OPERLOG lines are skipped.
+ */
+export function parsePhotoUploads(body: unknown, maxBytes: number): UploadedPhoto[] {
+  if (typeof body !== "string") return [];
+  const photos: UploadedPhoto[] = [];
+  for (const raw of body.split(/\r?\n/)) {
+    const line = raw.trim();
+    const m = /^(?:(USERPIC|BIOPHOTO)\s+)?(PIN=.*)$/.exec(line);
+    if (!m) continue;
+    // OPERLOG also carries USER / FP / FACE lines with PIN=; only photo lines matter here.
+    if (!m[1] && !line.includes("Content=")) continue;
+    const fields: Record<string, string> = {};
+    for (const part of m[2].split("\t")) {
+      const eq = part.indexOf("=");
+      if (eq > 0) fields[part.slice(0, eq)] = part.slice(eq + 1);
+    }
+    const pin = fields.PIN?.trim();
+    const content = fields.Content?.trim();
+    if (!pin || pin.length > 20 || !content) continue;
+    const data = Buffer.from(content.replace(/^data:image\/\w+;base64,/, ""), "base64");
+    if (data.length < 100 || data.length > maxBytes) continue;
+    if (!(data[0] === 0xff && data[1] === 0xd8 && data[2] === 0xff)) continue;
+    photos.push({ pin, data });
+  }
+  return photos;
 }

@@ -92,7 +92,7 @@ export const EditEmployeeModal: React.FC<EditEmployeeModalProps> = ({
           onRemoveExisting={onRemovePhoto}
         />
         <div className="space-y-3">
-          <FormField label="Employee ID" htmlFor="edit-employee-code" hint="Set when the employee was registered. It cannot be changed.">
+          <FormField label="User ID" htmlFor="edit-employee-code" hint="Set when the employee was registered. It cannot be changed.">
             <Input id="edit-employee-code" value={employee?.employeeCode ?? ""} disabled readOnly className="font-mono bg-slate-50" />
           </FormField>
         </div>

@@ -241,9 +241,9 @@ export class PinsService {
       .from(employees)
       .where(and(eq(employees.organization_id, actor.organizationId), eq(employees.id, employeeId), employeeWhere(actor.scope)));
     if (!emp) throw new NotFoundException("Employee not found.");
-    if (emp.pin === pin) return { employeeId, pin, linkedPunches: 0, message: "The Employee ID is unchanged." };
+    if (emp.pin === pin) return { employeeId, pin, linkedPunches: 0, message: "The User ID is unchanged." };
     throw new ConflictException(
-      "An Employee ID cannot be changed once it is set. If it was entered wrongly and the person has no punches yet, delete the employee and register them again."
+      "A User ID cannot be changed once it is set. If it was entered wrongly and the person has no punches yet, delete the employee and register them again."
     );
   }
 

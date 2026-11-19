@@ -372,7 +372,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     kind: "transaction",
     group: "punches",
     label: "Transaction",
-    description: "Every punch, including ones with an unknown Employee ID.",
+    description: "Every punch, including ones with an unknown User ID.",
     period: "range",
     dates: PUNCH_DATES,
     columns: [
@@ -382,7 +382,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
       col("branch", "Branch"),
       col("department", "Department"),
       col("device", "Device"),
-      col("pin", "Employee ID"),
+      col("pin", "User ID"),
       col("state", "State"),
       col("source", "Source"),
     ],

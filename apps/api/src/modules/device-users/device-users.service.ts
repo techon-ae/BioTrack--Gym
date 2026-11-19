@@ -1,18 +1,20 @@
 import { Injectable } from "@nestjs/common";
 import { device_users, and, eq, sql } from "@biometric/db";
-import { admsUserDelete, admsUserUpsert, pinDeviceProblem } from "@biometric/shared";
+import { admsFacePhoto, admsUserDelete, admsUserUpsert, pinDeviceProblem } from "@biometric/shared";
 import type { DbOrTx } from "../attendance-queue/recalc-queue.service";
 
 /** Machines that connect out to us cannot be sent users by our pull library yet (node-zklib 1.3 has no setUser). */
 export const PULL_LIMIT = "This machine type cannot receive employees from the software yet. Add them on the machine.";
 
 /** Command parts (the id is `command_seq * 10 + part`). Messages use parts 0 and 1, so ids never collide. */
-export const USER_PART = { DELETE_OLD: 5, UPSERT: 6, DELETE: 7 } as const;
-export const isUserPart = (part: number) => part >= USER_PART.DELETE_OLD && part <= USER_PART.DELETE;
+export const USER_PART = { DELETE_OLD: 5, UPSERT: 6, DELETE: 7, PHOTO: 8 } as const;
+export const isUserPart = (part: number) => part >= USER_PART.DELETE_OLD && part <= USER_PART.PHOTO;
 
 /** Sends per poll, and tries before a silent machine counts as failed. */
 const ROWS_PER_POLL = 20;
 const MAX_ATTEMPTS = 5;
+/** Face photos per poll: each is up to ~1.3 MB of base64, so keep one reply small. */
+const PHOTOS_PER_POLL = 2;
 
 export interface UserCommand {
   id: number;
@@ -55,6 +57,9 @@ export class DeviceUsersService {
           WHEN device_users.state = 'DONE' THEN device_users.pin
           ELSE coalesce(device_users.previous_pin, device_users.pin)
         END,
+        -- A new PIN, or a person put back on the machine, needs the face photo again.
+        photo_sent_at = CASE WHEN device_users.pin IS DISTINCT FROM excluded.pin OR device_users.wanted <> 'PRESENT'
+                             THEN NULL ELSE device_users.photo_sent_at END,
         pin = excluded.pin, name = excluded.name, wanted = 'PRESENT', state = excluded.state,
         last_error = excluded.last_error, command_seq = nextval('device_user_cmd_seq'), attempts = 0,
         lease_until = NULL, not_before = now(), done_at = NULL, updated_at = now()
@@ -154,7 +159,7 @@ export class DeviceUsersService {
       if (row.wanted === "PRESENT") {
         const problem = pinDeviceProblem(row.pin, "ZKTECO_ADMS");
         if (problem) {
-          unsupported.push({ id: row.id, reason: `Employee ID ${row.pin}: ${problem}` });
+          unsupported.push({ id: row.id, reason: `User ID ${row.pin}: ${problem}` });
           continue;
         }
       }
@@ -173,7 +178,45 @@ export class DeviceUsersService {
         .set({ state: "UNSUPPORTED", last_error: u.reason, lease_until: null, updated_at: sql`now()` })
         .where(eq(device_users.id, u.id));
     }
+    commands.push(...(await this.claimPhotoCommands(db, deviceId)));
     return commands;
+  }
+
+  /**
+   * App -> machine faces: a person already on the machine (DONE) whose JPEG photo is newer than
+   * the last one sent gets it as a face photo (`BIOPHOTO`, type 9; the machine builds the face
+   * from it). Sent once: `photo_sent_at` is stamped when claimed, so a silent or refusing machine
+   * is not flooded; a refusal is shown in `last_error`, and a new photo is sent again. PNG photos
+   * are not sent (ZKTeco takes JPEG only).
+   */
+  private async claimPhotoCommands(db: DbOrTx, deviceId: string): Promise<UserCommand[]> {
+    const claimed = await db.execute<{ pin: string; command_seq: string; data: Buffer }>(sql`
+      WITH due AS (
+        SELECT u.id FROM device_users u
+        JOIN employee_photos p ON p.employee_id = u.employee_id AND p.content_type = 'image/jpeg'
+        WHERE u.device_id = ${deviceId}::uuid AND u.wanted = 'PRESENT' AND u.state = 'DONE'
+          AND (u.photo_sent_at IS NULL OR p.updated_at > u.photo_sent_at)
+        ORDER BY u.updated_at
+        LIMIT ${PHOTOS_PER_POLL}
+        FOR UPDATE OF u SKIP LOCKED
+      )
+      UPDATE device_users u SET photo_sent_at = now()
+      FROM due, employee_photos p
+      WHERE u.id = due.id AND p.employee_id = u.employee_id
+      RETURNING u.pin, u.command_seq::text, p.data
+    `);
+    return claimed.rows.map((r) => ({
+      id: Number(r.command_seq) * 10 + USER_PART.PHOTO,
+      line: admsFacePhoto(r.pin, Buffer.from(r.data).toString("base64")),
+    }));
+  }
+
+  /** A face photo came from this machine: it already has it, so do not send it back. */
+  async markPhotoOnMachine(db: DbOrTx, deviceId: string, employeeId: string): Promise<void> {
+    await db
+      .update(device_users)
+      .set({ photo_sent_at: sql`now()` })
+      .where(and(eq(device_users.device_id, deviceId), eq(device_users.employee_id, employeeId)));
   }
 
   /**
@@ -184,8 +227,18 @@ export class DeviceUsersService {
   async recordAdmsResults(db: DbOrTx, deviceId: string, reports: { id: number; returnCode: number }[]): Promise<void> {
     for (const r of reports) {
       const part = r.id % 10;
-      if (part !== USER_PART.UPSERT && part !== USER_PART.DELETE) continue;
       const seq = Math.floor(r.id / 10);
+      if (part === USER_PART.PHOTO) {
+        // The person stays DONE; only the face is missing. A new photo in the app is sent again.
+        if (r.returnCode < 0) {
+          await db
+            .update(device_users)
+            .set({ last_error: `The machine refused the face photo (code ${r.returnCode}). Try a clear, front-facing JPEG.`, updated_at: sql`now()` })
+            .where(and(eq(device_users.device_id, deviceId), eq(device_users.command_seq, seq)));
+        }
+        continue;
+      }
+      if (part !== USER_PART.UPSERT && part !== USER_PART.DELETE) continue;
       const current = and(
         eq(device_users.device_id, deviceId),
         eq(device_users.command_seq, seq),

@@ -80,12 +80,12 @@ export function usePinMutations() {
   const change = useMutation({
     mutationFn: ({ employeeId, pin }: { employeeId: string; pin: string }) => pinsApi.change(employeeId, pin),
     onSuccess: onSaved,
-    onError: onError("Could not change the PIN."),
+    onError: onError("Could not change the User ID."),
   });
   const assign = useMutation({
     mutationFn: ({ employeeId, pin }: { employeeId: string; pin: string }) => pinsApi.assign(pin, employeeId),
     onSuccess: onSaved,
-    onError: onError("Could not give this PIN to the employee."),
+    onError: onError("Could not give this User ID to the employee."),
   });
   const setSync = useMutation({
     mutationFn: ({ deviceId, on }: { deviceId: string; on: boolean }) => pinsApi.setSync(deviceId, on),

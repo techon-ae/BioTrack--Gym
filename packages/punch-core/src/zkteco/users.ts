@@ -152,7 +152,7 @@ export function removeZkUsers(target: PullTarget, pins: string[]): Promise<ZkRem
       data.writeUInt16LE(uid, 0);
       const reply = await tcp.executeCmd(CMD_DELETE_USER, data);
       if (reply.length >= 2 && reply.readUInt16LE(0) === CMD_ACK_OK) result.removed.push(pin);
-      else throw new Error(`The terminal refused to remove PIN ${pin}.`);
+      else throw new Error(`The terminal refused to remove User ID ${pin}.`);
     }
     if (result.removed.length > 0) await tcp.executeCmd(CMD_REFRESHDATA, "");
     return result;

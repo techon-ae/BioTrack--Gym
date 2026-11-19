@@ -226,7 +226,7 @@ export function useEmployees({
       !registerForm.devicePin.trim() ||
       !registerForm.firstName.trim()
     ) {
-      toast.error("Employee ID and First Name are required");
+      toast.error("User ID and First Name are required");
       return;
     }
     if (!registerForm.branchId || !registerForm.departmentId) {
@@ -339,7 +339,7 @@ export function useEmployees({
     mutationFn: (vars: { id: string; endDate: string }) =>
       employeesApi.updateEmployee(vars.id, { status: "TERMINATED", endDate: vars.endDate }),
     onSuccess: () => {
-      toast.warning("Employee terminated. Employee ID released.");
+      toast.warning("Employee terminated. User ID released.");
       setIsTerminateOpen(false);
       refreshEmployees();
     },

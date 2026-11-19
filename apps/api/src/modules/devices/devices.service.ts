@@ -19,6 +19,13 @@ import { CreateDeviceDto, UpdateDeviceDto, type DeviceType } from "./dto";
 const protocolFor = (mode: "PUSH" | "PULL", brand: "ZKTECO" | "TIMMY" = "ZKTECO") =>
   brand === "TIMMY" ? (mode === "PULL" ? "TIMMY_HTTP" : "TIMMY_WS") : mode === "PULL" ? "ZKTECO_PULL" : "GENERIC_JSON";
 
+/**
+ * A ZKTeco push machine becomes ZKTECO_ADMS once it polls /iclock. Saving the device form (ZKTeco,
+ * device sends) must not turn it back into GENERIC_JSON, or user sync waits for the next poll.
+ */
+const keepAdms = (current: string, next: string) =>
+  current === "ZKTECO_ADMS" && next === "GENERIC_JSON" ? current : next;
+
 /** The one protocol that authenticates with the device secret (POST /api/device/punches). */
 const SECRET_PROTOCOL = "GENERIC_JSON";
 
@@ -246,9 +253,12 @@ export class DevicesService {
         ...(dto.deviceType !== undefined && { roles: typeToRoles(dto.deviceType) }),
         ...((dto.connectionMode !== undefined || dto.brand !== undefined) && {
           connection_mode: dto.connectionMode ?? existing.connectionMode,
-          protocol: protocolFor(
-            dto.connectionMode ?? existing.connectionMode,
-            dto.brand ?? (existing.protocol.startsWith("TIMMY") ? "TIMMY" : "ZKTECO")
+          protocol: keepAdms(
+            existing.protocol,
+            protocolFor(
+              dto.connectionMode ?? existing.connectionMode,
+              dto.brand ?? (existing.protocol.startsWith("TIMMY") ? "TIMMY" : "ZKTECO")
+            )
           ),
         }),
         ...(dto.devicePassword && { device_password: dto.devicePassword }),

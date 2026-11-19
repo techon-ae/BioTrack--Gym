@@ -30,8 +30,8 @@ export const DEVICE_PIN_RULES: Record<string, DevicePinRule> = {
 /** What is wrong with a PIN in general, in plain words, or null when it is fine. */
 export function pinProblem(pin: string): string | null {
   const value = pin.trim();
-  if (!value) return "Enter an Employee ID.";
-  if (value.length > PIN_MAX_LENGTH) return `An Employee ID can be at most ${PIN_MAX_LENGTH} characters.`;
+  if (!value) return "Enter a User ID.";
+  if (value.length > PIN_MAX_LENGTH) return `A User ID can be at most ${PIN_MAX_LENGTH} characters.`;
   if (!PIN_PATTERN.test(value)) return "Use letters and numbers only, with no spaces or symbols.";
   return null;
 }
@@ -90,6 +90,13 @@ export function deviceName(name: string, max = 24): string {
 export const admsUserUpsert = (pin: string, name: string) => `DATA UPDATE USERINFO PIN=${pin}\tName=${deviceName(name)}`;
 
 export const admsUserDelete = (pin: string) => `DATA DELETE USERINFO PIN=${pin}`;
+
+/**
+ * A face photo for a visible-light face machine (`BIOPHOTO`, Type 9; Size is the base64 length).
+ * From the ZKTeco push protocol (3.x); older infrared-face machines ignore or refuse it.
+ */
+export const admsFacePhoto = (pin: string, base64Jpeg: string) =>
+  `DATA UPDATE BIOPHOTO PIN=${pin}\tType=9\tSize=${base64Jpeg.length}\tContent=${base64Jpeg}\tFormat=0\tUrl=\tPostBackTmpFlag=0`;
 
 // ---- API shapes -------------------------------------------------------------------------
 

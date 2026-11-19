@@ -213,6 +213,9 @@ export const device_users = pgTable(
     not_before: timestamp("not_before", { withTimezone: true }).defaultNow().notNull(),
     last_error: text("last_error"),
     done_at: timestamp("done_at", { withTimezone: true }),
+    // ZKTeco ADMS: when the employee's photo was last sent to this machine as their face. A photo
+    // saved later (`employee_photos.updated_at`) is sent again.
+    photo_sent_at: timestamp("photo_sent_at", { withTimezone: true }),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

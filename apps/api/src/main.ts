@@ -44,7 +44,8 @@ async function bootstrap() {
   );
 
   // Terminals post plain text (command results); everything else is JSON.
-  app.useBodyParser("text", { type: ["text/*", "application/octet-stream"] });
+  // 5 MB: ZKTeco terminals upload face photos (base64) and punch backlogs as text (nginx allows 5 MB on /iclock/).
+  app.useBodyParser("text", { type: ["text/*", "application/octet-stream"], limit: "5mb" });
 
   // Global API route prefix. The ZKTeco push routes are called by the devices themselves at
   // fixed root paths, so they stay outside the prefix.
