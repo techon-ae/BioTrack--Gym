@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import type { Server } from "http";
-import { and, branches, devices, employees, eq, organizations, runWithTenant, sql } from "@biometric/db";
+import { and, branches, device_removals, devices, employees, eq, organizations, runWithTenant, sql } from "@biometric/db";
 import { storePunches, timmyVerifyMode, type DeviceContext, type DevicePunch } from "@biometric/punch-core";
 import { deviceName } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
@@ -12,6 +12,8 @@ import { MiniSocket, startMiniWsServer } from "./mini-ws";
 const HEARTBEAT_MS = 30_000;
 const USER_FLUSH_MS = 2000;
 const MAX_LIST_PAGES = 200;
+/** Safety stop for a terminal that never ends its history pages. */
+const MAX_HISTORY_PAGES = 5000;
 const PUSH_BATCH = 50;
 /** Device ID 99999999 is an "unknown face" record; ID 0 is a door event with no person (such as the exit button). Neither is a punch. */
 const UNKNOWN_ID = 99999999;
@@ -39,6 +41,8 @@ interface DeviceRow {
   name: string;
   /** People sent by the terminal with no employee become employees (the device's "import" switch). */
   importUsers: boolean;
+  /** When the terminal's whole punch history was last read (null = never, so it is asked for once). */
+  lastSyncAt: Date | null;
 }
 
 /** What a link needs from its connection: a WebSocket, or the queue of commands for a terminal that talks in web requests. */
@@ -79,6 +83,13 @@ interface Link {
   listPages: number;
   /** When the user list was last asked for over web requests (it is asked again while no answer has been handled). */
   listAskedAt?: number;
+  /** The whole punch history (`getalllog`) has been asked for in this session, and how many pages came back. */
+  historyAsked?: boolean;
+  historyPages?: number;
+  /** User-list pages already seen ("pin:credential"), so a page with nothing new ends the paging. */
+  listSeen?: Set<string>;
+  /** PINs of the `deleteuser` commands sent and not answered yet, oldest first (answers come in order). */
+  removalsAsked?: string[];
   pendingUsers: Map<string, string>;
   /** PINs of each `setusername` sent and not answered yet, oldest first (the terminal answers in order). */
   sentBatches: string[][];
@@ -146,6 +157,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     const port = Number(process.env.DEVICE_WS_PORT ?? 7788);
     if (!Number.isFinite(port) || port <= 0) return;
     this.signal.onRequest((organizationId) => void this.pushOrganization(organizationId));
+    this.signal.onRemoval((organizationId, branchId, pin) => void this.onPersonRemoved(organizationId, branchId, pin));
     this.server = startMiniWsServer(port, (socket) => this.accept(socket), "0.0.0.0", (body, address) => this.handleHttp(body, address));
     this.server.on("error", (err) => this.log.error(`Device WebSocket server could not start on port ${port}: ${err.message}`));
     this.log.log(`Device WebSocket server listening on port ${port}`);
@@ -240,6 +252,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     if (msg.cmd === "sendlog") await this.onSendLog(link, msg);
     else if (msg.cmd === "senduser") this.onSendUser(link, msg);
     else if (msg.ret === "getuserlist") this.onUserList(link, msg);
+    else if (msg.ret === "getalllog" || msg.ret === "getnewlog") await this.onHistory(link, msg);
     else if (typeof msg.ret === "string") this.onReply(link, msg);
     return null;
   }
@@ -258,6 +271,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         orgStatus: organizations.status,
         name: devices.name,
         importUsers: devices.import_users,
+        lastSyncAt: devices.last_sync_at,
       })
       .from(devices)
       .innerJoin(branches, eq(devices.branch_id, branches.id))
@@ -415,6 +429,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       // The terminal's answer to a command we gave it in an earlier reply.
       if (ret === "getuserlist") this.onUserList(link, msg);
       else if (ret === "getuserinfo") await this.onUserInfo(link, msg);
+      else if (ret === "getalllog" || ret === "getnewlog") await this.onHistory(link, msg);
       else this.onReply(link, msg);
       // Commands never ride on this reply: the terminal hangs up right after sending an answer, so a command
       // placed here would be taken from the queue and lost (every second command was lost before). They go out
@@ -437,6 +452,8 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
   /** Creates the employee for one person the terminal reported (only while the device's import switch is on). */
   private async importOne(link: Link, pin: string, name: string) {
     link.known.add(pin);
+    // Deleted in the app and not yet removed from this terminal: do not bring the person back.
+    if ((await this.openRemovalPins(link.dev.organizationId, link.dev.branchId)).has(pin)) return;
     try {
       await runWithTenant(link.dev.organizationId, () =>
         this.sync.importUsers(
@@ -457,6 +474,130 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     await this.importOne(link, pin, typeof msg.name === "string" ? msg.name.trim() : "");
   }
 
+  // ---------------------------------------------------------------- people deleted in the app
+
+  /** PINs deleted in the app that must still leave the terminals of this branch. */
+  private async openRemovalPins(organizationId: string, branchId: string): Promise<Set<string>> {
+    try {
+      const rows = await runWithTenant(organizationId, () =>
+        this.db
+          .select({ pin: device_removals.pin })
+          .from(device_removals)
+          .where(and(eq(device_removals.organization_id, organizationId), eq(device_removals.branch_id, branchId), sql`${device_removals.done_at} IS NULL`))
+      );
+      return new Set(rows.map((r) => r.pin));
+    } catch {
+      return new Set();
+    }
+  }
+
+  private async finishRemoval(organizationId: string, branchId: string, pin: string) {
+    await runWithTenant(organizationId, () =>
+      this.db
+        .update(device_removals)
+        .set({ done_at: new Date() })
+        .where(and(eq(device_removals.organization_id, organizationId), eq(device_removals.branch_id, branchId), eq(device_removals.pin, pin)))
+    );
+  }
+
+  /** An employee was deleted in the app: remember it, and remove the person from the connected terminals of their branch. */
+  private async onPersonRemoved(organizationId: string, branchId: string, pin: string) {
+    try {
+      await runWithTenant(organizationId, () =>
+        this.db
+          .insert(device_removals)
+          .values({ organization_id: organizationId, branch_id: branchId, pin })
+          .onConflictDoUpdate({ target: [device_removals.organization_id, device_removals.branch_id, device_removals.pin], set: { done_at: null, created_at: new Date() } })
+      );
+    } catch (err) {
+      this.log.warn(`Could not remember that Employee ID ${pin} was deleted: ${err instanceof Error ? err.message : err}`);
+      return;
+    }
+    for (const link of this.links.values()) {
+      if (link.dev.organizationId === organizationId && link.dev.branchId === branchId && link.listRead) void this.queueRemovals(link);
+    }
+  }
+
+  /**
+   * Sends `deleteuser` (backupnum 13 = the whole user) for people deleted in the app who are still on this terminal. Only PINs
+   * recorded in device_removals are ever removed, one command each; a PIN that an employee owns again is not touched.
+   */
+  private async queueRemovals(link: Link) {
+    try {
+      const open = await this.openRemovalPins(link.dev.organizationId, link.dev.branchId);
+      if (open.size === 0) return;
+      const owners = await runWithTenant(link.dev.organizationId, () =>
+        this.db.select({ pin: employees.device_pin }).from(employees).where(eq(employees.organization_id, link.dev.organizationId))
+      );
+      const owned = new Set(owners.map((r) => r.pin));
+      link.removalsAsked ??= [];
+      for (const pin of open) {
+        if (owned.has(pin) || !link.known.has(pin)) {
+          // Someone has this ID again, or the person is not on the terminal (any more): nothing to remove.
+          await this.finishRemoval(link.dev.organizationId, link.dev.branchId, pin);
+          continue;
+        }
+        if (link.removalsAsked.includes(pin)) continue;
+        link.removalsAsked.push(pin);
+        link.socket.send(JSON.stringify({ cmd: "deleteuser", enrollid: Number(pin), backupnum: 13 }));
+        this.log.warn(`Removing Employee ID ${pin} from terminal ${link.serial}: the employee was deleted in the app`);
+      }
+    } catch (err) {
+      this.log.warn(`Could not remove deleted people from ${link.serial}: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  /** The terminal's answer to `deleteuser` (in the order the commands were sent). */
+  private async onDeleteAnswer(link: Link, msg: Json) {
+    const pin = link.removalsAsked?.shift();
+    if (!pin) return;
+    if (msg.result === false) {
+      this.log.warn(`Terminal ${link.serial} refused to remove Employee ID ${pin}; it is tried again on the next connection`);
+      return;
+    }
+    link.known.delete(pin);
+    try {
+      await this.finishRemoval(link.dev.organizationId, link.dev.branchId, pin);
+    } catch (err) {
+      this.log.warn(`Could not record the removal of Employee ID ${pin}: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  /**
+   * Reads everything the terminal has stored (its history), once: `getalllog` with stn true, then stn false for each
+   * next page until a page comes back empty (the vendor sample's flow). Punches are stored like live ones (duplicates are
+   * skipped), so it is harmless to repeat. It runs only while `devices.last_sync_at` is empty and sets it when done.
+   */
+  private requestHistory(link: Link) {
+    if (link.historyAsked || link.dev.lastSyncAt) return;
+    link.historyAsked = true;
+    link.historyPages = 0;
+    link.socket.send(JSON.stringify({ cmd: "getalllog", stn: true }));
+    this.log.log(`Asked terminal ${link.serial} for its whole punch history`);
+  }
+
+  /** One page of history: stored, and the next page is asked for until an empty page ends it. */
+  private async onHistory(link: Link, msg: Json) {
+    const name = String(msg.ret);
+    const records = Array.isArray(msg.record) ? (msg.record as Json[]) : [];
+    if (msg.result !== false && records.length > 0 && (link.historyPages ?? 0) < MAX_HISTORY_PAGES) {
+      await this.storeLog(link.ctx, link.dev, link.serial, { record: records });
+      link.historyPages = (link.historyPages ?? 0) + 1;
+      link.socket.send(JSON.stringify({ cmd: name, stn: false }));
+      return;
+    }
+    // An empty page (or a refusal): the history has been read.
+    link.dev.lastSyncAt = new Date();
+    this.log.log(`Read the whole punch history of terminal ${link.serial} (${link.historyPages ?? 0} pages)`);
+    try {
+      await runWithTenant(link.dev.organizationId, () =>
+        this.db.update(devices).set({ last_sync_at: link.dev.lastSyncAt }).where(eq(devices.id, link.dev.id))
+      );
+    } catch (err) {
+      this.log.warn(`Could not record that the history of ${link.serial} was read: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
   /** Asks (one command per reply) for the details of every person on the terminal that has no employee yet. */
   private async requestNames(link: Link) {
     try {
@@ -464,6 +605,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         this.db.select({ pin: employees.device_pin }).from(employees).where(eq(employees.organization_id, link.dev.organizationId))
       );
       const owned = new Set(rows.map((r) => r.pin));
+      for (const pin of await this.openRemovalPins(link.dev.organizationId, link.dev.branchId)) owned.add(pin);
       let asked = 0;
       for (const pin of link.known) {
         if (owned.has(pin) || Number(pin) === 0 || Number(pin) === UNKNOWN_ID) continue;
@@ -550,7 +692,8 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
 
   /** People the terminal reported that the app does not know become employees (department "Unassigned"). */
   private async flushUsers(link: Link) {
-    const users = [...link.pendingUsers].map(([pin, name]) => ({ pin, name, isDeviceAdmin: false, cardNumber: null }));
+    const removing = await this.openRemovalPins(link.dev.organizationId, link.dev.branchId);
+    const users = [...link.pendingUsers].filter(([pin]) => !removing.has(pin)).map(([pin, name]) => ({ pin, name, isDeviceAdmin: false, cardNumber: null }));
     link.pendingUsers.clear();
     if (users.length === 0) return;
     try {
@@ -574,10 +717,19 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       if (!link.backupnums.has(pin) && r.backupnum !== undefined) link.backupnums.set(pin, Number(r.backupnum) || 0);
     }
 
-    const count = Number(msg.count) || 0;
-    const to = msg.to === undefined ? undefined : Number(msg.to);
     link.listPages += 1;
-    const more = records.length > 0 && count > 0 && (to === undefined || to < count) && link.listPages < MAX_LIST_PAGES;
+    // The vendor flow: keep asking (stn false) until a page comes back empty; a page with nothing new ends it too.
+    // Large terminals (hundreds of people) come in several pages.
+    link.listSeen ??= new Set();
+    let added = 0;
+    for (const r of records) {
+      const key = `${String(r.enrollid)}:${String(r.backupnum)}`;
+      if (!link.listSeen.has(key)) {
+        link.listSeen.add(key);
+        added += 1;
+      }
+    }
+    const more = records.length > 0 && added > 0 && link.listPages < MAX_LIST_PAGES;
     if (more) {
       link.socket.send(JSON.stringify({ cmd: "getuserlist", stn: false }));
       return;
@@ -587,9 +739,15 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     if (link.listRead) void this.pushMissing(link);
     // A terminal in web-request mode never uploads its people by itself, and the list has no names: ask for each stranger.
     if (link.listRead && link.socket instanceof HttpOutbox) void this.requestNames(link);
+    if (link.listRead) this.requestHistory(link);
+    if (link.listRead) void this.queueRemovals(link);
   }
 
   private onReply(link: Link, msg: Json) {
+    if (msg.ret === "deleteuser") {
+      void this.onDeleteAnswer(link, msg);
+      return;
+    }
     if (msg.ret === "setusername") {
       const batch = link.sentBatches.shift() ?? [];
       // Refused: these people are not on the terminal after all, so the next sync sends them again.

@@ -228,6 +228,26 @@ export const device_users = pgTable(
   ]
 );
 
+// 18d. DeviceRemoval (`device_removals`): an employee was deleted in the app and their User ID must also leave the
+// terminals of their branch that cannot be reached at that moment (Timmy terminals connect to us). Open until the
+// terminal confirms (or the person is no longer on it). Survives restarts, so nobody comes back as an employee.
+export const device_removals = pgTable(
+  "device_removals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    branch_id: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "cascade" }),
+    pin: varchar("pin", { length: 20 }).notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    done_at: timestamp("done_at", { withTimezone: true }),
+  },
+  (table) => [uniqueIndex("device_removals_branch_pin_idx").on(table.organization_id, table.branch_id, table.pin)]
+);
+
 export type DeviceUser = typeof device_users.$inferSelect;
 export type Device = typeof devices.$inferSelect;
 export type NewDevice = typeof devices.$inferInsert;
@@ -237,4 +257,3 @@ export type MessageTarget = typeof message_targets.$inferSelect;
 export type NewMessageTarget = typeof message_targets.$inferInsert;
 export type MessageDelivery = typeof message_deliveries.$inferSelect;
 export type NewMessageDelivery = typeof message_deliveries.$inferInsert;
-

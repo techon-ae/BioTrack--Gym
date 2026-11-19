@@ -9,7 +9,7 @@ import { Observable, Subject } from "rxjs";
 @Injectable()
 export class DeviceSyncSignal {
   private listeners: ((organizationId: string) => void)[] = [];
-  private removalListener: ((organizationId: string, branchId: string, pin: string) => void) | null = null;
+  private removalListeners: ((organizationId: string, branchId: string, pin: string) => void)[] = [];
 
   onRequest(listener: (organizationId: string) => void) {
     this.listeners.push(listener);
@@ -20,12 +20,12 @@ export class DeviceSyncSignal {
   }
 
   onRemoval(listener: (organizationId: string, branchId: string, pin: string) => void) {
-    this.removalListener = listener;
+    this.removalListeners.push(listener);
   }
 
   /** A person was deleted: take their User ID off the terminals of their branch. */
   personRemoved(organizationId: string, branchId: string, pin: string) {
-    this.removalListener?.(organizationId, branchId, pin);
+    for (const listener of this.removalListeners) listener(organizationId, branchId, pin);
   }
 }
 
