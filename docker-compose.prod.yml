@@ -29,6 +29,9 @@ services:
       - "127.0.0.1:7788:7788"
     environment:
       TRUST_PROXY: "2"
+      # "log" adds the device connection lines (terminal connected, commands sent, names asked for).
+      # Set API_LOG_LEVELS=error,warn in the server .env to go back to warnings only.
+      API_LOG_LEVELS: ${API_LOG_LEVELS:-error,warn,log}
     mem_limit: 768m
     oom_score_adj: 500
     cpu_shares: 128
