@@ -24,6 +24,16 @@ export class DevicePushController {
     return this.devicePushService.handshake(serialNumber);
   }
 
+  @Post("cdata")
+  @HttpCode(HttpStatus.OK)
+  @Header("Content-Type", "text/plain")
+  @ApiOperation({ summary: "Device uploads a table. ATTLOG (punches) is stored; others are acknowledged and ignored" })
+  @ApiQuery({ name: "SN", description: "Device serial number" })
+  @ApiQuery({ name: "table", description: "ATTLOG, OPERLOG, ..." })
+  async upload(@Query("SN") serialNumber?: string, @Query("table") table?: string, @Body() body?: unknown) {
+    return this.devicePushService.receiveUpload(serialNumber, table, body);
+  }
+
   @Get("getrequest")
   @Header("Content-Type", "text/plain")
   @ApiOperation({

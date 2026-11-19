@@ -20,6 +20,8 @@ interface RoleListProps {
 }
 
 const SEARCH_FROM = 7;
+/** Company roles shown before "Show more". */
+const CUSTOM_PAGE = 5;
 
 /**
  * Every role in one list: the built-in ones, then the company's own. Stays readable with
@@ -27,6 +29,7 @@ const SEARCH_FROM = 7;
  */
 export const RoleList: React.FC<RoleListProps> = ({ tabs, selected, onSelect, onAdd }) => {
   const [query, setQuery] = useState("");
+  const [customShown, setCustomShown] = useState(CUSTOM_PAGE);
   const q = query.trim().toLowerCase();
   const shown = useMemo(
     () => (q ? tabs.filter((t) => t.label.toLowerCase().includes(q)) : tabs),
@@ -103,7 +106,7 @@ export const RoleList: React.FC<RoleListProps> = ({ tabs, selected, onSelect, on
                 <p className="px-2 py-2 text-xs text-slate-400">None yet. Use Add role above.</p>
               ) : (
                 <ul className="space-y-0.5">
-                  {g.items.map((t) => {
+                  {(g.title === "Your roles" && !q ? g.items.slice(0, customShown) : g.items).map((t) => {
                     const on = t.key === selected;
                     return (
                       <li key={t.key}>
@@ -127,6 +130,26 @@ export const RoleList: React.FC<RoleListProps> = ({ tabs, selected, onSelect, on
                     );
                   })}
                 </ul>
+              )}
+              {g.title === "Your roles" && !q && g.items.length > CUSTOM_PAGE && (
+                <div className="flex items-center justify-between px-2.5 pt-1.5">
+                  {customShown < g.items.length ? (
+                    <button
+                      type="button"
+                      onClick={() => setCustomShown((n) => n + CUSTOM_PAGE)}
+                      className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+                    >
+                      Show more ({g.items.length - customShown})
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                  {customShown > CUSTOM_PAGE && (
+                    <button type="button" onClick={() => setCustomShown(CUSTOM_PAGE)} className="text-xs font-medium text-slate-500 hover:text-slate-700">
+                      Show less
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           ))}

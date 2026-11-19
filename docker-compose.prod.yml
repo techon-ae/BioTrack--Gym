@@ -27,6 +27,8 @@ services:
     # is forwarded to it, see docs/DEPLOYMENT.md). Never publish it on a public address.
     ports: !override
       - "127.0.0.1:7788:7788"
+      # ZKTeco push (ADMS) terminals: the host nginx forwards /iclock/ here (docs/DEPLOYMENT.md section 9).
+      - "127.0.0.1:4000:4000"
     environment:
       TRUST_PROXY: "2"
       # "log" adds the device connection lines (terminal connected, commands sent, names asked for).

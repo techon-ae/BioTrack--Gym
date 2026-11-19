@@ -2,6 +2,7 @@ import React from "react";
 import {
   Button,
   Check,
+  ChevronDown,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
@@ -19,7 +20,7 @@ import {
   type CrudAction,
   type PermissionModuleDef,
 } from "@biometric/shared";
-import { SlidersHorizontal } from "lucide-react";
+import { AccessMeter } from "./AccessMeter";
 
 const ACTION_TITLE: Record<CrudAction, string> = {
   read: "Read",
@@ -41,7 +42,7 @@ interface PermissionDropdownProps {
   disabled?: boolean;
 }
 
-/** Fine-tune menu for one module: Read / Create / Update / Delete checkboxes. */
+/** One dropdown per module: quick choices on top, then Read / Create / Update / Delete checkboxes. */
 export const PermissionDropdown: React.FC<PermissionDropdownProps> = ({ module, flags, onChange, disabled }) => {
   const toggle = (action: CrudAction, checked: boolean) => {
     if (action === "read" && !checked) {
@@ -55,14 +56,17 @@ export const PermissionDropdown: React.FC<PermissionDropdownProps> = ({ module, 
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild disabled={disabled}>
         <Button
-          variant="ghost"
+          variant="outline"
           size="sm"
           disabled={disabled}
-          aria-label={`${module.label}: fine-tune what is allowed (now ${summarizeAccess(flags)})`}
-          title="Fine-tune"
-          className="h-8 w-8 shrink-0 p-0 text-ink-3 hover:text-ink"
+          aria-label={`${module.label} access: ${summarizeAccess(flags)}`}
+          className="w-full shrink-0 justify-between gap-3 bg-white text-xs font-semibold text-slate-700 sm:w-56"
         >
-          <SlidersHorizontal className="h-4 w-4" />
+          <span className="flex min-w-0 items-center gap-2.5">
+            <AccessMeter flags={flags} className="shrink-0" />
+            <span className="truncate">{summarizeAccess(flags)}</span>
+          </span>
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

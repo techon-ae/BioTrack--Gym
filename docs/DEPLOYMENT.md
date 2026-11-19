@@ -89,6 +89,9 @@ CI itself (`.github/workflows/ci.yml`): `pnpm typecheck`, `pnpm lint`, `pnpm bui
 - The deploy runs `db:push` each time. A schema change that drops a column or table can lose data; take a backup first.
 - The demo seed accounts (corporate ID `mphasis-demo`, password `admin123`: `admin`, `branchadmin`, `hradmin`, `manager`, `employee`, and the super admin `superadmin@mphasis.com`) are public in the repo. Change or deactivate them in the app after the first start. The two demo employees (`EMP-001`, `MGR-001`) were removed from the production database by hand (users switched off, `employee_id` cleared, employees deleted).
 - The host shows "System restart required" (Ubuntu updates). Restart only at a quiet time; all containers use `restart: always`.
+- Every deploy restarts the `api` container. Timmy/AiFace terminals (firmware `ai806_fp06v_v5.22`) get no reply during the restart and stay Offline until someone restarts the terminal by hand. Before rebooting the host or deploying at a busy time, plan a terminal restart afterwards. Check reconnection with `cd ~/biometric && docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --since 3h api`.
+- A leftover debug capture of device traffic may still exist on the VPS: `/etc/nginx/conf.d/device-log.conf` (or a similar `device-log.conf`) and `device-body.log`. List with `sudo find /etc/nginx /var/log/nginx -name 'device-*'`; remove the files, then `sudo nginx -t && sudo systemctl reload nginx`. Look at what exists before deleting, and remove any `access_log`/`log_format` lines in `sites-available/device` that point to it.
+- Terminal clock: NTP is off on the office AiFace (time zone 0, set by hand), so it can drift. Set NTP on with UAE time (+4) in the terminal's web page.
 - Deploy tags are only `latest`, so there is no one-click image rollback; revert the commit instead (or change the workflow to also tag with the commit SHA).
 - On the Windows developer machine, `pnpm` does not run; builds are done through Docker. Git may convert line endings (LF/CRLF); scripts that edit files should keep each file's own line endings.
 
@@ -128,6 +131,19 @@ server {
     }
 }
 ```
+
+ZKTeco terminals in push (ADMS) mode use the same host. Add this block inside the same `server { ... }`, above `location /`, so `/iclock/` reaches the API (port 4000 is published to the host only, in `docker-compose.prod.yml`):
+
+```nginx
+    location /iclock/ {
+        proxy_pass http://127.0.0.1:4000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        client_max_body_size 5m;
+    }
+```
+
+On the ZKTeco terminal (Cloud Server Setting): Server Mode ADMS, Enable Domain Name on, Server Address `device.biotec.techon.ae`, proxy off, HTTPS off (there is no port field; it uses 80). Register the device in the app with its serial number exactly as printed. A terminal is in one server mode at a time: do not switch a Timmy/AiFace terminal to ADMS, it already syncs through the WebSocket. Check: `curl -i "http://device.biotec.techon.ae/iclock/cdata?SN=<serial>"` answers `GET OPTION FROM:` for a registered serial, 404 for an unknown one.
 
 One-time server steps (after the deploy that publishes the port): `sudo ln -s /etc/nginx/sites-available/device /etc/nginx/sites-enabled/device && sudo nginx -t && sudo systemctl reload nginx`.
 

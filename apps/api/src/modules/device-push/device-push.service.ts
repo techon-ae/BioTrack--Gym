@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { loadDeviceContext, storePunches } from "@biometric/punch-core";
 import {
   branches,
   devices,
@@ -14,7 +15,9 @@ import {
 } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
 import { DeviceUsersService, isUserPart } from "../device-users/device-users.service";
+import { PunchEventsService } from "../punches/punch-events.service";
 import {
+  parseAttLog,
   buildHandshake,
   buildSmsCommands,
   formatCommandLines,
@@ -45,8 +48,11 @@ interface AuthenticatedDevice {
 export class DevicePushService {
   constructor(
     private readonly databaseService: DatabaseService,
-    private readonly deviceUsers: DeviceUsersService
+    private readonly deviceUsers: DeviceUsersService,
+    private readonly punchEvents: PunchEventsService
   ) {}
+
+  private readonly log = new Logger(DevicePushService.name);
 
   private get db() {
     return this.databaseService.db;
@@ -78,6 +84,32 @@ export class DevicePushService {
   async handshake(serialNumber: string | undefined): Promise<string> {
     const device = await this.authenticate(serialNumber);
     return buildHandshake(device.serialNumber);
+  }
+
+  /**
+   * `POST /iclock/cdata`: the terminal uploads a table. Only ATTLOG (punches) is stored, through
+   * the same `storePunches` as every other source. Other tables are acknowledged so the terminal
+   * does not resend them. A storage failure answers 503 so the terminal keeps the records and
+   * resends; duplicates are ignored by the database.
+   */
+  async receiveUpload(serialNumber: string | undefined, table: string | undefined, body: unknown): Promise<string> {
+    const device = await this.authenticate(serialNumber);
+    if (table?.toUpperCase() !== "ATTLOG") return "OK";
+
+    const { punches, bad } = parseAttLog(body);
+    if (bad > 0) this.log.warn(`${device.serialNumber}: skipped ${bad} unreadable ATTLOG line(s).`);
+    if (punches.length === 0) return "OK: 0";
+
+    const ctx = await loadDeviceContext(this.db, device.id);
+    if (!ctx || ctx.orgStatus === "CANCELLED") return "OK: 0";
+    try {
+      const result = await storePunches(this.db, ctx, punches, "DEVICE_PUSH");
+      if (result.saved > 0) this.punchEvents.punchesSaved(device.organizationId);
+    } catch (err) {
+      this.log.warn(`Could not store punches from ${device.serialNumber}: ${err instanceof Error ? err.message : err}`);
+      throw new ServiceUnavailableException("Could not store punches.");
+    }
+    return `OK: ${punches.length}`;
   }
 
   /** The `getrequest` reply: commands for this device's pending deliveries, or `OK`. */

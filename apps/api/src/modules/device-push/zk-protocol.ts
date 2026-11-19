@@ -9,6 +9,8 @@
  * them against a real terminal. Everything device-specific lives in this file.
  */
 
+import type { DevicePunch, PunchStateValue, VerifyModeValue } from "@biometric/punch-core";
+
 export type MessageKind = "PRIVATE" | "PUBLIC";
 
 /** SMS tags the device uses to decide who sees a message. */
@@ -121,6 +123,12 @@ export function buildHandshake(serialNumber: string): string {
     `GET OPTION FROM: ${serialNumber}`,
     "ErrorDelay=60",
     `Delay=${POLL_INTERVAL_SECONDS}`,
+    // Ask for punches to be uploaded as they happen; unacknowledged ones are resent.
+    "Stamp=9999",
+    "ATTLOGStamp=None",
+    "Realtime=1",
+    "TransFlag=TransData AttLog",
+    "TransInterval=1",
   ].join("\n");
 }
 
@@ -149,4 +157,50 @@ export function parseCommandReports(body: unknown): CommandReport[] {
     return report ? [report] : [];
   }
   return [];
+}
+
+/** ADMS verify codes in an ATTLOG line (differs from the pull protocol's numbering). */
+const ADMS_VERIFY: Record<number, VerifyModeValue> = { 0: "PASSWORD", 1: "FINGERPRINT", 2: "CARD", 15: "FACE" };
+
+/** ADMS punch state codes in an ATTLOG line. */
+const ADMS_STATE: Record<number, PunchStateValue> = {
+  0: "CHECK_IN",
+  1: "CHECK_OUT",
+  2: "BREAK_OUT",
+  3: "BREAK_IN",
+  4: "OT_IN",
+  5: "OT_OUT",
+};
+
+const ATTLOG_TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
+
+/**
+ * Reads the body of `POST /iclock/cdata?table=ATTLOG`: one tab-separated line per punch,
+ * `PIN  YYYY-MM-DD HH:MM:SS  state  verify  workcode ...`. The time is the terminal's wall clock.
+ * `bad` counts lines that could not be read (skipped, never guessed).
+ */
+export function parseAttLog(body: unknown): { punches: DevicePunch[]; bad: number } {
+  const punches: DevicePunch[] = [];
+  let bad = 0;
+  if (typeof body !== "string") return { punches, bad };
+  for (const line of body.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const f = line.split("\t");
+    const pin = f[0]?.trim();
+    const time = f[1]?.trim();
+    if (!pin || pin.length > 20 || !time || !ATTLOG_TIME.test(time)) {
+      bad++;
+      continue;
+    }
+    const state = f[2] ? Number(f[2]) : NaN;
+    const verify = f[3] ? Number(f[3]) : NaN;
+    punches.push({
+      pin,
+      time,
+      state: ADMS_STATE[state] ?? "UNKNOWN",
+      verifyMode: ADMS_VERIFY[verify] ?? "OTHER",
+      raw: { line: line.trim().slice(0, 200), via: "adms" },
+    });
+  }
+  return { punches, bad };
 }

@@ -1,11 +1,12 @@
 import { Module } from "@nestjs/common";
 import { DatabaseModule } from "../../database/database.module";
 import { DeviceUsersModule } from "../device-users/device-users.module";
+import { PunchesModule } from "../punches/punches.module";
 import { DevicePushController } from "./device-push.controller";
 import { DevicePushService } from "./device-push.service";
 
 @Module({
-  imports: [DatabaseModule, DeviceUsersModule],
+  imports: [DatabaseModule, DeviceUsersModule, PunchesModule],
   controllers: [DevicePushController],
   providers: [DevicePushService],
 })

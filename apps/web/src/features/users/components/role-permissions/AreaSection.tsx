@@ -43,12 +43,12 @@ export const AreaSection: React.FC<AreaSectionProps> = ({
   return (
     <section aria-label={area}>
       <div className="mb-3 flex items-center justify-between px-1">
-        <h3 className="text-sm font-semibold text-ink">{area}</h3>
+        <h3 className="text-base font-semibold text-slate-900">{area}</h3>
         {!locked && (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="gap-1 text-xs text-ink-3">
-                Set all
+              <Button variant="ghost" size="sm" className="gap-1 text-xs text-slate-500">
+                Set all in {area}
                 <ChevronDown className="h-3 w-3" />
               </Button>
             </DropdownMenuTrigger>
@@ -60,8 +60,8 @@ export const AreaSection: React.FC<AreaSectionProps> = ({
           </DropdownMenu>
         )}
       </div>
-      <Card className="overflow-hidden p-0">
-        <ul>
+      <Card className="overflow-hidden border border-slate-200 bg-white p-0">
+        <ul className="-mb-px grid grid-cols-1 2xl:grid-cols-2">
           {modules.map((module) => {
             const key = module.key as ModuleKey;
             return (
