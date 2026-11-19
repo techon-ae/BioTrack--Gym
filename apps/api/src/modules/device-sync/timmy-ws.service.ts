@@ -416,7 +416,10 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       if (ret === "getuserlist") this.onUserList(link, msg);
       else if (ret === "getuserinfo") await this.onUserInfo(link, msg);
       else this.onReply(link, msg);
-      reply = outbox.take() ?? ack(ret);
+      // Commands never ride on this reply: the terminal hangs up right after sending an answer, so a command
+      // placed here would be taken from the queue and lost (every second command was lost before). They go out
+      // on the reply to the next checklive.
+      reply = ack(ret);
     } else if (cmd === "reg") {
       reply = ack("reg"); // the terminal sets its clock from this; commands follow on the next checklive
     } else {
