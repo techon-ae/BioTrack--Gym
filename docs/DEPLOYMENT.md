@@ -128,6 +128,17 @@ server {
         proxy_set_header X-Forwarded-For $remote_addr;
         proxy_read_timeout 1d;
         proxy_send_timeout 1d;
+        proxy_connect_timeout 3s;
+        # While the API restarts (every deploy), answer in JSON instead of a 502 page: the AiFace
+        # firmware stops talking after a 502 until it is restarted by hand. result:false means
+        # nothing was saved, so the terminal keeps its punches and sends them again.
+        proxy_intercept_errors on;
+        error_page 502 503 504 = @timmy_wait;
+    }
+
+    location @timmy_wait {
+        default_type application/json;
+        return 200 '{"result":false,"reason":1}';
     }
 }
 ```

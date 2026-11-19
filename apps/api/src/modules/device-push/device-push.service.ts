@@ -92,7 +92,13 @@ export class DevicePushService {
   /** First call a device makes: confirms it is registered and tells it how often to poll. */
   async handshake(serialNumber: string | undefined): Promise<string> {
     const device = await this.authenticate(serialNumber);
-    return buildHandshake(device.serialNumber);
+    const [row] = await this.db
+      .select({ timeZone: branches.timezone })
+      .from(devices)
+      .innerJoin(branches, eq(devices.branch_id, branches.id))
+      .where(eq(devices.id, device.id))
+      .limit(1);
+    return buildHandshake(device.serialNumber, row?.timeZone ?? "UTC");
   }
 
   /**
@@ -111,7 +117,14 @@ export class DevicePushService {
     if (kind !== "ATTLOG") return "OK";
 
     const { punches, bad } = parseAttLog(body);
-    if (bad > 0) this.log.warn(`${device.serialNumber}: skipped ${bad} unreadable ATTLOG line(s).`);
+    if (bad > 0) {
+      const sample = typeof body === "string" ? body.slice(0, 120) : JSON.stringify(body)?.slice(0, 120);
+      this.log.warn(`${device.serialNumber}: skipped ${bad} unreadable ATTLOG line(s), e.g. ${sample}`);
+    }
+    if (punches.length > 0) this.log.log(`${device.serialNumber}: received ${punches.length} punch(es)`);
+    if (punches.length === 0 && bad === 0) {
+      this.log.warn(`${device.serialNumber}: ATTLOG upload with no readable lines (body type ${typeof body})`);
+    }
     if (punches.length === 0) return "OK: 0";
 
     const ctx = await loadDeviceContext(this.db, device.id);

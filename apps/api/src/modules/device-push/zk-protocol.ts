@@ -118,9 +118,21 @@ export function formatCommandLines(commands: DeviceCommand[]): string {
 }
 
 /** Body of the first `cdata` reply: tells the device how to behave and how often to poll. */
-export function buildHandshake(serialNumber: string): string {
+/**
+ * Hours the time zone is ahead of UTC right now (e.g. Asia/Dubai: 4, Asia/Kolkata: 5.5). The
+ * terminal sets its clock from the server (HTTP Date, in UTC) plus this offset; without it, it
+ * uses its factory zone (UTC+8) and stamps punches hours off.
+ */
+export function utcOffsetHours(timeZone: string, at: Date = new Date()): number {
+  const whole = new Date(Math.floor(at.getTime() / 1000) * 1000);
+  const local = new Date(formatDeviceTime(whole, timeZone).replace(" ", "T") + "Z");
+  return Math.round((local.getTime() - whole.getTime()) / 900_000) / 4;
+}
+
+export function buildHandshake(serialNumber: string, timeZone: string): string {
   return [
     `GET OPTION FROM: ${serialNumber}`,
+    `TimeZone=${utcOffsetHours(timeZone)}`,
     "ErrorDelay=60",
     `Delay=${POLL_INTERVAL_SECONDS}`,
     // Ask for punches to be uploaded as they happen; unacknowledged ones are resent.
