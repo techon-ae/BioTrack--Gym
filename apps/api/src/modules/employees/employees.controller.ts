@@ -110,7 +110,11 @@ export class EmployeesController {
     @UploadedFile() file?: UploadedPhoto
   ) {
     await this.assertVisible(user, id);
-    return this.photos.save(this.getOrgId(user), id, file);
+    const orgId = this.getOrgId(user);
+    const saved = await this.photos.save(orgId, id, file);
+    // A new photo should reach the terminals of the branch as the person's face.
+    this.deviceSync.request(orgId);
+    return saved;
   }
 
   @Delete(":id")

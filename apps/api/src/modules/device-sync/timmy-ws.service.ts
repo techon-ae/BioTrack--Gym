@@ -1,8 +1,8 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import type { Server } from "http";
-import { and, branches, device_removals, devices, employees, eq, organizations, runWithTenant, sql } from "@biometric/db";
+import { and, branches, device_removals, devices, employee_photos, employees, eq, organizations, runWithTenant, sql } from "@biometric/db";
 import { storePunches, timmyVerifyMode, type DeviceContext, type DevicePunch } from "@biometric/punch-core";
-import { deviceName } from "@biometric/shared";
+import { EMPLOYEE_PHOTO_MAX_BYTES, deviceName } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { PunchEventsService } from "../punches/punch-events.service";
 import { DeviceSyncService } from "./device-sync.service";
@@ -90,6 +90,13 @@ interface Link {
   listSeen?: Set<string>;
   /** PINs of the `deleteuser` commands sent and not answered yet, oldest first (answers come in order). */
   removalsAsked?: string[];
+  /** PINs that have a face on the terminal (credential 50 in its user list). */
+  faces?: Set<string>;
+  /** Face photos asked for from the terminal in this session (so each is asked once). */
+  photoAsked?: Set<string>;
+  /** Face photos sent to the terminal in this session, and the PINs still waiting for its answer (oldest first). */
+  photoTried?: Set<string>;
+  photoSent?: string[];
   pendingUsers: Map<string, string>;
   /** PINs of each `setusername` sent and not answered yet, oldest first (the terminal answers in order). */
   sentBatches: string[][];
@@ -472,6 +479,103 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     const pin = String(msg.enrollid);
     if (Number(pin) === 0 || Number(pin) === UNKNOWN_ID) return;
     await this.importOne(link, pin, typeof msg.name === "string" ? msg.name.trim() : "");
+    // A face (credential 50) comes with its photo: keep it as the employee's photo when they have none.
+    if (Number(msg.backupnum) === 50) await this.savePhoto(link, pin, msg.record);
+  }
+
+  // ---------------------------------------------------------------- face photos
+
+  /** Keeps the face photo a terminal returned as the employee's photo. Never replaces a photo that already exists. */
+  private async savePhoto(link: Link, pin: string, record: unknown) {
+    if (typeof record !== "string" || record.length < 100) return;
+    const bytes = Buffer.from(record.replace(/^data:image\/\w+;base64,/, ""), "base64");
+    // Only a JPEG within the app's photo limit.
+    if (bytes.length < 100 || bytes.length > EMPLOYEE_PHOTO_MAX_BYTES || !(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) return;
+    const org = link.dev.organizationId;
+    try {
+      await runWithTenant(org, async () => {
+        const [emp] = await this.db
+          .select({ id: employees.id })
+          .from(employees)
+          .where(and(eq(employees.organization_id, org), eq(employees.device_pin, pin)))
+          .limit(1);
+        if (!emp) return;
+        await this.db.insert(employee_photos).values({ employee_id: emp.id, organization_id: org, content_type: "image/jpeg", data: bytes }).onConflictDoNothing();
+      });
+    } catch (err) {
+      this.log.warn(`Could not keep the face photo of Employee ID ${pin}: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  /** Terminal -> app: asks for the face photo of employees of this branch that have none yet and have a face on the terminal. */
+  private async requestPhotos(link: Link) {
+    const faces = link.faces;
+    if (!faces || faces.size === 0) return;
+    const org = link.dev.organizationId;
+    try {
+      const rows = await runWithTenant(org, () =>
+        this.db
+          .select({ pin: employees.device_pin })
+          .from(employees)
+          .leftJoin(employee_photos, eq(employee_photos.employee_id, employees.id))
+          .where(and(eq(employees.organization_id, org), eq(employees.branch_id, link.dev.branchId), sql`${employee_photos.employee_id} IS NULL`))
+      );
+      link.photoAsked ??= new Set();
+      let asked = 0;
+      for (const r of rows) {
+        if (!/^[0-9]+$/.test(r.pin) || !faces.has(r.pin) || link.photoAsked.has(r.pin)) continue;
+        link.photoAsked.add(r.pin);
+        link.socket.send(JSON.stringify({ cmd: "getuserinfo", enrollid: Number(r.pin), backupnum: 50 }));
+        asked += 1;
+      }
+      if (asked > 0) this.log.log(`Asked terminal ${link.serial} for the face photos of ${asked} employees`);
+    } catch (err) {
+      this.log.warn(`Could not ask ${link.serial} for face photos: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  /**
+   * App -> terminal: an employee with a photo in the app (JPEG) who is on the terminal but has no face there gets it as their face
+   * (`setuserinfo`, credential 50, photo as base64: the terminal builds the face from it). A face already on the terminal is never replaced.
+   */
+  private async pushPhotos(link: Link) {
+    const org = link.dev.organizationId;
+    const faces = (link.faces ??= new Set());
+    const rows = await runWithTenant(org, () =>
+      this.db
+        .select({ pin: employees.device_pin, first: employees.first_name, last: employees.last_name, data: employee_photos.data })
+        .from(employees)
+        .innerJoin(employee_photos, eq(employee_photos.employee_id, employees.id))
+        .where(
+          and(
+            eq(employees.organization_id, org),
+            eq(employees.branch_id, link.dev.branchId),
+            eq(employees.status, "ACTIVE"),
+            eq(employee_photos.content_type, "image/jpeg"),
+            sql`${employees.device_pin} ~ '^[0-9]{1,9}$'`
+          )
+        )
+    );
+    link.photoTried ??= new Set();
+    link.photoSent ??= [];
+    let sent = 0;
+    for (const r of rows) {
+      if (!link.known.has(r.pin) || faces.has(r.pin) || link.photoTried.has(r.pin)) continue;
+      link.photoTried.add(r.pin);
+      link.photoSent.push(r.pin);
+      link.socket.send(
+        JSON.stringify({
+          cmd: "setuserinfo",
+          enrollid: Number(r.pin),
+          name: deviceName([r.first, r.last].filter(Boolean).join(" ")),
+          backupnum: 50,
+          admin: 0,
+          record: Buffer.from(r.data).toString("base64"),
+        })
+      );
+      sent += 1;
+    }
+    if (sent > 0) this.log.log(`Sent ${sent} face photos to terminal ${link.serial}`);
   }
 
   // ---------------------------------------------------------------- people deleted in the app
@@ -609,7 +713,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       let asked = 0;
       for (const pin of link.known) {
         if (owned.has(pin) || Number(pin) === 0 || Number(pin) === UNKNOWN_ID) continue;
-        link.socket.send(JSON.stringify({ cmd: "getuserinfo", enrollid: Number(pin), backupnum: link.backupnums.get(pin) ?? 0 }));
+        link.socket.send(JSON.stringify({ cmd: "getuserinfo", enrollid: Number(pin), backupnum: link.faces?.has(pin) ? 50 : (link.backupnums.get(pin) ?? 0) }));
         asked += 1;
       }
       if (asked > 0) this.log.log(`Asked terminal ${link.serial} for the names of ${asked} people`);
@@ -715,6 +819,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       const pin = String(r.enrollid);
       link.known.add(pin);
       if (!link.backupnums.has(pin) && r.backupnum !== undefined) link.backupnums.set(pin, Number(r.backupnum) || 0);
+      if (Number(r.backupnum) === 50) (link.faces ??= new Set()).add(pin);
     }
 
     link.listPages += 1;
@@ -739,11 +844,23 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     if (link.listRead) void this.pushMissing(link);
     // A terminal in web-request mode never uploads its people by itself, and the list has no names: ask for each stranger.
     if (link.listRead && link.socket instanceof HttpOutbox) void this.requestNames(link);
+    if (link.listRead) void this.requestPhotos(link);
     if (link.listRead) this.requestHistory(link);
     if (link.listRead) void this.queueRemovals(link);
   }
 
   private onReply(link: Link, msg: Json) {
+    if (msg.ret === "setuserinfo") {
+      const pin = link.photoSent?.shift();
+      if (pin) {
+        if (msg.result === false) this.log.warn(`Terminal ${link.serial} refused the face photo of Employee ID ${pin} (it may be too small, blurry or not a clear front view)`);
+        else {
+          (link.faces ??= new Set()).add(pin);
+          this.log.log(`Face photo of Employee ID ${pin} accepted by terminal ${link.serial}`);
+        }
+      }
+      return;
+    }
     if (msg.ret === "deleteuser") {
       void this.onDeleteAnswer(link, msg);
       return;
@@ -796,6 +913,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         link.sentBatches.push(batch.map((r) => r.pin));
         this.log.log(`Added ${batch.length} employee(s) to terminal ${link.serial}: ${batch.map((r) => r.pin).join(", ")}`);
       }
+      await this.pushPhotos(link);
     } catch (err) {
       this.log.warn(`Could not add employees to ${link.serial}: ${err instanceof Error ? err.message : err}`);
     }
