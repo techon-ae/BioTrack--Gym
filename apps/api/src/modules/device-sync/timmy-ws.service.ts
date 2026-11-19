@@ -41,8 +41,32 @@ interface DeviceRow {
   importUsers: boolean;
 }
 
+/** What a link needs from its connection: a WebSocket, or the queue of commands for a terminal that talks in web requests. */
+interface LinkSocket {
+  readonly remote: string;
+  send(text: string): void;
+  ping(): void;
+  close(): void;
+}
+
+/** For a terminal that only makes web requests: commands wait here and ride on the next reply (`checklive`). */
+class HttpOutbox implements LinkSocket {
+  private readonly queue: string[] = [];
+  constructor(readonly remote: string) {}
+  send(text: string) {
+    this.queue.push(text);
+  }
+  ping() {}
+  close() {
+    this.queue.length = 0;
+  }
+  take(): string | null {
+    return this.queue.shift() ?? null;
+  }
+}
+
 interface Link {
-  socket: MiniSocket;
+  socket: LinkSocket;
   serial: string;
   dev: DeviceRow;
   ctx: DeviceContext;
@@ -338,10 +362,15 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * A terminal set to a DOMAIN NAME sends the same JSON messages as over WebSocket, but as `POST /pub/api`
-   * (seen on a real AiFace terminal, firmware ai806_fp06v_v5.22), and takes the reply from the response.
-   * Handled: `reg`, `sendlog` (punches) and `senduser` (people become employees). The server cannot push
-   * commands over a plain request, so employees are not written to such a terminal and its user list is not read.
-   * Anything else is acknowledged.
+   * (seen on a real AiFace terminal, firmware ai806_fp06v_v5.22), about every 3 s: `reg` first, then
+   * `checklive` ({cmd, sn, time}) as a keep-alive, and `sendlog` for punches. The reply to each request is
+   * the response body. Handled:
+   *   reg / sendlog / senduser - answered like over WebSocket;
+   *   checklive (and any other command) - answered with a waiting command when there is one (the first is
+   *     `getuserlist`, then `setusername` for missing people), else with an acknowledgement;
+   *   {ret: ...} - the terminal's answer to such a command, handled like over WebSocket.
+   * Whether this terminal accepts a command in the reply to `checklive` is a hypothesis taken from the WebSocket
+   * protocol; it is verified from the logs ("Sent ... in a web reply" followed by a {ret} request, or not).
    */
   private async handleHttp(body: string, address: string): Promise<{ status: number; body: string }> {
     if (this.isBanned(address)) return { status: 403, body: JSON.stringify({ result: false, reason: 1 }) };
@@ -353,48 +382,96 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       return { status: 400, body: JSON.stringify({ result: false, reason: 1 }) };
     }
     const cmd = typeof msg.cmd === "string" ? msg.cmd : "";
+    const ret = typeof msg.ret === "string" ? msg.ret : "";
+    const kind = cmd || ret;
     const serial = typeof msg.sn === "string" ? msg.sn.trim() : "";
     const dev = serial ? await this.lookup(serial) : null;
-    if (!cmd || !dev || dev.protocol !== "TIMMY_WS" || !dev.isActive || dev.orgStatus === "CANCELLED") {
+    if (!kind || !dev || dev.protocol !== "TIMMY_WS" || !dev.isActive || dev.orgStatus === "CANCELLED") {
       this.log.warn(`Refused web request from terminal "${serial || "?"}" at ${address}: not a registered, active Timmy device`);
       this.noteRefusal(address);
-      return { status: 200, body: JSON.stringify({ ret: cmd || "reg", result: false, reason: 1 }) };
+      return { status: 200, body: JSON.stringify({ ret: kind || "reg", result: false, reason: 1 }) };
     }
 
-    this.markSeen(dev, serial);
-    const ctx: DeviceContext = { deviceId: dev.id, organizationId: dev.organizationId, timezone: dev.timezone, orgStatus: dev.orgStatus, isActive: dev.isActive };
-    let reply: Json;
+    const link = this.httpLink(dev, serial, address);
+    this.markSeen(link);
+    const outbox = link.socket as HttpOutbox;
+    const ack = (name: string): Json => ({ ret: name, result: true, cloudtime: clockIn(dev.timezone) });
+
+    let reply: Json | string;
     if (cmd === "sendlog") {
-      reply = await this.storeLog(ctx, dev, serial, msg);
+      reply = await this.storeLog(link.ctx, dev, serial, msg);
     } else if (cmd === "senduser") {
       const id = msg.enrollid;
       if (id !== undefined && id !== null && Number(id) !== 0 && Number(id) !== UNKNOWN_ID) {
+        const pin = String(id);
+        link.known.add(pin);
         const name = typeof msg.name === "string" ? msg.name.trim() : "";
         try {
           await runWithTenant(dev.organizationId, () =>
             this.sync.importUsers(
               { organizationId: dev.organizationId, branchId: dev.branchId, ip: serial, importUsers: dev.importUsers },
-              [{ pin: String(id), name, isDeviceAdmin: false, cardNumber: null }]
+              [{ pin, name, isDeviceAdmin: false, cardNumber: null }]
             )
           );
         } catch (err) {
           this.log.warn(`Could not import a person from ${serial}: ${err instanceof Error ? err.message : err}`);
         }
       }
-      reply = { ret: "senduser", result: true, cloudtime: clockIn(dev.timezone) };
+      reply = ack("senduser");
+    } else if (ret) {
+      // The terminal's answer to a command we gave it in an earlier reply.
+      if (ret === "getuserlist") this.onUserList(link, msg);
+      else this.onReply(link, msg);
+      reply = outbox.take() ?? ack(ret);
+    } else if (cmd === "reg") {
+      reply = ack("reg"); // the terminal sets its clock from this; commands follow on the next checklive
     } else {
-      // reg, and anything else: acknowledged with the time (the terminal sets its clock from it).
-      reply = { ret: cmd, result: true, cloudtime: clockIn(dev.timezone) };
+      reply = outbox.take() ?? ack(cmd);
     }
-    return { status: 200, body: JSON.stringify(reply) };
+    if (typeof reply === "string") this.log.log(`Sent ${reply.slice(0, 80)} to terminal ${serial} in a web reply`);
+    return { status: 200, body: typeof reply === "string" ? reply : JSON.stringify(reply) };
+  }
+
+  /** The link of a terminal that talks in web requests: one per serial, kept while requests keep coming. */
+  private httpLink(dev: DeviceRow, serial: string, address: string): Link {
+    const ctx: DeviceContext = { deviceId: dev.id, organizationId: dev.organizationId, timezone: dev.timezone, orgStatus: dev.orgStatus, isActive: dev.isActive };
+    const old = this.links.get(serial);
+    if (old && old.socket instanceof HttpOutbox) {
+      old.dev = dev;
+      old.ctx = ctx;
+      return old;
+    }
+    if (old) {
+      this.drop(old);
+      old.socket.close();
+    }
+    const link: Link = {
+      socket: new HttpOutbox(address),
+      serial,
+      dev,
+      ctx,
+      known: new Set(),
+      listRead: false,
+      listPages: 0,
+      pendingUsers: new Map(),
+      sentBatches: [],
+    };
+    this.links.set(serial, link);
+    this.live.set(dev.id, dev.organizationId, true);
+    this.log.log(`Terminal ${serial} (${dev.name}) is talking in web requests (domain mode) from ${address}`);
+    // Learn who is already on the terminal before adding anyone; the command rides on a later reply.
+    link.socket.send(JSON.stringify({ cmd: "getuserlist", stn: true }));
+    return link;
   }
 
   /** Online while requests keep coming; offline HTTP_OFFLINE_MS after the last one. */
-  private markSeen(dev: DeviceRow, serial: string) {
+  private markSeen(link: Link) {
+    const { dev, serial } = link;
     const prev = this.httpSeen.get(serial);
     clearTimeout(prev?.timer);
     const timer = setTimeout(() => {
       this.httpSeen.delete(serial);
+      if (this.links.get(serial) === link) this.links.delete(serial);
       this.live.set(dev.id, dev.organizationId, false);
     }, HTTP_OFFLINE_MS);
     timer.unref();
@@ -402,7 +479,6 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     const stale = !prev || now - prev.touchedAt >= 20_000;
     this.httpSeen.set(serial, { timer, touchedAt: stale ? now : prev.touchedAt });
     this.live.set(dev.id, dev.organizationId, true);
-    if (!prev) this.log.log(`Terminal ${serial} (${dev.name}) is talking in web requests (domain mode)`);
     if (stale) {
       void runWithTenant(dev.organizationId, () =>
         this.db.update(devices).set({ last_seen_at: new Date(), ...(!prev && { last_sync_error: null }) }).where(eq(devices.id, dev.id))
