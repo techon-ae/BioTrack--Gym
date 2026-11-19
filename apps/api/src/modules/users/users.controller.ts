@@ -111,7 +111,7 @@ export class UsersController {
     const access = await this.userAccess.check(orgId, actor, requested, input.employeeId ?? null);
     // A custom-role account is stored as the built-in role matching its reach.
     const role = input.customRoleId ? roleForAccessKind(access.kind) : input.role;
-    return this.usersService.createUser(orgId, { ...input, role }, actor, access);
+    return this.usersService.createUser(orgId, { ...input, role }, actor, access, user.id);
   }
 
   // ==========================================
@@ -136,6 +136,7 @@ export class UsersController {
       dto.isActive,
       user.role as Role,
       scopeOf(user),
+      user.id,
     );
   }
 
@@ -173,7 +174,7 @@ export class UsersController {
       throw new ForbiddenException("Only Company Administrators can configure role feature permissions.");
     }
     const orgId = this.getOrgId(user);
-    return this.usersService.updateRolePermissions(orgId, role, dto);
+    return this.usersService.updateRolePermissions(orgId, role, dto, user.id);
   }
 
   // ==========================================
@@ -193,7 +194,7 @@ export class UsersController {
       throw new ForbiddenException("Only Company Administrators can reset role feature permissions.");
     }
     const orgId = this.getOrgId(user);
-    return this.usersService.resetRolePermissions(orgId, role);
+    return this.usersService.resetRolePermissions(orgId, role, user.id);
   }
 
   // ==========================================

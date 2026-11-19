@@ -1,262 +1,156 @@
-import React, { useState, useEffect, useMemo } from "react";
-import {
-  ShieldCheck,
-  Search,
-  Filter,
-  Download,
-  Key,
-  Shield,
-  Sliders,
-  RefreshCw,
-  Clock,
-  Terminal,
-  FileCode,
-  X,
-  Laptop,
-} from "lucide-react";
-import { Badge, Button, Card, DataTable, FormDialog, Input, type ColumnDef, formatInstantTime } from "@biometric/ui";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { ShieldCheck, Search, Download, RefreshCw, Clock, X } from "lucide-react";
+import { Badge, Button, Card, DataTable, EmptyState, FilterSelect, FormDialog, Input, type ColumnDef, formatInstantDateTime } from "@biometric/ui";
 import { type AuditLogItem } from "@biometric/shared";
 import { usersApi } from "../services/users.service";
 import { localToday } from "@/lib/local-date";
+import {
+  AUDIT_CATEGORIES,
+  ROLE_LABELS,
+  actionLabel,
+  categoryOf,
+  detailRows,
+  targetName,
+  type AuditCategory,
+} from "../lib/audit-labels";
 
 interface AuditLogsViewProps {
   onBackToSettings?: () => void;
 }
 
+const csvCell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+
 export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [searchQuery, setSearchQuery] = useState<string>("");
-  const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
+  const [isLoading, setIsLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [category, setCategory] = useState<"ALL" | AuditCategory>("ALL");
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
 
-  useEffect(() => {
-    loadLogs();
-  }, []);
-
-  const loadLogs = async () => {
+  const loadLogs = useCallback(async () => {
     setIsLoading(true);
+    setFailed(false);
     try {
-      const data = await usersApi.getAuditLogs();
-      setLogs(data);
+      setLogs(await usersApi.getAuditLogs());
     } catch {
-      // Fallback seed entries for UI showcase if database table has minimal entries
-      setLogs([
-        {
-          id: 101,
-          action: "ROLE_PERMISSIONS_UPDATED",
-          entity: "role_permissions",
-          entityId: "BRANCH_ADMIN",
-          details: { role: "BRANCH_ADMIN", canManageDevices: true, canExportReports: true },
-          ipAddress: "127.0.0.1",
-          createdAt: new Date().toISOString(),
-          username: "admin",
-          userRole: "COMPANY_ADMIN",
-        },
-        {
-          id: 100,
-          action: "USER_CREATED",
-          entity: "users",
-          entityId: "u-991",
-          details: { username: "sarah_branch_adm", role: "BRANCH_ADMIN", branchId: "b-ad" },
-          ipAddress: "192.168.1.104",
-          createdAt: new Date(Date.now() - 3600000).toISOString(),
-          username: "admin",
-          userRole: "COMPANY_ADMIN",
-        },
-        {
-          id: 99,
-          action: "LOGIN",
-          entity: "users",
-          entityId: "u-admin",
-          details: { username: "admin", role: "COMPANY_ADMIN", rememberMe: true },
-          ipAddress: "::1",
-          createdAt: new Date(Date.now() - 7200000).toISOString(),
-          username: "admin",
-          userRole: "COMPANY_ADMIN",
-        },
-      ]);
+      setLogs([]);
+      setFailed(true);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
-  const filteredLogs = useMemo(() => {
+  useEffect(() => {
+    void loadLogs();
+  }, [loadLogs]);
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return logs.filter((log) => {
-      // Category filter
-      if (categoryFilter === "AUTH" && !log.action.includes("LOGIN") && !log.action.includes("SESSION")) {
-        return false;
-      }
-      if (categoryFilter === "USERS" && !log.action.includes("USER")) {
-        return false;
-      }
-      if (categoryFilter === "RBAC" && !log.action.includes("ROLE") && !log.action.includes("PERMISSION")) {
-        return false;
-      }
-      if (categoryFilter === "POLICY" && !log.action.includes("POLICY") && !log.action.includes("RULE")) {
-        return false;
-      }
-
-      // Search query
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesAction = log.action.toLowerCase().includes(q);
-        const matchesUser = log.username?.toLowerCase().includes(q);
-        const matchesEntity = log.entity.toLowerCase().includes(q);
-        const matchesIp = log.ipAddress?.toLowerCase().includes(q);
-        const matchesDetails = JSON.stringify(log.details || {}).toLowerCase().includes(q);
-        return matchesAction || matchesUser || matchesEntity || matchesIp || matchesDetails;
-      }
-
-      return true;
+      if (category !== "ALL" && categoryOf(log) !== category) return false;
+      if (!q) return true;
+      return (
+        actionLabel(log.action).toLowerCase().includes(q) ||
+        (log.username ?? "").toLowerCase().includes(q) ||
+        (targetName(log) ?? "").toLowerCase().includes(q) ||
+        (log.ipAddress ?? "").toLowerCase().includes(q)
+      );
     });
-  }, [logs, categoryFilter, searchQuery]);
+  }, [logs, category, searchQuery]);
 
-  const stats = useMemo(() => {
-    const total = logs.length;
-    const authCount = logs.filter((l) => l.action.includes("LOGIN") || l.action.includes("SESSION")).length;
-    const userCount = logs.filter((l) => l.action.includes("USER")).length;
-    const rbacCount = logs.filter((l) => l.action.includes("ROLE") || l.action.includes("PERMISSION")).length;
-    return { total, authCount, userCount, rbacCount };
-  }, [logs]);
-
-  const handleExportCsv = () => {
-    if (filteredLogs.length === 0) return;
-    const headers = ["ID", "Timestamp", "Actor", "Role", "Action", "Target Entity", "Entity ID", "IP Address"];
-    const rows = filteredLogs.map((l) => [
-      l.id,
-      new Date(l.createdAt).toISOString(),
-      l.username || "System",
-      l.userRole || "N/A",
-      l.action,
-      l.entity,
-      l.entityId || "",
-      l.ipAddress || "",
-    ]);
-    const csvContent =
-      "data:text/csv;charset=utf-8," +
-      [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `security_audit_logs_${localToday()}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  const getActionBadge = (action: string) => {
-    if (action.includes("CREATED") || action.includes("LOGIN")) {
-      return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/90 px-2 py-0.5 rounded">
-          {action}
-        </span>
-      );
-    }
-    if (action.includes("UPDATED") || action.includes("MODIFIED")) {
-      return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200/90 px-2 py-0.5 rounded">
-          {action}
-        </span>
-      );
-    }
-    if (action.includes("SUSPENDED") || action.includes("RESET") || action.includes("DELETED")) {
-      return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200/90 px-2 py-0.5 rounded">
-          {action}
-        </span>
-      );
-    }
-    return (
-      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">
-        {action}
-      </span>
-    );
+  const exportCsv = () => {
+    if (filtered.length === 0) return;
+    const rows = [
+      ["When", "Who", "Role", "What happened", "About", "From"],
+      ...filtered.map((l) => [
+        new Date(l.createdAt).toISOString(),
+        l.username || "System",
+        ROLE_LABELS[String(l.userRole)] ?? l.userRole ?? "",
+        actionLabel(l.action),
+        targetName(l) ?? "",
+        l.ipAddress ?? "",
+      ]),
+    ];
+    const csv = "﻿" + rows.map((r) => r.map(csvCell).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `activity_log_${localToday()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const columns = useMemo<ColumnDef<AuditLogItem>[]>(
     () => [
       {
-        id: "timestamp",
-        header: "Timestamp",
-        accessorFn: (log) => log.createdAt,
-        cell: ({ row }) => {
-          const d = new Date(row.original.createdAt);
-          return (
-            <div className="flex items-center gap-2 whitespace-nowrap">
-              <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <div>
-                <span className="font-semibold text-slate-900 block font-mono text-xs">
-                  {formatInstantTime(d, { seconds: true })}
-                </span>
-                <span className="text-[10px] text-slate-400">
-                  {d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                </span>
-              </div>
-            </div>
-          );
-        },
+        id: "when",
+        header: "When",
+        accessorFn: (l) => l.createdAt,
+        cell: ({ row }) => (
+          <div className="flex items-center gap-2 whitespace-nowrap text-xs font-medium text-ink-2">
+            <Clock className="h-3.5 w-3.5 shrink-0 text-ink-3" />
+            {formatInstantDateTime(row.original.createdAt)}
+          </div>
+        ),
       },
       {
-        id: "actor",
-        header: "Actor / Origin",
-        accessorFn: (log) => log.username ?? "",
+        id: "who",
+        header: "Who",
+        accessorFn: (l) => l.username ?? "",
         cell: ({ row }) => (
           <div>
-            <span className="font-bold text-slate-900 text-xs block font-mono">{row.original.username || "System Daemon"}</span>
+            <span className="block text-sm font-semibold text-ink">{row.original.username || "System"}</span>
             {row.original.userRole ? (
-              <Badge variant="neutral" size="sm" className="text-[10px]">
-                {row.original.userRole}
-              </Badge>
+              <span className="text-[11px] text-ink-3">{ROLE_LABELS[String(row.original.userRole)] ?? row.original.userRole}</span>
             ) : (
-              <span className="text-[10px] text-slate-400 italic">Automated</span>
+              <span className="text-[11px] text-ink-3">Automatic</span>
             )}
           </div>
         ),
       },
       {
-        id: "action",
-        header: "Action Executed",
-        accessorFn: (log) => log.action,
-        cell: ({ row }) => getActionBadge(row.original.action),
-      },
-      {
-        id: "entity",
-        header: "Target Entity",
-        accessorFn: (log) => log.entity,
-        cell: ({ row }) => (
-          <div className="flex items-center gap-1.5">
-            <Terminal className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        id: "what",
+        header: "What happened",
+        accessorFn: (l) => actionLabel(l.action),
+        cell: ({ row }) => {
+          const name = targetName(row.original);
+          return (
             <div>
-              <span className="font-mono text-slate-700 text-xs font-semibold block">{row.original.entity}</span>
-              {row.original.entityId && (
-                <span className="text-[10px] font-mono text-slate-400 truncate max-w-[120px] block">ID: {row.original.entityId}</span>
-              )}
+              <span className="block text-sm font-medium text-ink">{actionLabel(row.original.action)}</span>
+              {name && <span className="text-xs text-ink-2">{name}</span>}
             </div>
-          </div>
+          );
+        },
+      },
+      {
+        id: "type",
+        header: "Area",
+        accessorFn: (l) => categoryOf(l),
+        cell: ({ row }) => (
+          <Badge variant="neutral" size="sm">
+            {AUDIT_CATEGORIES.find((c) => c.id === categoryOf(row.original))?.label ?? "Other"}
+          </Badge>
         ),
       },
       {
-        id: "ip",
-        header: "Client IP",
-        accessorFn: (log) => log.ipAddress ?? "",
-        cell: ({ row }) => (
-          <div className="flex items-center gap-1 text-slate-600 font-mono text-[11px] whitespace-nowrap">
-            <Laptop className="w-3.5 h-3.5 text-slate-400" />
-            <span>{row.original.ipAddress || "Internal Socket"}</span>
-          </div>
-        ),
+        id: "from",
+        header: "From",
+        accessorFn: (l) => l.ipAddress ?? "",
+        cell: ({ row }) => <span className="whitespace-nowrap text-xs text-ink-2">{row.original.ipAddress || "The system"}</span>,
       },
       {
         id: "details",
-        header: "Details Payload",
+        header: "",
         enableSorting: false,
-        cell: ({ row }) => (
-          <Button variant="ghost" size="sm" onClick={() => setSelectedLog(row.original)} className="text-xs gap-1">
-            <FileCode className="w-3.5 h-3.5" />
-            Inspect
-          </Button>
-        ),
+        cell: ({ row }) =>
+          detailRows(row.original.details).length > 0 ? (
+            <Button variant="ghost" size="sm" onClick={() => setSelectedLog(row.original)} className="text-xs">
+              Details
+            </Button>
+          ) : null,
       },
     ],
     [],
@@ -264,191 +158,83 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
 
   return (
     <div className="space-y-6">
-      {/* 1. Header & Summary Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-4 bg-white border-slate-200/80 rounded-xl shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Total Recorded Events
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-              <ShieldCheck className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-2xl font-bold text-slate-900 mt-2 font-mono">{stats.total}</p>
-          <span className="text-[11px] text-slate-400">Company-wide immutable audit trail</span>
-        </Card>
-
-        <Card className="p-4 bg-white border-slate-200/80 rounded-xl shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Authentication Events
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
-              <Key className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-2xl font-bold text-slate-900 mt-2 font-mono">{stats.authCount}</p>
-          <span className="text-[11px] text-slate-400">Portal sign-ins and session locks</span>
-        </Card>
-
-        <Card className="p-4 bg-white border-slate-200/80 rounded-xl shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              User Lifecycle Events
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <Shield className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-2xl font-bold text-slate-900 mt-2 font-mono">{stats.userCount}</p>
-          <span className="text-[11px] text-slate-400">Account provisioning & status changes</span>
-        </Card>
-
-        <Card className="p-4 bg-white border-slate-200/80 rounded-xl shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              RBAC & Policy Changes
-            </span>
-            <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
-              <Sliders className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-2xl font-bold text-slate-900 mt-2 font-mono">{stats.rbacCount}</p>
-          <span className="text-[11px] text-slate-400">Role feature flags & attendance rules</span>
-        </Card>
-      </div>
-
-      {/* 2. Controls & Filter Bar */}
-      <Card className="p-4 bg-white border-slate-200/80 rounded-xl shadow-xs space-y-3">
-        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+      <Card className="p-4">
+        <div className="flex flex-col items-stretch justify-between gap-3 md:flex-row md:items-center">
+          <div className="relative max-w-md flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-ink-3" />
             <Input
-              placeholder="Search by actor username, action, entity, or IP..."
+              placeholder="Search by person, action or name..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 h-10 text-xs"
+              className="pl-9 pr-8 text-xs"
             />
             {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-3.5 h-3.5" />
+              <button onClick={() => setSearchQuery("")} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink">
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
-
-          <div className="flex items-center gap-2 self-end md:self-auto">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={loadLogs}
-              isLoading={isLoading}
-              className="text-xs gap-1.5 text-slate-700"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
+          <div className="flex flex-wrap items-center gap-2 self-end md:self-auto">
+            <FilterSelect label="Area" value={category} onChange={(e) => setCategory(e.target.value as "ALL" | AuditCategory)}>
+              {AUDIT_CATEGORIES.map((cat) => {
+                const count = cat.id === "ALL" ? logs.length : logs.filter((l) => categoryOf(l) === cat.id).length;
+                return (
+                  <option key={cat.id} value={cat.id} disabled={cat.id !== "ALL" && count === 0}>
+                    {cat.label} ({count})
+                  </option>
+                );
+              })}
+            </FilterSelect>
+            <Button variant="outline" size="sm" onClick={loadLogs} isLoading={isLoading} className="gap-1.5 text-xs">
+              <RefreshCw className="h-3.5 w-3.5" />
               Refresh
             </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleExportCsv}
-              disabled={filteredLogs.length === 0}
-              className="text-xs gap-1.5 text-slate-800"
-            >
-              <Download className="w-3.5 h-3.5" />
+            <Button variant="secondary" size="sm" onClick={exportCsv} disabled={filtered.length === 0} className="gap-1.5 text-xs">
+              <Download className="h-3.5 w-3.5" />
               Export CSV
             </Button>
           </div>
         </div>
 
-        {/* Category Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
-          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mr-1 flex items-center gap-1">
-            <Filter className="w-3 h-3" /> Filter Category:
-          </span>
-          {[
-            { id: "ALL", label: "All Audit Events" },
-            { id: "AUTH", label: "Authentication & Logins" },
-            { id: "USERS", label: "User Account Provisioning" },
-            { id: "RBAC", label: "Role Permissions & RBAC" },
-            { id: "POLICY", label: "Company Policy Rules" },
-          ].map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => setCategoryFilter(cat.id)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
-                categoryFilter === cat.id
-                  ? "bg-blue-600 text-white shadow-2xs"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
-        </div>
       </Card>
 
-      {/* 3. Audit Log Entries Table */}
-      <DataTable
-        columns={columns}
-        data={filteredLogs}
-        pageSize={25}
-        emptyMessage="No audit events match your filter. Try resetting the search query or category filter."
-      />
+      {failed ? (
+        <Card>
+          <EmptyState
+            icon={ShieldCheck}
+            title="Could not load the activity log"
+            description="Check your connection and try again."
+            action={<Button size="sm" variant="outline" onClick={loadLogs}>Try again</Button>}
+          />
+        </Card>
+      ) : (
+        <DataTable
+          columns={columns}
+          data={filtered}
+          pageSize={25}
+          emptyMessage={logs.length === 0 && !isLoading ? "Nothing has been recorded yet." : "No events match. Clear the search or pick another area."}
+        />
+      )}
 
-      {/* 4. Details Inspector Modal */}
       {selectedLog && (
         <FormDialog
-          open={Boolean(selectedLog)}
+          open
           onOpenChange={() => setSelectedLog(null)}
           size="md"
-          title={
-            <span className="flex items-center gap-2">
-              <span className="p-1 rounded-md bg-blue-100 text-blue-700">
-                <ShieldCheck className="w-4 h-4" />
-              </span>
-              Audit Log Inspector (ID #{selectedLog.id})
-            </span>
-          }
-          description={`Detailed action metadata recorded at ${new Date(selectedLog.createdAt).toISOString()}`}
-          cancelLabel="Close Inspector"
+          title={actionLabel(selectedLog.action)}
+          description={`${selectedLog.username || "System"} · ${formatInstantDateTime(selectedLog.createdAt)}`}
+          cancelLabel="Close"
         >
-      <div className="space-y-4 my-2 text-xs">
-        <div className="grid grid-cols-2 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
-          <div>
-            <span className="text-slate-400 font-medium block text-[10px] uppercase">Actor Username</span>
-            <span className="font-bold text-slate-800 font-mono">{selectedLog.username || "System"}</span>
-          </div>
-          <div>
-            <span className="text-slate-400 font-medium block text-[10px] uppercase">Actor Role</span>
-            <span className="font-bold text-slate-800 font-mono">{selectedLog.userRole || "N/A"}</span>
-          </div>
-          <div>
-            <span className="text-slate-400 font-medium block text-[10px] uppercase">Action Name</span>
-            <span className="font-bold text-blue-700 font-mono">{selectedLog.action}</span>
-          </div>
-          <div>
-            <span className="text-slate-400 font-medium block text-[10px] uppercase">IP Address</span>
-            <span className="font-bold text-slate-800 font-mono">{selectedLog.ipAddress || "Internal"}</span>
-          </div>
-        </div>
-
-        <div>
-          <span className="text-xs font-semibold text-slate-700 block mb-1">
-            Change Payload & Parameters:
-          </span>
-          <pre className="p-3 bg-slate-900 text-emerald-400 rounded-xl font-mono text-[11px] overflow-x-auto max-h-60 border border-slate-800">
-            {JSON.stringify(selectedLog.details || {}, null, 2)}
-          </pre>
-        </div>
-      </div>
-
+          <dl className="my-2 divide-y divide-line rounded-xl border border-line text-sm">
+            {detailRows(selectedLog.details).map((r) => (
+              <div key={r.label} className="flex items-start justify-between gap-4 px-3 py-2">
+                <dt className="text-ink-3">{r.label}</dt>
+                <dd className="break-all text-right font-medium text-ink">{r.value}</dd>
+              </div>
+            ))}
+          </dl>
         </FormDialog>
       )}
     </div>
   );
 };
-

@@ -157,6 +157,7 @@ export class UsersService {
     input: CreateUserDto,
     actor: ResolvedScope,
     access: CheckedAccess,
+    actorId?: string,
   ) {
     // A Branch Admin account's home branch is its first chosen branch unless one is given.
     const dto: CreateUserDto = {
@@ -280,6 +281,7 @@ export class UsersService {
 
     await this.logAuditEvent({
       organizationId,
+      userId: actorId,
       action: "USER_CREATED",
       entity: "users",
       entityId: created.id,
@@ -307,6 +309,7 @@ export class UsersService {
     isActive: boolean,
     actorRole: Role,
     actor: ResolvedScope = FULL_SCOPE,
+    actorId?: string,
   ) {
     // Only accounts the person can see in the list can be switched on or off.
     const [existing] = await this.databaseService.db
@@ -343,6 +346,7 @@ export class UsersService {
 
     await this.logAuditEvent({
       organizationId,
+      userId: actorId,
       action: isActive ? "USER_ACTIVATED" : "USER_SUSPENDED",
       entity: "users",
       entityId: userId,
@@ -390,7 +394,8 @@ export class UsersService {
   async updateRolePermissions(
     organizationId: string,
     role: Role,
-    dto: UpdateRolePermissionsDto
+    dto: UpdateRolePermissionsDto,
+    actorId?: string
   ): Promise<RolePermissionsConfig> {
     if (role === Role.COMPANY_ADMIN) {
       throw new BadRequestException("Company Admin master permissions cannot be altered or restricted.");
@@ -427,6 +432,7 @@ export class UsersService {
 
     await this.logAuditEvent({
       organizationId,
+      userId: actorId,
       action: "ROLE_PERMISSIONS_UPDATED",
       entity: "role_permissions",
       entityId: role,
@@ -439,7 +445,7 @@ export class UsersService {
   // =========================================================================
   // 6. RESET ROLE PERMISSIONS TO DEFAULT
   // =========================================================================
-  async resetRolePermissions(organizationId: string, role: Role): Promise<RolePermissionsConfig> {
+  async resetRolePermissions(organizationId: string, role: Role, actorId?: string): Promise<RolePermissionsConfig> {
     if (role === Role.COMPANY_ADMIN || role === Role.EMPLOYEE) {
       return { role, modules: resolveRoleModules(role) };
     }
@@ -450,6 +456,7 @@ export class UsersService {
 
     await this.logAuditEvent({
       organizationId,
+      userId: actorId,
       action: "ROLE_PERMISSIONS_RESET",
       entity: "role_permissions",
       entityId: role,
@@ -515,8 +522,8 @@ export class UsersService {
       ipAddress: r.ipAddress,
       createdAt: r.createdAt,
       userId: r.userId,
-      username: r.username || (r.userId ? "Company Admin" : "System Daemon"),
-      userRole: (r.userRole as Role) || (r.userId ? Role.COMPANY_ADMIN : null),
+      username: r.username ?? null,
+      userRole: (r.userRole as Role) ?? null,
     }));
   }
 }
