@@ -11,7 +11,7 @@ import {
   Mail,
   User,
 } from "lucide-react";
-import { DataTable, type ColumnDef, Badge, Button, Card } from "@biometric/ui";
+import { DataTable, type ColumnDef, Button, StatCard, StatusBadge, formatInstantDateTime } from "@biometric/ui";
 import { ACCESS_SCOPE_LABEL, Role, describeAccess } from "@biometric/shared";
 import type { UserAccountItem } from "../services/users.service";
 import { useCustomRoleMutations, useCustomRoles } from "../hooks/useCustomRoles";
@@ -44,14 +44,14 @@ export const UsersView: React.FC<UsersViewProps> = ({
         header: "Portal Username",
         cell: ({ row }) => (
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-primary">
               <Key className="w-4 h-4" />
             </div>
             <div>
-              <span className="font-bold text-slate-900 text-sm font-mono block">
+              <span className="block text-sm font-semibold text-ink">
                 {row.original.username}
               </span>
-              <span className="text-[11px] text-slate-400 font-mono">ID: {row.original.id.slice(0, 8)}...</span>
+              <span className="text-[11px] text-ink-3">ID {row.original.id.slice(0, 8)}</span>
             </div>
           </div>
         ),
@@ -145,24 +145,19 @@ export const UsersView: React.FC<UsersViewProps> = ({
       {
         accessorKey: "isActive",
         header: "Account Status",
-        cell: ({ row }) =>
-          row.original.isActive ? (
-            <Badge variant="success">ACTIVE</Badge>
-          ) : (
-            <Badge variant="danger">SUSPENDED</Badge>
-          ),
+        cell: ({ row }) => <StatusBadge status={row.original.isActive ? "ACTIVE" : "SUSPENDED"} />,
       },
       {
         accessorKey: "lastLoginAt",
         header: "Last Sign-In",
         cell: ({ row }) =>
           row.original.lastLoginAt ? (
-            <div className="flex items-center gap-1 text-xs text-slate-600 font-medium">
-              <Clock className="w-3 h-3 text-slate-400" />
-              <span>{new Date(row.original.lastLoginAt).toLocaleDateString()}</span>
+            <div className="flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-ink-2">
+              <Clock className="h-3 w-3 text-ink-3" />
+              <span>{formatInstantDateTime(row.original.lastLoginAt)}</span>
             </div>
           ) : (
-            <span className="text-xs text-slate-400 italic">Never logged in</span>
+            <span className="text-xs text-ink-3">Never signed in</span>
           ),
       },
       {
@@ -211,36 +206,15 @@ export const UsersView: React.FC<UsersViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Summary Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="p-4 bg-white border border-blue-100 shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-xs text-slate-400 font-semibold uppercase">Total Portal Accounts</span>
-            <span className="text-2xl font-bold text-slate-900 block mt-0.5">{users.length} Users</span>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-            <Users2 className="w-5 h-5" />
-          </div>
-        </Card>
-
-        <Card className="p-4 bg-white border border-blue-100 shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-xs text-slate-400 font-semibold uppercase">Active Logins</span>
-            <span className="text-2xl font-bold text-emerald-600 block mt-0.5">{activeCount} Enabled</span>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-            <UserCheck className="w-5 h-5" />
-          </div>
-        </Card>
-
-        <Card className="p-4 bg-white border border-blue-100 shadow-xs flex items-center justify-between">
-          <div>
-            <span className="text-xs text-slate-400 font-semibold uppercase">Administrators</span>
-            <span className="text-2xl font-bold text-purple-600 block mt-0.5">{adminCount} Admins</span>
-          </div>
-          <div className="w-10 h-10 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-        </Card>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard label="Accounts" value={users.length} hint="People who can sign in" icon={Users2} />
+        <StatCard
+          label="Active logins"
+          value={activeCount}
+          hint={users.length - activeCount > 0 ? `${users.length - activeCount} switched off` : "Everyone is active"}
+          icon={UserCheck}
+        />
+        <StatCard label="Administrators" value={adminCount} hint="Company and branch admins" icon={ShieldCheck} />
       </div>
 
       {/* Main Table */}

@@ -141,7 +141,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     activeTab === "users" ||
     activeTab === "permissions" ||
     activeTab === "audit" ||
-    activeTab === "profile" ||
     activeTab === "display";
 
   // Dynamic Navigation Sections strictly scoped to User Role & Active Feature Toggles
@@ -319,10 +318,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           label: "Activity log",
           icon: ShieldCheck,
         });
-      }
-
-      if (can("branches", "read")) {
-        settingsItems.push({ id: "profile", label: "Workspace", icon: Building2 });
       }
 
       sections.push({

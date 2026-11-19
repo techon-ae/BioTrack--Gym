@@ -65,7 +65,7 @@ import { CreateUserModal } from "../../users/components/CreateUserModal";
 const PAGE_IDS = new Set([
   "dashboard", "punches", "branches", "departments", "designations", "employees", "groups",
   "devices", "messages", "shifts", "daily", "my-attendance", "rules", "alerts", "reports",
-  "requests", "my-requests", "settings", "users", "permissions", "audit", "profile", "display",
+  "requests", "my-requests", "settings", "users", "permissions", "audit", "display",
 ]);
 
 export const DashboardPage: React.FC = () => {
@@ -83,7 +83,6 @@ export const DashboardPage: React.FC = () => {
     activeTab === "users" ||
     activeTab === "permissions" ||
     activeTab === "audit" ||
-    activeTab === "profile" ||
     activeTab === "display";
 
   // Global UI Store
@@ -564,7 +563,6 @@ export const DashboardPage: React.FC = () => {
                     activeTab === "users" ||
                     activeTab === "permissions" ||
                     activeTab === "audit" ||
-                    activeTab === "profile" ||
                     activeTab === "display") && (
                     <SettingsHubView
                       userRole={role}

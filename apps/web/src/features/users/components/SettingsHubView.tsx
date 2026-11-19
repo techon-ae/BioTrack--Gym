@@ -1,10 +1,9 @@
 import React from "react";
 import { Users, Shield, ShieldCheck, Building2, LayoutGrid, Plus, Lock, Clock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, Button, EmptyState, Tabs, TabsList, TabsTrigger, TabsCount } from "@biometric/ui";
+import { Card, Button, EmptyState, PageHeader, Tabs, TabsList, TabsTrigger, TabsCount } from "@biometric/ui";
 import { UsersView } from "./UsersView";
 import { SettingsOverview } from "./SettingsOverview";
-import { WorkspaceProfile } from "./WorkspaceProfile";
 import { DisplaySettings } from "./DisplaySettings";
 import { organizationApi } from "../../organization/services/organization.service";
 import { RolePermissionsView } from "./RolePermissionsView";
@@ -19,7 +18,6 @@ export type SettingsSubTab =
   | "users"
   | "permissions"
   | "audit"
-  | "profile"
   | "display";
 
 interface SettingsHubViewProps {
@@ -113,17 +111,6 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
       });
     }
 
-    if (canSeeWorkspace) {
-      list.push({
-        id: "profile" as SettingsSubTab,
-        label: "Workspace",
-        shortLabel: "Workspace",
-        icon: Building2,
-        color: "text-slate-600 bg-slate-100 border-slate-200",
-        desc: "Your branches, time zones and head count.",
-      });
-    }
-
     list.push({
       id: "display" as SettingsSubTab,
       label: "Display",
@@ -138,44 +125,30 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
 
   // If currently active section is not available for this role, fallback to overview
   const activeSection = sections.find((s) => s.id === activeSubTab) || sections[0];
-  const ActiveIcon = activeSection.icon;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-4">
-          <div
-            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border shadow-2xs ${activeSection.color}`}
-            aria-hidden="true"
-          >
-            <ActiveIcon className="h-6 w-6" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{activeSection.label}</h1>
-            <p className="mt-1 max-w-prose text-sm leading-relaxed text-slate-500">{activeSection.desc}</p>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2.5">
-          {activeSubTab !== "overview" && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => onSubTabChange("overview")}
-              className="gap-1.5 border-slate-300 bg-white text-xs text-slate-600"
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-              All settings
-            </Button>
-          )}
-          {activeSubTab === "users" && can("users", "create") && (
-            <Button variant="primary" size="sm" onClick={onOpenCreateUser} className="gap-1.5 text-xs shadow-xs">
-              <Plus className="h-3.5 w-3.5" />
-              Add account
-            </Button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title={activeSection.label}
+        description={activeSection.desc}
+        icon={activeSection.icon}
+        actions={
+          <>
+            {activeSubTab !== "overview" && (
+              <Button variant="outline" size="sm" onClick={() => onSubTabChange("overview")} className="gap-1.5 text-xs">
+                <LayoutGrid className="h-3.5 w-3.5" />
+                All settings
+              </Button>
+            )}
+            {activeSubTab === "users" && can("users", "create") && (
+              <Button variant="primary" size="sm" onClick={onOpenCreateUser} className="gap-1.5 text-xs">
+                <Plus className="h-3.5 w-3.5" />
+                Add account
+              </Button>
+            )}
+          </>
+        }
+      />
 
       {/* Only the tab strip stays pinned while the page scrolls */}
       <div className="sticky -top-2 z-20 -mx-6 bg-panel/90 px-6 py-2 backdrop-blur lg:-top-2 lg:-mx-8 lg:px-8">
@@ -210,8 +183,6 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
           onOpenPage={onOpenPage}
         />
       )}
-
-      {activeSubTab === "profile" && canSeeWorkspace && <WorkspaceProfile />}
 
       {activeSubTab === "display" && <DisplaySettings />}
 

@@ -1,6 +1,6 @@
 import React from "react";
 import { ArrowRight, Building2, Search, Shield, ShieldCheck, Sliders, UserCheck, Users } from "lucide-react";
-import { cn, EmptyState, Input, StatCard } from "@biometric/ui";
+import { EmptyState, Input, StatCard } from "@biometric/ui";
 
 interface OverviewCard {
   id: string;
@@ -9,7 +9,6 @@ interface OverviewCard {
   /** A live fact, e.g. "6 accounts, 5 active". */
   detail?: string;
   icon: React.ComponentType<{ className?: string }>;
-  tone: string;
   onOpen: () => void;
 }
 
@@ -30,7 +29,7 @@ interface SettingsOverviewProps {
   roleCount: number;
   customRoleCount: number;
   branchCount: number | null;
-  onOpenTab: (tab: "users" | "permissions" | "audit" | "profile") => void;
+  onOpenTab: (tab: "users" | "permissions" | "audit") => void;
   onOpenPage: (tab: string) => void;
 }
 
@@ -63,7 +62,6 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = ({
           description: "Create logins and choose whose data each person can see.",
           detail: `${plural(accounts.total, "account")}, ${accounts.active} active`,
           icon: Users,
-          tone: "bg-emerald-50 text-emerald-600 border-emerald-100",
           onOpen: () => onOpenTab("users"),
         },
         canSeeRoles && {
@@ -75,7 +73,6 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = ({
               ? `${roleCount} built-in, ${customRoleCount} of your own`
               : `${roleCount} built-in roles`,
           icon: Shield,
-          tone: "bg-purple-50 text-purple-600 border-purple-100",
           onOpen: () => onOpenTab("permissions"),
         },
         canSeeAudit && {
@@ -83,7 +80,6 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = ({
           title: "Activity log",
           description: "See who signed in, changed a role, or approved a request, and when.",
           icon: ShieldCheck,
-          tone: "bg-indigo-50 text-indigo-600 border-indigo-100",
           onOpen: () => onOpenTab("audit"),
         },
       ].filter(Boolean) as OverviewCard[],
@@ -97,23 +93,7 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = ({
           title: "Rules and holidays",
           description: "Holidays, weekends, overtime, late and early rules, and alert limits.",
           icon: Sliders,
-          tone: "bg-amber-50 text-amber-600 border-amber-100",
           onOpen: () => onOpenPage("rules"),
-        },
-      ].filter(Boolean) as OverviewCard[],
-    },
-    {
-      title: "Company",
-      hint: "Your workspace at a glance.",
-      cards: [
-        canSeeWorkspace && {
-          id: "profile",
-          title: "Workspace",
-          description: "Your branches, their time zones and how many people work in each.",
-          detail: branchCount === null ? undefined : plural(branchCount, "branch", "branches"),
-          icon: Building2,
-          tone: "bg-blue-50 text-blue-600 border-blue-100",
-          onOpen: () => onOpenTab("profile"),
         },
       ].filter(Boolean) as OverviewCard[],
     },
@@ -143,7 +123,6 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = ({
               value={accounts.total}
               hint="People who can sign in"
               icon={Users}
-              tone="bg-emerald-50 text-emerald-600"
             />
             <StatCard
               label="Active now"
@@ -154,7 +133,6 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = ({
                   : "Everyone is active"
               }
               icon={UserCheck}
-              tone="bg-teal-50 text-teal-600"
             />
           </>
         )}
@@ -164,7 +142,6 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = ({
             value={roleCount + customRoleCount}
             hint={customRoleCount > 0 ? `${customRoleCount} created by you` : "All built-in"}
             icon={Shield}
-            tone="bg-purple-50 text-purple-600"
           />
         )}
         {canSeeWorkspace && (
@@ -173,14 +150,13 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = ({
             value={branchCount ?? "-"}
             hint="Locations in your company"
             icon={Building2}
-            tone="bg-blue-50 text-blue-600"
           />
         )}
       </div>
       )}
 
       <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+        <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
         <Input
           type="search"
           value={query}
@@ -201,10 +177,10 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = ({
         visibleGroups.map((group) => (
           <section key={group.title} aria-labelledby={`settings-${group.title}`}>
             <div className="mb-3">
-              <h2 id={`settings-${group.title}`} className="text-base font-semibold text-slate-900">
+              <h2 id={`settings-${group.title}`} className="text-base font-semibold text-ink">
                 {group.title}
               </h2>
-              <p className="text-sm text-slate-500">{group.hint}</p>
+              <p className="text-xs text-ink-2">{group.hint}</p>
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
               {group.cards.map((card) => {
@@ -214,16 +190,16 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = ({
                     key={card.id}
                     type="button"
                     onClick={card.onOpen}
-                    className="group flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                    className="group flex h-full flex-col rounded-3xl border border-white bg-white p-5 text-left shadow-card transition-all hover:-translate-y-0.5 hover:shadow-float focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                   >
-                    <span className={cn("flex h-11 w-11 items-center justify-center rounded-xl border", card.tone)}>
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-violet-soft via-sky-soft to-primary-soft text-primary shadow-card">
                       <Icon className="h-5 w-5" />
                     </span>
-                    <span className="mt-4 text-base font-semibold text-slate-900">{card.title}</span>
-                    <span className="mt-1 flex-1 text-sm leading-relaxed text-slate-500">{card.description}</span>
-                    <span className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                      <span className="truncate text-xs font-medium text-slate-600">{card.detail ?? "Open to view"}</span>
-                      <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-blue-600">
+                    <span className="mt-4 text-base font-semibold text-ink">{card.title}</span>
+                    <span className="mt-1 flex-1 text-sm leading-relaxed text-ink-2">{card.description}</span>
+                    <span className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3">
+                      <span className="truncate text-xs font-medium text-ink-2">{card.detail ?? "Open to view"}</span>
+                      <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
                         Open
                         <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" />
                       </span>

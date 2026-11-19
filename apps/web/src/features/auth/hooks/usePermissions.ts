@@ -62,8 +62,6 @@ export function usePermissions(user: AuthUser | null, activeTab: string) {
     if (employeePortal) return EMPLOYEE_PORTAL_TABS.has(activeTab);
     if (activeTab === "permissions") return false;
     if (activeTab === "settings") return canOpenSettings;
-    // Workspace lists the branches, so it needs the branch list right as well.
-    if (activeTab === "profile") return canOpenSettings && can("branches", "read");
     if (activeTab === "shifts") return canReadAny(can, SHIFT_PAGE_MODULES);
     if (activeTab === "requests") return canReadAny(can, REQUEST_MODULES);
     // Own requests and own punches need a linked employee record, not a module right.
