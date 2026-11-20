@@ -108,9 +108,11 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
             maxLength={100}
           />
         </FormField>
-        <FormField label="Device IP" htmlFor="device-ip" required>
-          <Input id="device-ip" value={deviceData.ipAddress} onChange={(e) => set({ ipAddress: e.target.value })} placeholder="192.168.1.201" className="font-mono" required />
-        </FormField>
+        {deviceData.connectionMode === "PULL" && (
+          <FormField label="Device IP" htmlFor="device-ip" required hint="The server connects to this address.">
+            <Input id="device-ip" value={deviceData.ipAddress ?? ""} onChange={(e) => set({ ipAddress: e.target.value })} placeholder="192.168.1.201" className="font-mono" required />
+          </FormField>
+        )}
         <div className="sm:col-span-2">
           <Select label="Branch *" value={deviceData.branchId} required onChange={(e) => set({ branchId: e.target.value })}>
             <option value="">Select branch...</option>

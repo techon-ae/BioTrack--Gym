@@ -157,6 +157,9 @@ export class DevicesService {
     const name = dto.name.trim();
     const serialNumber = dto.serialNumber.trim();
     await this.assertActiveBranch(organizationId, dto.branchId);
+    if ((dto.connectionMode ?? "PUSH") === "PULL" && !dto.ipAddress?.trim()) {
+      throw new BadRequestException("A device the server reads needs its IP address.");
+    }
     await this.assertUnique(organizationId, { name, serialNumber });
 
     // Shown to the admin once; only the hash is stored.
@@ -168,7 +171,7 @@ export class DevicesService {
         branch_id: dto.branchId,
         name,
         serial_number: serialNumber,
-        ip_address: dto.ipAddress.trim(),
+        ip_address: dto.ipAddress?.trim() || null,
         connection_mode: dto.connectionMode ?? "PUSH",
         protocol: protocolFor(dto.connectionMode ?? "PUSH", dto.brand),
         ...(dto.devicePassword && { device_password: dto.devicePassword }),
@@ -225,7 +228,7 @@ export class DevicesService {
     branchScope: string[] | null = null
   ) {
     const [existing] = await this.db
-      .select({ id: devices.id, protocol: devices.protocol, connectionMode: devices.connection_mode })
+      .select({ id: devices.id, protocol: devices.protocol, connectionMode: devices.connection_mode, ipAddress: devices.ip_address })
       .from(devices)
       .where(
         and(
@@ -242,13 +245,17 @@ export class DevicesService {
     const serialNumber = dto.serialNumber?.trim();
     if (dto.branchId) await this.assertActiveBranch(organizationId, dto.branchId);
     await this.assertUnique(organizationId, { name, serialNumber }, id);
+    const finalIp = dto.ipAddress !== undefined ? dto.ipAddress.trim() : existing.ipAddress;
+    if ((dto.connectionMode ?? existing.connectionMode) === "PULL" && !finalIp) {
+      throw new BadRequestException("A device the server reads needs its IP address.");
+    }
 
     await this.db
       .update(devices)
       .set({
         ...(name !== undefined && { name }),
         ...(serialNumber !== undefined && { serial_number: serialNumber }),
-        ...(dto.ipAddress !== undefined && { ip_address: dto.ipAddress.trim() }),
+        ...(dto.ipAddress !== undefined && { ip_address: dto.ipAddress.trim() || null }),
         ...(dto.branchId !== undefined && { branch_id: dto.branchId }),
         ...(dto.deviceType !== undefined && { roles: typeToRoles(dto.deviceType) }),
         ...((dto.connectionMode !== undefined || dto.brand !== undefined) && {

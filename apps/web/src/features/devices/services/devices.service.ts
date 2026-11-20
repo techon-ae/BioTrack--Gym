@@ -30,7 +30,7 @@ export interface DeviceItem {
 export interface DevicePayload {
   name: string;
   serialNumber: string;
-  ipAddress: string;
+  ipAddress?: string;
   branchId: string;
   deviceType: DeviceType;
   connectionMode: ConnectionMode;

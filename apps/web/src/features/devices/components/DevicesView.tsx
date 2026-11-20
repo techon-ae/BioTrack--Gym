@@ -66,7 +66,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ devices, canUpdate, ca
       {
         accessorKey: "ipAddress",
         header: "IP address",
-        cell: ({ row }) => <span className="font-mono text-[13px] text-ink-2">{row.original.ipAddress || "Not set"}</span>,
+        cell: ({ row }) => <span className="font-mono text-[13px] text-ink-2">{row.original.ipAddress || "Cloud"}</span>,
       },
       { accessorKey: "branchName", header: "Branch", cell: ({ row }) => <span className="text-[13px] text-ink">{row.original.branchName}</span> },
       {

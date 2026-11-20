@@ -175,17 +175,20 @@ export function useDevices({
     if (
       !formData.name.trim() ||
       !formData.serialNumber.trim() ||
-      !formData.ipAddress.trim() ||
       !formData.branchId
     ) {
-      toast.error("Device name, serial number, IP and branch are required.");
+      toast.error("Device name, serial number and branch are required.");
+      return;
+    }
+    if (formData.connectionMode === "PULL" && !formData.ipAddress?.trim()) {
+      toast.error("A device the server reads needs its IP address.");
       return;
     }
     saveMutation.mutate({
       ...formData,
       name: formData.name.trim(),
       serialNumber: formData.serialNumber.trim(),
-      ipAddress: formData.ipAddress.trim(),
+      ipAddress: formData.ipAddress?.trim() ?? "",
     });
   };
 

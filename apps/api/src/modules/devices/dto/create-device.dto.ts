@@ -9,6 +9,7 @@ import {
   IsNotEmpty,
   IsString,
   IsUUID,
+  ValidateIf,
   MaxLength,
   MinLength,
 } from "class-validator";
@@ -37,10 +38,10 @@ export class CreateDeviceDto {
   @MaxLength(100)
   serialNumber: string;
 
-  @ApiProperty({ example: "192.168.1.201", description: "Device IP address (IPv4 or IPv6)" })
+  @ApiPropertyOptional({ example: "192.168.1.201", description: "Device IP address (IPv4 or IPv6). Only needed when the server reads the device (PULL); a device that connects to the cloud has none." })
+  @ValidateIf((_, v) => typeof v === "string" && v.trim() !== "")
   @IsIP(undefined, { message: "Device IP must be a valid IPv4 or IPv6 address" })
-  @IsNotEmpty({ message: "Device IP is required" })
-  ipAddress: string;
+  ipAddress?: string;
 
   @ApiProperty({ example: "550e8400-e29b-41d4-a716-446655440000", description: "Branch UUID" })
   @IsUUID("4", { message: "Invalid branch UUID" })
