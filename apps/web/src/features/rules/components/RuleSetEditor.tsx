@@ -8,8 +8,6 @@ import { RuleSection, RuleTabs, type RuleTab } from "./parts";
 import { WeekendsSection } from "./sections/WeekendsSection";
 import { OvertimeSection } from "./sections/OvertimeSection";
 import { CalculationSection } from "./sections/CalculationSection";
-import { AlertsSection } from "./sections/AlertsSection";
-import { AppPunchSection } from "./sections/AppPunchSection";
 import type { BranchFocus } from "./RulesView";
 
 export interface RuleAccess {
@@ -81,8 +79,6 @@ export const RuleSetEditor: React.FC<{ detail: RuleSetDetail; access: RuleAccess
           {tab === "weekends" && <WeekendsSection {...sectionProps} />}
           {tab === "overtime" && <OvertimeSection {...sectionProps} />}
           {tab === "calculation" && <CalculationSection {...sectionProps} />}
-          {tab === "alerts" && <AlertsSection {...sectionProps} />}
-          {tab === "app-punch" && <AppPunchSection {...sectionProps} />}
         </div>
       </div>
 

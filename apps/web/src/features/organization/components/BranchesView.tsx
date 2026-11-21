@@ -1,22 +1,20 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { MapPin, Pencil, PowerOff } from "lucide-react";
+import { Pencil, PowerOff } from "lucide-react";
 import { Avatar, ConfirmDialog, DataTable, FormDialog, FormField, Input, RowMenu, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { organizationApi, type BranchItem } from "../services/organization.service";
 import { organizationKeys } from "../hooks/useOrganization";
-import { BranchAreaDialog } from "./BranchAreaDialog";
 
 interface BranchesViewProps {
   branches: BranchItem[];
-  /** Can change branches: set the punching area (web clock-in) and deactivate. */
+  /** Can change branches: rename and deactivate. */
   canEdit?: boolean;
 }
 
 /** The company's locations: time zone, headcount and where people may clock in from the app. */
 export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = false }) => {
   const queryClient = useQueryClient();
-  const [editingArea, setEditingArea] = useState<BranchItem | null>(null);
   const [deactivating, setDeactivating] = useState<BranchItem | null>(null);
   const [editing, setEditing] = useState<BranchItem | null>(null);
   const [name, setName] = useState("");
@@ -64,21 +62,6 @@ export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = 
         cell: ({ row }) => <span className="tabular-nums text-ink-2">{row.original.employeeCount ?? 0}</span>,
       },
       {
-        id: "area",
-        header: "Punching area (app)",
-        enableSorting: false,
-        cell: ({ row }) => {
-          const b = row.original;
-          const set = b.latitude != null && b.longitude != null;
-          return (
-            <span className={`inline-flex items-center gap-1.5 ${set ? "text-ink-2" : "text-ink-3"}`}>
-              <MapPin className={`h-3.5 w-3.5 ${set ? "text-emerald-600" : "text-slate-300"}`} aria-hidden="true" />
-              {set ? `${b.geofenceRadiusM ?? 200} m circle` : "Not set"}
-            </span>
-          );
-        },
-      },
-      {
         accessorKey: "isActive",
         header: "Status",
         cell: ({ row }) => (
@@ -96,7 +79,6 @@ export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = 
         enableSorting: false,
         cell: ({ row }) => {
           const b = row.original;
-          const set = b.latitude != null && b.longitude != null;
           const items: RowMenuItem[] = [
             {
               label: "Edit",
@@ -106,7 +88,6 @@ export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = 
                 setName(b.name);
               },
             },
-            { label: set ? "Edit punching area" : "Set punching area", icon: MapPin, onSelect: () => setEditingArea(b) },
           ];
           if (b.isActive) items.push({ label: "Deactivate", icon: PowerOff, tone: "danger", separated: true, onSelect: () => setDeactivating(b) });
           return (
@@ -123,7 +104,6 @@ export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = 
   return (
     <>
       <DataTable columns={columns} data={branches} pageSize={10} noun="branches" emptyMessage="No branches yet. Add one to get started." />
-      <BranchAreaDialog branch={editingArea} onClose={() => setEditingArea(null)} />
 
       <FormDialog
         open={Boolean(editing)}

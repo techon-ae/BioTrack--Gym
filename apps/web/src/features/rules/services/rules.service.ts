@@ -2,6 +2,7 @@ import { apiClient } from "@/lib/api-client";
 import type {
   GroupOverlapsResult,
   HolidayItem,
+  HolidayListItem,
   RulePersonOption,
   RuleScope,
   RuleSetDetail,
@@ -27,6 +28,7 @@ type Msg = { message: string };
 const json = (data: unknown) => JSON.stringify(data);
 
 export const rulesApi = {
+  holidays: () => apiClient<HolidayListItem[]>("/rules/holidays"),
   list: (scope?: RuleScope) => apiClient<RuleSetSummary[]>(scope ? `/rules?scope=${scope}` : "/rules"),
   get: (id: string) => apiClient<RuleSetDetail>(`/rules/${id}`),
   targets: () => apiClient<RuleTargets>("/rules/targets"),

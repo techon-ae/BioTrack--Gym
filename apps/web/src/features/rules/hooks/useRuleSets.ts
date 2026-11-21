@@ -39,6 +39,11 @@ export function useRuleSetList(scope: RuleScope) {
   return useQuery({ queryKey: rulesKeys.list(scope), queryFn: () => rulesApi.list(scope) });
 }
 
+/** Every holiday of the company with the rule set it belongs to. */
+export function useAllHolidays() {
+  return useQuery({ queryKey: ["rules", "holidays"], queryFn: rulesApi.holidays });
+}
+
 export function useRuleSet(id: string | null) {
   return useQuery({
     queryKey: rulesKeys.detail(id ?? ""),
@@ -114,6 +119,7 @@ export function useRuleSetMutations() {
   const refreshHolidays = (ruleSetId: string) => {
     queryClient.invalidateQueries({ queryKey: rulesKeys.detail(ruleSetId) });
     queryClient.invalidateQueries({ queryKey: ["rules", "list"] });
+    queryClient.invalidateQueries({ queryKey: ["rules", "holidays"] });
   };
 
   const addHoliday = useMutation({

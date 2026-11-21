@@ -537,7 +537,7 @@ export const DashboardPage: React.FC = () => {
                   {activeTab === "my-attendance" && user?.employeeId && <MyAttendanceView />}
 
                   {activeTab === "alerts" && !employeePortal && can("policy_rules", "read") && (
-                    <AlertsView onOpenRules={() => handleTabChange("rules")} />
+                    <AlertsView can={can} userRole={role} />
                   )}
 
                   {activeTab === "reports" && !employeePortal && can("reports", "read") && (

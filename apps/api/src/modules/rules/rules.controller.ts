@@ -91,6 +91,13 @@ export class RulesController {
     return this.rulesService.groupOverlaps(this.orgId(user));
   }
 
+  @Get("holidays")
+  @RequirePermission(["policy_rules", "read"])
+  @ApiOperation({ summary: "Every holiday of the company, with the rule set (who gets it)" })
+  allHolidays(@CurrentUser() user: UserResponseDto) {
+    return this.holidaysService.listAll(this.orgId(user));
+  }
+
   @Get(":id")
   @RequirePermission(["policy_rules", "read"])
   @ApiOperation({ summary: "One rule set with its settings, departments and holidays" })

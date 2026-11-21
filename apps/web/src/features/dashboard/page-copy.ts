@@ -89,12 +89,12 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
     case "rules":
       return {
         title: "Rules",
-        description: "Weekends, overtime, missing check-out, alerts and app punching.",
+        description: "Weekends, overtime and missing check-out.",
       };
     case "alerts":
       return {
         title: "Alerts",
-        description: "Emails sent to the head of department and HR when late, early leave or absences pass a limit.",
+        description: "Set when someone is warned (late, early leave and absence limits), and see the emails that were sent to the head of department and HR.",
       };
     case "reports":
       return {

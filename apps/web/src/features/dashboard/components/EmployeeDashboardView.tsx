@@ -5,7 +5,6 @@ import { StatusBadge, minutesText } from "../../attendance/components/parts";
 import { PUNCH_STATE_LABEL } from "../../requests/lib/format";
 import type { PunchItem } from "../../punches/services/punches.service";
 import { useEmployeeHome } from "../hooks/useEmployeeHome";
-import { ClockCard } from "../../punches/components/ClockCard";
 
 interface EmployeeDashboardViewProps {
   user: AuthUser | null;
@@ -59,8 +58,6 @@ export const EmployeeDashboardView: React.FC<EmployeeDashboardViewProps> = ({ us
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Button>
       </Card>
-
-      <ClockCard />
 
       {home.error && (
         <p role="alert" className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">

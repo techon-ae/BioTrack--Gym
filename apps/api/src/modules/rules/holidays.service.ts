@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { holidays, audit_logs, eq, and } from "@biometric/db";
-import { validateHoliday, type HolidayItem } from "@biometric/shared";
+import { holidays, rule_sets, audit_logs, eq, and, asc } from "@biometric/db";
+import { validateHoliday, type HolidayItem, type HolidayListItem } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { RulesService, type RulesActor } from "./rules.service";
 import type { HolidayDto } from "./dto";
@@ -22,6 +22,23 @@ export class HolidaysService {
 
   private get db() {
     return this.databaseService.db;
+  }
+
+  /** Every holiday of the company with the rule set it belongs to, oldest first. */
+  async listAll(organizationId: string): Promise<HolidayListItem[]> {
+    const rows = await this.db
+      .select({
+        ...HOLIDAY_COLUMNS,
+        ruleSetId: rule_sets.id,
+        ruleSetName: rule_sets.name,
+        scope: rule_sets.scope,
+        ruleSetActive: rule_sets.is_active,
+      })
+      .from(holidays)
+      .innerJoin(rule_sets, eq(rule_sets.id, holidays.rule_set_id))
+      .where(eq(holidays.organization_id, organizationId))
+      .orderBy(asc(holidays.start_date), asc(holidays.name));
+    return rows as HolidayListItem[];
   }
 
   async create(organizationId: string, actor: RulesActor, ruleSetId: string, dto: HolidayDto): Promise<HolidayItem> {

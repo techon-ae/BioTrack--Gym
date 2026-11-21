@@ -18,7 +18,8 @@ interface RequestsViewProps {
  * (department, branch or company); employees see and add their own.
  */
 export const RequestsView: React.FC<RequestsViewProps> = ({ can, mine }) => {
-  const types = mine ? TYPES : TYPES.filter((t) => can(REQUEST_MODULE[t], "read"));
+  // Approvers handle leave on the Employee Leave page; "My requests" keeps it so staff can ask.
+  const types = mine ? TYPES : TYPES.filter((t) => t !== "LEAVE" && can(REQUEST_MODULE[t], "read"));
   const counts = usePendingCounts(!mine && types.length > 0);
 
   if (types.length === 0) {

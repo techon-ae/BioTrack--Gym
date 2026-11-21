@@ -1,23 +1,13 @@
 import React from "react";
-import { Button } from "@biometric/ui";
+import type { Role } from "@biometric/shared";
+import type { CanFn } from "../../auth/lib/permissions";
 import { AlertLogTable } from "./AlertLogTable";
+import { AlertSettings } from "./AlertSettings";
 
-interface AlertsViewProps {
-  /** Opens Rules & Holidays, where the limits and the sending day are set. */
-  onOpenRules?: () => void;
-}
-
-export const AlertsView: React.FC<AlertsViewProps> = ({ onOpenRules }) => (
-  <div className="space-y-4">
-    {onOpenRules && (
-      <p className="text-xs text-slate-500">
-        Limits and the sending day are set in{" "}
-        <Button variant="ghost" size="sm" className="h-auto p-0 text-xs underline" onClick={onOpenRules}>
-          Rules &amp; Holidays
-        </Button>
-        .
-      </p>
-    )}
+/** The alert limits and sending day (per rule set), then the log of the alerts that were sent. */
+export const AlertsView: React.FC<{ can: CanFn; userRole?: Role | string }> = ({ can, userRole }) => (
+  <div className="space-y-6">
+    <AlertSettings can={can} userRole={userRole} />
     <AlertLogTable />
   </div>
 );

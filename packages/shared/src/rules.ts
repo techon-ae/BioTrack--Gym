@@ -62,6 +62,14 @@ export interface HolidayItem {
   endDate: string; // YYYY-MM-DD, inclusive
 }
 
+/** A holiday with the rule set it belongs to (who gets it), for the company-wide holiday list. */
+export interface HolidayListItem extends HolidayItem {
+  ruleSetId: string;
+  ruleSetName: string;
+  scope: RuleScope;
+  ruleSetActive: boolean;
+}
+
 export interface RuleSetSummary {
   id: string;
   name: string;

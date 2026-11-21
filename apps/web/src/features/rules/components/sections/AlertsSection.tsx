@@ -1,7 +1,7 @@
 import React from "react";
 import { FormField, Select } from "@biometric/ui";
 import type { AlertFrequency } from "@biometric/shared";
-import { MinutesField, RuleSection, WEEKDAYS } from "../parts";
+import { MinutesField, WEEKDAYS } from "../parts";
 import type { SectionProps } from "./types";
 
 /** "Warn when someone reaches 3 late arrivals in a week. Checked every Sunday." */
@@ -34,13 +34,8 @@ const FREQUENCIES: { value: AlertFrequency; label: string }[] = [
 ];
 
 export const AlertsSection: React.FC<SectionProps> = ({ draft, update, readOnly }) => (
-  <RuleSection
-    id="alerts"
-    title="Alerts"
-    description="Warn when someone goes over a limit. Limits and timing are saved now; the warnings are sent once alert sending is switched on in a later release."
-  >
-    <p className="text-sm font-medium text-slate-900">Warn when someone reaches</p>
-    <div className="grid gap-4 sm:grid-cols-3">
+  <div className="space-y-3">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <MinutesField
         id="alert-late"
         label="Late arrivals"
@@ -68,9 +63,6 @@ export const AlertsSection: React.FC<SectionProps> = ({ draft, update, readOnly 
         onChange={(v) => update({ alertAbsenceLimit: v })}
         disabled={readOnly}
       />
-    </div>
-
-    <div className="grid gap-4 sm:grid-cols-2">
       <FormField label="Check and send" htmlFor="alert-frequency">
         <Select
           id="alert-frequency"
@@ -127,6 +119,9 @@ export const AlertsSection: React.FC<SectionProps> = ({ draft, update, readOnly 
         </FormField>
       )}
     </div>
-    <p className="text-[13px] text-slate-700">{alertSentence(draft)}</p>
-  </RuleSection>
+    <p className="text-[13px] text-slate-700">
+      {alertSentence(draft)}{" "}
+      <span className="text-slate-500">Limits are saved now; warnings are sent once alert sending is switched on.</span>
+    </p>
+  </div>
 );
