@@ -200,6 +200,7 @@ export class RosterService {
           checkout_end: h?.checkOutEnd ?? null,
           full_day_minutes: h?.fullDayMinutes ?? null,
           half_day_minutes: h?.halfDayMinutes ?? null,
+          is_flexible: h?.flexible ?? false,
           breaks: h ? breaksByTable.get(h.timeTableId) ?? [] : [],
           day_type: day.dayType,
           holiday_name: day.holidayName,

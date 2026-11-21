@@ -52,10 +52,14 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ devices, canUpdate, ca
             </span>
             <div className="min-w-0">
               <span className="block truncate text-[13px] font-medium text-ink">{row.original.name}</span>
-              <span className="block font-mono text-[11px] text-ink-3">S/N {row.original.serialNumber}</span>
             </div>
           </div>
         ),
+      },
+      {
+        accessorKey: "serialNumber",
+        header: "Serial number",
+        cell: ({ row }) => <span className="font-mono text-[13px] text-ink-2">{row.original.serialNumber}</span>,
       },
       { accessorKey: "branchName", header: "Branch", cell: ({ row }) => <span className="text-[13px] text-ink">{row.original.branchName}</span> },
       {

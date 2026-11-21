@@ -1,5 +1,6 @@
 import React from "react";
 import { FormDialog, FormField, FormSection, Input, MultiDropdown } from "@biometric/ui";
+import { useOnlyBranch } from "@/lib/useOnlyBranch";
 import type { BranchItem, DepartmentItem } from "../services/organization.service";
 
 interface CreateDesignationModalProps {
@@ -30,7 +31,9 @@ export const CreateDesignationModal: React.FC<CreateDesignationModalProps> = ({
   departmentsList,
   onSubmit,
   isLoading,
-}) => (
+}) => {
+  useOnlyBranch(open, branchesList, desigData.branchIds[0] ?? "", (branchId) => onDataChange({ ...desigData, branchIds: [branchId] }));
+  return (
   <FormDialog
     open={open}
     onOpenChange={onOpenChange}
@@ -77,4 +80,5 @@ export const CreateDesignationModal: React.FC<CreateDesignationModalProps> = ({
       </FormField>
     </FormSection>
   </FormDialog>
-);
+  );
+};

@@ -357,6 +357,17 @@ function overtimeFor(
     return ot;
   }
 
+  // Flexible hours: overtime is whatever is worked beyond the hours required, not time after a fixed end.
+  const flexTable = i.shifts.day?.timeTable;
+  if (flexTable?.flexible && flexTable.fullDayMinutes) {
+    const over = Math.max(0, workedMinutes - flexTable.fullDayMinutes);
+    trace.push({
+      step: "OVERTIME",
+      text: over > 0 ? `Worked ${formatMinutes(over)} more than the ${formatMinutes(flexTable.fullDayMinutes)} required: counted as overtime.` : "Did not work more than the hours required.",
+    });
+    return over;
+  }
+
   // AUTO on a working day: time after the shift end.
   if (!window || !span) {
     trace.push({ step: "OVERTIME", text: "No shift end to measure overtime from." });
@@ -401,13 +412,18 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
 
   // 2. Shift and rule set.
   const shift = i.shifts.day;
+  const flexible = shift?.timeTable.flexible === true;
   const window = shift ? shiftWindow(i.workDate, shift.timeTable, tz, tolerance) : null;
   trace.push({
     step: "SHIFT",
     text: shift
-      ? `Shift ${shift.shiftName}: ${shift.timeTable.startTime} to ${shift.timeTable.endTime}${
-          shift.timeTable.crossesMidnight ? " (ends the next day)" : ""
-        }.`
+      ? flexible
+        ? `Shift ${shift.shiftName}: flexible hours. Work ${formatMinutes(shift.timeTable.fullDayMinutes ?? 0)} any time between ${shift.timeTable.startTime} and ${shift.timeTable.endTime}${
+            shift.timeTable.crossesMidnight ? " (ends the next day)" : ""
+          }.`
+        : `Shift ${shift.shiftName}: ${shift.timeTable.startTime} to ${shift.timeTable.endTime}${
+            shift.timeTable.crossesMidnight ? " (ends the next day)" : ""
+          }.`
       : "No shift is assigned on this day.",
   });
   trace.push({
@@ -509,7 +525,8 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
     presenceStart !== null && presenceEnd !== null && presenceEnd > presenceStart ? [presenceStart, presenceEnd] : null;
 
   // Late and early only on a working day with a shift. Inside the grace they count as 0.
-  const judged = window !== null && i.dayType === "WORKING";
+  // Flexible hours are never late and never leave early: only the hours worked count.
+  const judged = window !== null && i.dayType === "WORKING" && !flexible;
   // A timetable's "on time until" replaces the rule set's late grace for that shift.
   const lateGrace = window?.checkInEnd ? Math.max(0, minutesOf(window.checkInEnd.getTime() - window.start.getTime())) : (i.rules?.lateGraceMinutes ?? 0);
   const earlyGrace = i.rules?.earlyGraceMinutes ?? 0;

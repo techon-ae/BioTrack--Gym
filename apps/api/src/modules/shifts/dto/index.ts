@@ -105,6 +105,11 @@ export class CreateTimeTableDto {
   @Max(1440)
   halfDayMinutes?: number | null;
 
+  @ApiPropertyOptional({ description: "Flexible hours: work fullDayMinutes any time between startTime (earliest) and endTime (latest). Breaks and punch windows are not used." })
+  @IsOptional()
+  @IsBoolean()
+  flexible?: boolean;
+
   @ApiProperty({ type: [String], description: "Break time ids attached to this time table" })
   @IsArray()
   @ArrayUnique()

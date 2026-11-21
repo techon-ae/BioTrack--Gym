@@ -60,6 +60,8 @@ export const time_tables = pgTable(
     // Minutes worked for a full day and for a half day. Empty = the working time, and half of it.
     full_day_minutes: integer("full_day_minutes"),
     half_day_minutes: integer("half_day_minutes"),
+    // Flexible hours: work full_day_minutes any time between start_time (earliest) and end_time (latest); nobody is late or leaves early.
+    is_flexible: boolean("is_flexible").default(false).notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -224,6 +226,7 @@ export const roster_days = pgTable(
     // Minutes worked for a full day and for a half day. Empty = the working time, and half of it.
     full_day_minutes: integer("full_day_minutes"),
     half_day_minutes: integer("half_day_minutes"),
+    is_flexible: boolean("is_flexible").default(false).notNull(),
     breaks: jsonb("breaks")
       .$type<{ name: string; startTime: string; endTime: string }[]>()
       .default(sql`'[]'::jsonb`)

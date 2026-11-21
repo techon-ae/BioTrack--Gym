@@ -1,6 +1,7 @@
 import React from "react";
 import { FormDialog, FormField, FormSection, Input, Select, DatePicker } from "@biometric/ui";
 import type { BranchItem, DepartmentItem, DesignationItem } from "../../organization/services/organization.service";
+import { useOnlyBranch } from "@/lib/useOnlyBranch";
 import { DevicePinField } from "../../pins/components/DevicePinField";
 import { EmployeePhotoField } from "./EmployeePhotoField";
 import {
@@ -54,6 +55,10 @@ export const RegisterEmployeeModal: React.FC<RegisterEmployeeModalProps> = ({
   isLoading,
 }) => {
   const set = (patch: Partial<typeof employeeData>) => onDataChange({ ...employeeData, ...patch });
+  useOnlyBranch(open, branchesList, employeeData.branchId, (branchId) => {
+    const firstDepartment = departmentsList.find((d) => d.branchId === branchId);
+    set({ branchId, departmentId: firstDepartment?.id ?? "" });
+  });
 
   return (
     <FormDialog

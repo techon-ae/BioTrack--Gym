@@ -202,6 +202,7 @@ export class AttendanceInputsService {
                   checkOutEnd: h.checkOutEnd,
                   fullDayMinutes: h.fullDayMinutes,
                   halfDayMinutes: h.halfDayMinutes,
+                  flexible: h.flexible,
                 },
                 breaks: breaksOf.get(h.timeTableId) ?? [],
               };
@@ -242,6 +243,7 @@ export class AttendanceInputsService {
           checkOutEnd: rec.checkout_end ? hhmm(rec.checkout_end) : null,
           fullDayMinutes: rec.full_day_minutes,
           halfDayMinutes: rec.half_day_minutes,
+          flexible: rec.is_flexible,
         },
         breaks: rec.breaks.map((b) => ({ startTime: hhmm(b.startTime), endTime: hhmm(b.endTime) })),
       };

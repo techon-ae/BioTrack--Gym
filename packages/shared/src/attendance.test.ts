@@ -437,3 +437,36 @@ test("earliest check-out: a last punch before it is not a check-out", () => {
   assert.equal(done.lastOutAt?.getTime(), at(D, "17:02").getTime());
   assert.equal(done.status, "PRESENT");
 });
+
+test("flexible hours: any start works, 8 h is a full day, never late, overtime is beyond the hours required", () => {
+  // The day opens at 07:00 and closes at 20:00; 8 h must be worked.
+  const FLEX: ShiftDay = {
+    shiftId: "s-flex",
+    shiftName: "Flexible",
+    timeTable: { startTime: "07:00", endTime: "20:00", crossesMidnight: false, checkInStart: "07:00", checkOutEnd: "20:00", fullDayMinutes: 480, flexible: true },
+    breaks: [],
+  };
+  const run = (rules: Partial<RuleSetSettings>, ...times: string[]) =>
+    rowOf(computeDay(input({ shifts: { prev: null, day: FLEX, next: null }, punches: dayPunches(...times) }, rules)));
+
+  // Starting at 11:00 and finishing at 19:00 is 8 h: present, not late, not early.
+  const late = run({}, "11:00", "19:00");
+  assert.equal(late.status, "PRESENT");
+  assert.equal(late.lateMinutes, 0);
+  assert.equal(late.earlyLeaveMinutes, 0);
+
+  // Early start, early finish is just as good.
+  assert.equal(run({}, "07:10", "15:10").status, "PRESENT");
+
+  // 4 h is a half day, less than that is absent.
+  assert.equal(run({}, "09:00", "13:00").status, "HALF_DAY");
+  assert.equal(run({}, "09:00", "10:00").status, "ABSENT");
+
+  // Overtime (automatic) is the time beyond the 8 h required.
+  const ot = run({ overtimeMode: "AUTO" }, "09:00", "19:30");
+  assert.equal(ot.status, "PRESENT");
+  assert.equal(ot.overtimeMinutes, 150);
+
+  // A punch before the day opens is ignored.
+  assert.equal(run({}, "05:00", "11:00", "19:00").firstInAt?.getTime(), at(D, "11:00").getTime());
+});

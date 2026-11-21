@@ -80,6 +80,14 @@ export class ShiftsService {
     }
   }
 
+  /** Flexible hours need the hours to work, and they must fit between the earliest start and the latest finish. */
+  private assertFlexible(startTime: string, endTime: string, crosses: boolean, required: number | null) {
+    if (!required || required <= 0) throw new BadRequestException("Say how many hours the employee must work.");
+    const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+    const span = mins(endTime) - mins(startTime) + (crosses ? 1440 : 0);
+    if (required > span) throw new BadRequestException("The hours to work do not fit between the earliest start and the latest finish.");
+  }
+
   /** The punch windows must fit around the shift (see timeTableWindowProblem). */
   private assertPunchWindows(tt: Parameters<typeof timeTableWindowProblem>[0]) {
     const problem = timeTableWindowProblem(tt);
@@ -377,6 +385,7 @@ export class ShiftsService {
       checkOutEnd: hhmmOrNull(t.checkout_end),
       fullDayMinutes: t.full_day_minutes,
       halfDayMinutes: t.half_day_minutes,
+      flexible: t.is_flexible,
       breaks: links
         .filter((l) => l.timeTableId === t.id)
         .map((l) => ({ id: l.id, name: l.name, startTime: hhmm(l.start), endTime: hhmm(l.end) })),
@@ -395,18 +404,17 @@ export class ShiftsService {
     const name = dto.name.trim();
     const crosses = dto.crossesMidnight ?? false;
     this.assertTimeTableRange(dto.startTime, dto.endTime, crosses);
-    this.assertPunchWindows({
-      startTime: dto.startTime,
-      endTime: dto.endTime,
-      crossesMidnight: crosses,
-      checkInStart: dto.checkInStart,
-      checkInEnd: dto.checkInEnd,
-      checkOutStart: dto.checkOutStart,
-      checkOutEnd: dto.checkOutEnd,
-    });
+    const flex = dto.flexible === true;
+    if (flex) this.assertFlexible(dto.startTime, dto.endTime, crosses, dto.fullDayMinutes ?? null);
+    // Flexible hours: the day opens and closes at the start and end; no late window, no breaks.
+    const win = flex
+      ? { checkInStart: dto.startTime, checkInEnd: undefined, checkOutStart: undefined, checkOutEnd: dto.endTime }
+      : { checkInStart: dto.checkInStart, checkInEnd: dto.checkInEnd, checkOutStart: dto.checkOutStart, checkOutEnd: dto.checkOutEnd };
+    const breakIds = flex ? [] : dto.breakIds;
+    this.assertPunchWindows({ startTime: dto.startTime, endTime: dto.endTime, crossesMidnight: crosses, ...win });
     this.assertDayMinutes(dto.fullDayMinutes ?? null, dto.halfDayMinutes ?? null);
     await this.assertUniqueName(time_tables, "time table", organizationId, name);
-    const attached = await this.loadBreaks(organizationId, dto.breakIds);
+    const attached = await this.loadBreaks(organizationId, breakIds);
     this.assertBreaksFit(
       { startTime: dto.startTime, endTime: dto.endTime, crossesMidnight: crosses },
       attached
@@ -421,17 +429,18 @@ export class ShiftsService {
           start_time: dto.startTime,
           end_time: dto.endTime,
           crosses_midnight: crosses,
-          checkin_start: windowValue(dto.checkInStart),
-          checkin_end: windowValue(dto.checkInEnd),
-          checkout_start: windowValue(dto.checkOutStart),
-          checkout_end: windowValue(dto.checkOutEnd),
+          checkin_start: windowValue(win.checkInStart),
+          checkin_end: windowValue(win.checkInEnd),
+          checkout_start: windowValue(win.checkOutStart),
+          checkout_end: windowValue(win.checkOutEnd),
           full_day_minutes: dto.fullDayMinutes ?? null,
           half_day_minutes: dto.halfDayMinutes ?? null,
+          is_flexible: flex,
         })
         .returning({ id: time_tables.id });
-      if (dto.breakIds.length > 0) {
+      if (breakIds.length > 0) {
         await tx.insert(time_table_breaks).values(
-          dto.breakIds.map((b) => ({
+          breakIds.map((b) => ({
             time_table_id: created.id,
             break_time_id: b,
             organization_id: organizationId,
@@ -469,21 +478,27 @@ export class ShiftsService {
     this.assertTimeTableRange(startTime, endTime, crosses);
     // A window that was not sent keeps its value; an empty one clears it.
     const pick = (sent: string | undefined, current: string | null) => (sent === undefined ? current : windowValue(sent));
-    const windows = {
-      checkInStart: pick(dto.checkInStart, existing.checkInStart),
-      checkInEnd: pick(dto.checkInEnd, existing.checkInEnd),
-      checkOutStart: pick(dto.checkOutStart, existing.checkOutStart),
-      checkOutEnd: pick(dto.checkOutEnd, existing.checkOutEnd),
-    };
+    const flex = dto.flexible ?? existing.flexible;
+    const windows = flex
+      ? { checkInStart: startTime, checkInEnd: null, checkOutStart: null, checkOutEnd: endTime }
+      : {
+          checkInStart: pick(dto.checkInStart, existing.checkInStart),
+          checkInEnd: pick(dto.checkInEnd, existing.checkInEnd),
+          checkOutStart: pick(dto.checkOutStart, existing.checkOutStart),
+          checkOutEnd: pick(dto.checkOutEnd, existing.checkOutEnd),
+        };
     this.assertPunchWindows({ startTime, endTime, crossesMidnight: crosses, ...windows });
     const fullDay = dto.fullDayMinutes === undefined ? existing.fullDayMinutes : dto.fullDayMinutes;
     const halfDay = dto.halfDayMinutes === undefined ? existing.halfDayMinutes : dto.halfDayMinutes;
     this.assertDayMinutes(fullDay, halfDay);
+    if (flex) this.assertFlexible(startTime, endTime, crosses, fullDay);
+    // Flexible hours have no breaks: switching to them clears any that were attached.
+    const breakIds = flex ? [] : dto.breakIds;
     if (dto.name !== undefined) {
       await this.assertUniqueName(time_tables, "time table", organizationId, name, id);
     }
     // Changing the hours alone can strand an attached break, so always check the effective set.
-    const effective = dto.breakIds ? await this.loadBreaks(organizationId, dto.breakIds) : existing.breaks;
+    const effective = breakIds ? await this.loadBreaks(organizationId, breakIds) : existing.breaks;
     this.assertBreaksFit({ startTime, endTime, crossesMidnight: crosses }, effective);
 
     await this.db.transaction(async (tx) => {
@@ -500,14 +515,15 @@ export class ShiftsService {
           checkout_end: windows.checkOutEnd,
           full_day_minutes: fullDay,
           half_day_minutes: halfDay,
+          is_flexible: flex,
           updated_at: new Date(),
         })
         .where(and(eq(time_tables.id, id), eq(time_tables.organization_id, organizationId)));
-      if (dto.breakIds) {
+      if (breakIds) {
         await tx.delete(time_table_breaks).where(eq(time_table_breaks.time_table_id, id));
-        if (dto.breakIds.length > 0) {
+        if (breakIds.length > 0) {
           await tx.insert(time_table_breaks).values(
-            dto.breakIds.map((b) => ({
+            breakIds.map((b) => ({
               time_table_id: id,
               break_time_id: b,
               organization_id: organizationId,
@@ -582,6 +598,7 @@ export class ShiftsService {
         checkOutStart: time_tables.checkout_start,
         checkOutEnd: time_tables.checkout_end,
         fullDayMinutes: time_tables.full_day_minutes,
+        isFlexible: time_tables.is_flexible,
         halfDayMinutes: time_tables.half_day_minutes,
       })
       .from(shifts)
@@ -617,6 +634,7 @@ export class ShiftsService {
             checkOutStart: time_tables.checkout_start,
             checkOutEnd: time_tables.checkout_end,
             fullDayMinutes: time_tables.full_day_minutes,
+            isFlexible: time_tables.is_flexible,
             halfDayMinutes: time_tables.half_day_minutes,
           })
           .from(time_tables)
@@ -644,6 +662,7 @@ export class ShiftsService {
               checkOutEnd: hhmmOrNull(ct.checkOutEnd),
               fullDayMinutes: ct.fullDayMinutes,
               halfDayMinutes: ct.halfDayMinutes,
+              flexible: ct.isFlexible,
             };
           }
         }
@@ -661,6 +680,7 @@ export class ShiftsService {
             checkOutEnd: hhmmOrNull(t.checkOutEnd),
             fullDayMinutes: t.fullDayMinutes,
             halfDayMinutes: t.halfDayMinutes,
+            flexible: t.isFlexible,
           };
         }
       }
@@ -691,6 +711,7 @@ export class ShiftsService {
         checkOutEnd: hhmmOrNull(r.checkOutEnd),
         fullDayMinutes: r.fullDayMinutes,
         halfDayMinutes: r.halfDayMinutes,
+        flexible: r.isFlexible,
         weeks: mine
           .filter((i) => i.week_no !== null)
           .map((i) => i.week_no as number)

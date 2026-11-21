@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { Check, Clock, Shuffle } from "lucide-react";
 import { errorMessage } from "@/lib/error-message";
 import { breakFitsTimeTable, breaksOverlap, timeTableWindowProblem } from "@biometric/shared";
 import { FormDialog, FormField, FormSection, Input, MultiDropdown, TimePicker, toast } from "@biometric/ui";
@@ -54,6 +55,8 @@ export const TimeTableDialog: React.FC<{
   const [auto, setAuto] = useState(ALL_AUTO);
   /** Hours needed for a full and a half day, as typed (empty = the default). */
   const [days, setDays] = useState({ full: "", half: "" });
+  /** Flexible hours: work a number of hours any time between the earliest start and the latest finish. */
+  const [flexible, setFlexible] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -61,9 +64,11 @@ export const TimeTableDialog: React.FC<{
       setForm(EMPTY);
       setAuto(ALL_AUTO);
       setDays({ full: "", half: "" });
+      setFlexible(false);
       return;
     }
     setDays({ full: asHours(editing.fullDayMinutes), half: asHours(editing.halfDayMinutes) });
+    setFlexible(editing.flexible);
     const defaults = defaultWindows(editing.startTime, editing.endTime);
     const saved: Record<WindowKey, string | null> = {
       checkInStart: editing.checkInStart,
@@ -94,7 +99,9 @@ export const TimeTableDialog: React.FC<{
   const hoursReady = Boolean(form.startTime && form.endTime);
   const sameTime = hoursReady && form.startTime === form.endTime;
   const windowsMissing = !form.checkInEnd || !form.checkOutEnd;
-  const windowProblem = windowsMissing
+  const windowProblem = flexible
+    ? null
+    : windowsMissing
     ? "Fill in \"On time until\" and \"Latest check-out\"."
     : hoursReady && !sameTime
       ? timeTableWindowProblem({
@@ -142,7 +149,16 @@ export const TimeTableDialog: React.FC<{
   const workMinutes = Math.max(0, totalMinutes - breakMinutes);
   const fullMinutes = asMinutes(days.full) ?? workMinutes;
   const halfMinutes = asMinutes(days.half) ?? Math.round(fullMinutes / 2);
+  const requiredMinutes = asMinutes(days.full);
+  const flexProblem = !flexible
+    ? null
+    : requiredMinutes === null || requiredMinutes <= 0
+      ? "Say how many hours must be worked."
+      : totalMinutes > 0 && requiredMinutes > totalMinutes
+        ? "The hours to work do not fit between the earliest start and the latest finish."
+        : null;
   const dayProblem =
+    flexProblem ??
     [days.full, days.half].some((v) => v.trim() !== "" && (Number.isNaN(Number(v)) || Number(v) < 0 || Number(v) > 24))
       ? "Enter hours between 0 and 24."
       : halfMinutes > fullMinutes
@@ -156,6 +172,8 @@ export const TimeTableDialog: React.FC<{
     try {
       const payload: TimeTablePayload = {
         ...form,
+        ...(flexible ? { breakIds: [], checkInStart: "", checkInEnd: "", checkOutStart: "", checkOutEnd: "" } : {}),
+        flexible,
         name: form.name.trim(),
         crossesMidnight: hours.crossesMidnight,
         fullDayMinutes: asMinutes(days.full),
@@ -185,6 +203,35 @@ export const TimeTableDialog: React.FC<{
     >
       <FormSection columns={2}>
       <div className="space-y-5">
+      <div role="radiogroup" aria-label="Kind of hours" className="grid grid-cols-2 gap-3">
+        {[
+          { value: false, title: "Fixed hours", hint: "Everyone starts and finishes at the same time. Late and early leave are counted.", Icon: Clock },
+          { value: true, title: "Flexible hours", hint: "Staff choose when to start. They only need to work a set number of hours.", Icon: Shuffle },
+        ].map(({ value, title, hint, Icon }) => {
+          const on = flexible === value;
+          return (
+            <button
+              key={title}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setFlexible(value)}
+              className={`flex flex-col items-start gap-1.5 rounded-xl border-2 p-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                on ? "border-primary bg-primary-soft" : "border-line bg-white hover:border-primary/40"
+              }`}
+            >
+              <span className="flex w-full items-center gap-2">
+                <span className={`flex h-8 w-8 items-center justify-center rounded-full ${on ? "bg-primary text-white" : "bg-primary-soft text-primary"}`}>
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="text-sm font-semibold text-ink">{title}</span>
+                {on && <Check className="ml-auto h-4 w-4 text-primary" aria-hidden="true" />}
+              </span>
+              <span className="text-xs leading-snug text-ink-2">{hint}</span>
+            </button>
+          );
+        })}
+      </div>
       <FormField label="Name" htmlFor="tt-name" required>
         <Input
           id="tt-name"
@@ -199,14 +246,55 @@ export const TimeTableDialog: React.FC<{
       </FormField>
 
       <div className="grid grid-cols-2 gap-3">
-        <FormField label="Starts" htmlFor="tt-start" required>
+        <FormField label={flexible ? "Earliest start" : "Starts"} htmlFor="tt-start" required>
           <TimePicker id="tt-start" value={form.startTime} onChange={(v) => updateHours({ startTime: v })} />
         </FormField>
-        <FormField label="Ends" htmlFor="tt-end" required>
+        <FormField label={flexible ? "Latest finish" : "Ends"} htmlFor="tt-end" required>
           <TimePicker id="tt-end" value={form.endTime} onChange={(v) => updateHours({ endTime: v })} invalid={sameTime} />
         </FormField>
       </div>
 
+      {flexible ? (
+        <div className="space-y-2 rounded-lg border border-slate-200 p-4">
+          <div>
+            <p className="text-sm font-semibold text-slate-700">Hours to work</p>
+            <p className="text-xs text-slate-500">
+              A full day needs this many hours worked, at any time between the earliest start and the latest finish. Late and early leave are never counted.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Hours to work" htmlFor="tt-flex-hours" required>
+              <Input
+                id="tt-flex-hours"
+                type="number"
+                min={0.25}
+                max={24}
+                step={0.25}
+                placeholder="8"
+                value={days.full}
+                onChange={(e) => setDays((d) => ({ ...d, full: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="Half day needs (hours)" htmlFor="tt-flex-half" hint={`Empty = ${asHours(Math.round((requiredMinutes ?? 0) / 2)) || "half"} h`}>
+              <Input
+                id="tt-flex-half"
+                type="number"
+                min={0}
+                max={24}
+                step={0.25}
+                value={days.half}
+                onChange={(e) => setDays((d) => ({ ...d, half: e.target.value }))}
+              />
+            </FormField>
+          </div>
+          {dayProblem && (
+            <p className="text-sm font-medium text-rose-600" role="alert">
+              {dayProblem}
+            </p>
+          )}
+        </div>
+      ) : (
+        <>
       <FormField
         label="Breaks"
         hint={breaks.length === 0 ? "No breaks yet. You can add them in the Breaks step and tick them here later." : "Pick the breaks taken during these hours."}
@@ -232,21 +320,75 @@ export const TimeTableDialog: React.FC<{
         )}
       </FormField>
 
+
+        </>
+      )}
+
+      {/* The day at a glance, updated as the hours and breaks change. */}
+      {!flexible && (
+        sameTime ? (
+        <p className="text-sm font-medium text-rose-600" role="alert">
+          The start and end cannot be the same time.
+        </p>
+        ) : (
+        totalMinutes > 0 && (
+          <DayPlan
+            start={form.startTime}
+            end={form.endTime}
+            crossesMidnight={hours.crossesMidnight}
+            breaks={picked}
+            checkInStart={form.checkInStart}
+            checkInEnd={form.checkInEnd}
+            checkOutEnd={form.checkOutEnd}
+            totalMinutes={totalMinutes}
+            breakMinutes={breakMinutes}
+            fullMinutes={fullMinutes}
+            halfMinutes={halfMinutes}
+            windowsInvalid={Boolean(windowProblem)}
+          />
+        )
+        )
+      )}
+      </div>
+
+      <div className="space-y-4">
+      {flexible && (
+        sameTime ? (
+        <p className="text-sm font-medium text-rose-600" role="alert">
+          The start and end cannot be the same time.
+        </p>
+        ) : (
+        <div className="space-y-2 rounded-lg border border-slate-200 p-4 text-sm text-slate-700">
+          <p className="font-semibold text-slate-900">Your flexible day</p>
+          <p>
+            Staff can start any time from <strong>{clock12(form.startTime)}</strong> and must finish by <strong>{clock12(form.endTime)}</strong>.
+          </p>
+          <p>
+            They need to work <strong>{requiredMinutes ? asHours(requiredMinutes) : "?"} h</strong> for a full day.
+            {requiredMinutes ? <> {asHours(halfMinutes)} h is a half day. Less is absent.</> : null}
+          </p>
+          <p>Nobody is late or leaves early. Punches outside the earliest start and latest finish are ignored.</p>
+          <p>With overtime on in the rules, anything worked beyond the required hours counts as overtime.</p>
+        </div>
+        )
+      )}
+      {!flexible && (
+        <>
       <div className="space-y-2 rounded-lg border border-slate-200 p-4">
         <div>
           <p className="text-sm font-semibold text-slate-700">Punch times</p>
           <p className="text-xs text-slate-500">
-            On time until and Latest check-out are filled in from the start and end. Change them if you like; they follow the hours until you do.
+            Choose which punches count. A punch outside these limits is ignored. "On time until" and "Latest check-out" are filled in for you from the hours above; change them if you like.
           </p>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <FormField label="Earliest check-in" htmlFor="tt-in-start" hint="Optional. Punches before this are ignored.">
+          <FormField label="Earliest check-in" htmlFor="tt-in-start" hint="Optional. A punch before this time is ignored, so a very early punch does not count.">
             <TimePicker id="tt-in-start" clearable placeholder="No limit" value={form.checkInStart} onChange={(v) => setWindow("checkInStart", v)} />
           </FormField>
-          <FormField label="On time until" htmlFor="tt-in-end" hint="Arriving after this is late.">
+          <FormField label="On time until" htmlFor="tt-in-end" hint="Arriving after this time is counted as late.">
             <TimePicker id="tt-in-end" value={form.checkInEnd} onChange={(v) => setWindow("checkInEnd", v)} />
           </FormField>
-          <FormField label="Earliest check-out" htmlFor="tt-out-start" hint="Optional. A last punch before this is not a check-out.">
+          <FormField label="Earliest check-out" htmlFor="tt-out-start" hint="Optional. If someone's last punch of the day is before this time, it is not counted as leaving. This stops a lunch-time punch being read as going home.">
             <TimePicker
               id="tt-out-start"
               clearable
@@ -255,7 +397,7 @@ export const TimeTableDialog: React.FC<{
               onChange={(v) => setForm((f) => ({ ...f, checkOutStart: v }))}
             />
           </FormField>
-          <FormField label="Latest check-out" htmlFor="tt-out-end" hint="Punches after this are ignored.">
+          <FormField label="Latest check-out" htmlFor="tt-out-end" hint="A punch after this time is ignored.">
             <TimePicker id="tt-out-end" value={form.checkOutEnd} onChange={(v) => setWindow("checkOutEnd", v)} />
           </FormField>
         </div>
@@ -305,32 +447,7 @@ export const TimeTableDialog: React.FC<{
           </p>
         )}
       </div>
-
-      {/* The day at a glance, updated as the hours and breaks change. */}
-      </div>
-
-      <div className="sm:sticky sm:top-0 sm:self-start">
-      {sameTime ? (
-        <p className="text-sm font-medium text-rose-600" role="alert">
-          The start and end cannot be the same time.
-        </p>
-      ) : (
-        totalMinutes > 0 && (
-          <DayPlan
-            start={form.startTime}
-            end={form.endTime}
-            crossesMidnight={hours.crossesMidnight}
-            breaks={picked}
-            checkInStart={form.checkInStart}
-            checkInEnd={form.checkInEnd}
-            checkOutEnd={form.checkOutEnd}
-            totalMinutes={totalMinutes}
-            breakMinutes={breakMinutes}
-            fullMinutes={fullMinutes}
-            halfMinutes={halfMinutes}
-            windowsInvalid={Boolean(windowProblem)}
-          />
-        )
+        </>
       )}
       </div>
 

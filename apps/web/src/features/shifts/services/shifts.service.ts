@@ -30,6 +30,8 @@ export interface TimeTableItem {
   /** Minutes worked for a full day / a half day; null = the working time, and half of it. */
   fullDayMinutes: number | null;
   halfDayMinutes: number | null;
+  /** Flexible hours: work fullDayMinutes any time between startTime and endTime. */
+  flexible: boolean;
   breaks: BreakItem[];
 }
 export interface TimeTablePayload extends BreakPayload {
@@ -43,6 +45,7 @@ export interface TimeTablePayload extends BreakPayload {
   /** Null = the working time, and half of it. */
   fullDayMinutes?: number | null;
   halfDayMinutes?: number | null;
+  flexible?: boolean;
 }
 
 export interface ShiftItem {

@@ -143,11 +143,15 @@ export function useDevices({
     [branches, writableBranchIds],
   );
 
+  // A person who can add to only one active branch gets it picked already.
+  const openBranches = formBranches.filter((b) => b.isActive);
+  const onlyBranch = openBranches.length === 1 ? openBranches[0] : null;
+
   const openCreate = () => {
     setEditingId(null);
     setFormData({
       ...EMPTY_DEVICE,
-      branchId: writableBranchIds?.length === 1 ? writableBranchIds[0] : activeBranchId || "",
+      branchId: onlyBranch?.id ?? (writableBranchIds?.length === 1 ? writableBranchIds[0] : activeBranchId || ""),
     });
     setIsFormOpen(true);
   };

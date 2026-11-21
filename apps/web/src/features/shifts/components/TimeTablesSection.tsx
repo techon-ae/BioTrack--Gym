@@ -71,8 +71,10 @@ export const TimeTablesSection: React.FC<Props> = ({ timeTables, breaks, shifts,
       cell: (r) => (
         <div className="min-w-0">
           <span className="block truncate text-sm font-semibold text-slate-900">{r.name}</span>
-          <span className="block text-xs text-slate-500">{formatDuration(workedMinutes(r))} worked</span>
-          {(r.checkInStart || r.checkInEnd || r.checkOutEnd) && (
+          <span className="block text-xs text-slate-500">
+            {r.flexible ? `Flexible: ${formatDuration(r.fullDayMinutes ?? 0)} to work, any time in the window` : `${formatDuration(workedMinutes(r))} worked`}
+          </span>
+          {!r.flexible && (r.checkInStart || r.checkInEnd || r.checkOutEnd) && (
             <span className="block text-xs text-slate-400">
               {[
                 r.checkInStart && `In from ${clock12(r.checkInStart)}`,
