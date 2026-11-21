@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, Button, ConfirmDialog, DataTable, Dialog, DialogContent, DialogTitle, EmptyState, Layers, Plus, RowMenu, Skeleton, type ColumnDef, type RowMenuItem } from "@biometric/ui";
+import { AlertTriangle, Button, ConfirmDialog, DataTable, Dialog, DialogContent, DialogTitle, EmptyState, FilterBar, FilterSelect, Layers, Plus, RowMenu, SearchField, Skeleton, type ColumnDef, type RowMenuItem } from "@biometric/ui";
 import { Pencil, Power, Trash2 } from "lucide-react";
 import type { RuleSetSummary } from "@biometric/shared";
 import { useGroupOverlaps, useRuleSet, useRuleSetList, useRuleSetMutations } from "../hooks/useRuleSets";
@@ -52,6 +52,14 @@ export const ScopedRuleSetsTab: React.FC<ScopedRuleSetsTabProps> = ({ scope, acc
   const overlapCount = branch ? overlapItems.length : (overlaps.data?.total ?? 0);
 
   const noun = NOUN[scope];
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("ALL");
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items.filter(
+      (rs) => (status === "ALL" || (status === "ON") === rs.isActive) && (!q || rs.name.toLowerCase().includes(q) || coversText(rs, branch).toLowerCase().includes(q))
+    );
+  }, [items, search, status, branch]);
 
   const columns = useMemo<ColumnDef<RuleSetSummary>[]>(
     () => [
@@ -172,7 +180,16 @@ export const ScopedRuleSetsTab: React.FC<ScopedRuleSetsTabProps> = ({ scope, acc
           }
         />
       ) : (
-        <DataTable columns={columns} data={items} pageSize={10} noun="rule sets" emptyMessage={`No ${noun} rule sets.`} />
+        <>
+          <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search rule sets..." />}>
+            <FilterSelect label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="ALL">All statuses</option>
+              <option value="ON">On</option>
+              <option value="OFF">Off</option>
+            </FilterSelect>
+          </FilterBar>
+          <DataTable columns={columns} data={visible} pageSize={10} noun="rule sets" emptyMessage="No rule sets match the filters." />
+        </>
       )}
 
       <Dialog open={Boolean(editingId)} onOpenChange={(o) => !o && setEditingId(null)}>

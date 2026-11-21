@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Combobox, FormDialog, FormField, FormSection, Input, Select, Switch, DatePicker } from "@biometric/ui";
+import { Combobox, FormDialog, FormField, FormSection, Input, MultiDropdown, Select, Switch, DatePicker } from "@biometric/ui";
 import {
   LEAVE_TYPES,
   LEAVE_TYPE_LABEL,
@@ -60,6 +60,10 @@ interface RequestFormDialogProps {
    * so the punch log says why it was added by hand.
    */
   forceApprove?: boolean;
+  /** Employee Leave page: the entry is approved at once, with no switch and no reason needed. */
+  recordOnly?: boolean;
+  /** With recordOnly: several people at once, one request each. */
+  onSubmitMany?: (payloads: RequestPayload[]) => void;
 }
 
 export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
@@ -72,24 +76,30 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
   onSubmit,
   preset,
   forceApprove = false,
+  recordOnly = false,
+  onSubmitMany,
 }) => {
+  const multi = recordOnly && !mine && Boolean(onSubmitMany);
+  const [picked, setPicked] = useState<string[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [touched, setTouched] = useState(false);
-  const employees = useRequestEmployeeSearch(open && !mine);
+  // Several people: load everyone in reach (the dropdown filters them as you type).
+  const employees = useRequestEmployeeSearch(open && !mine, multi ? 1000 : undefined);
   const set = (patch: Partial<ReturnType<typeof emptyForm>>) => setForm((f) => ({ ...f, ...patch }));
 
   useEffect(() => {
     if (open) {
-      setForm({ ...emptyForm(), ...preset, autoApprove: forceApprove });
+      setForm({ ...emptyForm(), ...preset, autoApprove: forceApprove || recordOnly });
       setTouched(false);
+      setPicked([]);
     }
     // The preset is read when the dialog opens; later changes to it are ignored on purpose.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, type, forceApprove]);
+  }, [open, type, forceApprove, recordOnly]);
 
   const payload: RequestPayload = {
     type,
-    employeeId: mine ? undefined : form.employeeId,
+    employeeId: mine ? undefined : multi ? (picked[0] ?? "") : form.employeeId,
     reason: form.reason.trim() || null,
     ...(type === "MANUAL_LOG"
       ? { punchTime: form.punchTime, punchState: form.punchState }
@@ -99,14 +109,16 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
     ...(mine ? {} : { autoApprove: form.autoApprove }),
   };
   // Own requests are always for the signed-in employee, so the employee check is skipped.
-  const errors = validateRequest({ ...payload, employeeId: mine ? "self" : form.employeeId });
+  const errors = validateRequest({ ...payload, employeeId: mine ? "self" : multi ? (picked[0] ?? "") : form.employeeId });
   if (forceApprove && !form.reason.trim()) errors.push("Say why the punch is added by hand.");
   if (type === "LEAVE" && !form.leaveType) errors.push("Choose the kind of leave.");
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setTouched(true);
-    if (errors.length === 0) onSubmit(payload);
+    if (errors.length > 0) return;
+    if (multi && onSubmitMany) onSubmitMany(picked.map((id) => ({ ...payload, employeeId: id })));
+    else onSubmit(payload);
   };
 
   return (
@@ -124,11 +136,25 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
         </>
       }
       onSubmit={submit}
-      submitLabel={forceApprove ? "Add punch" : mine ? "Send for approval" : form.autoApprove ? "Add and approve" : "Add request"}
+      submitLabel={forceApprove ? "Add punch" : recordOnly ? (picked.length > 1 ? `Add leave for ${picked.length}` : "Add leave") : mine ? "Send for approval" : form.autoApprove ? "Add and approve" : "Add request"}
       isLoading={isSaving}
     >
       <FormSection columns={1}>
-      {!mine && (
+      {multi && (
+        <FormField label={`Employees (${picked.length} selected)`} htmlFor="req-employee" required>
+          <div className="space-y-2">
+            <MultiDropdown
+              id="req-employee"
+              placeholder="Choose people"
+              aria-label="Employees getting this leave"
+              value={picked}
+              onChange={setPicked}
+              options={employees.results}
+            />
+          </div>
+        </FormField>
+      )}
+      {!mine && !multi && (
         <FormField label="Employee" htmlFor="req-employee" required hint="Type a name or employee code.">
           <Combobox
             id="req-employee"
@@ -242,7 +268,7 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
         />
       </FormField>
 
-      {!mine && canAutoApprove && !forceApprove && (
+      {!mine && canAutoApprove && !forceApprove && !recordOnly && (
         <div className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3">
           <div>
             <label htmlFor="req-auto" className="text-sm font-medium text-slate-900">

@@ -10,8 +10,10 @@ export const EmployeeLeaveView: React.FC<{ can: CanFn }> = ({ can }) => (
   <RequestTypeTab
     type="LEAVE"
     mine={false}
+    recordOnly
     rights={{
-      create: can("leave_requests", "create"),
+      // Leave is approved when added, which the API allows only with the approve right too.
+      create: can("leave_requests", "create") && can("leave_requests", "update"),
       decide: can("leave_requests", "update"),
       revoke: can("leave_requests", "delete"),
     }}

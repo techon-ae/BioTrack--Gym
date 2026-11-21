@@ -11,7 +11,7 @@ import {
   Mail,
   User,
 } from "lucide-react";
-import { DataTable, type ColumnDef, Button, StatCard, StatusBadge, formatInstantDateTime } from "@biometric/ui";
+import { DataTable, FilterBar, FilterSelect, SearchField, type ColumnDef, Button, StatCard, StatusBadge, formatInstantDateTime } from "@biometric/ui";
 import { ACCESS_SCOPE_LABEL, Role, describeAccess } from "@biometric/shared";
 import type { UserAccountItem } from "../services/users.service";
 import { useCustomRoleMutations, useCustomRoles } from "../hooks/useCustomRoles";
@@ -35,6 +35,9 @@ export const UsersView: React.FC<UsersViewProps> = ({
   const customRoles = useCustomRoles();
   const { changeUserRole } = useCustomRoleMutations();
   const [changing, setChanging] = useState<UserAccountItem | null>(null);
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
 
   const userColumns = useMemo<ColumnDef<UserAccountItem>[]>(
     () => (
@@ -198,6 +201,16 @@ export const UsersView: React.FC<UsersViewProps> = ({
     [onToggleStatus, canChangeRole, canUpdate]
   );
 
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users.filter(
+      (u) =>
+        (roleFilter === "ALL" || u.role === roleFilter) &&
+        (statusFilter === "ALL" || (statusFilter === "ACTIVE") === u.isActive) &&
+        (!q || [u.username, u.email ?? "", u.employeeName ?? "", u.employeeCode ?? "", u.customRoleName ?? ""].some((v) => v.toLowerCase().includes(q)))
+    );
+  }, [users, search, roleFilter, statusFilter]);
+
   const activeCount = users.filter((u) => u.isActive).length;
   const adminCount = users.filter(
     (u) => u.role === Role.COMPANY_ADMIN || u.role === Role.BRANCH_ADMIN
@@ -218,10 +231,26 @@ export const UsersView: React.FC<UsersViewProps> = ({
       </div>
 
       {/* Main Table */}
+      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search username, email, name..." />}>
+        <FilterSelect label="Role" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+          <option value="ALL">All roles</option>
+          {Object.values(Role).map((r) => (
+            <option key={r} value={r}>
+              {r.replace(/_/g, " ")}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="ALL">All statuses</option>
+          <option value="ACTIVE">Active</option>
+          <option value="SUSPENDED">Suspended</option>
+        </FilterSelect>
+      </FilterBar>
       <DataTable
         columns={userColumns}
-        data={users}
-        emptyMessage="No portal user accounts found."
+        data={visible}
+        noun="accounts"
+        emptyMessage={users.length ? "No accounts match the filters." : "No portal user accounts found."}
       />
 
       <ChangeRoleDialog

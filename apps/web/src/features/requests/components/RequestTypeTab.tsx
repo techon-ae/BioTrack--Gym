@@ -1,6 +1,6 @@
-import React, { useCallback, useState } from "react";
-import { Button, ConfirmDialog, FormField, Input, Plus, ToggleGroup, ToggleGroupItem } from "@biometric/ui";
-import { REQUEST_TYPE_LABEL, type RequestItem, type RequestType } from "@biometric/shared";
+import React, { useCallback, useEffect, useState } from "react";
+import { Button, ConfirmDialog, DatePicker, FilterBar, FilterSelect, FormField, Input, Plus, SearchField, ToggleGroup, ToggleGroupItem } from "@biometric/ui";
+import { LEAVE_TYPES, LEAVE_TYPE_LABEL, REQUEST_TYPE_LABEL, type RequestItem, type RequestType } from "@biometric/shared";
 import { useRequestList, useRequestMutations } from "../hooks/useRequests";
 import type { StatusFilter } from "../services/requests.service";
 import { describeWhen } from "../lib/format";
@@ -45,20 +45,46 @@ export interface TypeRights {
 }
 
 /** One request type: status filter, list, Add form and decisions. */
-export const RequestTypeTab: React.FC<{ type: RequestType; mine: boolean; rights: TypeRights }> = ({
-  type,
-  mine,
-  rights,
-}) => {
-  const [status, setStatus] = useState<StatusFilter>(mine ? "ALL" : "PENDING");
+export const RequestTypeTab: React.FC<{
+  type: RequestType;
+  mine: boolean;
+  rights: TypeRights;
+  /** HR records the entry and it counts at once: no Pending/Rejected filters, no approve switch. */
+  recordOnly?: boolean;
+}> = ({ type, mine, rights, recordOnly = false }) => {
+  const [status, setStatus] = useState<StatusFilter>(mine ? "ALL" : recordOnly ? "APPROVED" : "PENDING");
   const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [pending, setPending] = useState<{ row: RequestItem; action: RowAction } | null>(null);
   const [note, setNote] = useState("");
 
-  const list = useRequestList(mine, { type, status, page, pageSize: PAGE_SIZE });
-  const { create, decide } = useRequestMutations(mine);
+  const [searchText, setSearchText] = useState("");
+  const [search, setSearch] = useState("");
+  const [leaveType, setLeaveType] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearch(searchText.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchText]);
+  /** Sets a filter and goes back to the first page. */
+  const resetPage = <T,>(set: (v: T) => void, v: T) => {
+    set(v);
+    setPage(1);
+  };
+
+  const list = useRequestList(mine, {
+    type,
+    status,
+    page,
+    pageSize: PAGE_SIZE,
+    ...(recordOnly && type === "LEAVE" ? { leaveType, search, from, to } : {}),
+  });
+  const { create, createMany, decide } = useRequestMutations(mine);
 
   const onAction = useCallback((row: RequestItem, action: RowAction) => {
     setNote("");
@@ -66,12 +92,63 @@ export const RequestTypeTab: React.FC<{ type: RequestType; mine: boolean; rights
   }, []);
   const onOpen = useCallback((row: RequestItem) => setOpenId(row.id), []);
 
-  const confirm = pending ? CONFIRM[pending.action] : null;
+  const confirm = pending
+    ? recordOnly
+      ? {
+          title: "Remove this leave?",
+          text: "The days stop counting as leave and attendance is recalculated.",
+          label: "Remove",
+          variant: "danger" as const,
+        }
+      : CONFIRM[pending.action]
+    : null;
   const label = REQUEST_TYPE_LABEL[type].toLowerCase();
 
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {recordOnly ? (
+          type === "LEAVE" ? (
+            <FilterBar className="flex-1 justify-start gap-2">
+              <SearchField value={searchText} onValueChange={setSearchText} placeholder="Search name or ID..." />
+              <FilterSelect label="Leave type" value={leaveType} onChange={(e) => resetPage(setLeaveType, e.target.value)}>
+                <option value="">All leave types</option>
+                {LEAVE_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {LEAVE_TYPE_LABEL[t]}
+                  </option>
+                ))}
+              </FilterSelect>
+              <FilterSelect label="Status" value={status} onChange={(e) => resetPage(setStatus, e.target.value as StatusFilter)}>
+                <option value="APPROVED">Approved</option>
+                <option value="REVOKED">Removed</option>
+                <option value="ALL">All</option>
+              </FilterSelect>
+              <DatePicker id="leave-from" aria-label="Leave from" placeholder="From date" value={from} max={to || undefined} onChange={(v) => resetPage(setFrom, v)} />
+              <span className="text-xs text-ink-3">to</span>
+              <DatePicker id="leave-to" aria-label="Leave to" placeholder="To date" value={to} min={from || undefined} onChange={(v) => resetPage(setTo, v)} />
+              {(searchText || leaveType || from || to || status !== "APPROVED") && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setSearchText("");
+                    setSearch("");
+                    setLeaveType("");
+                    setFrom("");
+                    setTo("");
+                    setStatus("APPROVED");
+                    setPage(1);
+                  }}
+                >
+                  Clear
+                </Button>
+              )}
+            </FilterBar>
+          ) : (
+            <span />
+          )
+        ) : (
         <ToggleGroup
           type="single"
           value={status}
@@ -88,6 +165,7 @@ export const RequestTypeTab: React.FC<{ type: RequestType; mine: boolean; rights
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
+        )}
         {(mine || rights.create) && (
           <Button size="sm" onClick={() => setFormOpen(true)}>
             <Plus className="mr-1.5 h-4 w-4" />
@@ -110,6 +188,7 @@ export const RequestTypeTab: React.FC<{ type: RequestType; mine: boolean; rights
           mine={mine}
           canDecideType={rights.decide}
           canRevokeType={rights.revoke}
+          recordOnly={recordOnly}
           onAction={onAction}
           onOpen={onOpen}
         />
@@ -121,8 +200,10 @@ export const RequestTypeTab: React.FC<{ type: RequestType; mine: boolean; rights
         type={type}
         mine={mine}
         canAutoApprove={rights.decide}
-        isSaving={create.isPending}
+        recordOnly={recordOnly}
+        isSaving={create.isPending || createMany.isPending}
         onSubmit={(payload) => create.mutate(payload, { onSuccess: () => setFormOpen(false) })}
+        onSubmitMany={(payloads) => createMany.mutate(payloads, { onSuccess: (r) => r.failed.length === 0 && setFormOpen(false) })}
       />
 
       <RequestHistoryDialog id={openId} mine={mine} onClose={() => setOpenId(null)} />

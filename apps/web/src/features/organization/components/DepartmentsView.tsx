@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Building2, Pencil, PowerOff } from "lucide-react";
-import { Avatar, ConfirmDialog, DataTable, FormDialog, FormField, Input, RowMenu, Select, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
+import { Avatar, ConfirmDialog, DataTable, FilterBar, FilterSelect, FormDialog, FormField, Input, RowMenu, SearchField, Select, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { organizationApi, type BranchItem, type DepartmentItem } from "../services/organization.service";
 import { organizationKeys } from "../hooks/useOrganization";
@@ -21,6 +21,19 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ departments, c
   const [name, setName] = useState("");
   const [branchId, setBranchId] = useState("");
   const [deactivating, setDeactivating] = useState<DepartmentItem | null>(null);
+
+  const [search, setSearch] = useState("");
+  const [branchFilter, setBranchFilter] = useState("ALL");
+  const [status, setStatus] = useState("ALL");
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return departments.filter(
+      (d) =>
+        (branchFilter === "ALL" || d.branchId === branchFilter) &&
+        (status === "ALL" || (status === "ACTIVE") === d.isActive) &&
+        (!q || d.name.toLowerCase().includes(q) || d.branchName.toLowerCase().includes(q))
+    );
+  }, [departments, search, branchFilter, status]);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: organizationKeys.all });
 
@@ -108,7 +121,22 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ departments, c
 
   return (
     <>
-      <DataTable columns={columns} data={departments} pageSize={10} noun="departments" emptyMessage="No departments yet. Add one to get started." />
+      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search departments..." />}>
+        <FilterSelect label="Branch" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
+          <option value="ALL">All branches</option>
+          {branches.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="ALL">All statuses</option>
+          <option value="ACTIVE">Active</option>
+          <option value="INACTIVE">Inactive</option>
+        </FilterSelect>
+      </FilterBar>
+      <DataTable columns={columns} data={visible} pageSize={10} noun="departments" emptyMessage={departments.length ? "No departments match the filters." : "No departments yet. Add one to get started."} />
 
       <FormDialog
         open={Boolean(editing)}

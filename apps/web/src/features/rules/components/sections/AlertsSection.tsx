@@ -5,7 +5,12 @@ import { MinutesField, WEEKDAYS } from "../parts";
 import type { SectionProps } from "./types";
 
 /** "Warn when someone reaches 3 late arrivals in a week. Checked every Sunday." */
-function alertSentence(d: SectionProps["draft"]): string {
+type AlertFields = Pick<
+  SectionProps["draft"],
+  "alertFrequency" | "alertLateLimit" | "alertEarlyLeaveLimit" | "alertAbsenceLimit" | "alertWeekday" | "alertMonthDay"
+>;
+
+export function alertSentence(d: AlertFields): string {
   if (d.alertFrequency === "NONE") return "No warnings are sent.";
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const limits = [

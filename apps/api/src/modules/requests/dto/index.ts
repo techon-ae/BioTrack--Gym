@@ -112,6 +112,22 @@ export class ListRequestsQueryDto {
   @IsIn(LEAVE_TYPES)
   leaveType?: LeaveType;
 
+  @ApiPropertyOptional({ description: "Employee name or code contains this text" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
+
+  @ApiPropertyOptional({ description: "YYYY-MM-DD: only requests that end after this day starts" })
+  @IsOptional()
+  @Matches(DATE_RE)
+  from?: string;
+
+  @ApiPropertyOptional({ description: "YYYY-MM-DD: only requests that start before this day ends" })
+  @IsOptional()
+  @Matches(DATE_RE)
+  to?: string;
+
   @ApiPropertyOptional({ default: 1 })
   @IsOptional()
   @Type(() => Number)

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil, PowerOff } from "lucide-react";
-import { Avatar, ConfirmDialog, DataTable, FormDialog, FormField, Input, RowMenu, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
+import { Avatar, ConfirmDialog, DataTable, FilterBar, FilterSelect, FormDialog, FormField, Input, RowMenu, SearchField, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { organizationApi, type BranchItem } from "../services/organization.service";
 import { organizationKeys } from "../hooks/useOrganization";
@@ -18,6 +18,17 @@ export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = 
   const [deactivating, setDeactivating] = useState<BranchItem | null>(null);
   const [editing, setEditing] = useState<BranchItem | null>(null);
   const [name, setName] = useState("");
+
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("ALL");
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return branches.filter(
+      (b) =>
+        (status === "ALL" || (status === "ACTIVE") === b.isActive) &&
+        (!q || b.name.toLowerCase().includes(q) || b.timezone.toLowerCase().includes(q))
+    );
+  }, [branches, search, status]);
 
   const rename = useMutation({
     mutationFn: ({ id, name: next }: { id: string; name: string }) => organizationApi.updateBranch(id, { name: next }),
@@ -103,7 +114,14 @@ export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = 
 
   return (
     <>
-      <DataTable columns={columns} data={branches} pageSize={10} noun="branches" emptyMessage="No branches yet. Add one to get started." />
+      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search branches..." />}>
+        <FilterSelect label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="ALL">All statuses</option>
+          <option value="ACTIVE">Active</option>
+          <option value="INACTIVE">Inactive</option>
+        </FilterSelect>
+      </FilterBar>
+      <DataTable columns={columns} data={visible} pageSize={10} noun="branches" emptyMessage={branches.length ? "No branches match the filters." : "No branches yet. Add one to get started."} />
 
       <FormDialog
         open={Boolean(editing)}

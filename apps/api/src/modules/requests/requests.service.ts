@@ -112,7 +112,12 @@ export class RequestsService {
         inArray(requests.type, types),
         scopeCondition(scope),
         query.employeeId ? eq(requests.employee_id, query.employeeId) : undefined,
-        query.leaveType ? eq(requests.leave_type, query.leaveType) : undefined
+        query.leaveType ? eq(requests.leave_type, query.leaveType) : undefined,
+        query.search?.trim()
+          ? sql`(concat_ws(' ', ${employees.first_name}, ${employees.last_name}) ILIKE ${`%${query.search.trim()}%`} OR ${employees.employee_code} ILIKE ${`%${query.search.trim()}%`})`
+          : undefined,
+        query.from ? sql`${requests.end_at} > ${query.from}::date` : undefined,
+        query.to ? sql`${requests.start_at} < (${query.to}::date + 1)` : undefined
       ),
       actor.organizationId,
       query
@@ -220,7 +225,7 @@ export class RequestsService {
   }
 
   /** Active employees the person may add requests for, matching a search (max 20). */
-  async employeeOptions(actor: RequestActor, search?: string) {
+  async employeeOptions(actor: RequestActor, search?: string, limit?: number) {
     const scope = await scopeFor(this.db, actor);
     const q = search?.trim();
     return this.db
@@ -242,7 +247,7 @@ export class RequestsService {
         )
       )
       .orderBy(asc(employees.first_name))
-      .limit(20);
+      .limit(Math.min(Math.max(limit ?? 20, 1), 1000));
   }
 
   // ── Adding ────────────────────────────────────────────────────────

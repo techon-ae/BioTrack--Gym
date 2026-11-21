@@ -70,9 +70,13 @@ export class RequestsController {
 
   @Get("employee-options")
   @RequirePermission(...anyRequest("create"))
-  @ApiOperation({ summary: "Active employees I may add requests for (search, max 20)" })
-  employeeOptions(@CurrentUser() user: UserResponseDto, @Query("search") search?: string) {
-    return this.requestsService.employeeOptions(toActor(user), search);
+  @ApiOperation({ summary: "Active employees I may add requests for (search, default 20, `limit` up to 1000)" })
+  employeeOptions(
+    @CurrentUser() user: UserResponseDto,
+    @Query("search") search?: string,
+    @Query("limit") limit?: string
+  ) {
+    return this.requestsService.employeeOptions(toActor(user), search, Number(limit) || undefined);
   }
 
   @Get()

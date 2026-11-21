@@ -1,6 +1,6 @@
 import React from "react";
 import { Edit3, Trash2, type LucideIcon } from "lucide-react";
-import { DataTable, cn, formatClock, type ColumnDef, type ServerPagination } from "@biometric/ui";
+import { DataTable, FilterBar, SearchField, cn, formatClock, type ColumnDef, type ServerPagination } from "@biometric/ui";
 
 /** The signed-in person's edit and delete rights on one section's module. */
 export interface RowRights {
@@ -187,7 +187,34 @@ export function AlignedTable<T extends { id: string }>({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the callbacks are re-read on every render by the parent
   }, [columns, showActions, Icon, iconFor, rowLabel, onEdit, onDelete, editTitle, deleteTitle, canEdit, canDelete]);
 
-  return <DataTable columns={defs} data={data} isLoading={isLoading} empty={empty} noun={noun} pageSize={pageSize} serverPagination={pagination} />;
+  // Rows that are all loaded can be searched here (name, times, anything shown as text); server-paged lists are filtered by their parent.
+  const [search, setSearch] = React.useState("");
+  const searchable = !pagination && !isLoading && data.length > 5;
+  const rows = React.useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!searchable || !q) return data;
+    return data.filter((row) =>
+      Object.values(row as Record<string, unknown>).some((v) => (typeof v === "string" || typeof v === "number") && String(v).toLowerCase().includes(q))
+    );
+  }, [data, search, searchable]);
+
+  return (
+    <div className="space-y-4">
+      {searchable && (
+        <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder={`Search ${noun}...`} />} />
+      )}
+      <DataTable
+        columns={defs}
+        data={rows}
+        isLoading={isLoading}
+        empty={search && data.length > 0 ? undefined : empty}
+        emptyMessage="Nothing matches the search."
+        noun={noun}
+        pageSize={pageSize}
+        serverPagination={pagination}
+      />
+    </div>
+  );
 }
 
 const RowButton: React.FC<{

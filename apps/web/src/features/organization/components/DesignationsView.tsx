@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil, PowerOff } from "lucide-react";
-import { Avatar, ConfirmDialog, DataTable, FormDialog, FormField, Input, MultiDropdown, RowMenu, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
+import { Avatar, ConfirmDialog, DataTable, FilterBar, FilterSelect, FormDialog, FormField, Input, MultiDropdown, RowMenu, SearchField, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { organizationApi, type BranchItem, type DepartmentItem, type DesignationItem } from "../services/organization.service";
 import { organizationKeys } from "../hooks/useOrganization";
@@ -23,6 +23,21 @@ export const DesignationsView: React.FC<DesignationsViewProps> = ({ designations
   const [deactivating, setDeactivating] = useState<DesignationItem | null>(null);
   const [editing, setEditing] = useState<DesignationItem | null>(null);
   const [form, setForm] = useState({ name: "", departmentIds: [] as string[], branchIds: [] as string[] });
+
+  const [search, setSearch] = useState("");
+  const [branchFilter, setBranchFilter] = useState("ALL");
+  const [departmentFilter, setDepartmentFilter] = useState("ALL");
+  const [status, setStatus] = useState("ALL");
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return designations.filter(
+      (d) =>
+        (branchFilter === "ALL" || (d.branchIds ?? []).includes(branchFilter)) &&
+        (departmentFilter === "ALL" || (d.departmentIds ?? []).includes(departmentFilter)) &&
+        (status === "ALL" || (status === "ACTIVE") === d.isActive) &&
+        (!q || d.name.toLowerCase().includes(q))
+    );
+  }, [designations, search, branchFilter, departmentFilter, status]);
 
   const save = useMutation({
     mutationFn: ({ id, ...data }: { id: string; name?: string; departmentIds?: string[]; branchIds?: string[] }) => organizationApi.updateDesignation(id, data),
@@ -108,7 +123,30 @@ export const DesignationsView: React.FC<DesignationsViewProps> = ({ designations
 
   return (
     <>
-      <DataTable columns={columns} data={designations} pageSize={10} noun="designations" emptyMessage="No designations yet. Add one to get started." />
+      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search designations..." />}>
+        <FilterSelect label="Branch" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
+          <option value="ALL">All branches</option>
+          {branches.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect label="Department" value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)}>
+          <option value="ALL">All departments</option>
+          {departments.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name} ({d.branchName})
+            </option>
+          ))}
+        </FilterSelect>
+        <FilterSelect label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="ALL">All statuses</option>
+          <option value="ACTIVE">Active</option>
+          <option value="INACTIVE">Inactive</option>
+        </FilterSelect>
+      </FilterBar>
+      <DataTable columns={columns} data={visible} pageSize={10} noun="designations" emptyMessage={designations.length ? "No designations match the filters." : "No designations yet. Add one to get started."} />
 
       <FormDialog
         open={Boolean(editing)}

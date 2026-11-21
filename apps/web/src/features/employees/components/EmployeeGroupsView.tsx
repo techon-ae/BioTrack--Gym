@@ -1,6 +1,6 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { FolderKanban, Trash2, Pencil, Users, UserX } from "lucide-react";
-import { Avatar, DataTable, RowMenu, type ColumnDef, type RowMenuItem, StatCard } from "@biometric/ui";
+import { Avatar, DataTable, FilterBar, FilterSelect, RowMenu, SearchField, type ColumnDef, type RowMenuItem, StatCard } from "@biometric/ui";
 import type { EmployeeGroupRecord } from "@biometric/shared";
 
 interface EmployeeGroupsViewProps {
@@ -21,6 +21,9 @@ export const EmployeeGroupsView: React.FC<EmployeeGroupsViewProps> = ({
   canUpdate,
   canDelete,
 }) => {
+  const [search, setSearch] = useState("");
+  const [sizeFilter, setSizeFilter] = useState("ALL");
+
   const groupColumns = useMemo<ColumnDef<EmployeeGroupRecord>[]>(
     () =>
       (
@@ -89,6 +92,16 @@ export const EmployeeGroupsView: React.FC<EmployeeGroupsViewProps> = ({
     [onEditGroup, onDeleteGroup, canUpdate, canDelete]
   );
 
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return groups.filter((g) => {
+      const n = memberCountOf(g);
+      if (sizeFilter === "WITH" && n === 0) return false;
+      if (sizeFilter === "EMPTY" && n > 0) return false;
+      return !q || g.name.toLowerCase().includes(q) || (g.description ?? "").toLowerCase().includes(q);
+    });
+  }, [groups, search, sizeFilter]);
+
   const counts = groups.map(memberCountOf);
   const largest = counts.length > 0 ? Math.max(...counts) : 0;
   const emptyGroups = counts.filter((n) => n === 0).length;
@@ -113,12 +126,20 @@ export const EmployeeGroupsView: React.FC<EmployeeGroupsViewProps> = ({
         />
       </div>
 
+      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search groups..." />}>
+        <FilterSelect label="Members" value={sizeFilter} onChange={(e) => setSizeFilter(e.target.value)}>
+          <option value="ALL">All groups</option>
+          <option value="WITH">With people</option>
+          <option value="EMPTY">Empty</option>
+        </FilterSelect>
+      </FilterBar>
+
       <DataTable
         columns={groupColumns}
-        data={groups}
+        data={visible}
         pageSize={10}
         noun="groups"
-        emptyMessage="No groups yet. Add one to give a shift or rule to many people at once."
+        emptyMessage={groups.length ? "No groups match the filters." : "No groups yet. Add one to give a shift or rule to many people at once."}
       />
     </div>
   );

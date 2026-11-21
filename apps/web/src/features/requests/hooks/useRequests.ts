@@ -36,7 +36,7 @@ export function usePendingCounts(enabled: boolean) {
 }
 
 /** Server-side employee search for the Add form (only people in the approver's scope). */
-export function useRequestEmployeeSearch(enabled: boolean) {
+export function useRequestEmployeeSearch(enabled: boolean, limit?: number) {
   const [text, setText] = useState("");
   const [debounced, setDebounced] = useState("");
   useEffect(() => {
@@ -44,8 +44,8 @@ export function useRequestEmployeeSearch(enabled: boolean) {
     return () => clearTimeout(t);
   }, [text]);
   const query = useQuery({
-    queryKey: requestsKeys.employees(debounced),
-    queryFn: () => requestsApi.employeeOptions(debounced),
+    queryKey: [...requestsKeys.employees(debounced), limit ?? 0],
+    queryFn: () => requestsApi.employeeOptions(debounced, limit),
     enabled,
     staleTime: 30_000,
   });
@@ -77,6 +77,22 @@ export function useRequestMutations(mine: boolean) {
     onError: (err) => toast.error(errorMessage(err, "Could not add the request.")),
   });
 
+  /** Same request for several people (Employee Leave); one summary toast instead of one per person. */
+  const createMany = useMutation({
+    mutationFn: async (payloads: RequestPayload[]) => {
+      const results = await Promise.allSettled(payloads.map((p) => requestsApi.create(p, mine)));
+      const failed = results.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
+      return { added: results.length - failed.length, failed: failed.map((f) => f.reason) };
+    },
+    onSuccess: ({ added, failed }) => {
+      refresh();
+      if (added > 0) toast.success(added === 1 ? "Leave added." : `Leave added for ${added} people.`);
+      if (failed.length > 0) {
+        toast.error(`${failed.length} could not be added: ${errorMessage(failed[0], "Could not add the request.")}`);
+      }
+    },
+  });
+
   const decide = useMutation({
     mutationFn: ({ id, action, note }: { id: string; action: "approve" | "reject" | "revoke"; note?: string }) =>
       requestsApi.decide(id, action, note),
@@ -95,5 +111,5 @@ export function useRequestMutations(mine: boolean) {
     },
   });
 
-  return { create, decide };
+  return { create, createMany, decide };
 }
