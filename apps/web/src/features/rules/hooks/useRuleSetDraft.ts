@@ -12,6 +12,7 @@ export type RuleSetDraft = Omit<RuleSetPayload, "employeeIds"> & { departmentIds
 
 const SETTING_KEYS: (keyof RuleSetSettings)[] = [
   "weekendDays", "weekendColor", "overtimeMode", "compensateEnabled",
+  "workdayOtEnabled", "workdayOtMinMinutes", "workdayOtMaxMinutes",
   "weekendOtEnabled", "weekendOtMinMinutes", "weekendOtMaxMinutes",
   "holidayOtEnabled", "holidayOtMinMinutes", "holidayOtMaxMinutes",
   "weeklyOtEnabled", "weeklyOtMinMinutes", "weeklyOtMaxMinutes",

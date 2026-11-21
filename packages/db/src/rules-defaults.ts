@@ -12,6 +12,9 @@ export function defaultGlobalRuleSet(organizationId: string): NewRuleSet {
     name: "Global rules",
     weekend_days: [0, 6],
     overtime_mode: "DISABLED",
+    workday_ot_enabled: false,
+    // A forgotten check-out must not turn into hours of overtime: 2 h a day until the admin changes it.
+    workday_ot_max_minutes: 120,
     missing_checkout_result: "INCOMPLETE",
     alert_frequency: "NONE",
     is_active: true,

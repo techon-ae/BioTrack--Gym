@@ -11,8 +11,9 @@ const MODES: { value: OvertimeMode; label: string; hint: string }[] = [
   { value: "AUTO", label: "Automatic", hint: "Extra time counts straight away." },
 ];
 
-type Kind = "weekend" | "holiday";
+type Kind = "workday" | "weekend" | "holiday";
 const KINDS: { kind: Kind; label: string; description: string }[] = [
+  { kind: "workday", label: "Normal day overtime", description: "Staying after the shift on a working day." },
   { kind: "weekend", label: "Weekend overtime", description: "Working on a weekend day." },
   { kind: "holiday", label: "Holiday overtime", description: "Working on a holiday of this rule set." },
 ];
@@ -56,7 +57,7 @@ export const OvertimeSection: React.FC<SectionProps> = (props) => {
   );
 };
 
-/** Weekend and holiday overtime, each with its own range. */
+/** Normal-day, weekend and holiday overtime: each is off until switched on, with its own range. */
 const OvertimeKinds: React.FC<SectionProps> = ({ draft, update, readOnly }) => (
   <fieldset disabled={readOnly} className="space-y-3">
     <legend className="sr-only">Overtime types</legend>

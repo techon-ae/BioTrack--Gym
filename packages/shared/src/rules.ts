@@ -23,6 +23,10 @@ export interface RuleSetSettings {
   weekendColor: string | null;
   overtimeMode: OvertimeMode;
   compensateEnabled: boolean;
+  /** Normal working days: overtime counts only from this many minutes, and never more than the maximum. Empty: no limit. */
+  workdayOtEnabled: boolean;
+  workdayOtMinMinutes: number | null;
+  workdayOtMaxMinutes: number | null;
   weekendOtEnabled: boolean;
   weekendOtMinMinutes: number | null;
   weekendOtMaxMinutes: number | null;
@@ -274,6 +278,7 @@ export function validateRuleSettings(s: RuleSetSettings): string[] {
   if (!isWholeMinutes(s.lateGraceMinutes) || !isWholeMinutes(s.earlyGraceMinutes)) {
     errors.push(`Grace minutes must be whole numbers from 0 to ${MAX_RULE_MINUTES}.`);
   }
+  checkRange("Working-day overtime", s.workdayOtMinMinutes, s.workdayOtMaxMinutes, errors);
   checkRange("Weekend overtime", s.weekendOtMinMinutes, s.weekendOtMaxMinutes, errors);
   checkRange("Holiday overtime", s.holidayOtMinMinutes, s.holidayOtMaxMinutes, errors);
   checkRange("Weekly overtime", s.weeklyOtMinMinutes, s.weeklyOtMaxMinutes, errors);

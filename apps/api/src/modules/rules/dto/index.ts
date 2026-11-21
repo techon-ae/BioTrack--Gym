@@ -62,6 +62,25 @@ export class RuleSettingsDto {
   @IsBoolean()
   compensateEnabled: boolean;
 
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  workdayOtEnabled?: boolean;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(MAX_RULE_MINUTES)
+  workdayOtMinMinutes?: number | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(MAX_RULE_MINUTES)
+  workdayOtMaxMinutes?: number | null;
+
   @ApiProperty()
   @IsBoolean()
   weekendOtEnabled: boolean;

@@ -304,11 +304,16 @@ function clampOvertime(minutes: number, min: number | null, max: number | null):
   return minutes;
 }
 
-function approvedOvertime(i: AttendanceInput, span: [number, number] | null): number {
+/** Approved overtime time inside the punches. `regular` (the shift itself) is left out: it is normal work, not overtime. */
+function approvedOvertime(i: AttendanceInput, span: [number, number] | null, regular?: [number, number]): number {
   if (!span) return 0;
   let total = 0;
   for (const r of i.requests) {
-    if (r.type === "OVERTIME") total += overlapMs(r.startAt.getTime(), r.endAt.getTime(), span[0], span[1]);
+    if (r.type !== "OVERTIME") continue;
+    const from = Math.max(r.startAt.getTime(), span[0]);
+    const to = Math.min(r.endAt.getTime(), span[1]);
+    if (to <= from) continue;
+    total += to - from - (regular ? overlapMs(from, to, regular[0], regular[1]) : 0);
   }
   return minutesOf(total);
 }
@@ -348,35 +353,47 @@ function overtimeFor(
     return ot;
   }
 
-  if (r.overtimeMode === "APPROVAL") {
-    const ot = approvedOvertime(i, span);
-    trace.push({
-      step: "OVERTIME",
-      text: ot > 0 ? `${formatMinutes(ot)} of approved overtime was worked.` : "No approved overtime was worked.",
-    });
-    return ot;
-  }
-
-  // Flexible hours: overtime is whatever is worked beyond the hours required, not time after a fixed end.
-  const flexTable = i.shifts.day?.timeTable;
-  if (flexTable?.flexible && flexTable.fullDayMinutes) {
-    const over = Math.max(0, workedMinutes - flexTable.fullDayMinutes);
-    trace.push({
-      step: "OVERTIME",
-      text: over > 0 ? `Worked ${formatMinutes(over)} more than the ${formatMinutes(flexTable.fullDayMinutes)} required: counted as overtime.` : "Did not work more than the hours required.",
-    });
-    return over;
-  }
-
-  // AUTO on a working day: time after the shift end.
-  if (!window || !span) {
-    trace.push({ step: "OVERTIME", text: "No shift end to measure overtime from." });
+  // Working day: work out the extra time first, then apply the rule set's working-day limits.
+  if (!r.workdayOtEnabled) {
+    trace.push({ step: "OVERTIME", text: "Normal-day overtime is off, so time worked beyond the shift is not overtime." });
     return 0;
   }
-  const ot = minutesOf(span[1] - window.end.getTime());
+  const flexTable = i.shifts.day?.timeTable;
+  const flexible = Boolean(flexTable?.flexible && flexTable.fullDayMinutes);
+  let raw: number;
+  let what: string;
+  if (flexible) {
+    // Flexible hours: overtime is whatever is worked beyond the hours required, not time after a fixed end.
+    const required = flexTable!.fullDayMinutes as number;
+    const over = Math.max(0, workedMinutes - required);
+    if (r.overtimeMode === "APPROVAL") {
+      raw = Math.min(over, approvedOvertime(i, span));
+      what = `${formatMinutes(raw)} of approved overtime, within the ${formatMinutes(over)} worked beyond the ${formatMinutes(required)} required`;
+    } else {
+      raw = over;
+      what = over > 0 ? `Worked ${formatMinutes(over)} more than the ${formatMinutes(required)} required` : "Did not work more than the hours required";
+    }
+  } else if (r.overtimeMode === "APPROVAL") {
+    // Only approved time outside the shift itself counts: approved hours inside the shift are normal work.
+    raw = approvedOvertime(i, span, window ? [window.start.getTime(), window.end.getTime()] : undefined);
+    what = raw > 0 ? `${formatMinutes(raw)} of approved overtime was worked outside the shift` : "No approved overtime was worked outside the shift";
+  } else {
+    // AUTO: time after the shift end.
+    if (!window || !span) {
+      trace.push({ step: "OVERTIME", text: "No shift end to measure overtime from." });
+      return 0;
+    }
+    raw = minutesOf(span[1] - window.end.getTime());
+    what = raw > 0 ? `Stayed ${formatMinutes(raw)} after the shift ended` : "Did not stay after the shift ended";
+  }
+
+  const ot = clampOvertime(raw, r.workdayOtMinMinutes, r.workdayOtMaxMinutes);
   trace.push({
     step: "OVERTIME",
-    text: ot > 0 ? `Stayed ${formatMinutes(ot)} after the shift ended: counted as overtime.` : "Did not stay after the shift ended.",
+    text:
+      ot === raw
+        ? `${what}: counted as overtime.`
+        : `${what}; ${formatMinutes(ot)} counted after the working-day limits.`,
   });
   return ot;
 }

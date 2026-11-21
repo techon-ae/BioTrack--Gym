@@ -20,6 +20,9 @@ const RULES: RuleSetSettings = {
   weekendColor: null,
   overtimeMode: "DISABLED",
   compensateEnabled: false,
+  workdayOtEnabled: true,
+  workdayOtMinMinutes: null,
+  workdayOtMaxMinutes: null,
   weekendOtEnabled: false,
   weekendOtMinMinutes: null,
   weekendOtMaxMinutes: null,
@@ -382,6 +385,22 @@ test("overtime: automatic after the shift end, approved overtime clipped to time
 
   const off = rowOf(computeDay(input({ requests: [ot], punches: dayPunches("09:00", "18:30") })));
   assert.equal(off.overtimeMinutes, 0);
+});
+
+test("overtime: working-day limits cap a forgotten check-out and ignore tiny extras", () => {
+  const late = rowOf(computeDay(input({ punches: dayPunches("09:00", "21:00") }, { overtimeMode: "AUTO", workdayOtMaxMinutes: 120 })));
+  assert.equal(late.overtimeMinutes, 120);
+  const tiny = rowOf(computeDay(input({ punches: dayPunches("09:00", "17:10") }, { overtimeMode: "AUTO", workdayOtMinMinutes: 30 })));
+  assert.equal(tiny.overtimeMinutes, 0);
+  const ot = { id: "req-ot2", type: "OVERTIME" as const, startAt: at(D, "17:00"), endAt: at(D, "22:00") };
+  const approved = rowOf(computeDay(input({ requests: [ot], punches: dayPunches("09:00", "21:00") }, { overtimeMode: "APPROVAL", workdayOtMaxMinutes: 120 })));
+  assert.equal(approved.overtimeMinutes, 120);
+});
+
+test("overtime: approved time inside the shift is normal work, not overtime", () => {
+  const inside = { id: "req-ot3", type: "OVERTIME" as const, startAt: at(D, "15:00"), endAt: at(D, "18:00") };
+  const r = rowOf(computeDay(input({ requests: [inside], punches: dayPunches("09:00", "18:30") }, { overtimeMode: "APPROVAL" })));
+  assert.equal(r.overtimeMinutes, 60);
 });
 
 test("approved training counts as presence", () => {

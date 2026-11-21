@@ -109,7 +109,7 @@ export const RequestTypeTab: React.FC<{
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         {recordOnly ? (
           type === "LEAVE" ? (
-            <FilterBar className="flex-1 justify-start gap-2">
+            <FilterBar className="min-w-0 flex-1 justify-start">
               <SearchField value={searchText} onValueChange={setSearchText} placeholder="Search name or ID..." />
               <FilterSelect label="Leave type" value={leaveType} onChange={(e) => resetPage(setLeaveType, e.target.value)}>
                 <option value="">All leave types</option>
@@ -124,9 +124,9 @@ export const RequestTypeTab: React.FC<{
                 <option value="REVOKED">Removed</option>
                 <option value="ALL">All</option>
               </FilterSelect>
-              <DatePicker id="leave-from" aria-label="Leave from" placeholder="From date" value={from} max={to || undefined} onChange={(v) => resetPage(setFrom, v)} />
+              <div className="w-40"><DatePicker id="leave-from" className="h-9 rounded-xl text-[13px]" aria-label="Leave from" placeholder="From date" value={from} max={to || undefined} onChange={(v) => resetPage(setFrom, v)} /></div>
               <span className="text-xs text-ink-3">to</span>
-              <DatePicker id="leave-to" aria-label="Leave to" placeholder="To date" value={to} min={from || undefined} onChange={(v) => resetPage(setTo, v)} />
+              <div className="w-40"><DatePicker id="leave-to" className="h-9 rounded-xl text-[13px]" aria-label="Leave to" placeholder="To date" value={to} min={from || undefined} onChange={(v) => resetPage(setTo, v)} /></div>
               {(searchText || leaveType || from || to || status !== "APPROVED") && (
                 <Button
                   size="sm"

@@ -48,6 +48,11 @@ export const rule_sets = pgTable(
     weekend_color: varchar("weekend_color", { length: 20 }),
     overtime_mode: overtimeModeEnum("overtime_mode").default("DISABLED").notNull(),
     compensate_enabled: boolean("compensate_enabled").default(false).notNull(),
+    // Normal working days: overtime counts only from the minimum and never beyond the maximum (null = no limit).
+    // Existing rule sets keep counting normal-day overtime (true); new Global rule sets start with it off.
+    workday_ot_enabled: boolean("workday_ot_enabled").default(true).notNull(),
+    workday_ot_min_minutes: integer("workday_ot_min_minutes"),
+    workday_ot_max_minutes: integer("workday_ot_max_minutes"),
     weekend_ot_enabled: boolean("weekend_ot_enabled").default(false).notNull(),
     weekend_ot_min_minutes: integer("weekend_ot_min_minutes"),
     weekend_ot_max_minutes: integer("weekend_ot_max_minutes"),
@@ -115,6 +120,12 @@ export const rule_sets = pgTable(
       sql`${table.late_grace_minutes} >= 0 AND ${table.early_grace_minutes} >= 0`
     ),
     // Overtime ranges: minutes are not negative and the minimum is not above the maximum.
+    check(
+      "rule_sets_workday_ot_chk",
+      sql`COALESCE(${table.workday_ot_min_minutes}, 0) >= 0 AND COALESCE(${table.workday_ot_max_minutes}, 0) >= 0 AND
+        (${table.workday_ot_min_minutes} IS NULL OR ${table.workday_ot_max_minutes} IS NULL OR
+         ${table.workday_ot_min_minutes} <= ${table.workday_ot_max_minutes})`
+    ),
     check(
       "rule_sets_weekend_ot_chk",
       sql`COALESCE(${table.weekend_ot_min_minutes}, 0) >= 0 AND COALESCE(${table.weekend_ot_max_minutes}, 0) >= 0 AND
