@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { shiftsApi, type EmployeeOption } from "../services/shifts.service";
+import { shiftsApi, type AssignTarget, type EmployeeOption } from "../services/shifts.service";
 
 export const ASSIGNMENTS_PAGE_SIZE = 20;
 
@@ -14,10 +14,10 @@ export function useDebounced<T>(value: T, delayMs = 300): T {
   return debounced;
 }
 
-export const useAssignmentsPage = (page: number, search: string) =>
+export const useAssignmentsPage = (page: number, search: string, targetType?: AssignTarget) =>
   useQuery({
-    queryKey: ["shifts", "assignments", page, search],
-    queryFn: () => shiftsApi.getAssignments({ page, pageSize: ASSIGNMENTS_PAGE_SIZE, search }),
+    queryKey: ["shifts", "assignments", page, search, targetType ?? "ALL"],
+    queryFn: () => shiftsApi.getAssignments({ page, pageSize: ASSIGNMENTS_PAGE_SIZE, search, targetType }),
     placeholderData: keepPreviousData,
   });
 

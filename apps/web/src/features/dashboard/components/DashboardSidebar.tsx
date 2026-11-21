@@ -1,6 +1,8 @@
 import { BrandMark } from "@/components/BrandMark";
 import React, { useEffect, useState, useMemo } from "react";
 import {
+  CalendarDays,
+  CalendarX2,
   LayoutDashboard,
   Zap,
   Building2,
@@ -253,8 +255,12 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       attendanceItems.push({ id: "my-attendance", label: "My Attendance", icon: CalendarCheck });
     }
     // Decides how attendance is judged, so it sits with Shifts rather than in Settings.
+    if (can("leave_requests", "read")) {
+      attendanceItems.push({ id: "leave", label: "Employee Leave", icon: CalendarX2 });
+    }
     if (can("policy_rules", "read")) {
-      attendanceItems.push({ id: "rules", label: "Rules & Holidays", icon: Sliders });
+      attendanceItems.push({ id: "holidays", label: "Holidays", icon: CalendarDays });
+      attendanceItems.push({ id: "rules", label: "Rules", icon: Sliders });
       attendanceItems.push({ id: "alerts", label: "Alerts", icon: Bell });
     }
     if (attendanceItems.length > 0) {

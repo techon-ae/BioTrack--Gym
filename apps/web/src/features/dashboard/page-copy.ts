@@ -76,10 +76,20 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
         title: "User IDs on machines",
         description: "The User ID each person is known by on the machines.",
       };
+    case "leave":
+      return {
+        title: "Employee Leave",
+        description: "Sick, casual, annual and other leave. Approved leave days count as leave in attendance.",
+      };
+    case "holidays":
+      return {
+        title: "Holidays",
+        description: "Days off for everyone. Holidays count as holidays in attendance, not as absent days.",
+      };
     case "rules":
       return {
-        title: "Rules & Holidays",
-        description: "Holidays, weekends, overtime, and when someone counts as late or leaves early.",
+        title: "Rules",
+        description: "Weekends, overtime, missing check-out, alerts and app punching.",
       };
     case "alerts":
       return {

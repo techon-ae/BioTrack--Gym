@@ -198,6 +198,7 @@ export class RosterService {
           checkin_end: h?.checkInEnd ?? null,
           checkout_start: h?.checkOutStart ?? null,
           checkout_end: h?.checkOutEnd ?? null,
+          leave_from: h?.leaveFrom ?? null,
           full_day_minutes: h?.fullDayMinutes ?? null,
           half_day_minutes: h?.halfDayMinutes ?? null,
           is_flexible: h?.flexible ?? false,

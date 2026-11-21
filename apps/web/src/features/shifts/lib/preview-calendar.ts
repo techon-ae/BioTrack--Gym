@@ -52,13 +52,14 @@ export function rangeLabel(view: PreviewView, from: string, to: string): string 
 export const longDate = (iso: string) => format(iso, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 /** What a calendar cell stands for. */
-export type CellKind = "shift" | "weekend" | "holiday" | "missing" | "notEmployed";
+export type CellKind = "shift" | "weekend" | "holiday" | "missing" | "past" | "notEmployed";
 
 export function cellKind(day: PreviewDayType, cell: PreviewCell | null): CellKind {
   if (!day.employed) return "notEmployed";
   if (day.dayType === "HOLIDAY") return "holiday";
   if (day.dayType === "WEEKEND") return "weekend";
-  return cell ? "shift" : "missing";
+  // A finished day with no shift cannot be fixed, so it is shown quietly instead of as a warning.
+  return cell ? "shift" : day.finished ? "past" : "missing";
 }
 
 /** Two shifts clash on a working day (on a day off the shift does not apply, so it does not matter). */

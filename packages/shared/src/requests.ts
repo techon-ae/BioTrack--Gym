@@ -27,6 +27,21 @@ export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
 };
 
 /** Punch states a manual log may record (UNKNOWN is for devices only). */
+/** Kinds of leave a leave request can be. */
+export const LEAVE_TYPES = ["SICK", "CASUAL", "ANNUAL", "MEETING", "DAY_OFF", "MATERNITY", "PARENTAL", "UNPAID", "OTHER"] as const;
+export type LeaveType = (typeof LEAVE_TYPES)[number];
+export const LEAVE_TYPE_LABEL: Record<LeaveType, string> = {
+  SICK: "Sick leave",
+  CASUAL: "Casual leave",
+  ANNUAL: "Annual leave",
+  MEETING: "Meeting",
+  DAY_OFF: "Day off",
+  MATERNITY: "Maternity leave",
+  PARENTAL: "Parental leave",
+  UNPAID: "Unpaid leave",
+  OTHER: "Other",
+};
+
 export const MANUAL_PUNCH_STATES: PunchState[] = ["CHECK_IN", "CHECK_OUT", "BREAK_OUT", "BREAK_IN", "OT_IN", "OT_OUT"];
 
 export const MAX_LEAVE_DAYS = 366;
@@ -46,6 +61,8 @@ export interface RequestInput {
   /** Leave: whole days, "YYYY-MM-DD", both included. */
   startDate?: string | null;
   endDate?: string | null;
+  /** Leave: which kind. */
+  leaveType?: LeaveType | null;
   /** Overtime and training: "YYYY-MM-DDTHH:mm" in the branch time zone. */
   startAt?: string | null;
   endAt?: string | null;
@@ -68,6 +85,8 @@ export interface RequestItem {
   punchState: PunchState | null;
   startAt: string | null;
   endAt: string | null;
+  /** Leave only: which kind (null for older requests). */
+  leaveType: LeaveType | null;
   reason: string | null;
   autoApproved: boolean;
   createdAt: string;

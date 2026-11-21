@@ -1,5 +1,5 @@
 import React from "react";
-import { Bell, CalendarDays, CalendarOff, Clock, FormField, Input, Smartphone, Timer, Users, cn } from "@biometric/ui";
+import { Bell, CalendarOff, Clock, FormField, Input, Smartphone, Timer, Users, cn } from "@biometric/ui";
 import { earlySentence, formatDuration, lateSentence, shiftClock } from "../lib/clock";
 
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -29,10 +29,9 @@ export const RuleSection: React.FC<{
 
 export const RULE_TABS = [
   { id: "covers", label: "Who follows it", hint: "Who these rules apply to", icon: Users },
-  { id: "holidays", label: "Holidays", hint: "Days off for everyone", icon: CalendarDays },
   { id: "weekends", label: "Weekends", hint: "Days off every week", icon: CalendarOff },
   { id: "overtime", label: "Overtime", hint: "Time beyond the shift", icon: Timer },
-  { id: "calculation", label: "Late and early", hint: "Grace and missing check-out", icon: Clock },
+  { id: "calculation", label: "Missing check-out", hint: "Checked in, never out", icon: Clock },
   { id: "alerts", label: "Alerts", hint: "When to warn someone", icon: Bell },
   { id: "app-punch", label: "App punching", hint: "Clock in from the app", icon: Smartphone },
 ] as const;

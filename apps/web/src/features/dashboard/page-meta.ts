@@ -1,4 +1,6 @@
 import {
+  CalendarDays,
+  CalendarX2,
   Bell,
   BarChart3,
   Binary,
@@ -45,6 +47,8 @@ export const PAGE_META: Record<string, PageMeta> = {
   shifts: { section: "Attendance", icon: Clock },
   daily: { section: "Attendance", icon: CalendarCheck },
   "my-attendance": { section: "Attendance", icon: CalendarCheck },
+  leave: { section: "Attendance", icon: CalendarX2 },
+  holidays: { section: "Attendance", icon: CalendarDays },
   rules: { section: "Attendance", icon: Sliders },
   alerts: { section: "Attendance", icon: Bell },
   reports: { section: "Reports", icon: BarChart3 },

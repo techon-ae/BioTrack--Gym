@@ -33,7 +33,7 @@ const defaultWindows = (start: string, end: string): Record<WindowKey, string> =
     ? { checkInStart: "", checkInEnd: shift24(start, 5), checkOutEnd: shift24(end, 240) }
     : { checkInStart: "", checkInEnd: "", checkOutEnd: "" };
 
-const EMPTY: Form = { name: "", startTime: "09:00", endTime: "18:00", breakIds: [], checkOutStart: "", ...defaultWindows("09:00", "18:00") };
+const EMPTY: Form = { name: "", startTime: "09:00", endTime: "18:00", breakIds: [], checkOutStart: "", leaveFrom: "18:00", ...defaultWindows("09:00", "18:00") };
 const ALL_AUTO: Record<WindowKey, boolean> = { checkInStart: true, checkInEnd: true, checkOutEnd: true };
 
 /**
@@ -53,6 +53,8 @@ export const TimeTableDialog: React.FC<{
   const [saving, setSaving] = useState(false);
   /** Windows still on their starting value; they move with the hours until typed over. */
   const [auto, setAuto] = useState(ALL_AUTO);
+  /** "Can leave from" follows the end time until the person types their own. */
+  const [leaveAuto, setLeaveAuto] = useState(true);
   /** Hours needed for a full and a half day, as typed (empty = the default). */
   const [days, setDays] = useState({ full: "", half: "" });
   /** Flexible hours: work a number of hours any time between the earliest start and the latest finish. */
@@ -63,6 +65,7 @@ export const TimeTableDialog: React.FC<{
     if (!editing) {
       setForm(EMPTY);
       setAuto(ALL_AUTO);
+      setLeaveAuto(true);
       setDays({ full: "", half: "" });
       setFlexible(false);
       return;
@@ -86,8 +89,10 @@ export const TimeTableDialog: React.FC<{
       checkInEnd: hasAny ? (saved.checkInEnd ?? "") : defaults.checkInEnd,
       checkOutStart: editing.checkOutStart ?? "",
       checkOutEnd: hasAny ? (saved.checkOutEnd ?? "") : defaults.checkOutEnd,
+      leaveFrom: editing.leaveFrom ?? "",
     });
     setAuto(hasAny ? { checkInStart: false, checkInEnd: false, checkOutEnd: false } : ALL_AUTO);
+    setLeaveAuto(false);
   }, [open, editing]);
 
   const setWindow = (key: WindowKey, value: string) => {
@@ -110,6 +115,7 @@ export const TimeTableDialog: React.FC<{
           checkInEnd: form.checkInEnd || null,
           checkOutStart: form.checkOutStart || null,
           checkOutEnd: form.checkOutEnd || null,
+          leaveFrom: form.leaveFrom || null,
         })
       : null;
 
@@ -132,6 +138,7 @@ export const TimeTableDialog: React.FC<{
     if (next.startTime && next.endTime && next.startTime !== next.endTime) {
       const defaults = defaultWindows(next.startTime, next.endTime);
       for (const key of WINDOW_KEYS) if (auto[key]) next[key] = defaults[key];
+      if (leaveAuto) next.leaveFrom = next.endTime;
     }
     setForm(next);
   };
@@ -172,7 +179,7 @@ export const TimeTableDialog: React.FC<{
     try {
       const payload: TimeTablePayload = {
         ...form,
-        ...(flexible ? { breakIds: [], checkInStart: "", checkInEnd: "", checkOutStart: "", checkOutEnd: "" } : {}),
+        ...(flexible ? { breakIds: [], checkInStart: "", checkInEnd: "", checkOutStart: "", checkOutEnd: "", leaveFrom: "" } : {}),
         flexible,
         name: form.name.trim(),
         crossesMidnight: hours.crossesMidnight,
@@ -378,17 +385,17 @@ export const TimeTableDialog: React.FC<{
       <div>
         <p className="text-sm font-semibold text-slate-700">Punch times</p>
         <p className="text-xs text-slate-500">
-          Choose which punches count. A punch outside these limits is ignored. "On time until" and "Latest check-out" are filled in for you from the hours above; change them if you like.
+          Punches outside these limits are ignored.
         </p>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <FormField label="Earliest check-in" htmlFor="tt-in-start" hint="Optional. A punch before this time is ignored, so a very early punch does not count.">
+        <FormField label="Earliest check-in" htmlFor="tt-in-start" hint="Earlier punches are ignored.">
           <TimePicker id="tt-in-start" clearable placeholder="No limit" value={form.checkInStart} onChange={(v) => setWindow("checkInStart", v)} />
         </FormField>
-        <FormField label="On time until" htmlFor="tt-in-end" hint="Arriving after this time is counted as late.">
+        <FormField label="On time until" htmlFor="tt-in-end" hint="After this is late.">
           <TimePicker id="tt-in-end" value={form.checkInEnd} onChange={(v) => setWindow("checkInEnd", v)} />
         </FormField>
-        <FormField label="Earliest check-out" htmlFor="tt-out-start" hint="Optional. If someone's last punch of the day is before this time, it is not counted as leaving. This stops a lunch-time punch being read as going home.">
+        <FormField label="Earliest check-out" htmlFor="tt-out-start" hint="A last punch before this is not a check-out.">
           <TimePicker
             id="tt-out-start"
             clearable
@@ -397,7 +404,19 @@ export const TimeTableDialog: React.FC<{
             onChange={(v) => setForm((f) => ({ ...f, checkOutStart: v }))}
           />
         </FormField>
-        <FormField label="Latest check-out" htmlFor="tt-out-end" hint="A punch after this time is ignored.">
+        <FormField label="Can leave from" htmlFor="tt-leave-from" hint="Leaving before this is early.">
+          <TimePicker
+            id="tt-leave-from"
+            clearable
+            placeholder="Rules decide"
+            value={form.leaveFrom ?? ""}
+            onChange={(v) => {
+              setForm((f) => ({ ...f, leaveFrom: v }));
+              setLeaveAuto(false);
+            }}
+          />
+        </FormField>
+        <FormField label="Latest check-out" htmlFor="tt-out-end" hint="Later punches are ignored.">
           <TimePicker id="tt-out-end" value={form.checkOutEnd} onChange={(v) => setWindow("checkOutEnd", v)} />
         </FormField>
       </div>
@@ -411,7 +430,7 @@ export const TimeTableDialog: React.FC<{
       <div>
         <p className="text-sm font-semibold text-slate-700">Full day and half day</p>
         <p className="text-xs text-slate-500">
-          Hours someone must work. Less than a half day is absent. Leave empty to use the working time and half of it. Judged when the day is over.
+          Hours needed for each. Less than a half day is absent.
         </p>
       </div>
       <div className="grid grid-cols-2 gap-3">

@@ -1,4 +1,4 @@
-import { daysBetween, storedToInput, type PunchState, type RequestItem } from "@biometric/shared";
+import { LEAVE_TYPE_LABEL, daysBetween, storedToInput, type PunchState, type RequestItem } from "@biometric/shared";
 import { formatInstantDateTime } from "@biometric/ui";
 
 export const PUNCH_STATE_LABEL: Record<PunchState, string> = {
@@ -44,7 +44,7 @@ export function describeWhen(r: RequestItem): { main: string; sub: string } {
     const days = daysBetween(local.startDate, local.endDate) + 1;
     return {
       main: days === 1 ? formatDate(local.startDate) : `${formatDate(local.startDate)} to ${formatDate(local.endDate)}`,
-      sub: `${days} ${days === 1 ? "day" : "days"}`,
+      sub: `${r.leaveType ? `${LEAVE_TYPE_LABEL[r.leaveType]}, ` : ""}${days} ${days === 1 ? "day" : "days"}`,
     };
   }
   if (local.startAt && local.endAt) {

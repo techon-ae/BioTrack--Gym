@@ -11,11 +11,10 @@ const MODES: { value: OvertimeMode; label: string; hint: string }[] = [
   { value: "AUTO", label: "Automatic", hint: "Extra time counts straight away." },
 ];
 
-type Kind = "weekend" | "holiday" | "weekly";
+type Kind = "weekend" | "holiday";
 const KINDS: { kind: Kind; label: string; description: string }[] = [
   { kind: "weekend", label: "Weekend overtime", description: "Working on a weekend day." },
   { kind: "holiday", label: "Holiday overtime", description: "Working on a holiday of this rule set." },
-  { kind: "weekly", label: "Weekly overtime", description: "Working more than the week's shift hours." },
 ];
 
 export const OvertimeSection: React.FC<SectionProps> = (props) => {
@@ -57,23 +56,10 @@ export const OvertimeSection: React.FC<SectionProps> = (props) => {
   );
 };
 
-/** Time-off switch plus weekend, holiday and weekly overtime, each with its own range. */
+/** Weekend and holiday overtime, each with its own range. */
 const OvertimeKinds: React.FC<SectionProps> = ({ draft, update, readOnly }) => (
   <fieldset disabled={readOnly} className="space-y-3">
     <legend className="sr-only">Overtime types</legend>
-    <ToggleRow
-      id="ot-compensate"
-      label="Give time off instead"
-      description="Overtime can be taken back later as time off."
-      control={
-        <Switch
-          id="ot-compensate"
-          checked={draft.compensateEnabled}
-          onCheckedChange={(v) => update({ compensateEnabled: v })}
-          disabled={readOnly}
-        />
-      }
-    />
     {KINDS.map(({ kind, label, description }) => {
       const enabled = draft[`${kind}OtEnabled`];
       return (
@@ -115,7 +101,7 @@ const OvertimeKinds: React.FC<SectionProps> = ({ draft, update, readOnly }) => (
                 {overtimeSentence(
                   draft[`${kind}OtMinMinutes`],
                   draft[`${kind}OtMaxMinutes`],
-                  kind === "weekly" ? "week" : "day"
+                  "day"
                 )}
               </p>
             </>

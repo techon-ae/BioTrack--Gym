@@ -132,6 +132,7 @@ export class AssignmentsService {
     const pattern = likePattern(query.search);
     const where = and(
       eq(schedule_assignments.organization_id, organizationId),
+      query.targetType ? eq(schedule_assignments.target_type, query.targetType) : undefined,
       branchScope
         ? or(inIds(departments.branch_id, branchScope), inIds(employees.branch_id, branchScope))
         : undefined,

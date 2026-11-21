@@ -65,6 +65,7 @@ export const PreviewCellDetails: React.FC<{
       {(kind === "weekend" || kind === "holiday") && shift && (
         <p className="text-xs text-slate-500">{shift.name} is assigned, but it does not apply on this day.</p>
       )}
+      {kind === "past" && <Note>No shift was planned for this finished day. Finished days are locked, so it cannot be changed.</Note>}
       {kind === "notEmployed" && <Note>Not employed on this day (before the join date or after the end date).</Note>}
 
       {kind === "missing" && (

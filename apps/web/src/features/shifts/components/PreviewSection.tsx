@@ -18,7 +18,7 @@ const PAGE_SIZE = 50;
  */
 export const PreviewSection: React.FC<{
   branchId?: string | null;
-  /** Opens the Assign people step (from a day with no shift or a clash). */
+  /** Opens the Assign shift step (from a day with no shift or a clash). */
   onOpenAssignments?: () => void;
 }> = ({ branchId: headerBranch = null, onOpenAssignments }) => {
   const today = useMemo(todayIso, []);

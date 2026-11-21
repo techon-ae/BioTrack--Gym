@@ -57,6 +57,8 @@ export const time_tables = pgTable(
     checkin_end: time("checkin_end", { precision: 0 }),
     checkout_start: time("checkout_start", { precision: 0 }),
     checkout_end: time("checkout_end", { precision: 0 }),
+    // Leaving at or after this is not early; before it the full early time counts. Empty = the rule set's early grace.
+    leave_from: time("leave_from", { precision: 0 }),
     // Minutes worked for a full day and for a half day. Empty = the working time, and half of it.
     full_day_minutes: integer("full_day_minutes"),
     half_day_minutes: integer("half_day_minutes"),
@@ -223,6 +225,8 @@ export const roster_days = pgTable(
     checkin_end: time("checkin_end", { precision: 0 }),
     checkout_start: time("checkout_start", { precision: 0 }),
     checkout_end: time("checkout_end", { precision: 0 }),
+    // Leaving at or after this is not early; before it the full early time counts. Empty = the rule set's early grace.
+    leave_from: time("leave_from", { precision: 0 }),
     // Minutes worked for a full day and for a half day. Empty = the working time, and half of it.
     full_day_minutes: integer("full_day_minutes"),
     half_day_minutes: integer("half_day_minutes"),

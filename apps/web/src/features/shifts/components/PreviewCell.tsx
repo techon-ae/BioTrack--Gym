@@ -15,6 +15,8 @@ export function describeCell(kind: CellKind, day: PreviewDayType, shift: Preview
       return `Holiday${day.holidayName ? `, ${day.holidayName}` : ""}`;
     case "missing":
       return "No shift on a working day";
+    case "past":
+      return "No shift on this finished day";
     case "notEmployed":
       return "Not employed";
   }
@@ -46,6 +48,7 @@ export const PreviewCell = React.forwardRef<
     weekend: "text-slate-500",
     holiday: "bg-orange-50 text-orange-800",
     missing: "text-amber-700",
+    past: "bg-slate-50 text-slate-400",
     notEmployed: "bg-slate-50 text-slate-400",
   };
 

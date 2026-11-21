@@ -4,6 +4,7 @@ import {
   boolean,
   timestamp,
   text,
+  varchar,
   index,
   check,
 } from "drizzle-orm/pg-core";
@@ -37,6 +38,8 @@ export const requests = pgTable(
     end_at: timestamp("end_at", { withTimezone: true }),
     punch_time: timestamp("punch_time", { withTimezone: true }),
     punch_state: punchStateEnum("punch_state"),
+    // Leave only: SICK, CASUAL, ANNUAL ... (LEAVE_TYPES in @biometric/shared). Null for older requests.
+    leave_type: varchar("leave_type", { length: 20 }),
     reason: text("reason"),
     auto_approved: boolean("auto_approved").default(false).notNull(),
     created_by_user_id: uuid("created_by_user_id").references(() => users.id, {

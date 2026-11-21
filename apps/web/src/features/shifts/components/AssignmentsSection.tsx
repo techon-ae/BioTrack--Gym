@@ -1,12 +1,14 @@
 import React, { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { errorMessage } from "@/lib/error-message";
-import { Moon, Plus, Search, Sun, UsersRound } from "lucide-react";
-import { Badge, Button, ConfirmDialog, EmptyState, Input, toast } from "@biometric/ui";
+import { Moon, Plus, Sun, UsersRound } from "lucide-react";
+import { Badge, Button, ConfirmDialog, EmptyState, Tabs, TabsList, TabsTrigger, toast } from "@biometric/ui";
 import { shiftsApi, type AssignTarget, type AssignmentItem, type ShiftItem } from "../services/shifts.service";
-import { ASSIGNMENTS_PAGE_SIZE, useAssignmentsPage, useDebounced } from "../hooks/useAssignments";
+import { ASSIGNMENTS_PAGE_SIZE, useAssignmentsPage } from "../hooks/useAssignments";
 import { ChangeShiftDialog, EndAssignmentDialog, addDaysIso } from "./AssignmentActionDialogs";
 import { AssignShiftDialog } from "./AssignShiftDialog";
+import { ExcelIcon } from "./ExcelIcon";
+import { ImportAssignmentsDialog } from "./ImportAssignmentsDialog";
 import { AlignedTable, formatDay, type TableColumn } from "./shared";
 import { SectionActions, SectionPanel, type NextStep, type SectionRights } from "./section";
 import { localToday } from "@/lib/local-date";
@@ -28,13 +30,14 @@ interface Props {
 export const AssignmentsSection: React.FC<Props> = ({ shifts, rights, next, setupFirst }) => {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
-  const [searchText, setSearchText] = useState("");
-  const search = useDebounced(searchText.trim());
-  const { data: pageData, isLoading } = useAssignmentsPage(page, search);
+  /** Which kind of target the list shows: everyone, departments, groups or single employees. */
+  const [kind, setKind] = useState<"ALL" | AssignTarget>("ALL");
+  const { data: pageData, isLoading } = useAssignmentsPage(page, "", kind === "ALL" ? undefined : kind);
   const assignments = pageData?.items ?? [];
   const onChanged = () => queryClient.invalidateQueries({ queryKey: ["shifts"] });
 
   const [assigning, setAssigning] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [deleting, setDeleting] = useState<AssignmentItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [changing, setChanging] = useState<AssignmentItem | null>(null);
@@ -116,31 +119,44 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, rights, next, setu
     <div className="space-y-5">
       <SectionPanel
         id="assignments-title"
-        title="Assign people"
+        title="Assign shift"
         actions={
-          <SectionActions
-            addLabel="Assign shift"
-            onAdd={() => setAssigning(true)}
-            canCreate={rights.canCreate && !noShifts}
-            next={next}
-            hasItems={(pageData?.total ?? 0) > 0}
-          />
+          <>
+            {rights.canCreate && !noShifts && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setImporting(true)}
+                className="gap-1.5"
+              >
+                <ExcelIcon className="h-5 w-5" />
+                Import from Excel
+              </Button>
+            )}
+            <SectionActions
+              addLabel="Assign shift"
+              onAdd={() => setAssigning(true)}
+              canCreate={rights.canCreate && !noShifts}
+              next={next}
+              hasItems={(pageData?.total ?? 0) > 0}
+            />
+          </>
         }
         toolbar={
-          <div className="relative max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-            <Input
-              type="search"
-              value={searchText}
-              onChange={(e) => {
-                setSearchText(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Search by shift, department, group or person"
-              aria-label="Search who works which shift"
-              className="pl-9"
-            />
-          </div>
+          <Tabs
+            value={kind}
+            onValueChange={(v) => {
+              setKind(v as "ALL" | AssignTarget);
+              setPage(1);
+            }}
+          >
+            <TabsList aria-label="Who the shift is assigned to" className="border border-slate-300 bg-white shadow-sm">
+              <TabsTrigger value="ALL" className="px-4 text-[13px] font-semibold text-slate-800 data-[state=active]:text-white">All</TabsTrigger>
+              <TabsTrigger value="DEPARTMENT" className="px-4 text-[13px] font-semibold text-slate-800 data-[state=active]:text-white">Departments</TabsTrigger>
+              <TabsTrigger value="GROUP" className="px-4 text-[13px] font-semibold text-slate-800 data-[state=active]:text-white">Groups</TabsTrigger>
+              <TabsTrigger value="EMPLOYEE" className="px-4 text-[13px] font-semibold text-slate-800 data-[state=active]:text-white">Employees</TabsTrigger>
+            </TabsList>
+          </Tabs>
         }
       >
       <AlignedTable
@@ -159,12 +175,9 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, rights, next, setu
         canDelete={(a) => !isOver(a) && (hasStarted(a) ? rights.canUpdate : rights.canDelete)}
         showActions={rights.canUpdate || rights.canDelete}
         empty={
-          search ? (
-            <EmptyState icon={Search} title="No assignments match" description="Try another name, or clear the search." />
-          ) : (
             <EmptyState
               icon={UsersRound}
-              title="No one has been given a shift yet"
+              title={kind === "ALL" ? "No one has been given a shift yet" : `No ${TARGET_LABEL[kind].toLowerCase()} assignments yet`}
               description={noShifts ? "Add a shift first, then come back here to say who works it." : "Choose a shift, then who works it: a department, a group, or people."}
               action={
                 noShifts ? (
@@ -183,7 +196,6 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, rights, next, setu
                 )
               }
             />
-          )
         }
         noun="assignments"
         pagination={{ page: pageData?.page ?? page, pageSize: ASSIGNMENTS_PAGE_SIZE, total: pageData?.total ?? 0, onPageChange: setPage }}
@@ -191,6 +203,7 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, rights, next, setu
       </SectionPanel>
 
       <AssignShiftDialog open={assigning} onOpenChange={setAssigning} shifts={shifts} onDone={onChanged} />
+      <ImportAssignmentsDialog open={importing} onOpenChange={setImporting} onDone={onChanged} />
       <ChangeShiftDialog assignment={changing} shifts={shifts} onClose={() => setChanging(null)} onDone={onChanged} />
       <EndAssignmentDialog assignment={ending} onClose={() => setEnding(null)} onDone={onChanged} />
 

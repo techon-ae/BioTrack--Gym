@@ -64,6 +64,7 @@ const COLUMNS = {
   punchState: requests.punch_state,
   startAt: requests.start_at,
   endAt: requests.end_at,
+  leaveType: requests.leave_type,
   reason: requests.reason,
   autoApproved: requests.auto_approved,
   createdAt: requests.created_at,
@@ -110,7 +111,8 @@ export class RequestsService {
       and(
         inArray(requests.type, types),
         scopeCondition(scope),
-        query.employeeId ? eq(requests.employee_id, query.employeeId) : undefined
+        query.employeeId ? eq(requests.employee_id, query.employeeId) : undefined,
+        query.leaveType ? eq(requests.leave_type, query.leaveType) : undefined
       ),
       actor.organizationId,
       query
@@ -291,6 +293,7 @@ export class RequestsService {
             type: input.type,
             status: autoApprove ? "APPROVED" : "PENDING",
             ...times,
+            leave_type: input.type === "LEAVE" ? (input.leaveType ?? null) : null,
             reason: input.reason?.trim() || null,
             auto_approved: autoApprove,
             created_by_user_id: actor.id,

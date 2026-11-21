@@ -529,7 +529,8 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   const judged = window !== null && i.dayType === "WORKING" && !flexible;
   // A timetable's "on time until" replaces the rule set's late grace for that shift.
   const lateGrace = window?.checkInEnd ? Math.max(0, minutesOf(window.checkInEnd.getTime() - window.start.getTime())) : (i.rules?.lateGraceMinutes ?? 0);
-  const earlyGrace = i.rules?.earlyGraceMinutes ?? 0;
+  // A timetable's "can leave from" replaces the rule set's early grace for that shift.
+  const earlyGrace = window?.leaveFrom ? Math.max(0, minutesOf(window.end.getTime() - window.leaveFrom.getTime())) : (i.rules?.earlyGraceMinutes ?? 0);
   const rawLate = judged && presenceStart !== null ? minutesOf(presenceStart - window.start.getTime()) : 0;
   const rawEarly = judged && presenceEnd !== null ? minutesOf(window.end.getTime() - presenceEnd) : 0;
   // While the day runs, the latest punch is not a check-out yet, so nobody has "left early".

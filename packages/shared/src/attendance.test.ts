@@ -470,3 +470,18 @@ test("flexible hours: any start works, 8 h is a full day, never late, overtime i
   // A punch before the day opens is ignored.
   assert.equal(run({}, "05:00", "11:00", "19:00").firstInAt?.getTime(), at(D, "11:00").getTime());
 });
+
+test("can leave from: leaving at or after it is not early, before it the full early time counts", () => {
+  const LEAVE: ShiftDay = { ...GENERAL, timeTable: { ...GENERAL.timeTable, leaveFrom: "16:50" } };
+  const run = (out: string) =>
+    rowOf(computeDay(input({ shifts: { prev: null, day: LEAVE, next: null }, punches: dayPunches("09:00", out) }, { earlyGraceMinutes: 0 })));
+  assert.equal(run("16:55").earlyLeaveMinutes, 0);
+  assert.equal(run("16:50").earlyLeaveMinutes, 0);
+  assert.equal(run("16:30").earlyLeaveMinutes, 30);
+  // It replaces the rule set's grace for this shift.
+  const strict = rowOf(computeDay(input({ shifts: { prev: null, day: LEAVE, next: null }, punches: dayPunches("09:00", "16:40") }, { earlyGraceMinutes: 30 })));
+  assert.equal(strict.earlyLeaveMinutes, 20);
+  // It must sit inside the shift.
+  assert.equal(timeTableWindowProblem({ ...GENERAL.timeTable, leaveFrom: "17:30" }), "Can leave from must be at or before the end time.");
+  assert.equal(timeTableWindowProblem({ ...GENERAL.timeTable, leaveFrom: "08:00" }), "Can leave from must be after the start time.");
+});

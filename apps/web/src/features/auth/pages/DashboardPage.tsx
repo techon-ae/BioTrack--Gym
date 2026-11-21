@@ -39,6 +39,8 @@ import { SettingsHubView, type SettingsSubTab } from "../../users/components/Set
 import { ShiftsView } from "../../shifts/components/ShiftsView";
 import { MyShiftsView } from "../../shifts/components/MyShiftsView";
 import { RulesView } from "../../rules/components/RulesView";
+import { HolidaysView } from "../../rules/components/HolidaysView";
+import { EmployeeLeaveView } from "../../requests/components/EmployeeLeaveView";
 import { AttendanceView } from "../../attendance/components/AttendanceView";
 import { MyAttendanceView } from "../../attendance/components/MyAttendanceView";
 import { AlertsView } from "../../alerts/components/AlertsView";
@@ -64,7 +66,7 @@ import { CreateUserModal } from "../../users/components/CreateUserModal";
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
   "dashboard", "punches", "branches", "departments", "designations", "employees", "groups",
-  "devices", "messages", "shifts", "daily", "my-attendance", "rules", "alerts", "reports",
+  "devices", "messages", "shifts", "daily", "my-attendance", "leave", "holidays", "rules", "alerts", "reports",
   "requests", "my-requests", "settings", "users", "permissions", "audit", "display",
 ]);
 
@@ -545,6 +547,10 @@ export const DashboardPage: React.FC = () => {
                       branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
                     />
                   )}
+
+                  {activeTab === "holidays" && !employeePortal && can("policy_rules", "read") && <HolidaysView can={can} userRole={role} />}
+
+                  {activeTab === "leave" && !employeePortal && can("leave_requests", "read") && <EmployeeLeaveView can={can} />}
 
                   {activeTab === "rules" && (
                     <RulesView

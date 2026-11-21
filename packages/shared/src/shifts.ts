@@ -50,6 +50,8 @@ export interface TimeTableRule {
   checkInEnd?: string | null;
   checkOutStart?: string | null;
   checkOutEnd?: string | null;
+  /** Leaving at or after this is not early; before it the full early time counts. Empty = the rule set's early grace. */
+  leaveFrom?: string | null;
   /** Minutes worked for a full day / a half day. Empty = the working time, and half of it. */
   fullDayMinutes?: number | null;
   halfDayMinutes?: number | null;
@@ -189,6 +191,7 @@ export interface ShiftHours {
   checkInEnd?: string | null;
   checkOutStart?: string | null;
   checkOutEnd?: string | null;
+  leaveFrom?: string | null;
   /** Minutes worked for a full day / a half day. Empty = the working time, and half of it. */
   fullDayMinutes?: number | null;
   halfDayMinutes?: number | null;
@@ -223,6 +226,7 @@ export function hoursOn(shift: ShiftWithHours, date: string): ShiftHours {
     checkInEnd: h.checkInEnd ?? null,
     checkOutStart: h.checkOutStart ?? null,
     checkOutEnd: h.checkOutEnd ?? null,
+    leaveFrom: h.leaveFrom ?? null,
     fullDayMinutes: h.fullDayMinutes ?? null,
     halfDayMinutes: h.halfDayMinutes ?? null,
     flexible: h.flexible ?? false,
@@ -384,6 +388,8 @@ export interface ShiftWindow {
   checkInEnd: Date | null;
   /** Earliest punch that counts as a check-out; null = no limit. */
   checkOutStart: Date | null;
+  /** Leaving at or after this is not early; null = use the rule set's grace. */
+  leaveFrom: Date | null;
 }
 
 /** The instant of a clock time that falls closest to `anchor`, looking a day back to two days ahead of the shift date. */
@@ -424,6 +430,7 @@ export function shiftWindow(
       : new Date(end.getTime() + tolerance.lateMinutes * 60_000),
     checkInEnd: timeTable.checkInEnd ? nearestInstant(shiftDate, timeTable.checkInEnd, start, timeZone) : null,
     checkOutStart: timeTable.checkOutStart ? nearestInstant(shiftDate, timeTable.checkOutStart, end, timeZone) : null,
+    leaveFrom: timeTable.leaveFrom ? nearestInstant(shiftDate, timeTable.leaveFrom, end, timeZone) : null,
   };
 }
 
@@ -440,6 +447,7 @@ export function timeTableWindowProblem(tt: TimeTableRule): string | null {
     ["On time until", tt.checkInEnd],
     ["Latest check-out", tt.checkOutEnd],
     ["Earliest check-out", tt.checkOutStart],
+    ["Can leave from", tt.leaveFrom],
   ];
   for (const [label, value] of entries) {
     if (value && !HHMM.test(value)) return `${label} must be a time like 08:30.`;
@@ -452,6 +460,10 @@ export function timeTableWindowProblem(tt: TimeTableRule): string | null {
   if (tt.checkInEnd && at(w.checkInEnd!) < at(w.start)) return "On time until must be at or after the start time.";
   if (tt.checkInEnd && at(w.checkInEnd!) >= at(w.end)) return "On time until must be before the end time.";
   if (tt.checkOutEnd && at(w.latest) < at(w.end)) return "Latest check-out must be at or after the end time.";
+  if (tt.leaveFrom && w.leaveFrom) {
+    if (at(w.leaveFrom) <= at(w.start)) return "Can leave from must be after the start time.";
+    if (at(w.leaveFrom) > at(w.end)) return "Can leave from must be at or before the end time.";
+  }
   if (tt.checkOutStart && w.checkOutStart) {
     if (at(w.checkOutStart) <= at(w.start)) return "Earliest check-out must be after the start time.";
     if (at(w.checkOutStart) > at(w.end)) return "Earliest check-out must be at or before the end time.";

@@ -131,6 +131,8 @@ function describe(d: Day): { title: string; detail: string | null } {
       return { title: "Holiday", detail: d.day.holidayName };
     case "missing":
       return { title: "No shift", detail: "Nothing is planned for this working day. Check with HR if that is wrong." };
+    case "past":
+      return { title: "No shift", detail: "Nothing was planned for this day." };
     default:
       return { title: "Not employed", detail: null };
   }
@@ -159,7 +161,7 @@ const WeekRow: React.FC<{ d: Day; isToday: boolean }> = ({ d, isToday }) => {
           kind === "shift" && tone.soft,
           kind === "holiday" && "bg-orange-50 text-orange-900",
           kind === "missing" && "border border-dashed border-amber-400 bg-amber-50 text-amber-900",
-          kind === "notEmployed" && "bg-slate-50 text-slate-400",
+          (kind === "notEmployed" || kind === "past") && "bg-slate-50 text-slate-400",
           kind === "weekend" && "text-slate-600"
         )}
         style={kind === "weekend" ? { backgroundColor: weekendTint(d.weekendColor) } : undefined}
@@ -211,7 +213,7 @@ const MonthGrid: React.FC<{ days: Day[]; today: string }> = ({ days, today }) =>
                 kind === "shift" && tone.soft,
                 kind === "holiday" && "bg-orange-50 text-orange-900",
                 kind === "missing" && "border-dashed border-amber-400 bg-amber-50 text-amber-900",
-                kind === "notEmployed" && "bg-slate-50 text-slate-400",
+                (kind === "notEmployed" || kind === "past") && "bg-slate-50 text-slate-400",
                 kind === "weekend" && "text-slate-500"
               )}
               style={kind === "weekend" ? { backgroundColor: weekendTint(d.weekendColor) } : undefined}

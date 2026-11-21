@@ -71,6 +71,8 @@ export interface PreviewRowDay {
   holidayName: string | null;
   /** False before the join date or after the end date: no shift is expected. */
   employed: boolean;
+  /** The day is over: a missing shift can no longer be fixed, so it is not flagged. */
+  finished: boolean;
 }
 
 export interface PreviewRow {
@@ -107,8 +109,8 @@ interface PreviewEmployee {
   endDate: string | null;
 }
 
-/** Only working days inside the employment dates need a shift. */
-const needsShift = (d: PreviewRowDay) => d.employed && d.dayType === "WORKING";
+/** Only working days inside the employment dates, from today on, need a shift (finished days are locked). */
+const needsShift = (d: PreviewRowDay) => d.employed && d.dayType === "WORKING" && !d.finished;
 
 /** A working day with no shift, or with two shifts that clash. */
 const needsAttention = (r: PreviewRow) =>
@@ -122,15 +124,17 @@ function summarize(rows: PreviewRow[], dayCount: number): PreviewSummary {
     let lacksShift = false;
     let clash = false;
     r.days.forEach((d, i) => {
-      if (!needsShift(d)) return;
+      if (!d.employed || d.dayType !== "WORKING") return;
       const cell = r.cells[i];
       if (!cell) {
+        // A finished day with no shift cannot be fixed any more: not a problem to show.
+        if (d.finished) return;
         perDay[i].missing++;
         lacksShift = true;
         return;
       }
       perDay[i].scheduled++;
-      if (cell.conflict) clash = true;
+      if (cell.conflict && !d.finished) clash = true;
     });
     if (lacksShift) missing++;
     if (clash) clashes++;
@@ -416,6 +420,8 @@ export class PreviewService {
       else groupsByEmployee.set(m.employeeId, [m.groupId]);
     }
     const recorded = new Map(recordedRows.map((r) => [`${r.employee_id}|${r.work_date}`, r]));
+    const [orgRow] = await this.db.select({ tz: organizations.default_timezone }).from(organizations).where(eq(organizations.id, organizationId));
+    const today = localDateOf(new Date(), orgRow?.tz || "Asia/Dubai");
     const departmentIds = [...new Set(emps.map((e) => e.departmentId))];
     const groupIds = [...new Set(groupRows.map((m) => m.groupId))];
 
@@ -509,8 +515,8 @@ export class PreviewService {
         // A locked day keeps the day type it was recorded with.
         days.push(
           rec
-            ? { dayType: rec.day_type as DayType, holidayName: rec.holiday_name, employed }
-            : { dayType: d.dayType, holidayName: d.holidayName, employed }
+            ? { dayType: rec.day_type as DayType, holidayName: rec.holiday_name, employed, finished: d.date < today }
+            : { dayType: d.dayType, holidayName: d.holidayName, employed, finished: d.date < today }
         );
         if (!employed) {
           cells.push(null);

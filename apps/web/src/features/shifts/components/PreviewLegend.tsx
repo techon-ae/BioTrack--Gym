@@ -14,6 +14,16 @@ export const PreviewLegend: React.FC<{
   view: PreviewView;
   codes: Map<string, string>;
 }> = ({ data, view, codes }) => {
+  /** Shifts with the same name and hours are one entry: they only differ inside (for example an old copy), not on screen. */
+  const groups = useMemo(() => {
+    const map = new Map<string, PreviewResult["shifts"]>();
+    for (const s of data.shifts) {
+      const key = [s.name, s.startTime, s.endTime, s.crossesMidnight].join("|");
+      map.set(key, [...(map.get(key) ?? []), s]);
+    }
+    return [...map.values()].map((shifts) => ({ shifts }));
+  }, [data.shifts]);
+
   const seen = useMemo(() => {
     const weekends = new Map<string, Set<string>>();
     const kinds = new Set<string>();
@@ -33,13 +43,18 @@ export const PreviewLegend: React.FC<{
 
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
-      {data.shifts.map((s) => {
+      {groups.map((g) => {
+        const s = g.shifts[0];
         const tone = toneOf(s);
         return (
           <span key={s.id} className="inline-flex items-center gap-1.5">
             {view === "month" ? (
-              <span className={cn("inline-flex h-5 min-w-5 items-center justify-center rounded px-1 text-[11px] font-bold ring-1 ring-inset", tone.chip)}>
-                {codes.get(s.id)}
+              <span className="inline-flex gap-1">
+                {g.shifts.map((x) => (
+                  <span key={x.id} className={cn("inline-flex h-5 min-w-5 items-center justify-center rounded px-1 text-[11px] font-bold ring-1 ring-inset", toneOf(x).chip)}>
+                    {codes.get(x.id)}
+                  </span>
+                ))}
               </span>
             ) : (
               <span aria-hidden="true" className={cn("h-3.5 w-1.5 rounded-full", tone.bar)} />
@@ -48,12 +63,8 @@ export const PreviewLegend: React.FC<{
             <span className="tabular-nums">
               {clock12(s.startTime)} to {clock12(s.endTime)}
             </span>
-            {s.crossesMidnight && (
-              <span className="inline-flex items-center gap-0.5 text-violet-700">
-                <Moon className="h-3 w-3" aria-hidden="true" />
-                ends next day
-              </span>
-            )}
+            {s.crossesMidnight && <Moon className="h-3 w-3 text-violet-700" aria-label="ends next day" />}
+            {g.shifts.every((x) => x.colorIndex < 0) && <span className="text-[10px] text-slate-400">(earlier)</span>}
           </span>
         );
       })}
@@ -72,6 +83,7 @@ export const PreviewLegend: React.FC<{
       {seen.kinds.has("clash") && (
         <Key swatch={<AlertTriangle className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />}>Two shifts clash</Key>
       )}
+      {seen.kinds.has("past") && <Key swatch={<span className="h-3.5 w-3.5 rounded border border-slate-200 bg-slate-50" />}>No shift, finished day</Key>}
       {seen.kinds.has("notEmployed") && <Key swatch={<span className="h-3.5 w-3.5 rounded bg-slate-100" />}>Not employed</Key>}
     </div>
   );

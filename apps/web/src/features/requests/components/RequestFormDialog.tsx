@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { Combobox, FormDialog, FormField, FormSection, Input, Select, Switch, DatePicker } from "@biometric/ui";
 import {
+  LEAVE_TYPES,
+  LEAVE_TYPE_LABEL,
   MANUAL_PUNCH_STATES,
   REQUEST_TYPE_LABEL,
   validateRequest,
+  type LeaveType,
   type PunchState,
   type RequestType,
 } from "@biometric/shared";
@@ -23,6 +26,7 @@ const emptyForm = () => ({
   punchState: "CHECK_OUT" as PunchState,
   startDate: today(),
   endDate: today(),
+  leaveType: "" as LeaveType | "",
   startAt: "",
   endAt: "",
   reason: "",
@@ -90,13 +94,14 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
     ...(type === "MANUAL_LOG"
       ? { punchTime: form.punchTime, punchState: form.punchState }
       : type === "LEAVE"
-        ? { startDate: form.startDate, endDate: form.endDate }
+        ? { startDate: form.startDate, endDate: form.endDate, leaveType: form.leaveType || null }
         : { startAt: form.startAt, endAt: form.endAt }),
     ...(mine ? {} : { autoApprove: form.autoApprove }),
   };
   // Own requests are always for the signed-in employee, so the employee check is skipped.
   const errors = validateRequest({ ...payload, employeeId: mine ? "self" : form.employeeId });
   if (forceApprove && !form.reason.trim()) errors.push("Say why the punch is added by hand.");
+  if (type === "LEAVE" && !form.leaveType) errors.push("Choose the kind of leave.");
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -167,6 +172,18 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
 
       {type === "LEAVE" && (
         <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <FormField label="Leave type" htmlFor="req-leave-type" required>
+              <Select id="req-leave-type" value={form.leaveType} onChange={(e) => set({ leaveType: e.target.value as LeaveType })}>
+                <option value="">Choose the kind of leave...</option>
+                {LEAVE_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {LEAVE_TYPE_LABEL[t]}
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          </div>
           <FormField label="First day" htmlFor="req-start-date" required>
             <DatePicker
               id="req-start-date"

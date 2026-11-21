@@ -1,4 +1,13 @@
-import { apiClient } from "@/lib/api-client";
+import { API_BASE_URL, ApiError, apiClient } from "@/lib/api-client";
+
+/** The outcome of an Excel import of shift assignments. */
+export interface AssignmentsImportResult {
+  total: number;
+  valid: number;
+  saved: number;
+  applied: boolean;
+  errors: { row: number; message: string }[];
+}
 
 export type PeriodType = "WEEKLY" | "DAILY" | "CYCLE";
 export type CycleUnit = "DAY" | "WEEK" | "MONTH";
@@ -27,6 +36,8 @@ export interface TimeTableItem {
   checkInEnd: string | null;
   checkOutStart: string | null;
   checkOutEnd: string | null;
+  /** Leaving at or after this is not early; null = the rule set's early grace. */
+  leaveFrom: string | null;
   /** Minutes worked for a full day / a half day; null = the working time, and half of it. */
   fullDayMinutes: number | null;
   halfDayMinutes: number | null;
@@ -42,6 +53,8 @@ export interface TimeTablePayload extends BreakPayload {
   checkInEnd: string;
   checkOutStart: string;
   checkOutEnd: string;
+  /** Empty = the rule set's early grace. */
+  leaveFrom?: string;
   /** Null = the working time, and half of it. */
   fullDayMinutes?: number | null;
   halfDayMinutes?: number | null;
@@ -164,6 +177,8 @@ export interface PreviewDayType {
   holidayName: string | null;
   /** False before the join date or after the end date: no shift is expected. */
   employed: boolean;
+  /** The day is over: a missing shift is not flagged. */
+  finished: boolean;
 }
 export interface PreviewShift {
   id: string;
@@ -256,9 +271,10 @@ export const shiftsApi = {
   deleteTimeTable: (id: string) =>
     apiClient<Msg>(`/shifts/time-tables/${id}`, { method: "DELETE" }),
 
-  getAssignments: (p: { page: number; pageSize: number; search?: string }) => {
+  getAssignments: (p: { page: number; pageSize: number; search?: string; targetType?: AssignTarget }) => {
     const qs = new URLSearchParams({ page: String(p.page), pageSize: String(p.pageSize) });
     if (p.search) qs.set("search", p.search);
+    if (p.targetType) qs.set("targetType", p.targetType);
     return apiClient<Page<AssignmentItem>>(`/shifts/assignments?${qs.toString()}`);
   },
   searchEmployees: (q: string, limit?: number) =>
@@ -268,6 +284,25 @@ export const shiftsApi = {
   getAssignmentTargets: () => apiClient<AssignmentTargets>("/shifts/assignments/targets"),
   createAssignment: (d: AssignmentPayload) =>
     apiClient<Msg>("/shifts/assignments", { method: "POST", body: json(d) }),
+  /** Checks (check = true, nothing saved) or applies an Excel file of assignments. */
+  importAssignments: (file: File, check: boolean) => {
+    const body = new FormData();
+    body.append("file", file);
+    return apiClient<AssignmentsImportResult>(`/shifts/assignments/import${check ? "?check=true" : ""}`, { method: "POST", body });
+  },
+  /** Saves the Excel template as a file. */
+  downloadAssignmentsTemplate: async () => {
+    const res = await fetch(`${API_BASE_URL}/shifts/assignments/import/template`, { credentials: "include" });
+    if (!res.ok) throw new ApiError("Could not download the template.", res.status);
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "shift-assignments-template.xlsx";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
   endAssignment: (id: string, endDate: string | null) =>
     apiClient<Msg>(`/shifts/assignments/${id}`, { method: "PATCH", body: json({ endDate }) }),
   changeAssignment: (d: { assignmentId: string; shiftId: string; effectiveDate: string }) =>

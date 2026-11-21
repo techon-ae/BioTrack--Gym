@@ -7,6 +7,9 @@ import {
   Body,
   Param,
   Query,
+  Res,
+  StreamableFile,
+  UploadedFile,
   UseGuards,
   UseInterceptors,
   HttpCode,
@@ -16,6 +19,8 @@ import {
   BadRequestException,
   ParseUUIDPipe,
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import type { Response } from "express";
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiCookieAuth } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
@@ -26,6 +31,7 @@ import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import type { ResolvedScope } from "@biometric/shared";
 import { ShiftsService } from "./shifts.service";
 import { AssignmentsService } from "./assignments.service";
+import { AssignmentsImportService } from "./assignments-import.service";
 import { PreviewService } from "./preview.service";
 import { RosterService } from "./roster.service";
 import { RosterLockInterceptor } from "./roster-lock.interceptor";
@@ -62,6 +68,7 @@ export class ShiftsController {
   constructor(
     private readonly shiftsService: ShiftsService,
     private readonly assignmentsService: AssignmentsService,
+    private readonly assignmentsImport: AssignmentsImportService,
     private readonly roster: RosterService,
     private readonly previewService: PreviewService
   ) {}
@@ -241,6 +248,41 @@ export class ShiftsController {
       employeeId,
       date,
       scopeOf(user).branchIds
+    );
+  }
+
+  @RequirePermission(["shift_assignments", "create"])
+  @Get("assignments/import/template")
+  @ApiOperation({ summary: "Excel template for assigning shifts to many people at once" })
+  async importTemplate(@CurrentUser() user: UserResponseDto, @Res({ passthrough: true }) res: Response) {
+    const file = await this.assignmentsImport.template(this.orgId(user));
+    res.set({
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": 'attachment; filename="shift-assignments-template.xlsx"',
+      "Access-Control-Expose-Headers": "Content-Disposition",
+    });
+    return new StreamableFile(file);
+  }
+
+  @RequirePermission(["shift_assignments", "create"])
+  @Post("assignments/import")
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: 2 * 1024 * 1024 } }))
+  @ApiOperation({
+    summary: 'Assign shifts from an Excel file (multipart field "file")',
+    description: "With check=true nothing is saved and every line is only checked. Otherwise each valid line is assigned through the normal assignment rules; failed lines are listed.",
+  })
+  importAssignments(
+    @CurrentUser() user: UserResponseDto,
+    @UploadedFile() file: { buffer: Buffer } | undefined,
+    @Query("check") check?: string
+  ) {
+    return this.assignmentsImport.import(
+      this.orgId(user),
+      user.id ?? null,
+      file?.buffer,
+      scopeOf(user).writableBranchIds,
+      check === "true"
     );
   }
 

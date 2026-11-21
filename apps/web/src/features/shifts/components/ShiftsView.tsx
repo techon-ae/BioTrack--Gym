@@ -28,7 +28,7 @@ const STEP_LABEL: Record<Step, string> = {
   breaks: "Breaks",
   timeTables: "Timetable",
   shifts: "Shifts",
-  assignments: "Assign people",
+  assignments: "Assign shift",
   preview: "Calendar",
 };
 

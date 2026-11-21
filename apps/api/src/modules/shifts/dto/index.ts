@@ -91,6 +91,11 @@ export class CreateTimeTableDto {
   @Matches(OPTIONAL_TIME_RE, { message: TIME_MSG })
   checkOutEnd?: string;
 
+  @ApiPropertyOptional({ example: "17:50", description: "Leaving at or after this is not early. Empty = the rule set's early grace." })
+  @IsOptional()
+  @Matches(OPTIONAL_TIME_RE, { message: TIME_MSG })
+  leaveFrom?: string;
+
   @ApiPropertyOptional({ example: 480, description: "Minutes worked for a full day. Empty = the working time." })
   @IsOptional()
   @IsInt()
@@ -275,6 +280,11 @@ export class ListAssignmentsQueryDto extends PageQueryDto {
   @IsString()
   @MaxLength(100)
   search?: string;
+
+  @ApiPropertyOptional({ enum: ASSIGN_TARGETS, description: "Only assignments to this kind of target" })
+  @IsOptional()
+  @IsIn(ASSIGN_TARGETS)
+  targetType?: AssignTarget;
 }
 
 export class EmployeeOptionsQueryDto {

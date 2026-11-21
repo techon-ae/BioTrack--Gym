@@ -5,7 +5,6 @@ import { personalRulesPeople, useRuleSetMutations, useRuleTargets } from "../hoo
 import { useRuleSetDraft, type DraftPerson } from "../hooks/useRuleSetDraft";
 import { EmployeeMultiPicker } from "../../shifts/components/EmployeePicker";
 import { RuleSection, RuleTabs, type RuleTab } from "./parts";
-import { HolidaysSection } from "./sections/HolidaysSection";
 import { WeekendsSection } from "./sections/WeekendsSection";
 import { OvertimeSection } from "./sections/OvertimeSection";
 import { CalculationSection } from "./sections/CalculationSection";
@@ -32,8 +31,8 @@ export const RuleSetEditor: React.FC<{ detail: RuleSetDetail; access: RuleAccess
   const [confirmToggle, setConfirmToggle] = useState(false);
   const readOnly = !access.canEdit;
   const isGlobal = detail.scope === "GLOBAL";
-  // Global has nothing to pick under "Who follows it" (it is everyone else), so it starts at Holidays.
-  const [tab, setTab] = useState<RuleTab>(isGlobal ? "holidays" : "covers");
+  // Global has nothing to pick under "Who follows it" (it is everyone else), so it starts at Weekends. Holidays have their own page.
+  const [tab, setTab] = useState<RuleTab>(isGlobal ? "weekends" : "covers");
   const sectionProps = { draft, update, readOnly };
 
   return (
@@ -76,10 +75,9 @@ export const RuleSetEditor: React.FC<{ detail: RuleSetDetail; access: RuleAccess
       )}
 
       <div className="grid gap-6 border-t border-slate-200 pt-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
-        <RuleTabs value={tab} onChange={setTab} counts={{ holidays: detail.holidays.length }} hide={isGlobal ? ["covers"] : []} />
+        <RuleTabs value={tab} onChange={setTab} hide={isGlobal ? ["covers"] : []} />
         <div className="min-w-0 lg:border-l lg:border-slate-200 lg:pl-8">
           {tab === "covers" && <CoversSection detail={detail} draft={draft} update={update} readOnly={readOnly} branch={branch} />}
-          {tab === "holidays" && <HolidaysSection ruleSetId={detail.id} holidays={detail.holidays} isGlobal={isGlobal} readOnly={readOnly} />}
           {tab === "weekends" && <WeekendsSection {...sectionProps} />}
           {tab === "overtime" && <OvertimeSection {...sectionProps} />}
           {tab === "calculation" && <CalculationSection {...sectionProps} />}

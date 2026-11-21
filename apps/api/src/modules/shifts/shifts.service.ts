@@ -383,6 +383,7 @@ export class ShiftsService {
       checkInEnd: hhmmOrNull(t.checkin_end),
       checkOutStart: hhmmOrNull(t.checkout_start),
       checkOutEnd: hhmmOrNull(t.checkout_end),
+      leaveFrom: hhmmOrNull(t.leave_from),
       fullDayMinutes: t.full_day_minutes,
       halfDayMinutes: t.half_day_minutes,
       flexible: t.is_flexible,
@@ -408,8 +409,8 @@ export class ShiftsService {
     if (flex) this.assertFlexible(dto.startTime, dto.endTime, crosses, dto.fullDayMinutes ?? null);
     // Flexible hours: the day opens and closes at the start and end; no late window, no breaks.
     const win = flex
-      ? { checkInStart: dto.startTime, checkInEnd: undefined, checkOutStart: undefined, checkOutEnd: dto.endTime }
-      : { checkInStart: dto.checkInStart, checkInEnd: dto.checkInEnd, checkOutStart: dto.checkOutStart, checkOutEnd: dto.checkOutEnd };
+      ? { checkInStart: dto.startTime, checkInEnd: undefined, checkOutStart: undefined, checkOutEnd: dto.endTime, leaveFrom: undefined }
+      : { checkInStart: dto.checkInStart, checkInEnd: dto.checkInEnd, checkOutStart: dto.checkOutStart, checkOutEnd: dto.checkOutEnd, leaveFrom: dto.leaveFrom };
     const breakIds = flex ? [] : dto.breakIds;
     this.assertPunchWindows({ startTime: dto.startTime, endTime: dto.endTime, crossesMidnight: crosses, ...win });
     this.assertDayMinutes(dto.fullDayMinutes ?? null, dto.halfDayMinutes ?? null);
@@ -433,6 +434,7 @@ export class ShiftsService {
           checkin_end: windowValue(win.checkInEnd),
           checkout_start: windowValue(win.checkOutStart),
           checkout_end: windowValue(win.checkOutEnd),
+          leave_from: windowValue(win.leaveFrom),
           full_day_minutes: dto.fullDayMinutes ?? null,
           half_day_minutes: dto.halfDayMinutes ?? null,
           is_flexible: flex,
@@ -480,12 +482,13 @@ export class ShiftsService {
     const pick = (sent: string | undefined, current: string | null) => (sent === undefined ? current : windowValue(sent));
     const flex = dto.flexible ?? existing.flexible;
     const windows = flex
-      ? { checkInStart: startTime, checkInEnd: null, checkOutStart: null, checkOutEnd: endTime }
+      ? { checkInStart: startTime, checkInEnd: null, checkOutStart: null, checkOutEnd: endTime, leaveFrom: null }
       : {
           checkInStart: pick(dto.checkInStart, existing.checkInStart),
           checkInEnd: pick(dto.checkInEnd, existing.checkInEnd),
           checkOutStart: pick(dto.checkOutStart, existing.checkOutStart),
           checkOutEnd: pick(dto.checkOutEnd, existing.checkOutEnd),
+          leaveFrom: pick(dto.leaveFrom, existing.leaveFrom),
         };
     this.assertPunchWindows({ startTime, endTime, crossesMidnight: crosses, ...windows });
     const fullDay = dto.fullDayMinutes === undefined ? existing.fullDayMinutes : dto.fullDayMinutes;
@@ -513,6 +516,7 @@ export class ShiftsService {
           checkin_end: windows.checkInEnd,
           checkout_start: windows.checkOutStart,
           checkout_end: windows.checkOutEnd,
+          leave_from: windows.leaveFrom,
           full_day_minutes: fullDay,
           half_day_minutes: halfDay,
           is_flexible: flex,
@@ -597,6 +601,7 @@ export class ShiftsService {
         checkInEnd: time_tables.checkin_end,
         checkOutStart: time_tables.checkout_start,
         checkOutEnd: time_tables.checkout_end,
+        leaveFrom: time_tables.leave_from,
         fullDayMinutes: time_tables.full_day_minutes,
         isFlexible: time_tables.is_flexible,
         halfDayMinutes: time_tables.half_day_minutes,
@@ -633,6 +638,7 @@ export class ShiftsService {
             checkInEnd: time_tables.checkin_end,
             checkOutStart: time_tables.checkout_start,
             checkOutEnd: time_tables.checkout_end,
+            leaveFrom: time_tables.leave_from,
             fullDayMinutes: time_tables.full_day_minutes,
             isFlexible: time_tables.is_flexible,
             halfDayMinutes: time_tables.half_day_minutes,
@@ -660,6 +666,7 @@ export class ShiftsService {
               checkInEnd: hhmmOrNull(ct.checkInEnd),
               checkOutStart: hhmmOrNull(ct.checkOutStart),
               checkOutEnd: hhmmOrNull(ct.checkOutEnd),
+              leaveFrom: hhmmOrNull(ct.leaveFrom),
               fullDayMinutes: ct.fullDayMinutes,
               halfDayMinutes: ct.halfDayMinutes,
               flexible: ct.isFlexible,
@@ -678,6 +685,7 @@ export class ShiftsService {
             checkInEnd: hhmmOrNull(t.checkInEnd),
             checkOutStart: hhmmOrNull(t.checkOutStart),
             checkOutEnd: hhmmOrNull(t.checkOutEnd),
+            leaveFrom: hhmmOrNull(t.leaveFrom),
             fullDayMinutes: t.fullDayMinutes,
             halfDayMinutes: t.halfDayMinutes,
             flexible: t.isFlexible,
@@ -709,6 +717,7 @@ export class ShiftsService {
         checkInEnd: hhmmOrNull(r.checkInEnd),
         checkOutStart: hhmmOrNull(r.checkOutStart),
         checkOutEnd: hhmmOrNull(r.checkOutEnd),
+        leaveFrom: hhmmOrNull(r.leaveFrom),
         fullDayMinutes: r.fullDayMinutes,
         halfDayMinutes: r.halfDayMinutes,
         flexible: r.isFlexible,

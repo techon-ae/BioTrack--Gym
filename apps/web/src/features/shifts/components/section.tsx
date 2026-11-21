@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@biometric/ui";
 import { formatDuration, type RowRights } from "./shared";
 
@@ -48,21 +48,16 @@ export const SectionPanel: React.FC<{
   </section>
 );
 
-/** The step's actions: the main "Add" button, and "Next" once there is at least one item. */
+/** The step's action: the main "Add" button. */
 export const SectionActions: React.FC<{
   addLabel?: string;
   onAdd?: () => void;
   canCreate: boolean;
+  /** No longer shown; kept so the steps can still pass them. */
   next?: NextStep;
-  hasItems: boolean;
-}> = ({ addLabel, onAdd, canCreate, next, hasItems }) => (
+  hasItems?: boolean;
+}> = ({ addLabel, onAdd, canCreate }) => (
   <>
-    {next && hasItems && (
-      <Button variant="outline" size="sm" onClick={next.go} className="gap-1.5">
-        Next: {next.label}
-        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-      </Button>
-    )}
     {addLabel && onAdd && canCreate && (
       <Button variant="primary" size="sm" onClick={onAdd} className="gap-1.5">
         <Plus className="h-4 w-4" aria-hidden="true" />
