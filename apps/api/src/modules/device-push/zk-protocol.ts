@@ -253,3 +253,47 @@ export function parsePhotoUploads(body: unknown, maxBytes: number): UploadedPhot
   }
   return photos;
 }
+
+/** Asks the terminal to upload its whole user table (answered at `POST /iclock/querydata`). Unconfirmed against real firmware. */
+export const ADMS_USER_QUERY = "DATA QUERY tablename=USERINFO,fielddesc=*,filter=*";
+
+/** Command id of that query: part 4 is free (messages use 0 and 1, user rows 5 to 8) and the number stays small for 32-bit firmware. */
+export const userQueryCommandId = (now: Date = new Date()): number => (Math.floor(now.getTime() / 60_000) % 100_000_000) * 10 + 4;
+
+export interface UploadedUser {
+  pin: string;
+  name: string;
+  isDeviceAdmin: boolean;
+  cardNumber: number | null;
+}
+
+/**
+ * Reads people a terminal reports: `USER PIN=1<TAB>Name=Jane<TAB>Pri=0<TAB>Passwd=<TAB>Card=<TAB>Grp=1 ...` lines of an OPERLOG
+ * upload (sent when someone is enrolled or changed) and the rows of the answer to our user query
+ * (`USERINFO PIN=..` or bare `PIN=..`, with `bare` on). Photo, fingerprint and face lines are not people and are skipped.
+ */
+export function parseUserUploads(body: unknown, bare = false): UploadedUser[] {
+  if (typeof body !== "string") return [];
+  const users: UploadedUser[] = [];
+  for (const raw of body.split(/\r?\n/)) {
+    const line = raw.trim();
+    const m = /^(?:(USER|USERINFO)\s+)?(PIN=.*)$/.exec(line);
+    if (!m || (!m[1] && !bare) || line.includes("Content=")) continue;
+    const fields: Record<string, string> = {};
+    for (const part of m[2].split("\t")) {
+      const eq = part.indexOf("=");
+      if (eq > 0) fields[part.slice(0, eq).trim()] = part.slice(eq + 1).trim();
+    }
+    const pin = fields.PIN;
+    if (!pin || pin.length > 20) continue;
+    const card = Number((fields.Card ?? "").replace(/\D/g, ""));
+    const privilege = fields.Pri ?? "";
+    users.push({
+      pin,
+      name: (fields.Name ?? "").slice(0, 100),
+      isDeviceAdmin: privilege !== "" && privilege !== "0",
+      cardNumber: Number.isFinite(card) && card > 0 ? card : null,
+    });
+  }
+  return users;
+}

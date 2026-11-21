@@ -61,6 +61,7 @@ export class PunchIngestService {
       timezone: row.timezone,
       orgStatus: row.orgStatus,
       isActive: row.isActive,
+      syncFromDevice: row.syncFromDevice,
     };
   }
 

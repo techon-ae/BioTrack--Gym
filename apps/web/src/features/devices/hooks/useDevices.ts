@@ -132,8 +132,7 @@ export function useDevices({
           d.name.toLowerCase().includes(q) ||
           d.serialNumber.toLowerCase().includes(q) ||
           (d.ipAddress || "").toLowerCase().includes(q) ||
-          d.branchName.toLowerCase().includes(q) ||
-          d.deviceType.toLowerCase().includes(q),
+          d.branchName.toLowerCase().includes(q),
       );
     }
     return list;

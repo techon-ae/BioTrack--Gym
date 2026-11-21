@@ -10,5 +10,6 @@ import { TimmyWsService } from "./timmy-ws.service";
 @Module({
   imports: [DatabaseModule, EmployeesModule, PunchesModule],
   providers: [DeviceSyncService, DeviceRealtimeService, TimmyWsService],
+  exports: [DeviceSyncService],
 })
 export class DeviceSyncModule {}

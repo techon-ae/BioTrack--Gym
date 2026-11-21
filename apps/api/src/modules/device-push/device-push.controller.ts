@@ -34,6 +34,15 @@ export class DevicePushController {
     return this.devicePushService.receiveUpload(serialNumber, table, body);
   }
 
+  @Post("querydata")
+  @HttpCode(HttpStatus.OK)
+  @Header("Content-Type", "text/plain")
+  @ApiOperation({ summary: "Device answers a data query (its user list)" })
+  @ApiQuery({ name: "SN", description: "Device serial number" })
+  async queryData(@Query("SN") serialNumber?: string, @Body() body?: unknown) {
+    return this.devicePushService.receiveUserTable(serialNumber, body);
+  }
+
   @Get("getrequest")
   @Header("Content-Type", "text/plain")
   @ApiOperation({

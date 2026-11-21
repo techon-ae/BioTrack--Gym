@@ -19,9 +19,13 @@ import { EMPLOYEE_PHOTO_MAX_BYTES } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { DeviceUsersService, isUserPart } from "../device-users/device-users.service";
 import { PunchEventsService } from "../punches/punch-events.service";
+import { DeviceSyncService } from "../device-sync/device-sync.service";
 import {
+  ADMS_USER_QUERY,
   parseAttLog,
   parsePhotoUploads,
+  parseUserUploads,
+  userQueryCommandId,
   buildHandshake,
   buildSmsCommands,
   formatCommandLines,
@@ -53,8 +57,12 @@ export class DevicePushService {
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly deviceUsers: DeviceUsersService,
-    private readonly punchEvents: PunchEventsService
+    private readonly punchEvents: PunchEventsService,
+    private readonly deviceSync: DeviceSyncService
   ) {}
+
+  /** When each machine was last asked for its user list (per API process; it is asked again after a restart). */
+  private readonly userQueriedAt = new Map<string, number>();
 
   private readonly log = new Logger(DevicePushService.name);
 
@@ -110,8 +118,9 @@ export class DevicePushService {
   async receiveUpload(serialNumber: string | undefined, table: string | undefined, body: unknown): Promise<string> {
     const device = await this.authenticate(serialNumber);
     const kind = table?.toUpperCase();
-    if (kind === "BIOPHOTO" || kind === "OPERLOG") {
+    if (kind === "BIOPHOTO" || kind === "OPERLOG" || kind === "USERINFO") {
       const saved = await this.savePhotos(device, body);
+      await this.importPeople(device, parseUserUploads(body, kind === "USERINFO"));
       return `OK: ${saved}`;
     }
     if (kind !== "ATTLOG") return "OK";
@@ -137,6 +146,45 @@ export class DevicePushService {
       throw new ServiceUnavailableException("Could not store punches.");
     }
     return `OK: ${punches.length}`;
+  }
+
+  /** The answer to our user query (`POST /iclock/querydata`): the machine's people. */
+  async receiveUserTable(serialNumber: string | undefined, body: unknown): Promise<string> {
+    const device = await this.authenticate(serialNumber);
+    const users = parseUserUploads(body, true);
+    this.log.log(`${device.serialNumber}: user list answer with ${users.length} people`);
+    await this.importPeople(device, users);
+    return "OK";
+  }
+
+  /** Machine -> app people: unknown ones become employees while the device's import switch is on. Failures are logged, never fatal. */
+  private async importPeople(device: AuthenticatedDevice, users: ReturnType<typeof parseUserUploads>) {
+    if (users.length === 0) return;
+    try {
+      const [row] = await this.db
+        .select({ branchId: devices.branch_id, importUsers: devices.import_users })
+        .from(devices)
+        .where(eq(devices.id, device.id))
+        .limit(1);
+      if (!row) return;
+      await runWithTenant(device.organizationId, () =>
+        this.deviceSync.importUsers(
+          { organizationId: device.organizationId, branchId: row.branchId, ip: device.serialNumber, importUsers: row.importUsers },
+          users
+        )
+      );
+    } catch (err) {
+      this.log.warn(`Could not import people from ${device.serialNumber}: ${err instanceof Error ? err.message : err}`);
+    }
+  }
+
+  /** Asks a machine for its user list when import is on: once after start, then every 30 minutes. */
+  private async userQueryFor(device: AuthenticatedDevice): Promise<DeviceCommand[]> {
+    const last = this.userQueriedAt.get(device.id) ?? 0;
+    if (Date.now() - last < 30 * 60_000) return [];
+    const [row] = await this.db.select({ importUsers: devices.import_users }).from(devices).where(eq(devices.id, device.id)).limit(1);
+    this.userQueriedAt.set(device.id, Date.now());
+    return row?.importUsers ? [{ id: userQueryCommandId(), line: ADMS_USER_QUERY }] : [];
   }
 
   /**
@@ -224,6 +272,7 @@ export class DevicePushService {
     }
     // Then the employee list changes (add, update or remove users on this machine).
     commands.push(...(await this.deviceUsers.claimAdmsCommands(this.db, device.id)));
+    commands.push(...(await this.userQueryFor(device)));
     return formatCommandLines(commands);
   }
 

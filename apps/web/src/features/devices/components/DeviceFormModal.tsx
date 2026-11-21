@@ -1,6 +1,6 @@
 import React from "react";
 import { FormDialog, FormField, FormSection, Input, Select, ToggleGroup, ToggleGroupItem } from "@biometric/ui";
-import type { ConnectionMode, DeviceBrand, DevicePayload, DeviceType } from "../services/devices.service";
+import type { DeviceBrand, DevicePayload } from "../services/devices.service";
 import type { BranchItem } from "../../organization/services/organization.service";
 
 interface DeviceFormModalProps {
@@ -12,47 +12,6 @@ interface DeviceFormModalProps {
   branchesList: BranchItem[];
   onSubmit: (e: React.FormEvent) => void;
   isLoading: boolean;
-}
-
-const MODE_OPTIONS: { value: ConnectionMode; label: string; hint: string }[] = [
-  { value: "PUSH", label: "Device sends to server", hint: "Recommended. Works behind any router" },
-  { value: "PULL", label: "Server reads the device", hint: "Needs a reachable IP and port" },
-];
-
-const TYPE_OPTIONS: { value: DeviceType; label: string; hint: string }[] = [
-  { value: "REGISTRATION", label: "Registration", hint: "Enroll employee biometrics" },
-  { value: "ATTENDANCE", label: "Attendance", hint: "Record clock-in / out punches" },
-  { value: "BOTH", label: "Both", hint: "Enrollment and punches" },
-];
-
-interface ChoiceCardsProps<T extends string> {
-  options: { value: T; label: string; hint: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}
-
-/** A row of selectable cards for a small fixed choice (device type, how punches are collected). */
-function ChoiceCards<T extends string>({ options, value, onChange }: ChoiceCardsProps<T>) {
-  return (
-    <div className={`grid gap-2 ${options.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
-      {options.map((opt) => {
-        const selected = value === opt.value;
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            onClick={() => onChange(opt.value)}
-            className={`text-left rounded-lg border px-2.5 py-2 transition-colors ${
-              selected ? "border-blue-500 bg-blue-50 ring-1 ring-blue-500/30" : "border-slate-200 bg-white hover:bg-slate-50"
-            }`}
-          >
-            <span className={`block text-xs font-bold ${selected ? "text-blue-700" : "text-slate-800"}`}>{opt.label}</span>
-            <span className="block text-[10px] text-slate-500 leading-tight mt-0.5">{opt.hint}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
@@ -68,8 +27,6 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
   const isEdit = mode === "edit";
   const activeBranches = branchesList.filter((b) => b.isActive);
   const set = (patch: Partial<DevicePayload>) => onDataChange({ ...deviceData, ...patch });
-  // Only terminals the server reads (ZKTeco, Timmy) or a Timmy that connects over WebSocket send their people.
-  const showImport = deviceData.connectionMode === "PULL" || deviceData.brand === "TIMMY";
 
   return (
     <FormDialog
@@ -113,30 +70,19 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
             <Input id="device-ip" value={deviceData.ipAddress ?? ""} onChange={(e) => set({ ipAddress: e.target.value })} placeholder="192.168.1.201" className="font-mono" required />
           </FormField>
         )}
-        <div className="sm:col-span-2">
-          <Select label="Branch *" value={deviceData.branchId} required onChange={(e) => set({ branchId: e.target.value })}>
-            <option value="">Select branch...</option>
-            {activeBranches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </Select>
-        </div>
+        <Select label="Branch *" value={deviceData.branchId} required onChange={(e) => set({ branchId: e.target.value })}>
+          <option value="">Select branch...</option>
+          {activeBranches.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </Select>
       </FormSection>
 
-      <FormSection title="Role" columns={1}>
-        <FormField label="Device Type" required>
-          <ChoiceCards options={TYPE_OPTIONS} value={deviceData.deviceType} onChange={(deviceType) => set({ deviceType })} />
-        </FormField>
-      </FormSection>
-
-      <FormSection title="Punch collection" columns={1}>
-        <FormField label="How are punches collected?" required>
-          <ChoiceCards options={MODE_OPTIONS} value={deviceData.connectionMode} onChange={(connectionMode) => set({ connectionMode })} />
-        </FormField>
+      <FormSection title="Connection" columns={1}>
         {(
-          <FormField label="Device type" htmlFor="device-brand" hint="Timmy: the AI Biometric Device Management System (face terminals with a web page).">
+          <FormField label="Terminal brand" htmlFor="device-brand" hint={deviceData.brand === "TIMMY" ? "Face terminals with a web page (AI Biometric Device Management System)." : "ZKTeco terminals (fingerprint, face and card readers)."}>
             <Select
               id="device-brand"
               value={deviceData.brand}
@@ -152,10 +98,30 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
             </Select>
           </FormField>
         )}
-        {deviceData.connectionMode === "PUSH" && deviceData.brand === "TIMMY" && (
-          <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
-            The device connects to this server over WebSocket. On the device, set the server address to this server and port 7788, and use the serial number above exactly as printed on the device. Only registered devices are accepted, and nothing is ever deleted on the device.
-          </p>
+        {deviceData.connectionMode === "PUSH" && (
+          <div className="space-y-2 rounded-lg bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
+            <p className="font-semibold text-slate-700">
+              {deviceData.brand === "TIMMY" ? "How to connect a Timmy terminal" : "How to connect a ZKTeco terminal"}
+            </p>
+            {deviceData.brand === "TIMMY" ? (
+              <ol className="list-decimal space-y-1 pl-4">
+                <li>Open the terminal's web page, then System &gt; Device setup.</li>
+                <li>Turn on Server Req and Use domainNm.</li>
+                <li>Set DomainNm to your server's device address (ask your administrator), SerPortNo to 80 and Heartbeat to 3.</li>
+                <li>Save and restart the terminal.</li>
+              </ol>
+            ) : (
+              <ol className="list-decimal space-y-1 pl-4">
+                <li>On the terminal, open Menu &gt; Comm. &gt; Cloud Server Setting.</li>
+                <li>Enter your server's device address as Server Address and 80 as Server Port. Turn on the domain name option.</li>
+                <li>Save and restart the terminal.</li>
+              </ol>
+            )}
+            <p>
+              Enter the serial number above exactly as printed on the terminal. Only registered terminals are accepted. People and punches
+              sync by themselves, and nothing is ever deleted on the terminal except people you delete in the app.
+            </p>
+          </div>
         )}
         {deviceData.connectionMode === "PULL" && deviceData.brand === "TIMMY" && (
           <FormField
@@ -188,13 +154,13 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
             />
           </FormField>
         )}
-        {showImport && (
+        {(
           <FormField
-            label="People enrolled on this device"
+            label="Sync data from this device"
             hint={
               deviceData.importUsers
-                ? "Someone enrolled on the device who is not an employee yet is added as an employee in the Unassigned department."
-                : "Not added as employees. Their punches are still kept, without a name, until HR adds them."
+                ? "Everything the device holds is brought in: its people (added as employees in the Unassigned department when they are new), their punches and the punch history."
+                : "Nothing is brought in from this device: no people and no punches are saved. Use this for a device you only want to send employees to."
             }
           >
             <ToggleGroup
@@ -203,8 +169,8 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
               value={deviceData.importUsers ? "yes" : "no"}
               onValueChange={(v) => v && set({ importUsers: v === "yes" })}
             >
-              <ToggleGroupItem value="yes">Add as employees</ToggleGroupItem>
-              <ToggleGroupItem value="no">Do not add</ToggleGroupItem>
+              <ToggleGroupItem value="yes">Sync</ToggleGroupItem>
+              <ToggleGroupItem value="no">Do not sync</ToggleGroupItem>
             </ToggleGroup>
           </FormField>
         )}

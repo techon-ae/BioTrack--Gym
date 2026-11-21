@@ -31,6 +31,8 @@ export interface DeviceContext {
   timezone: string;
   orgStatus: string;
   isActive: boolean;
+  /** The device's "Sync data from this device" switch. Off (false) means nothing it sends is stored. Missing counts as on. */
+  syncFromDevice?: boolean;
 }
 
 export interface PullTarget {

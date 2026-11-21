@@ -28,6 +28,7 @@ function deviceContextQuery(db: Database) {
       organizationId: devices.organization_id,
       secretHash: devices.secret_hash,
       isActive: devices.is_active,
+      syncFromDevice: devices.import_users,
       timezone: branches.timezone,
       orgStatus: organizations.status,
     })
@@ -76,6 +77,8 @@ export async function storePunches(
   input: DevicePunch[],
   source: PunchSource,
 ): Promise<IngestResult> {
+  // The device's sync switch is off: nothing it sends is stored (the terminal keeps everything).
+  if (device.syncFromDevice === false) return { received: input.length, saved: 0, duplicates: 0, unmatched: 0, rejected: [] };
   // Every query below is confined to the device's company by row-level security.
   return runWithTenant(device.organizationId, async () => {
     const rejected: IngestResult["rejected"] = [];

@@ -308,7 +308,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       socket,
       serial,
       dev,
-      ctx: { deviceId: dev.id, organizationId: dev.organizationId, timezone: dev.timezone, orgStatus: dev.orgStatus, isActive: dev.isActive },
+      ctx: { deviceId: dev.id, organizationId: dev.organizationId, timezone: dev.timezone, orgStatus: dev.orgStatus, isActive: dev.isActive, syncFromDevice: dev.importUsers },
       known: new Set(),
       backupnums: new Map(),
       listRead: false,
@@ -724,7 +724,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
 
   /** The link of a terminal that talks in web requests: one per serial, kept while requests keep coming. */
   private httpLink(dev: DeviceRow, serial: string, address: string): Link {
-    const ctx: DeviceContext = { deviceId: dev.id, organizationId: dev.organizationId, timezone: dev.timezone, orgStatus: dev.orgStatus, isActive: dev.isActive };
+    const ctx: DeviceContext = { deviceId: dev.id, organizationId: dev.organizationId, timezone: dev.timezone, orgStatus: dev.orgStatus, isActive: dev.isActive, syncFromDevice: dev.importUsers };
     const old = this.links.get(serial);
     if (old && old.socket instanceof HttpOutbox) {
       old.dev = dev;
