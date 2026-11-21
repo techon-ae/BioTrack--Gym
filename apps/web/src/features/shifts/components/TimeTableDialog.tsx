@@ -374,79 +374,78 @@ export const TimeTableDialog: React.FC<{
       )}
       {!flexible && (
         <>
-      <div className="space-y-2 rounded-lg border border-slate-200 p-4">
-        <div>
-          <p className="text-sm font-semibold text-slate-700">Punch times</p>
-          <p className="text-xs text-slate-500">
-            Choose which punches count. A punch outside these limits is ignored. "On time until" and "Latest check-out" are filled in for you from the hours above; change them if you like.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label="Earliest check-in" htmlFor="tt-in-start" hint="Optional. A punch before this time is ignored, so a very early punch does not count.">
-            <TimePicker id="tt-in-start" clearable placeholder="No limit" value={form.checkInStart} onChange={(v) => setWindow("checkInStart", v)} />
-          </FormField>
-          <FormField label="On time until" htmlFor="tt-in-end" hint="Arriving after this time is counted as late.">
-            <TimePicker id="tt-in-end" value={form.checkInEnd} onChange={(v) => setWindow("checkInEnd", v)} />
-          </FormField>
-          <FormField label="Earliest check-out" htmlFor="tt-out-start" hint="Optional. If someone's last punch of the day is before this time, it is not counted as leaving. This stops a lunch-time punch being read as going home.">
-            <TimePicker
-              id="tt-out-start"
-              clearable
-              placeholder="No limit"
-              value={form.checkOutStart}
-              onChange={(v) => setForm((f) => ({ ...f, checkOutStart: v }))}
-            />
-          </FormField>
-          <FormField label="Latest check-out" htmlFor="tt-out-end" hint="A punch after this time is ignored.">
-            <TimePicker id="tt-out-end" value={form.checkOutEnd} onChange={(v) => setWindow("checkOutEnd", v)} />
-          </FormField>
-        </div>
-        {windowProblem && (
-          <p className="text-sm font-medium text-rose-600" role="alert">
-            {windowProblem}
-          </p>
-        )}
+    <div className="space-y-2 rounded-lg border border-slate-200 p-4">
+      <div>
+        <p className="text-sm font-semibold text-slate-700">Punch times</p>
+        <p className="text-xs text-slate-500">
+          Choose which punches count. A punch outside these limits is ignored. "On time until" and "Latest check-out" are filled in for you from the hours above; change them if you like.
+        </p>
       </div>
-
-      <div className="space-y-2 rounded-lg border border-slate-200 p-4">
-        <div>
-          <p className="text-sm font-semibold text-slate-700">Full day and half day</p>
-          <p className="text-xs text-slate-500">
-            Hours someone must work. Less than a half day is absent. Leave empty to use the working time and half of it. Judged when the day is over.
-          </p>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label="Full day needs (hours)" htmlFor="tt-full-day" hint={`Empty = ${asHours(workMinutes) || "the working time"} h`}>
-            <Input
-              id="tt-full-day"
-              type="number"
-              min={0}
-              max={24}
-              step={0.25}
-              placeholder={asHours(workMinutes)}
-              value={days.full}
-              onChange={(e) => setDays((d) => ({ ...d, full: e.target.value }))}
-            />
-          </FormField>
-          <FormField label="Half day needs (hours)" htmlFor="tt-half-day" hint={`Empty = ${asHours(Math.round(fullMinutes / 2))} h`}>
-            <Input
-              id="tt-half-day"
-              type="number"
-              min={0}
-              max={24}
-              step={0.25}
-              placeholder={asHours(Math.round(fullMinutes / 2))}
-              value={days.half}
-              onChange={(e) => setDays((d) => ({ ...d, half: e.target.value }))}
-            />
-          </FormField>
-        </div>
-        {dayProblem && (
-          <p className="text-sm font-medium text-rose-600" role="alert">
-            {dayProblem}
-          </p>
-        )}
+      <div className="grid grid-cols-2 gap-3">
+        <FormField label="Earliest check-in" htmlFor="tt-in-start" hint="Optional. A punch before this time is ignored, so a very early punch does not count.">
+          <TimePicker id="tt-in-start" clearable placeholder="No limit" value={form.checkInStart} onChange={(v) => setWindow("checkInStart", v)} />
+        </FormField>
+        <FormField label="On time until" htmlFor="tt-in-end" hint="Arriving after this time is counted as late.">
+          <TimePicker id="tt-in-end" value={form.checkInEnd} onChange={(v) => setWindow("checkInEnd", v)} />
+        </FormField>
+        <FormField label="Earliest check-out" htmlFor="tt-out-start" hint="Optional. If someone's last punch of the day is before this time, it is not counted as leaving. This stops a lunch-time punch being read as going home.">
+          <TimePicker
+            id="tt-out-start"
+            clearable
+            placeholder="No limit"
+            value={form.checkOutStart}
+            onChange={(v) => setForm((f) => ({ ...f, checkOutStart: v }))}
+          />
+        </FormField>
+        <FormField label="Latest check-out" htmlFor="tt-out-end" hint="A punch after this time is ignored.">
+          <TimePicker id="tt-out-end" value={form.checkOutEnd} onChange={(v) => setWindow("checkOutEnd", v)} />
+        </FormField>
       </div>
+      {windowProblem && (
+        <p className="text-sm font-medium text-rose-600" role="alert">
+          {windowProblem}
+        </p>
+      )}
+    </div>
+    <div className="space-y-2 rounded-lg border border-slate-200 p-4">
+      <div>
+        <p className="text-sm font-semibold text-slate-700">Full day and half day</p>
+        <p className="text-xs text-slate-500">
+          Hours someone must work. Less than a half day is absent. Leave empty to use the working time and half of it. Judged when the day is over.
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <FormField label="Full day needs (hours)" htmlFor="tt-full-day" hint={`Empty = ${asHours(workMinutes) || "the working time"} h`}>
+          <Input
+            id="tt-full-day"
+            type="number"
+            min={0}
+            max={24}
+            step={0.25}
+            placeholder={asHours(workMinutes)}
+            value={days.full}
+            onChange={(e) => setDays((d) => ({ ...d, full: e.target.value }))}
+          />
+        </FormField>
+        <FormField label="Half day needs (hours)" htmlFor="tt-half-day" hint={`Empty = ${asHours(Math.round(fullMinutes / 2))} h`}>
+          <Input
+            id="tt-half-day"
+            type="number"
+            min={0}
+            max={24}
+            step={0.25}
+            placeholder={asHours(Math.round(fullMinutes / 2))}
+            value={days.half}
+            onChange={(e) => setDays((d) => ({ ...d, half: e.target.value }))}
+          />
+        </FormField>
+      </div>
+      {dayProblem && (
+        <p className="text-sm font-medium text-rose-600" role="alert">
+          {dayProblem}
+        </p>
+      )}
+    </div>
         </>
       )}
       </div>
