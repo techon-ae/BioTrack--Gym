@@ -204,6 +204,9 @@ export class AttendanceInputsService {
                   fullDayMinutes: h.fullDayMinutes,
                   halfDayMinutes: h.halfDayMinutes,
                   flexible: h.flexible,
+                  clockInRequired: h.clockInRequired,
+                  clockOutRequired: h.clockOutRequired,
+                  unscheduled: h.unscheduled,
                 },
                 breaks: breaksOf.get(h.timeTableId) ?? [],
               };
@@ -246,6 +249,9 @@ export class AttendanceInputsService {
           fullDayMinutes: rec.full_day_minutes,
           halfDayMinutes: rec.half_day_minutes,
           flexible: rec.is_flexible,
+          clockInRequired: rec.clock_in_required ?? true,
+          clockOutRequired: rec.clock_out_required ?? true,
+          unscheduled: rec.unscheduled_time ?? null,
         },
         breaks: rec.breaks.map((b) => ({ startTime: hhmm(b.startTime), endTime: hhmm(b.endTime) })),
       };

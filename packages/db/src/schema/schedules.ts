@@ -20,6 +20,9 @@ import { organizations, departments } from "./organizations";
 import { employees, employee_groups } from "./employees";
 import { users } from "./auth";
 
+type UnscheduledSideJson = { enabled: boolean; minMinutes: number; countMinimum: boolean };
+type UnscheduledTimeJson = { earlyIn: UnscheduledSideJson; lateOut: UnscheduledSideJson };
+
 // 19. BreakTime (`break_times`)
 export const break_times = pgTable(
   "break_times",
@@ -64,6 +67,10 @@ export const time_tables = pgTable(
     half_day_minutes: integer("half_day_minutes"),
     // Flexible hours: work full_day_minutes any time between start_time (earliest) and end_time (latest); nobody is late or leaves early.
     is_flexible: boolean("is_flexible").default(false).notNull(),
+    clock_in_required: boolean("clock_in_required").default(true).notNull(),
+    clock_out_required: boolean("clock_out_required").default(true).notNull(),
+    // Overtime for time worked before the shift starts / after it ends. Null = the rules decide.
+    unscheduled_time: jsonb("unscheduled_time").$type<UnscheduledTimeJson>(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -231,6 +238,9 @@ export const roster_days = pgTable(
     full_day_minutes: integer("full_day_minutes"),
     half_day_minutes: integer("half_day_minutes"),
     is_flexible: boolean("is_flexible").default(false).notNull(),
+    clock_in_required: boolean("clock_in_required").default(true).notNull(),
+    clock_out_required: boolean("clock_out_required").default(true).notNull(),
+    unscheduled_time: jsonb("unscheduled_time").$type<UnscheduledTimeJson>(),
     breaks: jsonb("breaks")
       .$type<{ name: string; startTime: string; endTime: string }[]>()
       .default(sql`'[]'::jsonb`)

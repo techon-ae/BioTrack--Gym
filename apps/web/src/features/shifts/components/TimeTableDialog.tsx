@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { Check, Clock, Shuffle } from "lucide-react";
 import { errorMessage } from "@/lib/error-message";
-import { breakFitsTimeTable, breaksOverlap, timeTableWindowProblem } from "@biometric/shared";
-import { FormDialog, FormField, FormSection, Input, MultiDropdown, TimePicker, toast } from "@biometric/ui";
+import { breakFitsTimeTable, breaksOverlap, timeTableWindowProblem, type UnscheduledTime } from "@biometric/shared";
+import { FormDialog, FormField, FormSection, Input, MultiDropdown, Switch, Tabs, TabsContent, TabsList, TabsTrigger, TimePicker, toast } from "@biometric/ui";
 import { shiftsApi, type BreakItem, type TimeTableItem, type TimeTablePayload } from "../services/shifts.service";
-import { DayPlan } from "./DayPlan";
 import { endsNextDay, spanMinutes, clock12 } from "./shared";
 
 type Form = Omit<TimeTablePayload, "crossesMidnight" | "fullDayMinutes" | "halfDayMinutes">;
@@ -33,7 +32,13 @@ const defaultWindows = (start: string, end: string): Record<WindowKey, string> =
     ? { checkInStart: "", checkInEnd: shift24(start, 5), checkOutEnd: shift24(end, 240) }
     : { checkInStart: "", checkInEnd: "", checkOutEnd: "" };
 
-const EMPTY: Form = { name: "", startTime: "09:00", endTime: "18:00", breakIds: [], checkOutStart: "", leaveFrom: "18:00", ...defaultWindows("09:00", "18:00") };
+/** Default: late out counts, early in does not (how overtime worked before this setting). */
+const DEFAULT_UNSCHEDULED: UnscheduledTime = {
+  earlyIn: { enabled: false, minMinutes: 0, countMinimum: true },
+  lateOut: { enabled: true, minMinutes: 0, countMinimum: true },
+};
+
+const EMPTY: Form = { name: "", clockInRequired: true, clockOutRequired: true, startTime: "09:00", endTime: "18:00", breakIds: [], checkOutStart: "", leaveFrom: "18:00", ...defaultWindows("09:00", "18:00") };
 const ALL_AUTO: Record<WindowKey, boolean> = { checkInStart: true, checkInEnd: true, checkOutEnd: true };
 
 /**
@@ -59,17 +64,24 @@ export const TimeTableDialog: React.FC<{
   const [days, setDays] = useState({ full: "", half: "" });
   /** Flexible hours: work a number of hours any time between the earliest start and the latest finish. */
   const [flexible, setFlexible] = useState(false);
+  /** Overtime for time worked before the shift (early in) and after it (late out). Default = the old behaviour: late out counts, early in does not. */
+  const [unscheduled, setUnscheduled] = useState<UnscheduledTime>(DEFAULT_UNSCHEDULED);
+  /** Which settings tab is open. */
+  const [tab, setTab] = useState("punching");
 
   useEffect(() => {
     if (!open) return;
+    setTab("punching");
     if (!editing) {
       setForm(EMPTY);
       setAuto(ALL_AUTO);
       setLeaveAuto(true);
       setDays({ full: "", half: "" });
       setFlexible(false);
+      setUnscheduled(DEFAULT_UNSCHEDULED);
       return;
     }
+    setUnscheduled(editing.unscheduled ?? DEFAULT_UNSCHEDULED);
     setDays({ full: asHours(editing.fullDayMinutes), half: asHours(editing.halfDayMinutes) });
     setFlexible(editing.flexible);
     const defaults = defaultWindows(editing.startTime, editing.endTime);
@@ -90,6 +102,8 @@ export const TimeTableDialog: React.FC<{
       checkOutStart: editing.checkOutStart ?? "",
       checkOutEnd: hasAny ? (saved.checkOutEnd ?? "") : defaults.checkOutEnd,
       leaveFrom: editing.leaveFrom ?? "",
+      clockInRequired: editing.clockInRequired,
+      clockOutRequired: editing.clockOutRequired,
     });
     setAuto(hasAny ? { checkInStart: false, checkInEnd: false, checkOutEnd: false } : ALL_AUTO);
     setLeaveAuto(false);
@@ -174,13 +188,18 @@ export const TimeTableDialog: React.FC<{
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (sameTime || windowProblem || dayProblem) return;
+    if (sameTime || windowProblem || dayProblem) {
+      if (dayProblem) setTab("days");
+      else if (windowProblem) setTab("limits");
+      return;
+    }
     setSaving(true);
     try {
       const payload: TimeTablePayload = {
         ...form,
-        ...(flexible ? { breakIds: [], checkInStart: "", checkInEnd: "", checkOutStart: "", checkOutEnd: "", leaveFrom: "" } : {}),
+        ...(flexible ? { breakIds: [], checkInStart: "", checkInEnd: "", checkOutStart: "", checkOutEnd: "", leaveFrom: "", clockInRequired: true, clockOutRequired: true } : {}),
         flexible,
+        unscheduled: flexible ? null : unscheduled,
         name: form.name.trim(),
         crossesMidnight: hours.crossesMidnight,
         fullDayMinutes: asMinutes(days.full),
@@ -331,30 +350,10 @@ export const TimeTableDialog: React.FC<{
         </>
       )}
 
-      {/* The day at a glance, updated as the hours and breaks change. */}
-      {!flexible && (
-        sameTime ? (
+      {!flexible && sameTime && (
         <p className="text-sm font-medium text-rose-600" role="alert">
           The start and end cannot be the same time.
         </p>
-        ) : (
-        totalMinutes > 0 && (
-          <DayPlan
-            start={form.startTime}
-            end={form.endTime}
-            crossesMidnight={hours.crossesMidnight}
-            breaks={picked}
-            checkInStart={form.checkInStart}
-            checkInEnd={form.checkInEnd}
-            checkOutEnd={form.checkOutEnd}
-            totalMinutes={totalMinutes}
-            breakMinutes={breakMinutes}
-            fullMinutes={fullMinutes}
-            halfMinutes={halfMinutes}
-            windowsInvalid={Boolean(windowProblem)}
-          />
-        )
-        )
       )}
       </div>
 
@@ -380,92 +379,149 @@ export const TimeTableDialog: React.FC<{
         )
       )}
       {!flexible && (
-        <>
-    <div className="space-y-2 rounded-lg border border-slate-200 p-4">
-      <div>
-        <p className="text-sm font-semibold text-slate-700">Punch times</p>
-        <p className="text-xs text-slate-500">
-          Punches outside these limits are ignored.
-        </p>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <FormField label="Earliest check-in" htmlFor="tt-in-start" hint="Earlier punches are ignored.">
-          <TimePicker id="tt-in-start" clearable placeholder="No limit" value={form.checkInStart} onChange={(v) => setWindow("checkInStart", v)} />
-        </FormField>
-        <FormField label="On time until" htmlFor="tt-in-end" hint="After this is late.">
-          <TimePicker id="tt-in-end" value={form.checkInEnd} onChange={(v) => setWindow("checkInEnd", v)} />
-        </FormField>
-        <FormField label="Earliest check-out" htmlFor="tt-out-start" hint="A last punch before this is not a check-out.">
-          <TimePicker
-            id="tt-out-start"
-            clearable
-            placeholder="No limit"
-            value={form.checkOutStart}
-            onChange={(v) => setForm((f) => ({ ...f, checkOutStart: v }))}
-          />
-        </FormField>
-        <FormField label="Can leave from" htmlFor="tt-leave-from" hint="Leaving before this is early.">
-          <TimePicker
-            id="tt-leave-from"
-            clearable
-            placeholder="Rules decide"
-            value={form.leaveFrom ?? ""}
-            onChange={(v) => {
-              setForm((f) => ({ ...f, leaveFrom: v }));
-              setLeaveAuto(false);
-            }}
-          />
-        </FormField>
-        <FormField label="Latest check-out" htmlFor="tt-out-end" hint="Later punches are ignored.">
-          <TimePicker id="tt-out-end" value={form.checkOutEnd} onChange={(v) => setWindow("checkOutEnd", v)} />
-        </FormField>
-      </div>
-      {windowProblem && (
-        <p className="text-sm font-medium text-rose-600" role="alert">
-          {windowProblem}
-        </p>
-      )}
-    </div>
-    <div className="space-y-2 rounded-lg border border-slate-200 p-4">
-      <div>
-        <p className="text-sm font-semibold text-slate-700">Full day and half day</p>
-        <p className="text-xs text-slate-500">
-          Hours needed for each. Less than a half day is absent.
-        </p>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <FormField label="Full day needs (hours)" htmlFor="tt-full-day" hint={`Empty = ${asHours(workMinutes) || "the working time"} h`}>
-          <Input
-            id="tt-full-day"
-            type="number"
-            min={0}
-            max={24}
-            step={0.25}
-            placeholder={asHours(workMinutes)}
-            value={days.full}
-            onChange={(e) => setDays((d) => ({ ...d, full: e.target.value }))}
-          />
-        </FormField>
-        <FormField label="Half day needs (hours)" htmlFor="tt-half-day" hint={`Empty = ${asHours(Math.round(fullMinutes / 2))} h`}>
-          <Input
-            id="tt-half-day"
-            type="number"
-            min={0}
-            max={24}
-            step={0.25}
-            placeholder={asHours(Math.round(fullMinutes / 2))}
-            value={days.half}
-            onChange={(e) => setDays((d) => ({ ...d, half: e.target.value }))}
-          />
-        </FormField>
-      </div>
-      {dayProblem && (
-        <p className="text-sm font-medium text-rose-600" role="alert">
-          {dayProblem}
-        </p>
-      )}
-    </div>
-        </>
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList aria-label="Timetable settings" className="h-auto flex-wrap justify-start border border-slate-300 shadow-none">
+            <TabsTrigger value="punching">Punching</TabsTrigger>
+            <TabsTrigger value="unscheduled">Unscheduled time</TabsTrigger>
+            <TabsTrigger value="days">Full / half day</TabsTrigger>
+            <TabsTrigger value="limits">Punch limits</TabsTrigger>
+          </TabsList>
+          <TabsContent value="punching" className="pt-3">
+          <div className="space-y-3 rounded-lg border border-slate-200 p-4">
+            <div>
+              <p className="text-sm font-semibold text-slate-700">Punching</p>
+              <p className="text-xs text-slate-500">Turn off what this shift does not need people to punch.</p>
+            </div>
+            {[
+              { key: "clockInRequired" as const, label: "Check-in required", hint: "Off: nobody is counted late." },
+              { key: "clockOutRequired" as const, label: "Check-out required", hint: "Off: one punch is enough for a present day, and nobody leaves early." },
+            ].map(({ key, label, hint }) => (
+              <div key={key} className="flex items-start justify-between gap-4">
+                <div>
+                  <label htmlFor={`tt-${key}`} className="text-sm font-medium text-slate-900">{label}</label>
+                  <p className="text-xs text-slate-500">{hint}</p>
+                </div>
+                <Switch id={`tt-${key}`} checked={form[key] !== false} onCheckedChange={(v) => setForm((f) => ({ ...f, [key]: v }))} />
+              </div>
+            ))}
+          </div>
+          </TabsContent>
+
+          <TabsContent value="unscheduled" className="pt-3">
+          <div className="space-y-3 rounded-lg border border-slate-200 p-4">
+            <div>
+              <p className="text-sm font-semibold text-slate-700">Unscheduled time</p>
+              <p className="text-xs text-slate-500">Time worked outside the shift hours. It counts as overtime when overtime is on in the rules.</p>
+            </div>
+            {(
+              [
+                { key: "earlyIn" as const, label: "Early in", hint: "Time worked before the shift starts." },
+                { key: "lateOut" as const, label: "Late out", hint: "Time worked after the shift ends." },
+              ]
+            ).map(({ key, label, hint }) => {
+              const side = unscheduled[key];
+              const patch = (next: Partial<typeof side>) => setUnscheduled((u) => ({ ...u, [key]: { ...u[key], ...next } }));
+              return (
+                <div key={key} className="space-y-2 rounded-md border border-slate-100 p-3">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <label htmlFor={`tt-un-${key}`} className="text-sm font-medium text-slate-900">{label}</label>
+                      <p className="text-xs text-slate-500">{hint}</p>
+                    </div>
+                    <Switch id={`tt-un-${key}`} checked={side.enabled} onCheckedChange={(v) => patch({ enabled: v })} />
+                  </div>
+                  {side.enabled && (
+                    <div className="grid grid-cols-2 items-end gap-3">
+                      <FormField label="Minimum (minutes)" htmlFor={`tt-un-min-${key}`} hint="Less than this counts as nothing.">
+                        <Input
+                          id={`tt-un-min-${key}`}
+                          type="number"
+                          min={0}
+                          max={1440}
+                          step={1}
+                          value={side.minMinutes}
+                          onChange={(e) => patch({ minMinutes: Math.min(1440, Math.max(0, Math.floor(Number(e.target.value) || 0))) })}
+                        />
+                      </FormField>
+                      <div className="flex items-start justify-between gap-3 pb-2">
+                        <div>
+                          <label htmlFor={`tt-un-count-${key}`} className="text-sm font-medium text-slate-900">Count the minimum</label>
+                          <p className="text-xs text-slate-500">{side.countMinimum ? "All of it counts." : "Only the time beyond the minimum counts."}</p>
+                        </div>
+                        <Switch id={`tt-un-count-${key}`} checked={side.countMinimum} onCheckedChange={(v) => patch({ countMinimum: v })} />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          </TabsContent>
+          <TabsContent value="days" className="pt-3">
+          <div className="space-y-2 rounded-lg border border-slate-200 p-4">
+            <div>
+              <p className="text-sm font-semibold text-slate-700">Full day and half day</p>
+              <p className="text-xs text-slate-500">
+                Full day = {asHours(fullMinutes) || "?"} h, half day = {asHours(halfMinutes) || "?"} h. Less than a half day is absent. Change only if needed.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <FormField label="Full day needs (hours)" htmlFor="tt-full-day">
+                <Input id="tt-full-day" type="number" min={0} max={24} step={0.25} placeholder={asHours(workMinutes)} value={days.full} onChange={(e) => setDays((d) => ({ ...d, full: e.target.value }))} />
+              </FormField>
+              <FormField label="Half day needs (hours)" htmlFor="tt-half-day">
+                <Input id="tt-half-day" type="number" min={0} max={24} step={0.25} placeholder={asHours(Math.round(fullMinutes / 2))} value={days.half} onChange={(e) => setDays((d) => ({ ...d, half: e.target.value }))} />
+              </FormField>
+            </div>
+            {dayProblem && (
+              <p className="text-sm font-medium text-rose-600" role="alert">
+                {dayProblem}
+              </p>
+            )}
+          </div>
+
+          </TabsContent>
+          <TabsContent value="limits" className="pt-3">
+            <div className="space-y-3 rounded-lg border border-slate-200 p-4">
+              <div>
+                <p className="text-sm font-semibold text-slate-700">Punch limits (optional)</p>
+                <p className="text-xs text-slate-500">Set from the start and end. Punches outside these limits are ignored.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <FormField label="Earliest check-in" htmlFor="tt-in-start" hint="Earlier punches are ignored.">
+                  <TimePicker id="tt-in-start" clearable placeholder="No limit" value={form.checkInStart} onChange={(v) => setWindow("checkInStart", v)} />
+                </FormField>
+                <FormField label="On time until" htmlFor="tt-in-end" hint="After this is late.">
+                  <TimePicker id="tt-in-end" value={form.checkInEnd} onChange={(v) => setWindow("checkInEnd", v)} />
+                </FormField>
+                <FormField label="Earliest check-out" htmlFor="tt-out-start" hint="A last punch before this is not a check-out.">
+                  <TimePicker id="tt-out-start" clearable placeholder="No limit" value={form.checkOutStart} onChange={(v) => setForm((f) => ({ ...f, checkOutStart: v }))} />
+                </FormField>
+                <FormField label="Can leave from" htmlFor="tt-leave-from" hint="Leaving before this is early.">
+                  <TimePicker
+                    id="tt-leave-from"
+                    clearable
+                    placeholder="Rules decide"
+                    value={form.leaveFrom ?? ""}
+                    onChange={(v) => {
+                      setForm((f) => ({ ...f, leaveFrom: v }));
+                      setLeaveAuto(false);
+                    }}
+                  />
+                </FormField>
+                <FormField label="Latest check-out" htmlFor="tt-out-end" hint="Later punches are ignored.">
+                  <TimePicker id="tt-out-end" value={form.checkOutEnd} onChange={(v) => setWindow("checkOutEnd", v)} />
+                </FormField>
+              </div>
+              {windowProblem && (
+                <p className="text-sm font-medium text-rose-600" role="alert">
+                  {windowProblem}
+                </p>
+              )}
+            </div>
+          </TabsContent>
+        </Tabs>
       )}
       </div>
 

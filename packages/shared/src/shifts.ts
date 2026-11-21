@@ -37,6 +37,22 @@ export interface ShiftRule {
   cycle?: ShiftCycle | null;
 }
 
+/** One side of unscheduled time: time worked before the shift starts (early in) or after it ends (late out). */
+export interface UnscheduledSide {
+  /** On: this time can count as overtime. Off: it is ignored. */
+  enabled: boolean;
+  /** Less than this many minutes counts as nothing. */
+  minMinutes: number;
+  /** On: once the minimum is reached, all of it counts. Off: only the part beyond the minimum counts. */
+  countMinimum: boolean;
+}
+
+/** What happens to time worked outside the shift hours. Null or absent = the rules decide (late out only). */
+export interface UnscheduledTime {
+  earlyIn: UnscheduledSide;
+  lateOut: UnscheduledSide;
+}
+
 export interface TimeTableRule {
   startTime: string; // HH:MM
   endTime: string; // HH:MM
@@ -57,6 +73,11 @@ export interface TimeTableRule {
   halfDayMinutes?: number | null;
   /** Flexible hours: the day opens at `startTime` and closes at `endTime`; work `fullDayMinutes` any time in between. No late, no early leave. */
   flexible?: boolean;
+  /** False: a missing check-in is not judged (never late). Default true. */
+  clockInRequired?: boolean;
+  /** False: one punch is enough for a present day, and nobody leaves early. Default true. */
+  clockOutRequired?: boolean;
+  unscheduled?: UnscheduledTime | null;
 }
 
 export interface AssignmentRule {
@@ -196,6 +217,11 @@ export interface ShiftHours {
   fullDayMinutes?: number | null;
   halfDayMinutes?: number | null;
   flexible?: boolean;
+  /** False: a missing check-in is not judged (never late). Default true. */
+  clockInRequired?: boolean;
+  /** False: one punch is enough for a present day, and nobody leaves early. Default true. */
+  clockOutRequired?: boolean;
+  unscheduled?: UnscheduledTime | null;
 }
 
 /** A shift with its own hours and, for daily shifts, other hours on some weekdays (0 = Sunday). */
@@ -230,6 +256,9 @@ export function hoursOn(shift: ShiftWithHours, date: string): ShiftHours {
     fullDayMinutes: h.fullDayMinutes ?? null,
     halfDayMinutes: h.halfDayMinutes ?? null,
     flexible: h.flexible ?? false,
+    clockInRequired: h.clockInRequired ?? true,
+    clockOutRequired: h.clockOutRequired ?? true,
+    unscheduled: h.unscheduled ?? null,
   };
 }
 

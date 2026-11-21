@@ -403,6 +403,44 @@ test("overtime: approved time inside the shift is normal work, not overtime", ()
   assert.equal(r.overtimeMinutes, 60);
 });
 
+test("unscheduled time: early in and late out follow the timetable's settings", () => {
+  const side = (enabled: boolean, minMinutes: number, countMinimum: boolean) => ({ enabled, minMinutes, countMinimum });
+  const run = (unscheduled: object | null, ...times: string[]) =>
+    rowOf(
+      computeDay(
+        input(
+          { shifts: { prev: null, day: { ...GENERAL, timeTable: { ...GENERAL.timeTable, unscheduled } as never }, next: null }, punches: dayPunches(...(times as [string, string?])) },
+          { overtimeMode: "AUTO" }
+        )
+      )
+    );
+  // Shift is 09:00 to 17:00. Came 08:00 (60 min early), left 18:00 (60 min late).
+  const both = { earlyIn: side(true, 0, true), lateOut: side(true, 0, true) };
+  assert.equal(run(both, "08:00", "18:00").overtimeMinutes, 120);
+  // Early in off: only the late part counts. Not set at all: the old rule, late out only.
+  assert.equal(run({ ...both, earlyIn: side(false, 0, true) }, "08:00", "18:00").overtimeMinutes, 60);
+  assert.equal(run(null, "08:00", "18:00").overtimeMinutes, 60);
+  // Minimum 30: below it counts as nothing; at or above it, all (count minimum on) or the excess (off).
+  assert.equal(run({ ...both, earlyIn: side(true, 90, true) }, "08:00", "18:00").overtimeMinutes, 60);
+  assert.equal(run({ earlyIn: side(true, 30, true), lateOut: side(false, 0, true) }, "08:00", "18:00").overtimeMinutes, 60);
+  assert.equal(run({ earlyIn: side(true, 30, false), lateOut: side(false, 0, true) }, "08:00", "18:00").overtimeMinutes, 30);
+});
+
+test("clock-in / clock-out not required on a timetable", () => {
+  const withTt = (patch: object): ShiftDay => ({ ...GENERAL, timeTable: { ...GENERAL.timeTable, ...patch } });
+  const run = (patch: object, ...times: string[]) =>
+    rowOf(computeDay(input({ shifts: { prev: null, day: withTt(patch), next: null }, punches: dayPunches(...(times as [string, string?])) })));
+  // One punch, check-out required (default): the rules' missing check-out result applies.
+  assert.equal(run({}, "09:00").status, "INCOMPLETE");
+  // One punch, check-out not required: present.
+  assert.equal(run({ clockOutRequired: false }, "09:00").status, "PRESENT");
+  // Late, check-in not required: never late.
+  assert.equal(run({}, "11:00", "18:00").lateMinutes > 0, true);
+  assert.equal(run({ clockInRequired: false }, "11:00", "18:00").lateMinutes, 0);
+  // Early leave, check-out not required: not judged.
+  assert.equal(run({ clockOutRequired: false }, "09:00", "15:00").earlyLeaveMinutes, 0);
+});
+
 test("approved training counts as presence", () => {
   const training = { id: "req-tr", type: "TRAINING" as const, startAt: at(D, "09:00"), endAt: at(D, "17:00") };
   const r = rowOf(computeDay(input({ requests: [training] })));

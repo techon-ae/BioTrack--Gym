@@ -50,6 +50,34 @@ export class CreateBreakDto {
 export class UpdateBreakDto extends PartialType(CreateBreakDto) {}
 
 // Step 2: Time table
+export class UnscheduledSideDto {
+  @ApiProperty()
+  @IsBoolean()
+  enabled: boolean;
+
+  @ApiProperty({ example: 30, description: "Less than this many minutes counts as nothing." })
+  @IsInt()
+  @Min(0)
+  @Max(1440)
+  minMinutes: number;
+
+  @ApiProperty({ description: "On: all of it counts once the minimum is reached. Off: only the part beyond the minimum." })
+  @IsBoolean()
+  countMinimum: boolean;
+}
+
+export class UnscheduledTimeDto {
+  @ApiProperty({ type: UnscheduledSideDto })
+  @ValidateNested()
+  @Type(() => UnscheduledSideDto)
+  earlyIn: UnscheduledSideDto;
+
+  @ApiProperty({ type: UnscheduledSideDto })
+  @ValidateNested()
+  @Type(() => UnscheduledSideDto)
+  lateOut: UnscheduledSideDto;
+}
+
 export class CreateTimeTableDto {
   @ApiProperty({ example: "General 9-6" })
   @IsString()
@@ -114,6 +142,22 @@ export class CreateTimeTableDto {
   @IsOptional()
   @IsBoolean()
   flexible?: boolean;
+
+  @ApiPropertyOptional({ description: "False: a missing check-in is not judged. Default true." })
+  @IsOptional()
+  @IsBoolean()
+  clockInRequired?: boolean;
+
+  @ApiPropertyOptional({ description: "False: one punch is enough for a present day. Default true." })
+  @IsOptional()
+  @IsBoolean()
+  clockOutRequired?: boolean;
+
+  @ApiPropertyOptional({ type: () => UnscheduledTimeDto, nullable: true, description: "Overtime for time worked before the shift (early in) and after it (late out). Null = the rules decide." })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => UnscheduledTimeDto)
+  unscheduled?: UnscheduledTimeDto | null;
 
   @ApiProperty({ type: [String], description: "Break time ids attached to this time table" })
   @IsArray()

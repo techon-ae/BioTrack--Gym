@@ -387,6 +387,9 @@ export class ShiftsService {
       fullDayMinutes: t.full_day_minutes,
       halfDayMinutes: t.half_day_minutes,
       flexible: t.is_flexible,
+      clockInRequired: t.clock_in_required,
+      clockOutRequired: t.clock_out_required,
+      unscheduled: t.unscheduled_time ?? null,
       breaks: links
         .filter((l) => l.timeTableId === t.id)
         .map((l) => ({ id: l.id, name: l.name, startTime: hhmm(l.start), endTime: hhmm(l.end) })),
@@ -438,6 +441,9 @@ export class ShiftsService {
           full_day_minutes: dto.fullDayMinutes ?? null,
           half_day_minutes: dto.halfDayMinutes ?? null,
           is_flexible: flex,
+          clock_in_required: dto.clockInRequired ?? true,
+          clock_out_required: dto.clockOutRequired ?? true,
+          unscheduled_time: dto.unscheduled ?? null,
         })
         .returning({ id: time_tables.id });
       if (breakIds.length > 0) {
@@ -520,6 +526,9 @@ export class ShiftsService {
           full_day_minutes: fullDay,
           half_day_minutes: halfDay,
           is_flexible: flex,
+          clock_in_required: dto.clockInRequired ?? existing.clockInRequired,
+          clock_out_required: dto.clockOutRequired ?? existing.clockOutRequired,
+          unscheduled_time: dto.unscheduled === undefined ? existing.unscheduled : dto.unscheduled,
           updated_at: new Date(),
         })
         .where(and(eq(time_tables.id, id), eq(time_tables.organization_id, organizationId)));
@@ -604,6 +613,11 @@ export class ShiftsService {
         leaveFrom: time_tables.leave_from,
         fullDayMinutes: time_tables.full_day_minutes,
         isFlexible: time_tables.is_flexible,
+
+        clockInRequired: time_tables.clock_in_required,
+
+        clockOutRequired: time_tables.clock_out_required,
+        unscheduled: time_tables.unscheduled_time,
         halfDayMinutes: time_tables.half_day_minutes,
       })
       .from(shifts)
@@ -641,6 +655,11 @@ export class ShiftsService {
             leaveFrom: time_tables.leave_from,
             fullDayMinutes: time_tables.full_day_minutes,
             isFlexible: time_tables.is_flexible,
+
+            clockInRequired: time_tables.clock_in_required,
+
+            clockOutRequired: time_tables.clock_out_required,
+            unscheduled: time_tables.unscheduled_time,
             halfDayMinutes: time_tables.half_day_minutes,
           })
           .from(time_tables)
@@ -670,6 +689,9 @@ export class ShiftsService {
               fullDayMinutes: ct.fullDayMinutes,
               halfDayMinutes: ct.halfDayMinutes,
               flexible: ct.isFlexible,
+              clockInRequired: ct.clockInRequired,
+              clockOutRequired: ct.clockOutRequired,
+              unscheduled: ct.unscheduled,
             };
           }
         }
@@ -689,6 +711,9 @@ export class ShiftsService {
             fullDayMinutes: t.fullDayMinutes,
             halfDayMinutes: t.halfDayMinutes,
             flexible: t.isFlexible,
+            clockInRequired: t.clockInRequired,
+            clockOutRequired: t.clockOutRequired,
+            unscheduled: t.unscheduled,
           };
         }
       }
@@ -721,6 +746,9 @@ export class ShiftsService {
         fullDayMinutes: r.fullDayMinutes,
         halfDayMinutes: r.halfDayMinutes,
         flexible: r.isFlexible,
+        clockInRequired: r.clockInRequired,
+        clockOutRequired: r.clockOutRequired,
+        unscheduled: r.unscheduled,
         weeks: mine
           .filter((i) => i.week_no !== null)
           .map((i) => i.week_no as number)

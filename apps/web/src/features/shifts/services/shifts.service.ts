@@ -1,4 +1,5 @@
 import { API_BASE_URL, ApiError, apiClient } from "@/lib/api-client";
+import type { UnscheduledTime } from "@biometric/shared";
 
 /** The outcome of an Excel import of shift assignments. */
 export interface AssignmentsImportResult {
@@ -43,6 +44,9 @@ export interface TimeTableItem {
   halfDayMinutes: number | null;
   /** Flexible hours: work fullDayMinutes any time between startTime and endTime. */
   flexible: boolean;
+  clockInRequired: boolean;
+  clockOutRequired: boolean;
+  unscheduled: UnscheduledTime | null;
   breaks: BreakItem[];
 }
 export interface TimeTablePayload extends BreakPayload {
@@ -59,6 +63,9 @@ export interface TimeTablePayload extends BreakPayload {
   fullDayMinutes?: number | null;
   halfDayMinutes?: number | null;
   flexible?: boolean;
+  clockInRequired?: boolean;
+  clockOutRequired?: boolean;
+  unscheduled?: UnscheduledTime | null;
 }
 
 export interface ShiftItem {

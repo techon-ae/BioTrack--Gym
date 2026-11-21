@@ -25,6 +25,7 @@ import {
   type PunchTolerance,
   type ShiftWindow,
   type TimeTableRule,
+  type UnscheduledSide,
 } from "./shifts.ts";
 import type { DayType, RuleSetSettings } from "./rules.ts";
 import type { DayStatus, PunchSource, PunchState, RequestStatus } from "./enums.ts";
@@ -318,6 +319,12 @@ function approvedOvertime(i: AttendanceInput, span: [number, number] | null, reg
   return minutesOf(total);
 }
 
+/** Time worked outside the shift on one side, after the timetable's settings: off = 0, below the minimum = 0, else all of it or only the part beyond the minimum. */
+function unscheduledMinutes(minutes: number, side: UnscheduledSide): number {
+  if (!side.enabled || minutes <= 0 || minutes < side.minMinutes) return 0;
+  return side.countMinimum ? minutes : minutes - side.minMinutes;
+}
+
 function overtimeFor(
   i: AttendanceInput,
   span: [number, number] | null,
@@ -378,13 +385,24 @@ function overtimeFor(
     raw = approvedOvertime(i, span, window ? [window.start.getTime(), window.end.getTime()] : undefined);
     what = raw > 0 ? `${formatMinutes(raw)} of approved overtime was worked outside the shift` : "No approved overtime was worked outside the shift";
   } else {
-    // AUTO: time after the shift end.
+    // AUTO: time after the shift end, and before the start when the timetable counts early in.
     if (!window || !span) {
       trace.push({ step: "OVERTIME", text: "No shift end to measure overtime from." });
       return 0;
     }
-    raw = minutesOf(span[1] - window.end.getTime());
-    what = raw > 0 ? `Stayed ${formatMinutes(raw)} after the shift ended` : "Did not stay after the shift ended";
+    const unscheduled = i.shifts.day?.timeTable.unscheduled;
+    if (unscheduled) {
+      const early = unscheduledMinutes(minutesOf(window.start.getTime() - span[0]), unscheduled.earlyIn);
+      const late = unscheduledMinutes(minutesOf(span[1] - window.end.getTime()), unscheduled.lateOut);
+      raw = early + late;
+      const parts: string[] = [];
+      if (early > 0) parts.push(`${formatMinutes(early)} before the shift started`);
+      if (late > 0) parts.push(`${formatMinutes(late)} after the shift ended`);
+      what = parts.length > 0 ? `Counted ${parts.join(" and ")} (this timetable's unscheduled time settings)` : "No unscheduled time counted";
+    } else {
+      raw = minutesOf(span[1] - window.end.getTime());
+      what = raw > 0 ? `Stayed ${formatMinutes(raw)} after the shift ended` : "Did not stay after the shift ended";
+    }
   }
 
   const ot = clampOvertime(raw, r.workdayOtMinMinutes, r.workdayOtMaxMinutes);
@@ -544,12 +562,15 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   // Late and early only on a working day with a shift. Inside the grace they count as 0.
   // Flexible hours are never late and never leave early: only the hours worked count.
   const judged = window !== null && i.dayType === "WORKING" && !flexible;
+  // A timetable can say a check-in or check-out is not required: then lateness or early leave is not judged, and one punch is enough.
+  const clockInRequired = shift?.timeTable.clockInRequired !== false;
+  const clockOutRequired = shift?.timeTable.clockOutRequired !== false;
   // A timetable's "on time until" replaces the rule set's late grace for that shift.
   const lateGrace = window?.checkInEnd ? Math.max(0, minutesOf(window.checkInEnd.getTime() - window.start.getTime())) : (i.rules?.lateGraceMinutes ?? 0);
   // A timetable's "can leave from" replaces the rule set's early grace for that shift.
   const earlyGrace = window?.leaveFrom ? Math.max(0, minutesOf(window.end.getTime() - window.leaveFrom.getTime())) : (i.rules?.earlyGraceMinutes ?? 0);
-  const rawLate = judged && presenceStart !== null ? minutesOf(presenceStart - window.start.getTime()) : 0;
-  const rawEarly = judged && presenceEnd !== null ? minutesOf(window.end.getTime() - presenceEnd) : 0;
+  const rawLate = judged && clockInRequired && presenceStart !== null ? minutesOf(presenceStart - window.start.getTime()) : 0;
+  const rawEarly = judged && clockOutRequired && presenceEnd !== null ? minutesOf(window.end.getTime() - presenceEnd) : 0;
   // While the day runs, the latest punch is not a check-out yet, so nobody has "left early".
   const open = i.now.getTime() < (window ? window.latest.getTime() : dayEnd);
   const late = rawLate > lateGrace ? rawLate : 0;
@@ -621,7 +642,11 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   }
   const hasPresence = used.length > 0 || training.length > 0;
   if (!hasPresence) return open ? row("NOT_IN", "no punch yet; the shift has not finished.") : row("ABSENT", "no punches on a working day.");
-  if (noCheckout) return missingCheckout();
+  if (noCheckout) {
+    return clockOutRequired
+      ? missingCheckout()
+      : row("PRESENT", "punched in; this timetable does not require a check-out.");
+  }
 
   // Hours worked decide the day, from the timetable: a full day needs its working time (or the
   // timetable's own "full day" minutes), a half day half of that. While the day runs the result is
