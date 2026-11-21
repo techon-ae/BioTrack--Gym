@@ -49,10 +49,8 @@ export const RequestTypeTab: React.FC<{
   type: RequestType;
   mine: boolean;
   rights: TypeRights;
-  /** HR records the entry and it counts at once: no Pending/Rejected filters, no approve switch. */
-  recordOnly?: boolean;
-}> = ({ type, mine, rights, recordOnly = false }) => {
-  const [status, setStatus] = useState<StatusFilter>(mine ? "ALL" : recordOnly ? "APPROVED" : "PENDING");
+}> = ({ type, mine, rights }) => {
+  const [status, setStatus] = useState<StatusFilter>(mine ? "ALL" : "PENDING");
   const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -82,7 +80,7 @@ export const RequestTypeTab: React.FC<{
     status,
     page,
     pageSize: PAGE_SIZE,
-    ...(recordOnly && type === "LEAVE" ? { leaveType, search, from, to } : {}),
+    ...(!mine ? { search, from, to, ...(type === "LEAVE" ? { leaveType } : {}) } : {}),
   });
   const { create, createMany, decide } = useRequestMutations(mine);
 
@@ -92,42 +90,36 @@ export const RequestTypeTab: React.FC<{
   }, []);
   const onOpen = useCallback((row: RequestItem) => setOpenId(row.id), []);
 
-  const confirm = pending
-    ? recordOnly
-      ? {
-          title: "Remove this leave?",
-          text: "The days stop counting as leave and attendance is recalculated.",
-          label: "Remove",
-          variant: "danger" as const,
-        }
-      : CONFIRM[pending.action]
-    : null;
+  const confirm = pending ? CONFIRM[pending.action] : null;
   const label = REQUEST_TYPE_LABEL[type].toLowerCase();
 
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {recordOnly ? (
-          type === "LEAVE" ? (
+        {!mine ? (
             <FilterBar className="min-w-0 flex-1 justify-start">
               <SearchField value={searchText} onValueChange={setSearchText} placeholder="Search name or ID..." />
-              <FilterSelect label="Leave type" value={leaveType} onChange={(e) => resetPage(setLeaveType, e.target.value)}>
-                <option value="">All leave types</option>
-                {LEAVE_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {LEAVE_TYPE_LABEL[t]}
-                  </option>
-                ))}
-              </FilterSelect>
+              {type === "LEAVE" && (
+                <FilterSelect label="Leave type" value={leaveType} onChange={(e) => resetPage(setLeaveType, e.target.value)}>
+                  <option value="">All leave types</option>
+                  {LEAVE_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {LEAVE_TYPE_LABEL[t]}
+                    </option>
+                  ))}
+                </FilterSelect>
+              )}
               <FilterSelect label="Status" value={status} onChange={(e) => resetPage(setStatus, e.target.value as StatusFilter)}>
+                <option value="PENDING">Pending</option>
                 <option value="APPROVED">Approved</option>
-                <option value="REVOKED">Removed</option>
+                <option value="REJECTED">Rejected</option>
+                <option value="REVOKED">Revoked</option>
                 <option value="ALL">All</option>
               </FilterSelect>
-              <div className="w-40"><DatePicker id="leave-from" className="h-9 rounded-xl text-[13px]" aria-label="Leave from" placeholder="From date" value={from} max={to || undefined} onChange={(v) => resetPage(setFrom, v)} /></div>
+              <div className="w-40"><DatePicker id="req-from" className="h-9 rounded-xl text-[13px]" aria-label="From date" placeholder="From date" value={from} max={to || undefined} onChange={(v) => resetPage(setFrom, v)} /></div>
               <span className="text-xs text-ink-3">to</span>
-              <div className="w-40"><DatePicker id="leave-to" className="h-9 rounded-xl text-[13px]" aria-label="Leave to" placeholder="To date" value={to} min={from || undefined} onChange={(v) => resetPage(setTo, v)} /></div>
-              {(searchText || leaveType || from || to || status !== "APPROVED") && (
+              <div className="w-40"><DatePicker id="req-to" className="h-9 rounded-xl text-[13px]" aria-label="To date" placeholder="To date" value={to} min={from || undefined} onChange={(v) => resetPage(setTo, v)} /></div>
+              {(searchText || leaveType || from || to || status !== "PENDING") && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -137,7 +129,7 @@ export const RequestTypeTab: React.FC<{
                     setLeaveType("");
                     setFrom("");
                     setTo("");
-                    setStatus("APPROVED");
+                    setStatus("PENDING");
                     setPage(1);
                   }}
                 >
@@ -145,9 +137,6 @@ export const RequestTypeTab: React.FC<{
                 </Button>
               )}
             </FilterBar>
-          ) : (
-            <span />
-          )
         ) : (
         <ToggleGroup
           type="single"
@@ -188,7 +177,6 @@ export const RequestTypeTab: React.FC<{
           mine={mine}
           canDecideType={rights.decide}
           canRevokeType={rights.revoke}
-          recordOnly={recordOnly}
           onAction={onAction}
           onOpen={onOpen}
         />
@@ -200,7 +188,6 @@ export const RequestTypeTab: React.FC<{
         type={type}
         mine={mine}
         canAutoApprove={rights.decide}
-        recordOnly={recordOnly}
         isSaving={create.isPending || createMany.isPending}
         onSubmit={(payload) => create.mutate(payload, { onSuccess: () => setFormOpen(false) })}
         onSubmitMany={(payloads) => createMany.mutate(payloads, { onSuccess: (r) => r.failed.length === 0 && setFormOpen(false) })}

@@ -4,7 +4,7 @@ import { useAuth } from "../hooks/useAuth";
 import { canReadAny, REQUEST_MODULES, usePermissions } from "../hooks/usePermissions";
 import { authApi } from "../services/auth.service";
 import { useUiStore } from "../../../stores/useUiStore";
-import { REPORT_GROUPS, Role, STRUCTURE_LIST_READERS, reportDefinition, type ReportKind } from "@biometric/shared";
+import { REPORT_GROUPS, RequestType, Role, STRUCTURE_LIST_READERS, reportDefinition, type ReportKind } from "@biometric/shared";
 import { Button, Card, ConfirmDialog, EmptyState, PageHeader } from "@biometric/ui";
 import { Plus, UserPlus, Building, Search, Lock } from "lucide-react";
 import { pageCopy } from "../../dashboard/page-copy";
@@ -46,6 +46,7 @@ import { MyAttendanceView } from "../../attendance/components/MyAttendanceView";
 import { AlertsView } from "../../alerts/components/AlertsView";
 import { ReportsView } from "../../reports/components/ReportsView";
 import { RequestsView } from "../../requests/components/RequestsView";
+import { RequestTypeView } from "../../requests/components/RequestTypeView";
 import { usePendingCounts } from "../../requests/hooks/useRequests";
 import { DevicesView } from "../../devices/components/DevicesView";
 import { DeviceFormModal } from "../../devices/components/DeviceFormModal";
@@ -67,7 +68,7 @@ import { CreateUserModal } from "../../users/components/CreateUserModal";
 const PAGE_IDS = new Set([
   "dashboard", "punches", "branches", "departments", "designations", "employees", "groups",
   "devices", "messages", "shifts", "daily", "my-attendance", "leave", "holidays", "rules", "alerts", "reports",
-  "requests", "my-requests", "settings", "users", "permissions", "audit", "display",
+  "requests", "manual-logs", "overtime", "training", "my-requests", "settings", "users", "permissions", "audit", "display",
 ]);
 
 export const DashboardPage: React.FC = () => {
@@ -367,6 +368,7 @@ export const DashboardPage: React.FC = () => {
           usersCount={navCounts.users}
           devicesCount={navCounts.devices}
           pendingRequests={pendingRequests}
+          pendingByType={pendingRequestCounts.data}
           branchesList={branchesList}
           onSelectBranch={setSelectedBranch}
           onLogout={logout}
@@ -559,6 +561,10 @@ export const DashboardPage: React.FC = () => {
                       branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
                     />
                   )}
+
+                  {activeTab === "manual-logs" && !employeePortal && can("manual_logs", "read") && <RequestTypeView can={can} type={RequestType.MANUAL_LOG} />}
+                  {activeTab === "overtime" && !employeePortal && can("overtime_requests", "read") && <RequestTypeView can={can} type={RequestType.OVERTIME} />}
+                  {activeTab === "training" && !employeePortal && can("training_requests", "read") && <RequestTypeView can={can} type={RequestType.TRAINING} />}
 
                   {(activeTab === "requests" || activeTab === "my-requests") && (
                     <RequestsView key={activeTab} can={can} mine={activeTab === "my-requests"} />

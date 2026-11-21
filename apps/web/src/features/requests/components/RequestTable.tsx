@@ -24,12 +24,9 @@ interface RequestTableProps {
   canRevokeType: boolean;
   onAction: (row: RequestItem, action: RowAction) => void;
   onOpen: (row: RequestItem) => void;
-  /** Employee Leave: no status, no approve/reject, no history; the only action is "Remove". */
-  recordOnly?: boolean;
 }
 
 export const RequestTable: React.FC<RequestTableProps> = ({
-  recordOnly = false,
   items,
   total,
   page,
@@ -95,48 +92,6 @@ export const RequestTable: React.FC<RequestTableProps> = ({
       },
     ];
 
-    if (recordOnly) {
-      const keep = cols.filter((c) => c.id === "when" || c.id === "reason");
-      keep.unshift({
-        id: "employee",
-        header: "Employee",
-        cell: ({ row }) => (
-          <div>
-            <div className="text-sm font-semibold text-slate-900">{row.original.employeeName}</div>
-            <div className="text-xs text-slate-500">
-              {row.original.employeeCode}
-              {row.original.departmentName ? `, ${row.original.departmentName}` : ""}
-            </div>
-          </div>
-        ),
-      });
-      keep.push(
-        {
-          id: "added",
-          header: "Added",
-          cell: ({ row }) => (
-            <span className="text-xs text-slate-500">
-              {row.original.createdByName ?? "-"}, {formatStamp(row.original.createdAt)}
-            </span>
-          ),
-        },
-        {
-          id: "actions",
-          header: "",
-          cell: ({ row }) => (
-            <div className="flex justify-end">
-              {canRevokeType && canRevoke(row.original.status) && (
-                <Button size="sm" variant="outline" onClick={() => onAction(row.original, "revoke")}>
-                  Remove
-                </Button>
-              )}
-            </div>
-          ),
-        }
-      );
-      return keep;
-    }
-
     if (!mine) {
       cols.unshift({
         id: "employee",
@@ -194,13 +149,13 @@ export const RequestTable: React.FC<RequestTableProps> = ({
       });
     }
     return cols;
-  }, [mine, recordOnly, canDecideType, canRevokeType, onAction, onOpen]);
+  }, [mine, canDecideType, canRevokeType, onAction, onOpen]);
 
   return (
     <DataTable
       columns={columns}
       data={items}
-      emptyMessage={recordOnly ? "No leave added yet." : "No requests here."}
+      emptyMessage="No requests here."
       serverPagination={{ page, pageSize, total, onPageChange }}
     />
   );

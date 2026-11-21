@@ -36,7 +36,6 @@ import { createCan } from "../../auth/lib/permissions";
 import {
   canReadAny,
   isEmployeePortal,
-  REQUEST_MODULES,
   SHIFT_PAGE_MODULES,
 } from "../../auth/hooks/usePermissions";
 import { useUiStore } from "../../../stores/useUiStore";
@@ -99,6 +98,8 @@ interface DashboardSidebarProps {
   devicesCount?: number;
   /** Pending requests the user can handle (badge on "Requests & Approvals"). */
   pendingRequests?: number;
+  /** Waiting requests per type (MANUAL_LOG, LEAVE, OVERTIME, TRAINING). */
+  pendingByType?: Record<string, number>;
   /** For the branch switcher card under the logo. */
   branchesList: BranchItem[];
   onSelectBranch: (branch: string) => void;
@@ -118,6 +119,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   usersCount,
   devicesCount = 0,
   pendingRequests = 0,
+  pendingByType,
   onToggleSidebar,
   selectedBranch,
   branchesList,
@@ -255,9 +257,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       attendanceItems.push({ id: "my-attendance", label: "My Attendance", icon: CalendarCheck });
     }
     // Decides how attendance is judged, so it sits with Shifts rather than in Settings.
-    if (can("leave_requests", "read")) {
-      attendanceItems.push({ id: "leave", label: "Employee Leave", icon: CalendarX2 });
-    }
     if (can("policy_rules", "read")) {
       attendanceItems.push({ id: "holidays", label: "Holidays", icon: CalendarDays });
       attendanceItems.push({ id: "rules", label: "Rules", icon: Sliders });
@@ -271,15 +270,20 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       sections.push({ category: "Reports", icon: BarChart3, items: [{ id: "reports", label: "Reports", icon: BarChart3 }] });
     }
 
-    // 6. REQUESTS & APPROVALS (AREA G): one page with a tab per request type.
+    // 6. REQUESTS & APPROVALS (AREA G): one page per request type, each with its own waiting count.
     const approvalItems: NavSection["items"] = [];
-    if (canReadAny(can, REQUEST_MODULES)) {
-      approvalItems.push({
-        id: "requests",
-        label: "Requests",
-        icon: FileText,
-        count: pendingRequests ? `${pendingRequests}` : undefined,
-      });
+    const waiting = (type: string) => (pendingByType?.[type] ? `${pendingByType[type]}` : undefined);
+    if (can("manual_logs", "read")) {
+      approvalItems.push({ id: "manual-logs", label: "Manual Log", icon: FileText, count: waiting("MANUAL_LOG") });
+    }
+    if (can("leave_requests", "read")) {
+      approvalItems.push({ id: "leave", label: "Employee Leave", icon: CalendarX2, count: waiting("LEAVE") });
+    }
+    if (can("overtime_requests", "read")) {
+      approvalItems.push({ id: "overtime", label: "Overtime", icon: Timer, count: waiting("OVERTIME") });
+    }
+    if (can("training_requests", "read")) {
+      approvalItems.push({ id: "training", label: "Training", icon: FileText, count: waiting("TRAINING") });
     }
     // Anyone linked to an employee record can ask for their own.
     if (user?.employeeId) {
@@ -347,6 +351,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     usersCount,
     devicesCount,
     pendingRequests,
+    pendingByType,
     user,
   ]);
 
@@ -415,7 +420,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   // A company-made role shows its own name.
   const roleDisplay = user?.customRoleName ? { ...builtInDisplay, label: user.customRoleName } : builtInDisplay;
 
-  const canOpenRequests = allNavSections.some((sec) => sec.items.some((item) => item.id === "requests"));
+  // The bell opens the first approvals page this person can see.
+  const REQUEST_PAGES = ["manual-logs", "leave", "overtime", "training"];
+  const requestsPage = allNavSections.flatMap((sec) => sec.items).find((item) => REQUEST_PAGES.includes(item.id))?.id;
+  const canOpenRequests = Boolean(requestsPage);
 
   const settingsButton = (
     <button
@@ -590,7 +598,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         <div className="shrink-0 px-3 pb-1">
           <button
             type="button"
-            onClick={() => onTabChange("requests")}
+            onClick={() => requestsPage && onTabChange(requestsPage)}
             title={pendingRequests > 0 ? `${pendingRequests} requests waiting` : "Notifications"}
             className={`group flex w-full items-center gap-3 rounded-full border border-transparent py-2 text-[13px] font-medium text-ink-2 transition-colors hover:bg-row-hover hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
               isSidebarCollapsed ? "justify-center px-0" : "px-2.5"

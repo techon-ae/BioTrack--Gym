@@ -67,11 +67,11 @@ export const TimeTableDialog: React.FC<{
   /** Overtime for time worked before the shift (early in) and after it (late out). Default = the old behaviour: late out counts, early in does not. */
   const [unscheduled, setUnscheduled] = useState<UnscheduledTime>(DEFAULT_UNSCHEDULED);
   /** Which settings tab is open. */
-  const [tab, setTab] = useState("punching");
+  const [tab, setTab] = useState("limits");
 
   useEffect(() => {
     if (!open) return;
-    setTab("punching");
+    setTab("limits");
     if (!editing) {
       setForm(EMPTY);
       setAuto(ALL_AUTO);
@@ -381,10 +381,10 @@ export const TimeTableDialog: React.FC<{
       {!flexible && (
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList aria-label="Timetable settings" className="h-auto flex-wrap justify-start border border-slate-300 shadow-none">
-            <TabsTrigger value="punching">Punching</TabsTrigger>
+            <TabsTrigger value="limits">Punch limits</TabsTrigger>
             <TabsTrigger value="unscheduled">Unscheduled time</TabsTrigger>
             <TabsTrigger value="days">Full / half day</TabsTrigger>
-            <TabsTrigger value="limits">Punch limits</TabsTrigger>
+            <TabsTrigger value="punching">Punching</TabsTrigger>
           </TabsList>
           <TabsContent value="punching" className="pt-3">
           <div className="space-y-3 rounded-lg border border-slate-200 p-4">

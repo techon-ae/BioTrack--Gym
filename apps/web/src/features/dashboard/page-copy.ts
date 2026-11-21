@@ -101,6 +101,12 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
         title: "Reports",
         description: "Punches, hours, overtime, leave and attendance totals, worked out from what is already saved. Download any report as Excel or CSV.",
       };
+    case "manual-logs":
+      return { title: "Manual Log", description: "Missed punches added by hand. Approve or reject what is waiting." };
+    case "overtime":
+      return { title: "Overtime", description: "Overtime requests. Approve or reject what is waiting." };
+    case "training":
+      return { title: "Training", description: "Training requests. Approve or reject what is waiting." };
     case "requests":
       return {
         title: "Requests",

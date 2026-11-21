@@ -60,9 +60,7 @@ interface RequestFormDialogProps {
    * so the punch log says why it was added by hand.
    */
   forceApprove?: boolean;
-  /** Employee Leave page: the entry is approved at once, with no switch and no reason needed. */
-  recordOnly?: boolean;
-  /** With recordOnly: several people at once, one request each. */
+  /** Several people at once, one request each. */
   onSubmitMany?: (payloads: RequestPayload[]) => void;
 }
 
@@ -76,10 +74,9 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
   onSubmit,
   preset,
   forceApprove = false,
-  recordOnly = false,
   onSubmitMany,
 }) => {
-  const multi = recordOnly && !mine && Boolean(onSubmitMany);
+  const multi = !mine && Boolean(onSubmitMany);
   const [picked, setPicked] = useState<string[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [touched, setTouched] = useState(false);
@@ -89,13 +86,13 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
 
   useEffect(() => {
     if (open) {
-      setForm({ ...emptyForm(), ...preset, autoApprove: forceApprove || recordOnly });
+      setForm({ ...emptyForm(), ...preset, autoApprove: forceApprove });
       setTouched(false);
       setPicked([]);
     }
     // The preset is read when the dialog opens; later changes to it are ignored on purpose.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, type, forceApprove, recordOnly]);
+  }, [open, type, forceApprove]);
 
   const payload: RequestPayload = {
     type,
@@ -136,7 +133,7 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
         </>
       }
       onSubmit={submit}
-      submitLabel={forceApprove ? "Add punch" : recordOnly ? (picked.length > 1 ? `Add leave for ${picked.length}` : "Add leave") : mine ? "Send for approval" : form.autoApprove ? "Add and approve" : "Add request"}
+      submitLabel={forceApprove ? "Add punch" : mine ? "Send for approval" : `${picked.length > 1 && multi ? `Add for ${picked.length}` : "Add"}${form.autoApprove ? " and approve" : ""}`}
       isLoading={isSaving}
     >
       <FormSection columns={1}>
@@ -268,7 +265,7 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
         />
       </FormField>
 
-      {!mine && canAutoApprove && !forceApprove && !recordOnly && (
+      {!mine && canAutoApprove && !forceApprove && (
         <div className="flex items-start justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3">
           <div>
             <label htmlFor="req-auto" className="text-sm font-medium text-slate-900">
