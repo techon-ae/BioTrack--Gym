@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Multi-tenant workforce & biometric attendance system ("Biometric Mphasis"). pnpm + Turborepo monorepo (Node 22, pnpm 12.16.1): NestJS 11 API, React 19 + Vite 6 + Tailwind 4 SPA, PostgreSQL 16 via Drizzle ORM.
+Multi-tenant workforce & biometric attendance system ("BioTrack"). pnpm + Turborepo monorepo (Node 22, pnpm 12.16.1): NestJS 11 API, React 19 + Vite 6 + Tailwind 4 SPA, PostgreSQL 16 via Drizzle ORM.
 
 | Package | Name | Role |
 | :--- | :--- | :--- |

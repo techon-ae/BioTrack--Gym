@@ -32,7 +32,7 @@ export class AppController {
 
     return {
       status: dbStatus === "connected" ? "ok" : "error",
-      service: "Biometric API (NestJS)",
+      service: "BioTrack API (NestJS)",
       timestamp: new Date().toISOString(),
       database: {
         status: dbStatus,

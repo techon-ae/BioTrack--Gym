@@ -68,7 +68,7 @@ async function bootstrap() {
 
   // OpenAPI / Swagger Documentation
   const swaggerConfig = new DocumentBuilder()
-    .setTitle("Biotec API")
+    .setTitle("BioTrack API")
     .setDescription(
       "Enterprise Multi-Tenant Workforce Management & Biometric Attendance System API documentation with PostgreSQL Row-Level Security."
     )
@@ -112,7 +112,7 @@ async function bootstrap() {
     swaggerOptions: {
       persistAuthorization: true,
     },
-    customSiteTitle: "Biotec API Documentation",
+    customSiteTitle: "BioTrack API Documentation",
   });
 
   // CORS configuration (Allows browsers to send & receive cookies across origins)
@@ -132,7 +132,7 @@ async function bootstrap() {
 
   console.log(`
   ════════════════════════════════════════════════════════════════
-  🚀 BIOMETRIC PORTAL — SYSTEM OPERATIONAL
+  🚀 BIOTRACK — SYSTEM OPERATIONAL
   ════════════════════════════════════════════════════════════════
   ➜ Frontend App:    http://localhost:3000
   ➜ Backend API:     http://localhost:${port}/api

@@ -115,7 +115,7 @@ export function DataTable<TData, TValue>({
           dark ? "border-slate-800 bg-slate-900" : "border-white bg-white"
         )}
       >
-        <div className="overflow-auto px-3 max-h-[max(22rem,calc(100dvh-24rem))]">
+        <div className="table-scroll overflow-auto px-3 max-h-[max(22rem,calc(100dvh-24rem))]">
           <table className="w-full text-left border-separate border-spacing-0 text-[13px]">
             <thead className={cn("sticky top-0 z-10", dark ? "bg-slate-900" : "bg-white")}>
               {table.getHeaderGroups().map((headerGroup) => (

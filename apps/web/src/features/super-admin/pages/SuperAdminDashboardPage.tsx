@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
+import { BrandMark } from "@/components/BrandMark";
 import { useSuperAdminAuth } from "../context/SuperAdminAuthContext";
 import { superAdminApi, type CompanyItem } from "../services/super-admin.service";
 import { CreateCompanyModal } from "../components/CreateCompanyModal";
@@ -17,7 +18,6 @@ import {
   RefreshCw,
   LogOut,
   Cpu,
-  Shield,
   Clock,
   MoreVertical,
   CheckCircle2,
@@ -384,9 +384,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
               )}
             </button>
 
-            <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-md">
-              <Shield className="w-5 h-5" />
-            </div>
+            <BrandMark dark className="h-10 w-10" />
 
             <div>
               <div className="flex items-center gap-2">

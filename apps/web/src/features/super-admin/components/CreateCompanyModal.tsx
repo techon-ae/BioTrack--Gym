@@ -75,7 +75,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
       <Input
         dark
         label="Company Display Name"
-        placeholder="e.g. Mphasis Global Solutions"
+        placeholder="e.g. Acme Global Solutions"
         value={name}
         onChange={(e) => setName(e.target.value)}
         required
@@ -84,7 +84,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
       <Input
         dark
         label="Corporate ID / Slug (Unique identifier for login)"
-        placeholder="e.g. mphasis, acme, techcorp"
+        placeholder="e.g. acme, techcorp"
         value={slug}
         onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
         required

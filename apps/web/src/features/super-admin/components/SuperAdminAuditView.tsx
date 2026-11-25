@@ -16,7 +16,7 @@ export const SuperAdminAuditView: React.FC = () => {
         <div className="divide-y divide-slate-800 text-xs">
           <div className="p-4 flex justify-between items-center hover:bg-slate-900/40">
             <div>
-              <p className="font-semibold text-slate-200">Organization Initialized: Mphasis Biometric Global</p>
+              <p className="font-semibold text-slate-200">Organization Initialized: Demo Company</p>
               <p className="text-[11px] text-slate-400 font-mono">Slug: mphasis-demo • Bangalore HQ & Abu Dhabi Hub</p>
             </div>
             <span className="text-[11px] font-mono text-slate-400">Seed Script Verified</span>

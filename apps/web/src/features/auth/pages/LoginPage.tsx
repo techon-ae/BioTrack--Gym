@@ -1,4 +1,4 @@
-import { BrandMark } from "@/components/BrandMark";
+import { BrandLogo } from "@/components/BrandMark";
 import React from "react";
 import { Navigate, useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
@@ -16,9 +16,8 @@ export const LoginPage: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col justify-center items-center py-12 px-4 sm:px-6 lg:px-8 bg-gradient-to-br from-[#e6e9ee] via-[#dfe3e8] to-[#d3d8e0] font-sans">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center mb-6">
-        <BrandMark className="mx-auto mb-4 h-16 w-16 drop-shadow-lg" />
-        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-          Biotec
+        <h1>
+          <BrandLogo className="mx-auto h-20 w-auto" />
         </h1>
         <p className="mt-1.5 text-sm text-slate-500">
           Biometric workforce attendance, in sync with every device
@@ -48,7 +47,7 @@ export const LoginPage: React.FC = () => {
             </Link>
           </p>
           <p className="text-[11px] text-slate-400">
-            &copy; {new Date().getFullYear()} Biotec. All rights reserved.
+            &copy; {new Date().getFullYear()} BioTrack. All rights reserved.
           </p>
         </div>
       </div>

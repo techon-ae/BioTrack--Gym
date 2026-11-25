@@ -1,4 +1,4 @@
-import { BrandMark } from "@/components/BrandMark";
+import { BrandLogo, BrandMark } from "@/components/BrandMark";
 import React, { useEffect, useState, useMemo } from "react";
 import {
   CalendarDays,
@@ -496,14 +496,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           </button>
         ) : (
           <>
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] shadow-glow">
-                <BrandMark className="h-10 w-10" />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-[17px] font-bold leading-none tracking-tight text-ink">Biotec</p>
-                <p className="mt-1 truncate text-[11px] leading-none text-ink-3">Attendance, in sync</p>
-              </div>
+            <div className="flex min-w-0 items-center">
+              <BrandLogo className="h-10 w-auto max-w-full" />
             </div>
             {onToggleSidebar && !isNarrow && (
               <button

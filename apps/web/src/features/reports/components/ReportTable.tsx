@@ -62,6 +62,23 @@ const CHIP: Record<string, Record<string, string>> = {
   source: { device: "bg-primary", manual: "bg-violet-500", web: "bg-sky-500", app: "bg-sky-500" },
 };
 
+/**
+ * Totals that need attention, strongest first: absent and incomplete (fix these), then late, early and half days,
+ * then leave, overtime and present. Only a count above zero is coloured; zero stays quiet.
+ */
+const PRIORITY: Record<string, string> = {
+  absent: "bg-rose-100 text-rose-800 ring-rose-300",
+  incomplete: "bg-orange-100 text-orange-800 ring-orange-300",
+  lateDays: "bg-amber-100 text-amber-800 ring-amber-300",
+  lateMinutes: "bg-amber-100 text-amber-800 ring-amber-300",
+  earlyDays: "bg-amber-100 text-amber-800 ring-amber-300",
+  earlyMinutes: "bg-amber-100 text-amber-800 ring-amber-300",
+  halfDays: "bg-yellow-100 text-yellow-800 ring-yellow-300",
+  leave: "bg-sky-100 text-sky-800 ring-sky-300",
+  overtime: "bg-violet-100 text-violet-800 ring-violet-300",
+  present: "bg-emerald-100 text-emerald-800 ring-emerald-300",
+};
+
 function renderCell(column: ReportColumn, row: ReportRow, grid: boolean): React.ReactNode {
   const value = row[column.key];
   if (value === null || value === undefined || value === "") return <span className="text-slate-300">-</span>;
@@ -124,6 +141,14 @@ function renderCell(column: ReportColumn, row: ReportRow, grid: boolean): React.
   let text = cellText(column, value);
   if (column.type === "time") text = formatClock(text, { seconds: true });
   else if (column.type === "datetime") text = text.replace(/(\d{1,2}:\d{2}(?::\d{2})?)$/, (t) => formatClock(t, { seconds: true }));
+  if ((column.type === "minutes" || column.type === "number") && PRIORITY[column.key]) {
+    const n = Number(value);
+    return n > 0 ? (
+      <span className={cn("inline-block min-w-8 rounded-md px-2 py-0.5 text-center font-semibold tabular-nums ring-1 ring-inset", PRIORITY[column.key])}>{text}</span>
+    ) : (
+      <span className="tabular-nums text-slate-400">{text}</span>
+    );
+  }
   return column.type === "minutes" || column.type === "number" ? (
     <span className="tabular-nums">{text}</span>
   ) : (

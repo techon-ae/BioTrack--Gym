@@ -1,4 +1,4 @@
-# Biometric Mphasis — Enterprise Multi-Tenant Workforce & Biometric Management System
+# BioTrack — Enterprise Multi-Tenant Workforce & Biometric Management System
 
 > Production-grade monorepo powered by **Turborepo**, **pnpm workspaces**, **React 19 (Vite)** on the frontend, **NestJS** on the backend, **PostgreSQL 16**, **Drizzle ORM**, **Zustand**, and **Radix UI** primitives.
 
@@ -40,7 +40,7 @@ The system features two completely separated, production-ready operational porta
 
 ```mermaid
 flowchart TD
-    Root[Biometric Mphasis Platform]
+    Root[BioTrack Platform]
     Root --> SA[Super Admin Master Console\n/super-admin]
     Root --> MP[Main Biometric Portal\n/dashboard]
 
@@ -334,4 +334,4 @@ flowchart TD
 
 ---
 
-*Biometric Mphasis Enterprise Edition • Version 3.2 • Multi-Tenant Architecture*
+*BioTrack Enterprise Edition • Version 3.2 • Multi-Tenant Architecture*
