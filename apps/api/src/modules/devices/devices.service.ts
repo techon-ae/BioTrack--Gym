@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import { randomBytes } from "crypto";
 import * as bcrypt from "bcryptjs";
-import { devices, branches, punches, eq, and, sql, asc } from "@biometric/db";
+import { devices, device_users, audit_logs, branches, punches, eq, and, sql, asc } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
 import { inIds } from "../../common/scope/scope-filter";
 import { DeviceUsersService } from "../device-users/device-users.service";
@@ -82,7 +82,8 @@ export class DevicesService {
         .where(
           and(
             eq(devices.organization_id, organizationId),
-            sql`lower(${devices.name}) = lower(${fields.name})`
+            sql`lower(${devices.name}) = lower(${fields.name})`,
+            sql`${devices.removed_at} IS NULL`
           )
         );
       if (rows.some((r) => r.id !== excludeId)) {
@@ -93,7 +94,7 @@ export class DevicesService {
       const rows = await this.db
         .select({ id: devices.id })
         .from(devices)
-        .where(eq(devices.serial_number, fields.serialNumber));
+        .where(and(eq(devices.serial_number, fields.serialNumber), sql`${devices.removed_at} IS NULL`));
       if (rows.some((r) => r.id !== excludeId)) {
         throw new ConflictException(
           `A device with serial number "${fields.serialNumber}" is already registered.`
@@ -134,6 +135,7 @@ export class DevicesService {
       .where(
         and(
           eq(devices.organization_id, organizationId),
+          sql`${devices.removed_at} IS NULL`,
           id ? eq(devices.id, id) : undefined,
           inIds(devices.branch_id, branchScope ?? null)
         )
@@ -152,7 +154,7 @@ export class DevicesService {
     return rows.map((r) => this.toItem(r));
   }
 
-  async create(organizationId: string, dto: CreateDeviceDto, branchScope: string[] | null = null) {
+  async create(organizationId: string, dto: CreateDeviceDto, branchScope: string[] | null = null, actorId?: string) {
     this.assertBranchInScope(branchScope, dto.branchId);
     const name = dto.name.trim();
     const serialNumber = dto.serialNumber.trim();
@@ -164,31 +166,69 @@ export class DevicesService {
 
     // Shown to the admin once; only the hash is stored.
     const secret = this.newSecret();
-    const [created] = await this.db
-      .insert(devices)
-      .values({
-        organization_id: organizationId,
-        branch_id: dto.branchId,
-        name,
-        serial_number: serialNumber,
-        ip_address: dto.ipAddress?.trim() || null,
-        connection_mode: dto.connectionMode ?? "PUSH",
-        protocol: protocolFor(dto.connectionMode ?? "PUSH", dto.brand),
-        ...(dto.devicePassword && { device_password: dto.devicePassword }),
-        ...(dto.port !== undefined && { port: dto.port }),
-        ...(dto.importUsers !== undefined && { import_users: dto.importUsers }),
-        roles: typeToRoles(dto.deviceType),
-        secret_hash: await bcrypt.hash(secret, 10),
-        secret_rotated_at: new Date(),
-        is_active: true,
-      })
-      .returning({ id: devices.id });
+    const values = {
+      branch_id: dto.branchId,
+      name,
+      ip_address: dto.ipAddress?.trim() || null,
+      connection_mode: dto.connectionMode ?? "PUSH",
+      protocol: protocolFor(dto.connectionMode ?? "PUSH", dto.brand),
+      ...(dto.devicePassword && { device_password: dto.devicePassword }),
+      ...(dto.port !== undefined && { port: dto.port }),
+      ...(dto.importUsers !== undefined && { import_users: dto.importUsers }),
+      roles: typeToRoles(dto.deviceType),
+      secret_hash: await bcrypt.hash(secret, 10),
+      secret_rotated_at: new Date(),
+      is_active: true,
+    };
 
-    const [row] = await this.findRows(organizationId, created.id, branchScope);
+    // The same terminal registered again after it was removed: bring its record back, so its punches
+    // stay under one device and the terminal's stored punches are not saved a second time.
+    const [removed] = await this.db
+      .select({ id: devices.id })
+      .from(devices)
+      .where(
+        and(
+          eq(devices.organization_id, organizationId),
+          eq(devices.serial_number, serialNumber),
+          sql`${devices.removed_at} IS NOT NULL`
+        )
+      )
+      .orderBy(sql`${devices.removed_at} DESC`)
+      .limit(1);
+
+    let deviceId: string;
+    if (removed) {
+      deviceId = removed.id;
+      await this.db.transaction(async (tx) => {
+        await tx
+          .update(devices)
+          .set({ ...values, removed_at: null, last_sync_error: null, pull_lease_until: null, sync_users: false, updated_at: new Date() })
+          .where(and(eq(devices.id, removed.id), eq(devices.organization_id, organizationId)));
+        await tx.insert(audit_logs).values({
+          organization_id: organizationId,
+          user_id: actorId ?? null,
+          action: "DEVICE_RESTORED",
+          entity: "devices",
+          entity_id: removed.id,
+          details: { name, serialNumber },
+        });
+      });
+    } else {
+      const [created] = await this.db
+        .insert(devices)
+        .values({ organization_id: organizationId, serial_number: serialNumber, ...values })
+        .returning({ id: devices.id });
+      deviceId = created.id;
+    }
+
+    const [row] = await this.findRows(organizationId, deviceId, branchScope);
     // Only a device that pushes to the JSON endpoint signs in with the secret; Timmy terminals and
     // devices the server reads never use it, so it is not shown for them.
     const usesSecret = protocolFor(dto.connectionMode ?? "PUSH", dto.brand) === SECRET_PROTOCOL;
-    return { message: `Device "${name}" registered.`, device: this.toItem(row), ...(usesSecret && { secret }) };
+    const message = removed
+      ? `Device "${name}" registered again. Its earlier punches are back under it.`
+      : `Device "${name}" registered.`;
+    return { message, device: this.toItem(row), restored: Boolean(removed), ...(usesSecret && { secret }) };
   }
 
   private newSecret() {
@@ -284,17 +324,46 @@ export class DevicesService {
     return { message: `Device "${row.name}" updated.`, device: this.toItem(row) };
   }
 
-  async remove(organizationId: string, id: string, branchScope: string[] | null = null) {
-    // Punches are append-only and keep their device, so a device with punches cannot be deleted.
+  /**
+   * Deletes a device. One that has collected punches is removed instead: punches are append-only and
+   * keep their device, so it stays in the database, hidden and switched off, with its history intact.
+   */
+  async remove(organizationId: string, id: string, branchScope: string[] | null = null, actorId?: string) {
     const [used] = await this.db
       .select({ id: punches.id })
       .from(punches)
       .where(and(eq(punches.device_id, id), eq(punches.organization_id, organizationId)))
       .limit(1);
     if (used) {
-      throw new ConflictException(
-        "This device has collected punches and cannot be deleted. Deactivate it instead."
-      );
+      const removed = await this.db.transaction(async (tx) => {
+        const [row] = await tx
+          .update(devices)
+          .set({ removed_at: new Date(), is_active: false, sync_users: false, pull_lease_until: null, updated_at: new Date() })
+          .where(
+            and(
+              eq(devices.id, id),
+              eq(devices.organization_id, organizationId),
+              sql`${devices.removed_at} IS NULL`,
+              inIds(devices.branch_id, branchScope ?? null)
+            )
+          )
+          .returning({ id: devices.id, name: devices.name, serialNumber: devices.serial_number });
+        if (!row) return null;
+        // Nothing more is sent to it: forget what was planned for its user list.
+        await tx.delete(device_users).where(and(eq(device_users.device_id, id), eq(device_users.organization_id, organizationId)));
+        await tx.insert(audit_logs).values({
+          organization_id: organizationId,
+          user_id: actorId ?? null,
+          action: "DEVICE_REMOVED",
+          entity: "devices",
+          entity_id: id,
+          details: { name: row.name, serialNumber: row.serialNumber, keptPunches: true },
+        });
+        return row;
+      });
+      if (!removed) throw new NotFoundException("Device not found in this organization.");
+      this.live.set(id, organizationId, false);
+      return { message: `Device "${removed.name}" removed. Its punches stay in the attendance history.`, id: removed.id };
     }
     const [deleted] = await this.db
       .delete(devices)

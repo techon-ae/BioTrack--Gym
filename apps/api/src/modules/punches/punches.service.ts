@@ -79,7 +79,7 @@ export class PunchesService {
           employeeName: sql<string | null>`nullif(concat_ws(' ', ${employees.first_name}, ${employees.last_name}), '')`,
           employeeCode: employees.employee_code,
           departmentName: departments.name,
-          deviceName: devices.name,
+          deviceName: sql<string | null>`${devices.name} || CASE WHEN ${devices.removed_at} IS NOT NULL THEN ' (removed)' ELSE '' END`,
           branchName: branches.name,
           timeZone: branches.timezone,
         })
@@ -144,7 +144,7 @@ export class PunchesService {
           employeeId: punches.employee_id,
           employeeName: sql<string | null>`nullif(concat_ws(' ', ${employees.first_name}, ${employees.last_name}), '')`,
           deviceId: punches.device_id,
-          deviceName: devices.name,
+          deviceName: sql<string | null>`${devices.name} || CASE WHEN ${devices.removed_at} IS NOT NULL THEN ' (removed)' ELSE '' END`,
           branchId: sql<string | null>`${punchBranch}`,
           branchName: branches.name,
           // MANUAL punches only count while their request is APPROVED (a revoked one stays in the log).

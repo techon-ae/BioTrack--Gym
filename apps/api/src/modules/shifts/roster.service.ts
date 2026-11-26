@@ -203,6 +203,7 @@ export class RosterService {
           half_day_minutes: h?.halfDayMinutes ?? null,
           is_flexible: h?.flexible ?? false,
           clock_in_required: h?.clockInRequired ?? true,
+          day_hours_required: h?.dayHoursRequired ?? true,
           clock_out_required: h?.clockOutRequired ?? true,
           unscheduled_time: h?.unscheduled ?? null,
           breaks: h ? breaksByTable.get(h.timeTableId) ?? [] : [],

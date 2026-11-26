@@ -104,7 +104,7 @@ export class DevicePushService implements OnModuleDestroy {
     const [device] = await this.db
       .select({ id: devices.id, organizationId: devices.organization_id, syncUsers: devices.sync_users })
       .from(devices)
-      .where(and(eq(devices.serial_number, sn), eq(devices.is_active, true)))
+      .where(and(eq(devices.serial_number, sn), eq(devices.is_active, true), sql`${devices.removed_at} IS NULL`))
       .limit(1);
     if (!device) throw new NotFoundException("Unknown device.");
 

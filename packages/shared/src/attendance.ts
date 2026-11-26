@@ -725,6 +725,10 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
     ? Math.max(0, minutesOf(window.end.getTime() - window.start.getTime()) - breakMinutes(i, [], [window.start.getTime(), window.end.getTime()]).minutes)
     : 0;
   const dayHours = shift.timeTable;
+  // Switched off on the timetable: in and out is enough, however long the day was.
+  if (dayHours.dayHoursRequired === false && !flexible) {
+    return row("PRESENT", `worked ${formatMinutes(worked)}; this timetable does not judge the day by hours worked.`);
+  }
   const full = dayHours.fullDayMinutes ?? planned;
   const half = dayHours.halfDayMinutes ?? Math.round(full / 2);
   if (worked >= full) return row("PRESENT", `worked ${formatMinutes(worked)}; a full day needs ${formatMinutes(full)}.`);

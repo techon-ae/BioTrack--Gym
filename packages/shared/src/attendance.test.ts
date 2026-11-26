@@ -568,3 +568,12 @@ test("a timetable can end the next day after its start time (04:00 to 06:00 next
   assert.equal(r.lateMinutes, 0);
   assert.equal(r.earlyLeaveMinutes, 0);
 });
+
+test("a timetable that does not judge by hours: in and out is a full day", () => {
+  const relaxed: ShiftDay = { ...GENERAL, timeTable: { ...GENERAL.timeTable, dayHoursRequired: false } };
+  const r = rowOf(computeDay(input({ shifts: { prev: relaxed, day: relaxed, next: relaxed }, punches: dayPunches("09:00", "10:00") })));
+  assert.equal(r.status, "PRESENT");
+  assert.equal(r.workedMinutes, 60);
+  const judged = rowOf(computeDay(input({ punches: dayPunches("09:00", "10:00") })));
+  assert.equal(judged.status, "ABSENT");
+});

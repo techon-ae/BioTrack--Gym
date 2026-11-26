@@ -17,8 +17,8 @@ export const DeleteDeviceModal: React.FC<DeleteDeviceModalProps> = ({ open, onOp
     title="Delete Device"
     description={
       <>
-        Permanently remove <strong className="text-slate-800">{device?.name}</strong> (S/N {device?.serialNumber}) from your organization. A
-        device that has already collected punches cannot be deleted, because punches are never erased.
+        Remove <strong className="text-slate-800">{device?.name}</strong> (S/N {device?.serialNumber}). It stops syncing and leaves this list.
+        Punches it already collected stay in attendance and reports, marked as from a removed device. The serial number can be registered again.
       </>
     }
     confirmLabel="Delete Device"

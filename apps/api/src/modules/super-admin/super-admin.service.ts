@@ -21,6 +21,8 @@ import {
   employees,
   eq,
   desc,
+  and,
+  sql,
 } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
 import { SuperAdminLoginDto, CreateCompanyDto } from "./dto";
@@ -130,7 +132,7 @@ export class SuperAdminService {
         const deviceCount = await this.databaseService.db
           .select({ id: devices.id })
           .from(devices)
-          .where(eq(devices.organization_id, org.id));
+          .where(and(eq(devices.organization_id, org.id), sql`${devices.removed_at} IS NULL`));
 
         return {
           id: org.id,
@@ -330,7 +332,7 @@ export class SuperAdminService {
     const [device] = await this.databaseService.db
       .select()
       .from(devices)
-      .where(eq(devices.serial_number, serialNumber.trim()))
+      .where(and(eq(devices.serial_number, serialNumber.trim()), sql`${devices.removed_at} IS NULL`))
       .limit(1);
 
     if (!device) {

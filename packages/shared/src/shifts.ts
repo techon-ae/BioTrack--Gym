@@ -75,6 +75,8 @@ export interface TimeTableRule {
   flexible?: boolean;
   /** False: a missing check-in is not judged (never late). Default true. */
   clockInRequired?: boolean;
+  /** False: hours worked never make the day a half day or absent. Default true. */
+  dayHoursRequired?: boolean;
   /** False: one punch is enough for a present day, and nobody leaves early. Default true. */
   clockOutRequired?: boolean;
   unscheduled?: UnscheduledTime | null;
@@ -219,6 +221,8 @@ export interface ShiftHours {
   flexible?: boolean;
   /** False: a missing check-in is not judged (never late). Default true. */
   clockInRequired?: boolean;
+  /** False: hours worked never make the day a half day or absent. Default true. */
+  dayHoursRequired?: boolean;
   /** False: one punch is enough for a present day, and nobody leaves early. Default true. */
   clockOutRequired?: boolean;
   unscheduled?: UnscheduledTime | null;
@@ -257,6 +261,7 @@ export function hoursOn(shift: ShiftWithHours, date: string): ShiftHours {
     halfDayMinutes: h.halfDayMinutes ?? null,
     flexible: h.flexible ?? false,
     clockInRequired: h.clockInRequired ?? true,
+    dayHoursRequired: h.dayHoursRequired ?? true,
     clockOutRequired: h.clockOutRequired ?? true,
     unscheduled: h.unscheduled ?? null,
   };

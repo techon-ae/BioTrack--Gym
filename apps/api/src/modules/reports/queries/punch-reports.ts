@@ -29,7 +29,7 @@ export function transaction(ctx: ReportContext): ReportQuery {
         to_char(${P.punched_at} AT TIME ZONE ${tz}, 'YYYY-MM-DD HH24:MI:SS') AS "time",
         ${E.employee_code} AS "code", ${fullName} AS "employee",
         ${branches.name} AS "branch", ${departments.name} AS "department",
-        ${devices.name} AS "device", ${P.device_pin} AS "pin",
+        (${devices.name} || CASE WHEN ${devices.removed_at} IS NOT NULL THEN ' (removed)' ELSE '' END) AS "device", ${P.device_pin} AS "pin",
         (CASE WHEN ${P.punch_state} = 'UNKNOWN' THEN 'Punch' ELSE initcap(replace(${P.punch_state}::text, '_', ' ')) END) AS "state",
         CASE WHEN ${P.source} = 'WEB' THEN 'App'
              WHEN ${P.source} <> 'MANUAL' THEN 'Device'

@@ -38,7 +38,7 @@ const DEFAULT_UNSCHEDULED: UnscheduledTime = {
   lateOut: { enabled: true, minMinutes: 0, countMinimum: true },
 };
 
-const EMPTY: Form = { name: "", clockInRequired: true, clockOutRequired: true, startTime: "09:00", endTime: "18:00", breakIds: [], checkOutStart: "", leaveFrom: "18:00", ...defaultWindows("09:00", "18:00") };
+const EMPTY: Form = { name: "", clockInRequired: true, clockOutRequired: true, dayHoursRequired: true, startTime: "09:00", endTime: "18:00", breakIds: [], checkOutStart: "", leaveFrom: "18:00", ...defaultWindows("09:00", "18:00") };
 const ALL_AUTO: Record<WindowKey, boolean> = { checkInStart: true, checkInEnd: true, checkOutEnd: true };
 
 /**
@@ -107,6 +107,7 @@ export const TimeTableDialog: React.FC<{
       checkOutEnd: hasAny ? (saved.checkOutEnd ?? "") : defaults.checkOutEnd,
       leaveFrom: editing.leaveFrom ?? "",
       clockInRequired: editing.clockInRequired,
+      dayHoursRequired: editing.dayHoursRequired,
       clockOutRequired: editing.clockOutRequired,
     });
     setAuto(hasAny ? { checkInStart: false, checkInEnd: false, checkOutEnd: false } : ALL_AUTO);
@@ -206,7 +207,7 @@ export const TimeTableDialog: React.FC<{
     try {
       const payload: TimeTablePayload = {
         ...form,
-        ...(flexible ? { breakIds: [], checkInStart: "", checkInEnd: "", checkOutStart: "", checkOutEnd: "", leaveFrom: "", clockInRequired: true, clockOutRequired: true } : {}),
+        ...(flexible ? { breakIds: [], checkInStart: "", checkInEnd: "", checkOutStart: "", checkOutEnd: "", leaveFrom: "", clockInRequired: true, clockOutRequired: true, dayHoursRequired: true } : {}),
         flexible,
         unscheduled: flexible ? null : unscheduled,
         name: form.name.trim(),
@@ -297,7 +298,7 @@ export const TimeTableDialog: React.FC<{
           <p className="text-xs text-slate-500">
             {nextDay
               ? `${clock12(form.startTime)} today to ${clock12(form.endTime)} tomorrow${timesOk ? `: ${asHours(totalMinutes)} h` : ""}.`
-              : "Turn on when the end is on the next calendar day, e.g. 04:00 to 06:00 the next day."}
+              : "Turn on when the end is on the next calendar day."}
           </p>
           {endBeforeStart && (
             <p className="mt-1 text-xs font-medium text-rose-600" role="alert">
@@ -488,12 +489,22 @@ export const TimeTableDialog: React.FC<{
           </TabsContent>
           <TabsContent value="days" className="pt-3">
           <div className="space-y-2 rounded-lg border border-slate-200 p-4">
-            <div>
-              <p className="text-sm font-semibold text-slate-700">Full day and half day</p>
-              <p className="text-xs text-slate-500">
-                Full day = {asHours(fullMinutes) || "?"} h, half day = {asHours(halfMinutes) || "?"} h. Less than a half day is absent. Change only if needed.
-              </p>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <label htmlFor="tt-day-hours" className="text-sm font-semibold text-slate-700">Full day and half day</label>
+                <p className="text-xs text-slate-500">
+                  {form.dayHoursRequired === false
+                    ? "Off: checked in and out is a full day, however many hours were worked."
+                    : `Full day = ${asHours(fullMinutes) || "?"} h, half day = ${asHours(halfMinutes) || "?"} h. Less than a half day is absent.`}
+                </p>
+              </div>
+              <Switch
+                id="tt-day-hours"
+                checked={form.dayHoursRequired !== false}
+                onCheckedChange={(v) => setForm((f) => ({ ...f, dayHoursRequired: v }))}
+              />
             </div>
+            {form.dayHoursRequired !== false && (
             <div className="grid grid-cols-2 gap-3">
               <FormField label="Full day needs (hours)" htmlFor="tt-full-day">
                 <Input id="tt-full-day" type="number" min={0} max={24} step={0.25} placeholder={asHours(workMinutes)} value={days.full} onChange={(e) => setDays((d) => ({ ...d, full: e.target.value }))} />
@@ -502,6 +513,7 @@ export const TimeTableDialog: React.FC<{
                 <Input id="tt-half-day" type="number" min={0} max={24} step={0.25} placeholder={asHours(Math.round(fullMinutes / 2))} value={days.half} onChange={(e) => setDays((d) => ({ ...d, half: e.target.value }))} />
               </FormField>
             </div>
+            )}
             {dayProblem && (
               <p className="text-sm font-medium text-rose-600" role="alert">
                 {dayProblem}

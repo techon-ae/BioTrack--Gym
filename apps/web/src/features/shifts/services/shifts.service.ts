@@ -45,6 +45,7 @@ export interface TimeTableItem {
   /** Flexible hours: work fullDayMinutes any time between startTime and endTime. */
   flexible: boolean;
   clockInRequired: boolean;
+  dayHoursRequired: boolean;
   clockOutRequired: boolean;
   unscheduled: UnscheduledTime | null;
   breaks: BreakItem[];
@@ -64,6 +65,7 @@ export interface TimeTablePayload extends BreakPayload {
   halfDayMinutes?: number | null;
   flexible?: boolean;
   clockInRequired?: boolean;
+  dayHoursRequired?: boolean;
   clockOutRequired?: boolean;
   unscheduled?: UnscheduledTime | null;
 }

@@ -14,7 +14,7 @@
     "build": "tsc --project tsconfig.json",
     "typecheck": "tsc --noEmit --project tsconfig.json",
     "db:generate": "drizzle-kit generate",
-    "db:push": "drizzle-kit push",
+    "db:push": "node ./scripts/pre-push.mjs && drizzle-kit push",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "node ./dist/seed.js",
     "db:rls": "node ./dist/setup-roles.js",

@@ -10,6 +10,7 @@ import {
   eq,
   and,
   inArray,
+  sql,
 } from "@biometric/db";
 import type { Database, RecalcDay } from "@biometric/db";
 import { pickEmployeeForPin, type PinCandidate } from "@biometric/shared";
@@ -39,7 +40,9 @@ function deviceContextQuery(db: Database) {
 
 /** Narrow, unscoped lookup by serial: a device has no login, so only its serial identifies the company. */
 export async function findDeviceBySerial(db: Database, serialNumber: string): Promise<DeviceAuthRow | null> {
-  const [row] = await deviceContextQuery(db).where(eq(devices.serial_number, serialNumber)).limit(1);
+  const [row] = await deviceContextQuery(db)
+    .where(and(eq(devices.serial_number, serialNumber), sql`${devices.removed_at} IS NULL`))
+    .limit(1);
   return row ?? null;
 }
 

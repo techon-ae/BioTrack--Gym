@@ -61,7 +61,9 @@ export const leave_types = pgTable(
     is_active: boolean("is_active").default(true).notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [uniqueIndex("leave_types_org_name_idx").on(table.organization_id, sql`lower(${table.name})`)]
+  // A plain index: drizzle-kit push cannot read one on lower(name). Names differing only in case are
+  // refused by the service (leaveTypeNameProblem), which compares case-insensitively.
+  (table) => [uniqueIndex("leave_types_org_name_idx").on(table.organization_id, table.name)]
 );
 
 export type LeavePolicyRow = typeof leave_policies.$inferSelect;

@@ -287,7 +287,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       .from(devices)
       .innerJoin(branches, eq(devices.branch_id, branches.id))
       .innerJoin(organizations, eq(devices.organization_id, organizations.id))
-      .where(eq(devices.serial_number, serial))
+      .where(and(eq(devices.serial_number, serial), sql`${devices.removed_at} IS NULL`))
       .limit(1);
     return row ?? null;
   }

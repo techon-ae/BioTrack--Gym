@@ -384,6 +384,7 @@ export class ShiftsService {
       halfDayMinutes: t.half_day_minutes,
       flexible: t.is_flexible,
       clockInRequired: t.clock_in_required,
+      dayHoursRequired: t.day_hours_required,
       clockOutRequired: t.clock_out_required,
       unscheduled: t.unscheduled_time ?? null,
       breaks: links
@@ -438,6 +439,7 @@ export class ShiftsService {
           half_day_minutes: dto.halfDayMinutes ?? null,
           is_flexible: flex,
           clock_in_required: dto.clockInRequired ?? true,
+          day_hours_required: dto.dayHoursRequired ?? true,
           clock_out_required: dto.clockOutRequired ?? true,
           unscheduled_time: dto.unscheduled ?? null,
         })
@@ -523,6 +525,7 @@ export class ShiftsService {
           half_day_minutes: halfDay,
           is_flexible: flex,
           clock_in_required: dto.clockInRequired ?? existing.clockInRequired,
+          day_hours_required: dto.dayHoursRequired ?? existing.dayHoursRequired,
           clock_out_required: dto.clockOutRequired ?? existing.clockOutRequired,
           unscheduled_time: dto.unscheduled === undefined ? existing.unscheduled : dto.unscheduled,
           updated_at: new Date(),
@@ -611,6 +614,7 @@ export class ShiftsService {
         isFlexible: time_tables.is_flexible,
 
         clockInRequired: time_tables.clock_in_required,
+        dayHoursRequired: time_tables.day_hours_required,
 
         clockOutRequired: time_tables.clock_out_required,
         unscheduled: time_tables.unscheduled_time,
@@ -653,6 +657,7 @@ export class ShiftsService {
             isFlexible: time_tables.is_flexible,
 
             clockInRequired: time_tables.clock_in_required,
+        dayHoursRequired: time_tables.day_hours_required,
 
             clockOutRequired: time_tables.clock_out_required,
             unscheduled: time_tables.unscheduled_time,
@@ -686,6 +691,7 @@ export class ShiftsService {
               halfDayMinutes: ct.halfDayMinutes,
               flexible: ct.isFlexible,
               clockInRequired: ct.clockInRequired,
+              dayHoursRequired: ct.dayHoursRequired,
               clockOutRequired: ct.clockOutRequired,
               unscheduled: ct.unscheduled,
             };
@@ -708,6 +714,7 @@ export class ShiftsService {
             halfDayMinutes: t.halfDayMinutes,
             flexible: t.isFlexible,
             clockInRequired: t.clockInRequired,
+            dayHoursRequired: t.dayHoursRequired,
             clockOutRequired: t.clockOutRequired,
             unscheduled: t.unscheduled,
           };
@@ -743,6 +750,7 @@ export class ShiftsService {
         halfDayMinutes: r.halfDayMinutes,
         flexible: r.isFlexible,
         clockInRequired: r.clockInRequired,
+        dayHoursRequired: r.dayHoursRequired,
         clockOutRequired: r.clockOutRequired,
         unscheduled: r.unscheduled,
         weeks: mine

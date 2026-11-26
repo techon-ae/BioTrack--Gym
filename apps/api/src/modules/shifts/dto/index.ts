@@ -148,6 +148,11 @@ export class CreateTimeTableDto {
   @IsBoolean()
   clockInRequired?: boolean;
 
+  @ApiPropertyOptional({ description: "False: hours worked never make the day a half day or absent. Default true." })
+  @IsOptional()
+  @IsBoolean()
+  dayHoursRequired?: boolean;
+
   @ApiPropertyOptional({ description: "False: one punch is enough for a present day. Default true." })
   @IsOptional()
   @IsBoolean()

@@ -59,12 +59,15 @@ export const devices = pgTable(
     // reads the terminal less often, so the two do not fight over the terminal's few connections.
     live_link_at: timestamp("live_link_at", { withTimezone: true }),
     is_active: boolean("is_active").default(true).notNull(),
+    // Removed by an admin. A device with punches cannot be deleted (punches keep their device), so it
+    // is kept with this set: hidden everywhere, never synced, and its name and serial number are free again.
+    removed_at: timestamp("removed_at", { withTimezone: true }),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    uniqueIndex("devices_org_name_idx").on(table.organization_id, table.name),
-    uniqueIndex("devices_serial_number_idx").on(table.serial_number),
+    uniqueIndex("devices_org_name_active_idx").on(table.organization_id, table.name).where(sql`${table.removed_at} IS NULL`),
+    uniqueIndex("devices_serial_active_idx").on(table.serial_number).where(sql`${table.removed_at} IS NULL`),
   ]
 );
 

@@ -95,7 +95,7 @@ export class DevicesController {
   })
   async create(@CurrentUser() user: UserResponseDto, @Body() dto: CreateDeviceDto) {
     const { orgId, branchScope } = this.getScope(user, "write");
-    return this.devicesService.create(orgId, dto, branchScope);
+    return this.devicesService.create(orgId, dto, branchScope, user.id);
   }
 
   @Patch(":id")
@@ -126,10 +126,10 @@ export class DevicesController {
   @RequirePermission(["devices", "delete"])
   @ApiOperation({
     summary: "Delete a biometric device",
-    description: "Hard delete, refused when the device has collected punches (deactivate it instead).",
+    description: "Deleted outright when it has no punches; otherwise removed: hidden and switched off, its punches kept.",
   })
   async remove(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) id: string) {
     const { orgId, branchScope } = this.getScope(user, "write");
-    return this.devicesService.remove(orgId, id, branchScope);
+    return this.devicesService.remove(orgId, id, branchScope, user.id);
   }
 }
