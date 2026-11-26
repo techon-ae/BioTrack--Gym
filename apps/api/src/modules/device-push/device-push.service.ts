@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException, OnModuleDestroy } from "@nestjs/common";
 import { loadDeviceContext, storePunches } from "@biometric/punch-core";
 import {
   branches,
@@ -20,6 +20,7 @@ import { DatabaseService } from "../../database/database.service";
 import { DeviceUsersService, isUserPart } from "../device-users/device-users.service";
 import { PunchEventsService } from "../punches/punch-events.service";
 import { DeviceSyncService } from "../device-sync/device-sync.service";
+import { DeviceLiveStatus } from "../device-sync/device-sync-signal";
 import {
   ADMS_USER_QUERY,
   parseAttLog,
@@ -33,6 +34,7 @@ import {
   lastPartOf,
   type CommandReport,
   type DeviceCommand,
+  POLL_INTERVAL_SECONDS,
 } from "./zk-protocol";
 
 /** Deliveries handed to a device per poll, so one poll stays small. */
@@ -52,14 +54,38 @@ interface AuthenticatedDevice {
  * organization. The `message_deliveries` table is the command queue: PENDING rows are sent
  * on each poll until the device acknowledges them (SENT) or reports an error (FAILED).
  */
+/** A push machine asks for commands every few seconds: three missed polls mean it is gone. */
+const OFFLINE_AFTER_MS = 3 * POLL_INTERVAL_SECONDS * 1000;
+
 @Injectable()
-export class DevicePushService {
+export class DevicePushService implements OnModuleDestroy {
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly deviceUsers: DeviceUsersService,
     private readonly punchEvents: PunchEventsService,
-    private readonly deviceSync: DeviceSyncService
+    private readonly deviceSync: DeviceSyncService,
+    private readonly live: DeviceLiveStatus
   ) {}
+
+  /** Marks a machine offline when it stops calling. Per API process, like the live status itself. */
+  private readonly offlineTimers = new Map<string, NodeJS.Timeout>();
+
+  onModuleDestroy() {
+    for (const timer of this.offlineTimers.values()) clearTimeout(timer);
+    this.offlineTimers.clear();
+  }
+
+  /** Online while the machine keeps calling; offline once it has missed several polls. */
+  private markOnline(deviceId: string, organizationId: string) {
+    clearTimeout(this.offlineTimers.get(deviceId));
+    const timer = setTimeout(() => {
+      this.offlineTimers.delete(deviceId);
+      this.live.set(deviceId, organizationId, false);
+    }, OFFLINE_AFTER_MS);
+    timer.unref();
+    this.offlineTimers.set(deviceId, timer);
+    this.live.set(deviceId, organizationId, true);
+  }
 
   /** When each machine was last asked for its user list (per API process; it is asked again after a restart). */
   private readonly userQueriedAt = new Map<string, number>();
@@ -93,6 +119,7 @@ export class DevicePushService {
         .where(eq(devices.id, device.id));
       if (!device.syncUsers) await this.deviceUsers.planDevice(tx, device.organizationId, device.id);
     });
+    this.markOnline(device.id, device.organizationId);
 
     return { id: device.id, organizationId: device.organizationId, serialNumber: sn };
   }

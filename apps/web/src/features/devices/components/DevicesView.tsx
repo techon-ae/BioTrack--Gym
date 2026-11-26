@@ -162,14 +162,14 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ devices, canUpdate, ca
               <span className="text-base font-medium text-ink-3"> / {devices.length}</span>
             </>
           }
-          hint="Seen in the last 5 minutes"
+          hint="Connected now"
           icon={Wifi}
           tone="bg-ok-soft text-ok"
         />
         <StatCard
           label="Offline"
           value={devices.length - online}
-          hint="Not seen for more than 5 minutes"
+          hint="Not connected, or never connected"
           icon={Cpu}
           tone="bg-bad-soft text-bad"
         />
