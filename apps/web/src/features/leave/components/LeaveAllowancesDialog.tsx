@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { FormDialog, FormField, Input } from "@biometric/ui";
-import { LEAVE_TYPE_LABEL, validateAllowance, type LeavePolicy } from "@biometric/shared";
+import { leaveTypeLabel, validateAllowance, type LeavePolicy } from "@biometric/shared";
 import { useLeaveMutations, useLeavePolicies } from "../hooks/useLeave";
+import { CustomLeaveTypes } from "./CustomLeaveTypes";
 
 /** Days per year for each leave type. Empty means the type has no allowance and is not limited. */
 export const LeaveAllowancesDialog: React.FC<{ open: boolean; onOpenChange: (open: boolean) => void }> = ({ open, onOpenChange }) => {
@@ -9,9 +10,14 @@ export const LeaveAllowancesDialog: React.FC<{ open: boolean; onOpenChange: (ope
   const { savePolicies } = useLeaveMutations();
   const [values, setValues] = useState<Record<string, string>>({});
 
+  // Closing forgets what was typed. While open, a type added here keeps the boxes already filled in.
   useEffect(() => {
-    if (open && policies.data) {
-      setValues(Object.fromEntries(policies.data.map((p) => [p.leaveType, p.daysPerYear === null ? "" : String(p.daysPerYear)])));
+    if (!open) {
+      setValues({});
+    } else if (policies.data) {
+      setValues((typed) =>
+        Object.fromEntries(policies.data.map((p) => [p.leaveType, typed[p.leaveType] ?? (p.daysPerYear === null ? "" : String(p.daysPerYear))]))
+      );
     }
   }, [open, policies.data]);
 
@@ -38,7 +44,7 @@ export const LeaveAllowancesDialog: React.FC<{ open: boolean; onOpenChange: (ope
     >
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {items.map((item) => (
-          <FormField key={item.leaveType} label={LEAVE_TYPE_LABEL[item.leaveType]} htmlFor={`allow-${item.leaveType}`} error={errors[item.leaveType] ?? undefined}>
+          <FormField key={item.leaveType} label={leaveTypeLabel(item.leaveType)} htmlFor={`allow-${item.leaveType}`} error={errors[item.leaveType] ?? undefined}>
             <Input
               id={`allow-${item.leaveType}`}
               type="number"
@@ -52,6 +58,7 @@ export const LeaveAllowancesDialog: React.FC<{ open: boolean; onOpenChange: (ope
           </FormField>
         ))}
       </div>
+      <CustomLeaveTypes />
     </FormDialog>
   );
 };

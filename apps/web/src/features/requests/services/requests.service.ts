@@ -1,8 +1,8 @@
-import { apiClient } from "@/lib/api-client";
+import { API_BASE_URL, apiClient } from "@/lib/api-client";
 import type {
   ComboboxOption,
 } from "@biometric/ui";
-import type { ApprovalSettings, PendingCounts, RequestDetail, RequestInput, RequestPage, RequestStatus, RequestType } from "@biometric/shared";
+import type { ApprovalSettings, PendingCounts, RequestAttachmentItem, RequestDetail, RequestInput, RequestPage, RequestStatus, RequestType } from "@biometric/shared";
 
 export type StatusFilter = RequestStatus | "ALL";
 
@@ -33,7 +33,19 @@ const qs = (p: RequestListParams) => {
 const clean = (payload: RequestPayload) =>
   Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== null && v !== undefined && v !== ""));
 
+const attachmentsPath = (id: string, mine: boolean) => `${mine ? "/requests/mine" : "/requests"}/${id}/attachments`;
+
 export const requestsApi = {
+  attachments: (id: string, mine: boolean) => apiClient<RequestAttachmentItem[]>(attachmentsPath(id, mine)),
+  addAttachment: (id: string, file: File, mine: boolean) => {
+    const body = new FormData();
+    body.append("file", file);
+    return apiClient<RequestAttachmentItem[]>(attachmentsPath(id, mine), { method: "POST", body });
+  },
+  removeAttachment: (id: string, attachmentId: string, mine: boolean) =>
+    apiClient<RequestAttachmentItem[]>(`${attachmentsPath(id, mine)}/${attachmentId}`, { method: "DELETE" }),
+  /** A plain link: the sign-in cookie goes with it and the browser saves the file. */
+  attachmentUrl: (id: string, attachmentId: string, mine: boolean) => `${API_BASE_URL}${attachmentsPath(id, mine)}/${attachmentId}`,
   settings: () => apiClient<ApprovalSettings>("/requests/settings"),
   saveSettings: (s: ApprovalSettings) => apiClient<ApprovalSettings>("/requests/settings", { method: "PUT", body: json(s) }),
   list: (p: RequestListParams) => apiClient<RequestPage>(`/requests?${qs(p)}`),

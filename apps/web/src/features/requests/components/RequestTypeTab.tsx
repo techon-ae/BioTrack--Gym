@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Button, ConfirmDialog, DatePicker, FilterBar, FilterSelect, FormField, Input, Plus, SearchField, ToggleGroup, ToggleGroupItem } from "@biometric/ui";
-import { LEAVE_TYPES, LEAVE_TYPE_LABEL, REQUEST_TYPE_LABEL, type RequestItem, type RequestType } from "@biometric/shared";
+import { leaveTypeLabel, REQUEST_TYPE_LABEL, type RequestItem, type RequestType } from "@biometric/shared";
 import { useRequestList, useRequestMutations } from "../hooks/useRequests";
 import type { StatusFilter } from "../services/requests.service";
 import { describeWhen } from "../lib/format";
@@ -8,6 +8,7 @@ import { RequestTable, type RowAction } from "./RequestTable";
 import { RequestFormDialog } from "./RequestFormDialog";
 import { RequestHistoryDialog } from "./RequestHistoryDialog";
 import { MyLeaveBalance } from "../../leave/components/MyLeaveBalance";
+import { useLeaveTypes } from "../../leave/hooks/useLeave";
 
 const PAGE_SIZE = 25;
 const STATUSES: { value: StatusFilter; label: string }[] = [
@@ -61,6 +62,7 @@ export const RequestTypeTab: React.FC<{
   const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
   const [leaveType, setLeaveType] = useState("");
+  const leaveTypes = useLeaveTypes();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   useEffect(() => {
@@ -103,9 +105,9 @@ export const RequestTypeTab: React.FC<{
               {type === "LEAVE" && (
                 <FilterSelect label="Leave type" value={leaveType} onChange={(e) => resetPage(setLeaveType, e.target.value)}>
                   <option value="">All leave types</option>
-                  {LEAVE_TYPES.map((t) => (
+                  {leaveTypes.all.map((t) => (
                     <option key={t} value={t}>
-                      {LEAVE_TYPE_LABEL[t]}
+                      {leaveTypeLabel(t)}
                     </option>
                   ))}
                 </FilterSelect>

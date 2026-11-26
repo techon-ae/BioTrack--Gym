@@ -7,7 +7,7 @@
  * (an adjustment, for example days carried over). Days taken are the saved LEAVE days of
  * that type, so weekends and holidays inside a leave never count.
  */
-import { LEAVE_TYPES, type LeaveType } from "./requests.ts";
+import type { LeaveType } from "./requests.ts";
 
 export const MAX_LEAVE_DAYS_PER_YEAR = 366;
 
@@ -97,10 +97,16 @@ export function balanceFor(
   };
 }
 
-/** Leave types that are tracked: the ones with an allowance, plus any with days taken or adjusted. */
+/** The leave types that have an allowance, in the order given. */
 export function trackedTypes(policies: readonly LeavePolicy[]): LeaveType[] {
-  const limited = new Set(policies.filter((p) => p.daysPerYear !== null).map((p) => p.leaveType));
-  return LEAVE_TYPES.filter((t) => limited.has(t));
+  return policies.filter((p) => p.daysPerYear !== null).map((p) => p.leaveType);
+}
+
+/** A leave type the company added itself. Switched off: no new requests, old ones keep the name. */
+export interface CustomLeaveType {
+  id: string;
+  name: string;
+  isActive: boolean;
 }
 
 export function validateAllowance(days: number | null): string | null {

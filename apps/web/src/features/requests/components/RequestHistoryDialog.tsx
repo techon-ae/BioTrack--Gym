@@ -4,6 +4,7 @@ import { REQUEST_TYPE_LABEL, type RequestAction } from "@biometric/shared";
 import { useRequestDetail } from "../hooks/useRequests";
 import { describeWhen, formatStamp } from "../lib/format";
 import { STATUS_BADGE } from "./RequestTable";
+import { RequestAttachments } from "./RequestAttachments";
 
 const ACTION_LABEL: Record<RequestAction, string> = {
   CREATED: "Added",
@@ -38,7 +39,7 @@ export const RequestHistoryDialog: React.FC<{ id: string | null; mine: boolean; 
       onOpenChange={(open) => !open && onClose()}
       size="md"
       title={data ? `${REQUEST_TYPE_LABEL[data.type]}: ${data.employeeName}` : "Request"}
-      description="Every step on this request, oldest first. History cannot be changed."
+      description="Files and every step on this request, oldest first. History cannot be changed."
     >
       {isLoading || !data || !when ? (
         <Skeleton className="mt-4 h-40 w-full rounded-xl" />
@@ -60,6 +61,8 @@ export const RequestHistoryDialog: React.FC<{ id: string | null; mine: boolean; 
               {data.branchName} <span className="text-slate-500">({data.timezone})</span>
             </dd>
           </dl>
+
+          <RequestAttachments requestId={data.id} mine={mine} pending={data.status === "PENDING"} />
 
           <ol className="space-y-3">
             {data.history.map((h) => (

@@ -27,6 +27,7 @@ import * as day from "./queries/day-reports";
 import * as period from "./queries/period-reports";
 import * as punchReports from "./queries/punch-reports";
 import { monthlyGrid } from "./queries/monthly-grid";
+import { fillPayrollWeekly, fillWeeklyReport } from "./queries/weekly-overtime";
 
 type Builder = (ctx: ReportContext) => ReportQuery;
 
@@ -134,7 +135,12 @@ export class ReportsService {
     } else if (def.grid) {
       ({ rows, total } = await monthlyGrid(this.db, ctx, def.grid, pageSize, offset));
     } else {
-      const finish = def.kind === "summary_leave_balance" ? (raw: Record<string, unknown>[]) => this.leaveWaiting(ctx, raw) : undefined;
+      const finishers: Partial<Record<ReportKind, (raw: Record<string, unknown>[]) => Promise<void>>> = {
+        summary_leave_balance: (raw) => this.leaveWaiting(ctx, raw),
+        weekly_overtime: (raw) => fillWeeklyReport(this.db, ctx, raw),
+        summary_payroll: (raw) => fillPayrollWeekly(this.db, ctx, raw),
+      };
+      const finish = finishers[def.kind];
       ({ rows, total } = await this.page(QUERIES[def.kind]!(ctx), pageSize, offset, finish));
     }
     const truncated = forExport && rows.length > limit;

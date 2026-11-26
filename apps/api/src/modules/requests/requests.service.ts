@@ -10,6 +10,7 @@ import {
   branches,
   departments,
   employees,
+  leave_types,
   organizations,
   punches,
   request_histories,
@@ -24,6 +25,7 @@ import {
 import { localToUtc } from "@biometric/punch-core";
 import {
   FULL_SCOPE,
+  LEAVE_TYPES,
   RequestType,
   approvalStep,
   nextDay,
@@ -296,6 +298,7 @@ export class RequestsService {
     if (employee.status === "TERMINATED") throw new BadRequestException("This employee has left the company.");
 
     await assertDatesOpen(this.db, actor.organizationId, requestWorkDates(input));
+    if (input.type === "LEAVE" && input.leaveType) await this.assertLeaveType(actor.organizationId, input.leaveType);
     const times = this.toColumns(input, employee.timezone);
     const now = new Date();
     try {
@@ -338,6 +341,16 @@ export class RequestsService {
     } catch (err) {
       throw this.friendly(err);
     }
+  }
+
+  /** A built-in leave type, or one the company added and has not switched off. */
+  private async assertLeaveType(organizationId: string, type: string) {
+    if ((LEAVE_TYPES as readonly string[]).includes(type)) return;
+    const [own] = await this.db
+      .select({ id: leave_types.id })
+      .from(leave_types)
+      .where(and(eq(leave_types.organization_id, organizationId), eq(leave_types.name, type), eq(leave_types.is_active, true)));
+    if (!own) throw new BadRequestException(`"${type}" is not a leave type.`);
   }
 
   /** Branch wall-clock input to UTC columns. Leave runs from midnight to the midnight after its last day. */

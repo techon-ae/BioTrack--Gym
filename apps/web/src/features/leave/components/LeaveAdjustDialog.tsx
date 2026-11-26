@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { FormDialog, FormField, Input, Select, Skeleton } from "@biometric/ui";
-import { LEAVE_TYPES, LEAVE_TYPE_LABEL, validateAdjustment, type LeaveBalanceRow, type LeaveType } from "@biometric/shared";
-import { useLeaveAdjustments, useLeaveMutations } from "../hooks/useLeave";
+import { leaveTypeLabel, validateAdjustment, type LeaveBalanceRow, type LeaveType } from "@biometric/shared";
+import { useLeaveAdjustments, useLeaveMutations, useLeaveTypes } from "../hooks/useLeave";
 
 const signed = (days: number) => (days > 0 ? `+${days}` : String(days));
 
 /** Add or take away days for one person and year, with the earlier adjustments listed. */
 export const LeaveAdjustDialog: React.FC<{ row: LeaveBalanceRow | null; year: number; onClose: () => void }> = ({ row, year, onClose }) => {
   const { adjust } = useLeaveMutations();
+  const types = useLeaveTypes();
   const history = useLeaveAdjustments(row?.employeeId ?? null, year);
   const [leaveType, setLeaveType] = useState<LeaveType>("ANNUAL");
   const [days, setDays] = useState("");
@@ -44,9 +45,9 @@ export const LeaveAdjustDialog: React.FC<{ row: LeaveBalanceRow | null; year: nu
         <div className="grid gap-3 sm:grid-cols-2">
           <FormField label="Leave type" htmlFor="adjust-type" required>
             <Select id="adjust-type" value={leaveType} onChange={(e) => setLeaveType(e.target.value as LeaveType)}>
-              {LEAVE_TYPES.map((t) => (
+              {types.active.map((t) => (
                 <option key={t} value={t}>
-                  {LEAVE_TYPE_LABEL[t]}
+                  {leaveTypeLabel(t)}
                 </option>
               ))}
             </Select>
@@ -69,7 +70,7 @@ export const LeaveAdjustDialog: React.FC<{ row: LeaveBalanceRow | null; year: nu
               {history.data!.map((a) => (
                 <li key={a.id} className="flex justify-between gap-3 rounded-lg bg-slate-50 px-3 py-1.5">
                   <span>
-                    <span className="font-medium">{signed(a.days)}</span> {LEAVE_TYPE_LABEL[a.leaveType]}: {a.reason}
+                    <span className="font-medium">{signed(a.days)}</span> {leaveTypeLabel(a.leaveType)}: {a.reason}
                   </span>
                   <span className="shrink-0 text-ink-3">{a.byName ?? "-"}</span>
                 </li>

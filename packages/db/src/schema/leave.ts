@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, numeric, smallint, text, timestamp, uniqueIndex, index, check } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, numeric, smallint, text, boolean, timestamp, uniqueIndex, index, check } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { organizations } from "./organizations";
 import { employees } from "./employees";
@@ -46,6 +46,22 @@ export const leave_adjustments = pgTable(
     index("leave_adjustments_org_year_idx").on(table.organization_id, table.year, table.employee_id),
     check("leave_adjustments_days_chk", sql`${table.days} <> 0 AND abs(${table.days}) <= 366`),
   ]
+);
+
+// Leave types a company adds beside the built-in ones. Requests store the name, so a type is
+// switched off rather than renamed or deleted.
+export const leave_types = pgTable(
+  "leave_types",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 20 }).notNull(),
+    is_active: boolean("is_active").default(true).notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("leave_types_org_name_idx").on(table.organization_id, sql`lower(${table.name})`)]
 );
 
 export type LeavePolicyRow = typeof leave_policies.$inferSelect;

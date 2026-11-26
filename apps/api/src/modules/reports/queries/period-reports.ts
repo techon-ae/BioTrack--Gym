@@ -30,7 +30,7 @@ function perPersonByPeriod(
   const key = period === "week" ? WEEK : MONTH;
   const label = period === "week" ? sql`${WEEK}::text AS "week"` : sql`${MONTH} AS "month"`;
   return {
-    inner: sql`SELECT ${label}, ${PERSON_COLUMNS}, ${columns}
+    inner: sql`SELECT ${label}, ${PERSON_COLUMNS}, ${columns}, ${E.id}::text AS "_id"
       ${PERSON_FROM}
       ${joins}
       WHERE ${dayConditions(ctx)}
@@ -55,15 +55,11 @@ const rate = (level: number) => sql`coalesce((${RS.ot_levels} -> ${OT_KIND} -> '
 const PAID_OVERTIME = sql`coalesce(round(sum(${D.ot_level1_minutes} * ${rate(0)} + ${D.ot_level2_minutes} * ${rate(1)} + ${D.ot_level3_minutes} * ${rate(2)})), 0)::int`;
 
 /**
- * Weekly overtime (the shared `weeklyOvertime`): time worked in the week beyond the rule set's weekly
- * hours, at most its weekly maximum. The rule set of the week's latest day decides.
+ * True when the week may have weekly overtime, so the row is listed. The figures themselves are
+ * worked out by `fillWeeklyOvertime` with the shared `weekOvertime`.
  */
-const WEEKLY_OVERTIME = sql`(CASE WHEN (array_agg(${RS.weekly_ot_enabled} ORDER BY ${D.work_date} DESC))[1]
-    AND (array_agg(${RS.weekly_ot_min_minutes} ORDER BY ${D.work_date} DESC))[1] IS NOT NULL
-  THEN least(
-    greatest(0, coalesce(sum(${D.worked_minutes}), 0) - (array_agg(${RS.weekly_ot_min_minutes} ORDER BY ${D.work_date} DESC))[1]),
-    coalesce((array_agg(${RS.weekly_ot_max_minutes} ORDER BY ${D.work_date} DESC))[1], 2147483647))
-  ELSE 0 END)::int`;
+const MAY_HAVE_WEEKLY = sql`coalesce(bool_or(${RS.weekly_ot_enabled} AND ${RS.weekly_ot_min_minutes} IS NOT NULL)
+  AND sum(${D.worked_minutes}) > min(${RS.weekly_ot_min_minutes}), false)`;
 const anyWork = sql`sum(${D.worked_minutes}) > 0`;
 const anyOvertime = sql`sum(${D.overtime_minutes}) > 0`;
 
@@ -72,8 +68,9 @@ export const weeklyOvertime = (ctx: ReportContext) =>
   perPersonByPeriod(
     ctx,
     "week",
-    sql`${overtimeColumns}, coalesce(sum(${D.worked_minutes}), 0)::int AS "worked", ${WEEKLY_OVERTIME} AS "weeklyOvertime"`,
-    sql`sum(${D.overtime_minutes}) > 0 OR ${WEEKLY_OVERTIME} > 0`,
+    sql`${overtimeColumns}, coalesce(sum(${D.worked_minutes}), 0)::int AS "worked",
+      0 AS "weeklyOvertime", 0 AS "weeklyExtra", 0 AS "weeklyPaid"`,
+    sql`sum(${D.overtime_minutes}) > 0 OR ${MAY_HAVE_WEEKLY}`,
     DAY_RULES
   );
 export const monthlyWorkedHours = (ctx: ReportContext) => perPersonByPeriod(ctx, "month", workedColumns, anyWork);
@@ -120,7 +117,9 @@ export const summaryPayroll = (ctx: ReportContext): ReportQuery => {
         coalesce(sum(${D.ot_level1_minutes}), 0)::int AS "otLevel1",
         coalesce(sum(${D.ot_level2_minutes}), 0)::int AS "otLevel2",
         coalesce(sum(${D.ot_level3_minutes}), 0)::int AS "otLevel3",
-        ${PAID_OVERTIME} AS "overtimePaid"
+        0 AS "weeklyExtra",
+        ${PAID_OVERTIME} AS "overtimePaid",
+        ${E.id}::text AS "_id"
       ${PERSON_FROM}
       ${DAY_RULES}
       WHERE ${dayConditions(ctx)} AND NOT ${D.provisional}

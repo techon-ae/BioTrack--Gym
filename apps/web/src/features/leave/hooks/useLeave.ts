@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
-import type { LeaveAdjustmentInput, LeavePolicy } from "@biometric/shared";
+import { LEAVE_TYPES, type LeaveAdjustmentInput, type LeavePolicy } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import { leaveApi, type BalanceParams } from "../services/leave.service";
 
@@ -25,7 +25,21 @@ export const useLeaveAdjustments = (employeeId: string | null, year: number) =>
     enabled: Boolean(employeeId),
   });
 
-/** Saving allowances and adding adjustments; both refresh every balance shown. */
+/**
+ * Leave types: `active` can be picked for new leave or an allowance; `all` also holds switched-off
+ * ones, for filtering old requests. `custom` is the company's own list.
+ */
+export function useLeaveTypes() {
+  const query = useQuery({ queryKey: ["leave", "types"], queryFn: leaveApi.types, staleTime: 60_000 });
+  const custom = query.data ?? [];
+  return {
+    custom,
+    active: [...LEAVE_TYPES, ...custom.filter((t) => t.isActive).map((t) => t.name)],
+    all: [...LEAVE_TYPES, ...custom.map((t) => t.name)],
+  };
+}
+
+/** Saving allowances, leave types and adjustments; each refreshes every balance shown. */
 export function useLeaveMutations() {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["leave"] });
@@ -48,5 +62,20 @@ export function useLeaveMutations() {
     onError: (err) => toast.error(errorMessage(err, "Could not adjust the balance.")),
   });
 
-  return { savePolicies, adjust };
+  const createType = useMutation({
+    mutationFn: (name: string) => leaveApi.createType(name),
+    onSuccess: () => {
+      refresh();
+      toast.success("Leave type added.");
+    },
+    onError: (err) => toast.error(errorMessage(err, "Could not add the leave type.")),
+  });
+
+  const setTypeActive = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => leaveApi.setTypeActive(id, isActive),
+    onSuccess: refresh,
+    onError: (err) => toast.error(errorMessage(err, "Could not change the leave type.")),
+  });
+
+  return { savePolicies, adjust, createType, setTypeActive };
 }

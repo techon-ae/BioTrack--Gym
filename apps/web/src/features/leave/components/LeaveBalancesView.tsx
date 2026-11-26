@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Button, DataTable, FilterBar, FilterSelect, SearchField, type ColumnDef } from "@biometric/ui";
-import { LEAVE_TYPE_LABEL, type LeaveBalance, type LeaveBalanceRow } from "@biometric/shared";
+import { leaveTypeLabel, type LeaveBalance, type LeaveBalanceRow } from "@biometric/shared";
 import { useLeaveBalances } from "../hooks/useLeave";
 import { LeaveAllowancesDialog } from "./LeaveAllowancesDialog";
 import { LeaveAdjustDialog } from "./LeaveAdjustDialog";
@@ -61,7 +61,7 @@ export const LeaveBalancesView: React.FC<{ canEdit: boolean }> = ({ canEdit }) =
                   title={`Allowance ${b.entitled ?? "none"}, adjusted ${b.adjusted}, taken ${b.taken}, waiting for approval ${b.pending}`}
                   className={`rounded-lg px-2 py-0.5 text-xs ${b.remaining !== null && b.remaining < 0 ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-ink-2"}`}
                 >
-                  {LEAVE_TYPE_LABEL[b.leaveType]}: {balanceText(b)}
+                  {leaveTypeLabel(b.leaveType)}: {balanceText(b)}
                   {b.pending > 0 ? `, ${b.pending} waiting` : ""}
                 </span>
               ))}

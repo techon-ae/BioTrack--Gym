@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Avatar, Bell, Button, ConfirmDialog, EmptyState, Sheet, SheetContent, SheetDescription, SheetTitle, Skeleton } from "@biometric/ui";
-import { LEAVE_TYPE_LABEL, REQUEST_MODULE, REQUEST_TYPE_LABEL, RequestType, type RequestItem } from "@biometric/shared";
+import { REQUEST_MODULE, REQUEST_TYPE_LABEL, RequestType, leaveTypeLabel, type RequestItem } from "@biometric/shared";
 import type { CanFn } from "../../auth/lib/permissions";
 import { useRequestList, useRequestMutations } from "../hooks/useRequests";
 import { describeWhen, formatStamp } from "../lib/format";
@@ -11,7 +11,7 @@ const PAGE_SIZE = 50;
 const TYPE_PAGE: Record<RequestType, string> = { MANUAL_LOG: "manual-logs", LEAVE: "leave", OVERTIME: "overtime", TRAINING: "training" };
 
 /** "casual leave", "manual log": what the person asked for, as read in a sentence. */
-const asked = (r: RequestItem) => (r.type === "LEAVE" && r.leaveType ? LEAVE_TYPE_LABEL[r.leaveType] : REQUEST_TYPE_LABEL[r.type]).toLowerCase();
+const asked = (r: RequestItem) => (r.type === "LEAVE" && r.leaveType ? leaveTypeLabel(r.leaveType) : REQUEST_TYPE_LABEL[r.type]).toLowerCase();
 
 interface NotificationsPanelProps {
   open: boolean;

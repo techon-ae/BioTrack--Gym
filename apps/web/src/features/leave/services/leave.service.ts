@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api-client";
-import type { LeaveAdjustmentInput, LeaveBalance, LeaveBalancePage, LeavePolicy, LeaveType } from "@biometric/shared";
+import type { CustomLeaveType, LeaveAdjustmentInput, LeaveBalance, LeaveBalancePage, LeavePolicy, LeaveType } from "@biometric/shared";
 
 export interface BalanceParams {
   year: number;
@@ -20,6 +20,9 @@ export interface LeaveAdjustmentItem {
 const json = (data: unknown) => JSON.stringify(data);
 
 export const leaveApi = {
+  types: () => apiClient<CustomLeaveType[]>("/leave/types"),
+  createType: (name: string) => apiClient<CustomLeaveType[]>("/leave/types", { method: "POST", body: json({ name }) }),
+  setTypeActive: (id: string, isActive: boolean) => apiClient<CustomLeaveType[]>(`/leave/types/${id}`, { method: "PATCH", body: json({ isActive }) }),
   policies: () => apiClient<LeavePolicy[]>("/leave/policies"),
   savePolicies: (items: LeavePolicy[]) => apiClient<LeavePolicy[]>("/leave/policies", { method: "PUT", body: json({ items }) }),
   balances: (p: BalanceParams) => {

@@ -12,7 +12,7 @@ import {
   Min,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { LEAVE_TYPES, MANUAL_PUNCH_STATES, MAX_REASON_LENGTH, type LeaveType, type PunchState, type RequestType } from "@biometric/shared";
+import { MANUAL_PUNCH_STATES, MAX_LEAVE_TYPE_LENGTH, MAX_REASON_LENGTH, type PunchState, type RequestType } from "@biometric/shared";
 
 const TYPES = ["MANUAL_LOG", "LEAVE", "OVERTIME", "TRAINING"] as const;
 const STATUSES = ["PENDING", "APPROVED", "REJECTED", "REVOKED", "ALL"] as const;
@@ -49,10 +49,11 @@ export class CreateOwnRequestDto {
   @Matches(DATE_RE, { message: "endDate must be YYYY-MM-DD" })
   endDate?: string;
 
-  @ApiPropertyOptional({ enum: LEAVE_TYPES, description: "Leave: which kind" })
+  @ApiPropertyOptional({ description: "Leave: a built-in code or a company leave type name" })
   @IsOptional()
-  @IsIn(LEAVE_TYPES)
-  leaveType?: LeaveType;
+  @IsString()
+  @MaxLength(MAX_LEAVE_TYPE_LENGTH)
+  leaveType?: string;
 
   @ApiPropertyOptional({ example: "2026-11-09T17:00", description: "Overtime and training: local start" })
   @IsOptional()
@@ -113,10 +114,11 @@ export class ListRequestsQueryDto {
   @IsUUID("4")
   employeeId?: string;
 
-  @ApiPropertyOptional({ enum: LEAVE_TYPES, description: "Leave only: which kind" })
+  @ApiPropertyOptional({ description: "Leave only: which kind" })
   @IsOptional()
-  @IsIn(LEAVE_TYPES)
-  leaveType?: LeaveType;
+  @IsString()
+  @MaxLength(MAX_LEAVE_TYPE_LENGTH)
+  leaveType?: string;
 
   @ApiPropertyOptional({ description: "Employee name or code contains this text" })
   @IsOptional()

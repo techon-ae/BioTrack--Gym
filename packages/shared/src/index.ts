@@ -14,6 +14,7 @@ export * from "./reports.js";
 export * from "./leave.js";
 export * from "./overtime.js";
 export * from "./attendance-lock.js";
+export * from "./attachments.js";
 
 export * from "./permissions.js";
 export * from "./employee-profile.js";

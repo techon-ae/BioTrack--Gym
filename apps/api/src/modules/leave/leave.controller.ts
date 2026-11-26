@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, ParseUUIDPipe, Post, Put, Query, UnauthorizedException, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, Param, ParseIntPipe, ParseUUIDPipe, Patch, Post, Put, Query, UnauthorizedException, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
@@ -7,7 +7,7 @@ import { RequirePermission } from "../../common/decorators/access.decorator";
 import { scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { LeaveService } from "./leave.service";
-import { CreateLeaveAdjustmentDto, LeaveBalanceQueryDto, SaveLeavePoliciesDto } from "./dto";
+import { CreateLeaveAdjustmentDto, CreateLeaveTypeDto, LeaveBalanceQueryDto, SaveLeavePoliciesDto, UpdateLeaveTypeDto } from "./dto";
 
 const idPipe = new ParseUUIDPipe({ exceptionFactory: () => new BadRequestException("Invalid id.") });
 const orgOf = (user: UserResponseDto): string => {
@@ -22,6 +22,26 @@ const orgOf = (user: UserResponseDto): string => {
 @Controller("leave")
 export class LeaveController {
   constructor(private readonly leave: LeaveService) {}
+
+  @Get("types")
+  @ApiOperation({ summary: "The company's own leave types (the built-in ones are always there)" })
+  types(@CurrentUser() user: UserResponseDto) {
+    return this.leave.customTypes(orgOf(user));
+  }
+
+  @Post("types")
+  @RequirePermission(["leave_requests", "update"])
+  @ApiOperation({ summary: "Add a leave type (accounts that see the whole company only)" })
+  createType(@CurrentUser() user: UserResponseDto, @Body() dto: CreateLeaveTypeDto) {
+    return this.leave.createType(orgOf(user), scopeOf(user), user.id, dto.name);
+  }
+
+  @Patch("types/:id")
+  @RequirePermission(["leave_requests", "update"])
+  @ApiOperation({ summary: "Switch a leave type on or off" })
+  updateType(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string, @Body() dto: UpdateLeaveTypeDto) {
+    return this.leave.setTypeActive(orgOf(user), scopeOf(user), user.id, id, dto.isActive);
+  }
 
   @Get("mine")
   @ApiOperation({ summary: "My own leave balance for a year (default this year)" })

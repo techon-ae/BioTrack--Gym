@@ -69,6 +69,40 @@ export function weeklyOvertime(workedMinutes: number, from: number | null, max: 
   return max === null ? over : Math.min(over, max);
 }
 
+export interface WeekRules {
+  weeklyOtEnabled: boolean;
+  weeklyOtMinMinutes: number | null;
+  weeklyOtMaxMinutes: number | null;
+  otRoundUnit: number | null;
+  otRoundMode: OtRoundMode;
+  otLevels: OtLevels;
+}
+
+export interface WeekOvertime {
+  /** Time worked in the week beyond the weekly hours (rounded, capped). */
+  total: number;
+  /** The part of it not already counted as daily overtime: only this is paid on top. */
+  extra: number;
+  /** `extra` in the weekly levels. */
+  split: OtSplit;
+  /** `extra` at the weekly pay rates. */
+  paid: number;
+}
+
+/**
+ * One person's weekly overtime. Daily overtime of the same week is taken off first, so no minute is
+ * paid twice. No rules, or weekly overtime off: nothing.
+ */
+export function weekOvertime(workedMinutes: number, dailyOvertimeMinutes: number, rules: WeekRules | null): WeekOvertime {
+  if (!rules || !rules.weeklyOtEnabled) return { total: 0, extra: 0, split: [0, 0, 0], paid: 0 };
+  const beyond = weeklyOvertime(workedMinutes, rules.weeklyOtMinMinutes, null);
+  const rounded = roundMinutes(beyond, rules.otRoundUnit, rules.otRoundMode);
+  const total = rules.weeklyOtMaxMinutes === null ? rounded : Math.min(rounded, rules.weeklyOtMaxMinutes);
+  const extra = Math.max(0, total - dailyOvertimeMinutes);
+  const split = splitLevels(extra, rules.otLevels.weekly);
+  return { total, extra, split, paid: paidMinutes(split, rules.otLevels.weekly) };
+}
+
 /** Problems with the level rules, as plain messages. */
 export function validateOtLevels(levels: OtLevels, roundUnit: number | null): string[] {
   const errors: string[] = [];

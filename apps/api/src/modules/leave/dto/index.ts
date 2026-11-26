@@ -2,7 +2,7 @@ import { Type } from "class-transformer";
 import {
   ArrayMaxSize,
   IsArray,
-  IsIn,
+  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -15,12 +15,14 @@ import {
   ValidateNested,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { LEAVE_TYPES, MAX_LEAVE_DAYS_PER_YEAR, type LeaveType } from "@biometric/shared";
+import { MAX_LEAVE_DAYS_PER_YEAR, MAX_LEAVE_TYPE_LENGTH } from "@biometric/shared";
 
 export class LeavePolicyItemDto {
-  @ApiProperty({ enum: LEAVE_TYPES })
-  @IsIn(LEAVE_TYPES)
-  leaveType: LeaveType;
+  @ApiProperty({ example: "ANNUAL", description: "A built-in code or a company leave type name" })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(MAX_LEAVE_TYPE_LENGTH)
+  leaveType: string;
 
   @ApiPropertyOptional({ nullable: true, example: 30, description: "Days per year, in half days. Null: no allowance (not limited)." })
   @IsOptional()
@@ -33,10 +35,24 @@ export class LeavePolicyItemDto {
 export class SaveLeavePoliciesDto {
   @ApiProperty({ type: [LeavePolicyItemDto] })
   @IsArray()
-  @ArrayMaxSize(LEAVE_TYPES.length)
+  @ArrayMaxSize(100)
   @ValidateNested({ each: true })
   @Type(() => LeavePolicyItemDto)
   items: LeavePolicyItemDto[];
+}
+
+export class CreateLeaveTypeDto {
+  @ApiProperty({ example: "Hajj leave" })
+  @IsString()
+  @IsNotEmpty({ message: "Enter a name" })
+  @MaxLength(MAX_LEAVE_TYPE_LENGTH)
+  name: string;
+}
+
+export class UpdateLeaveTypeDto {
+  @ApiProperty({ description: "Off: it cannot be picked for new leave" })
+  @IsBoolean()
+  isActive: boolean;
 }
 
 export class LeaveBalanceQueryDto {
@@ -80,9 +96,11 @@ export class CreateLeaveAdjustmentDto {
   @IsUUID("all")
   employeeId: string;
 
-  @ApiProperty({ enum: LEAVE_TYPES })
-  @IsIn(LEAVE_TYPES)
-  leaveType: LeaveType;
+  @ApiProperty({ example: "ANNUAL", description: "A built-in code or a company leave type name" })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(MAX_LEAVE_TYPE_LENGTH)
+  leaveType: string;
 
   @ApiProperty({ example: 2026 })
   @IsInt()

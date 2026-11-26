@@ -29,8 +29,11 @@ export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
 /** Punch states a manual log may record (UNKNOWN is for devices only). */
 /** Kinds of leave a leave request can be. */
 export const LEAVE_TYPES = ["SICK", "CASUAL", "ANNUAL", "MEETING", "DAY_OFF", "MATERNITY", "PARENTAL", "UNPAID", "OTHER"] as const;
-export type LeaveType = (typeof LEAVE_TYPES)[number];
-export const LEAVE_TYPE_LABEL: Record<LeaveType, string> = {
+export type BuiltInLeaveType = (typeof LEAVE_TYPES)[number];
+/** A built-in code, or the name of a leave type the company added itself (stored as it is written). */
+export type LeaveType = BuiltInLeaveType | (string & {});
+export const MAX_LEAVE_TYPE_LENGTH = 20;
+export const LEAVE_TYPE_LABEL: Record<BuiltInLeaveType, string> = {
   SICK: "Sick leave",
   CASUAL: "Casual leave",
   ANNUAL: "Annual leave",
@@ -41,6 +44,18 @@ export const LEAVE_TYPE_LABEL: Record<LeaveType, string> = {
   UNPAID: "Unpaid leave",
   OTHER: "Other",
 };
+
+/** What to show for a leave type: the built-in label, or a company's own name. */
+export const leaveTypeLabel = (type: LeaveType): string => (LEAVE_TYPE_LABEL as Record<string, string>)[type] ?? type;
+
+/** Why a company cannot add a leave type with this name, or null. `existing`: names it already has. */
+export function leaveTypeNameProblem(name: string, existing: readonly string[] = []): string | null {
+  const value = name.trim();
+  if (value.length < 2 || value.length > MAX_LEAVE_TYPE_LENGTH) return `Use 2 to ${MAX_LEAVE_TYPE_LENGTH} characters.`;
+  const lower = value.toLowerCase();
+  const taken = [...LEAVE_TYPES, ...Object.values(LEAVE_TYPE_LABEL), ...existing].some((n) => n.toLowerCase() === lower);
+  return taken ? "There is already a leave type with this name." : null;
+}
 
 export const MANUAL_PUNCH_STATES: PunchState[] = ["CHECK_IN", "CHECK_OUT", "BREAK_OUT", "BREAK_IN", "OT_IN", "OT_OUT"];
 

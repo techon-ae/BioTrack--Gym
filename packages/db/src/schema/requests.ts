@@ -7,6 +7,8 @@ import {
   varchar,
   index,
   check,
+  integer,
+  customType,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import {
@@ -99,6 +101,32 @@ export const request_histories = pgTable(
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index("request_histories_request_idx").on(table.request_id, table.created_at)]
+);
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+// Files on a request (PDF, JPEG, PNG). Kept apart so request lists never carry file bytes.
+export const request_attachments = pgTable(
+  "request_attachments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    request_id: uuid("request_id")
+      .notNull()
+      .references(() => requests.id, { onDelete: "cascade" }),
+    file_name: varchar("file_name", { length: 150 }).notNull(),
+    content_type: varchar("content_type", { length: 50 }).notNull(),
+    size: integer("size").notNull(),
+    data: bytea("data").notNull(),
+    uploaded_by_user_id: uuid("uploaded_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("request_attachments_request_idx").on(table.request_id, table.created_at),
+    check("request_attachments_size_chk", sql`${table.size} > 0 AND ${table.size} <= 5242880`),
+  ]
 );
 
 export type Request = typeof requests.$inferSelect;

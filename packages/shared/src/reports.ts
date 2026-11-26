@@ -284,6 +284,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
       col("worked", "Worked", "minutes"),
       col("overtime", "Overtime", "minutes"),
       col("otLevel1", "OT level 1", "minutes"), col("otLevel2", "OT level 2", "minutes"), col("otLevel3", "OT level 3", "minutes"),
+      col("weeklyExtra", "Weekly overtime", "minutes"),
       col("overtimePaid", "Overtime at pay rates", "minutes"),
     ],
   },
@@ -355,7 +356,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     kind: "weekly_overtime",
     group: "hours",
     label: "Overtime per week",
-    description: "Daily overtime each week, and weekly overtime: time worked beyond the rule set's hours for the week.",
+    description: "Daily overtime each week, weekly overtime (time beyond the rule set's weekly hours), and the part not already counted daily.",
     period: "range",
     dates: WEEK_DATES,
     columns: [
@@ -364,6 +365,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
       col("overtime", "Daily overtime", "minutes"),
       col("worked", "Worked", "minutes"),
       col("weeklyOvertime", "Weekly overtime", "minutes"),
+      col("weeklyExtra", "Beyond daily overtime", "minutes"),
+      col("weeklyPaid", "Weekly at pay rates", "minutes"),
     ],
   },
   {

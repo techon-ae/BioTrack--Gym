@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import {
   audit_logs,
   branches,
@@ -7,6 +7,7 @@ import {
   employees,
   leave_adjustments,
   leave_policies,
+  leave_types,
   requests,
   and,
   asc,
@@ -18,10 +19,12 @@ import {
   LEAVE_TYPES,
   balanceFor,
   localDateOf,
+  leaveTypeNameProblem,
   toHalfDays,
   trackedTypes,
   validateAdjustment,
   validateAllowance,
+  type CustomLeaveType,
   type LeaveBalance,
   type LeaveBalancePage,
   type LeaveBalanceRow,
@@ -34,7 +37,6 @@ import { assertCompanyWide, employeeWhere } from "../../common/scope/scope-filte
 import type { CreateLeaveAdjustmentDto, LeaveBalanceQueryDto, LeavePolicyItemDto } from "./dto";
 
 const DEFAULT_PAGE_SIZE = 25;
-const isLeaveType = (v: string): v is LeaveType => (LEAVE_TYPES as readonly string[]).includes(v);
 type Usage = { adjusted: number; taken: number; pending: number };
 
 /**
@@ -55,7 +57,77 @@ export class LeaveService {
       .from(leave_policies)
       .where(eq(leave_policies.organization_id, organizationId));
     const byType = new Map(rows.map((r) => [r.leaveType, r.days === null ? null : Number(r.days)]));
-    return LEAVE_TYPES.map((leaveType) => ({ leaveType, daysPerYear: byType.get(leaveType) ?? null }));
+    return (await this.activeTypes(organizationId)).map((leaveType) => ({ leaveType, daysPerYear: byType.get(leaveType) ?? null }));
+  }
+
+  /** The company's own leave types, switched-off ones included. */
+  async customTypes(organizationId: string): Promise<CustomLeaveType[]> {
+    return this.db
+      .select({ id: leave_types.id, name: leave_types.name, isActive: leave_types.is_active })
+      .from(leave_types)
+      .where(eq(leave_types.organization_id, organizationId))
+      .orderBy(asc(leave_types.name));
+  }
+
+  /** What new leave can be: the built-in types, then the company's active ones. */
+  async activeTypes(organizationId: string): Promise<LeaveType[]> {
+    const own = await this.customTypes(organizationId);
+    return [...LEAVE_TYPES, ...own.filter((t) => t.isActive).map((t) => t.name)];
+  }
+
+  async createType(organizationId: string, scope: ResolvedScope, userId: string, name: string): Promise<CustomLeaveType[]> {
+    assertCompanyWide(scope, "add leave types");
+    const own = await this.customTypes(organizationId);
+    const problem = leaveTypeNameProblem(name, own.map((t) => t.name));
+    if (problem) throw new BadRequestException(problem);
+    try {
+      await this.db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(leave_types)
+          .values({ organization_id: organizationId, name: name.trim() })
+          .returning({ id: leave_types.id });
+        await tx.insert(audit_logs).values({
+          organization_id: organizationId,
+          user_id: userId,
+          action: "LEAVE_TYPE_ADDED",
+          entity: "leave_types",
+          entity_id: row.id,
+          details: { name: name.trim() },
+        });
+      });
+    } catch (err) {
+      const e = err as { code?: string; cause?: { code?: string } };
+      if ((e.code ?? e.cause?.code) === "23505") throw new ConflictException("There is already a leave type with this name.");
+      throw err;
+    }
+    return this.customTypes(organizationId);
+  }
+
+  async setTypeActive(organizationId: string, scope: ResolvedScope, userId: string, id: string, isActive: boolean): Promise<CustomLeaveType[]> {
+    assertCompanyWide(scope, "change leave types");
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(leave_types)
+        .set({ is_active: isActive })
+        .where(and(eq(leave_types.organization_id, organizationId), eq(leave_types.id, id)))
+        .returning({ name: leave_types.name });
+      if (!row) throw new NotFoundException("Leave type not found.");
+      await tx.insert(audit_logs).values({
+        organization_id: organizationId,
+        user_id: userId,
+        action: "LEAVE_TYPE_CHANGED",
+        entity: "leave_types",
+        entity_id: id,
+        details: { name: row.name, isActive },
+      });
+    });
+    return this.customTypes(organizationId);
+  }
+
+  private async assertTypes(organizationId: string, types: string[]) {
+    const known = new Set(await this.activeTypes(organizationId));
+    const unknown = types.find((t) => !known.has(t));
+    if (unknown) throw new BadRequestException(`"${unknown}" is not a leave type.`);
   }
 
   /** Saves the allowances (company-wide only). Types left out are unchanged. */
@@ -65,6 +137,7 @@ export class LeaveService {
       const problem = validateAllowance(item.daysPerYear ?? null);
       if (problem) throw new BadRequestException(problem);
     }
+    await this.assertTypes(organizationId, items.map((i) => i.leaveType));
     await this.db.transaction(async (tx) => {
       for (const item of items) {
         const days = item.daysPerYear == null ? null : String(item.daysPerYear);
@@ -160,6 +233,7 @@ export class LeaveService {
       .from(employees)
       .where(and(eq(employees.organization_id, organizationId), eq(employees.id, dto.employeeId), employeeWhere(scope)));
     if (!person) throw new NotFoundException("Employee not found.");
+    await this.assertTypes(organizationId, [dto.leaveType]);
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .insert(leave_adjustments)
@@ -216,10 +290,10 @@ export class LeaveService {
     person: { joinDate: string | null; endDate: string | null },
     usage: Map<LeaveType, Usage> | undefined
   ): LeaveBalance[] {
-    const tracked = new Set(trackedTypes(policies));
-    for (const t of usage?.keys() ?? []) tracked.add(t);
+    // Types with an allowance first, then any other type with days taken or adjusted (switched-off ones too).
+    const tracked = new Set([...trackedTypes(policies), ...(usage?.keys() ?? [])]);
     const byType = new Map(policies.map((p) => [p.leaveType, p]));
-    return LEAVE_TYPES.filter((t) => tracked.has(t)).map((leaveType) => ({
+    return [...tracked].map((leaveType) => ({
       leaveType,
       ...balanceFor(byType.get(leaveType), year, person, usage?.get(leaveType) ?? { adjusted: 0, taken: 0, pending: 0 }),
     }));
@@ -230,7 +304,7 @@ export class LeaveService {
     const result = new Map<string, Map<LeaveType, Usage>>();
     if (ids.length === 0) return result;
     const add = (employeeId: string, type: string | null, key: keyof Usage, value: number) => {
-      if (!type || !isLeaveType(type)) return;
+      if (!type) return;
       let byType = result.get(employeeId);
       if (!byType) result.set(employeeId, (byType = new Map()));
       const u = byType.get(type) ?? { adjusted: 0, taken: 0, pending: 0 };

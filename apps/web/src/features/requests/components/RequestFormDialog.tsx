@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Combobox, FormDialog, FormField, FormSection, Input, MultiDropdown, Select, Switch, DatePicker } from "@biometric/ui";
 import {
-  LEAVE_TYPES,
-  LEAVE_TYPE_LABEL,
+  leaveTypeLabel,
   MANUAL_PUNCH_STATES,
   REQUEST_TYPE_LABEL,
   validateRequest,
@@ -11,6 +10,7 @@ import {
   type RequestType,
 } from "@biometric/shared";
 import { useRequestEmployeeSearch } from "../hooks/useRequests";
+import { useLeaveTypes } from "../../leave/hooks/useLeave";
 import type { RequestPayload } from "../services/requests.service";
 import { PUNCH_STATE_LABEL } from "../lib/format";
 
@@ -80,6 +80,7 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
   const [picked, setPicked] = useState<string[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [touched, setTouched] = useState(false);
+  const leaveTypes = useLeaveTypes();
   // Several people: load everyone in reach (the dropdown filters them as you type).
   const employees = useRequestEmployeeSearch(open && !mine, multi ? 1000 : undefined);
   const set = (patch: Partial<ReturnType<typeof emptyForm>>) => setForm((f) => ({ ...f, ...patch }));
@@ -199,9 +200,9 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
             <FormField label="Leave type" htmlFor="req-leave-type" required>
               <Select id="req-leave-type" value={form.leaveType} onChange={(e) => set({ leaveType: e.target.value as LeaveType })}>
                 <option value="">Choose the kind of leave...</option>
-                {LEAVE_TYPES.map((t) => (
+                {leaveTypes.active.map((t) => (
                   <option key={t} value={t}>
-                    {LEAVE_TYPE_LABEL[t]}
+                    {leaveTypeLabel(t)}
                   </option>
                 ))}
               </Select>

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { balanceFor, employedDaysInYear, entitlement, trackedTypes, validateAdjustment, validateAllowance } from "./leave.ts";
+import { leaveTypeLabel, leaveTypeNameProblem } from "./requests.ts";
 
 test("employed days: whole year, joined mid-year, left mid-year, outside the year", () => {
   assert.equal(employedDaysInYear(2026, null, null), 365);
@@ -39,4 +40,14 @@ test("tracked types and input checks", () => {
   assert.ok(validateAllowance(-1));
   assert.equal(validateAdjustment(-1.5), null);
   assert.ok(validateAdjustment(0));
+});
+
+test("company leave types: label and name checks", () => {
+  assert.equal(leaveTypeLabel("ANNUAL"), "Annual leave");
+  assert.equal(leaveTypeLabel("Hajj leave"), "Hajj leave");
+  assert.equal(leaveTypeNameProblem("Hajj leave"), null);
+  assert.ok(leaveTypeNameProblem("annual LEAVE"));
+  assert.ok(leaveTypeNameProblem("sick"));
+  assert.ok(leaveTypeNameProblem("Hajj leave", ["hajj leave"]));
+  assert.ok(leaveTypeNameProblem("x"));
 });
