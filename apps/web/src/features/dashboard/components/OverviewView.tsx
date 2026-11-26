@@ -5,9 +5,6 @@ import {
   UserCheck,
   Activity,
   Cpu,
-  Building2,
-  Users2,
-  Tag,
   ScanFace,
   Fingerprint,
   CreditCard,
@@ -15,15 +12,14 @@ import {
   ArrowRight,
   ArrowDownLeft,
   ArrowUpRight,
-  Plus,
   Inbox,
   UserX,
   Clock,
   Plane,
-  Timer,
   CalendarDays,
   BarChart3,
   FileText,
+  CalendarCheck,
 } from "lucide-react";
 import { Button, StatCard, EmptyState, Avatar } from "@biometric/ui";
 import type { DeviceItem } from "../../devices/services/devices.service";
@@ -65,17 +61,11 @@ interface OverviewViewProps {
   userName?: string;
   devices: DeviceItem[];
   punches: LivePunchItem[];
-  onOpenCreateBranch: () => void;
-  onOpenCreateDept: () => void;
-  onOpenCreateDesig: () => void;
   onViewAllPunches: () => void;
   onViewDevices: () => void;
   canViewDevices?: boolean;
   /** Shows the "View all" link to the punch log. */
   canViewPunches?: boolean;
-  canCreateBranch?: boolean;
-  canCreateDept?: boolean;
-  canCreateDesig?: boolean;
   /** The header branch, to narrow the charts. */
   branchId?: string | null;
   can?: CanFn;
@@ -83,7 +73,6 @@ interface OverviewViewProps {
   onNavigate?: (tab: string) => void;
 }
 
-const minutesText = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`);
 
 const MODE_META = {
   FACE: { icon: ScanFace, label: "Face" },
@@ -109,16 +98,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   userName,
   devices,
   punches,
-  onOpenCreateBranch,
-  onOpenCreateDept,
-  onOpenCreateDesig,
   onViewAllPunches,
   onViewDevices,
   canViewDevices = true,
   canViewPunches = true,
-  canCreateBranch = true,
-  canCreateDept = true,
-  canCreateDesig = true,
   branchId = null,
   can,
   onNavigate,
@@ -139,10 +122,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const attended = att ? att.present + att.halfDay + att.incomplete : stats.present;
   const today = overview.data?.days[overview.data.days.length - 1];
   const notIn = today ? today.notIn + today.absent : Math.max(0, total - attended - (att?.leave ?? 0));
-  const yesterday = overview.data && overview.data.days.length >= 2 ? overview.data.days[overview.data.days.length - 2] : undefined;
-  const overtimeYesterday = yesterday?.overtimeMinutes ?? 0;
   const quickLinks = [
-    { tab: "employees", label: "Employees", icon: Users, color: "text-emerald-600", module: "employees" },
+    { tab: "daily", label: "Daily attendance", icon: CalendarCheck, color: "text-emerald-600", module: "daily_attendance" },
     { tab: "punches", label: "Punches", icon: Fingerprint, color: "text-amber-600", module: "punches" },
     { tab: "shifts", label: "Shifts", icon: CalendarDays, color: "text-sky-600", module: "shifts" },
     { tab: "reports", label: "Reports", icon: BarChart3, color: "text-rose-600", module: "reports" },
@@ -160,12 +141,16 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         { label: "Absent", count: stats.attendance.absent, color: "bg-rose-500", hint: "Did not work the day" },
       ].filter((seg) => seg.count > 0 || seg.label === "Present")
     : [{ label: "Checked in", count: stats.present, color: "bg-emerald-500", hint: "Has punched today" }];
-  const quickActions = [
-    { label: "New branch", icon: Building2, onClick: onOpenCreateBranch, allowed: canCreateBranch },
-    { label: "New department", icon: Users2, onClick: onOpenCreateDept, allowed: canCreateDept },
-    { label: "New designation", icon: Tag, onClick: onOpenCreateDesig, allowed: canCreateDesig },
-  ].filter((action) => action.allowed);
-  const hasSidePanel = canViewDevices || quickActions.length > 0;
+  const hasSidePanel = canViewDevices;
+  // A total opens the list behind it: Daily Attendance for today, narrowed to what the card counts.
+  const opens = (module: "employees" | "daily_attendance", to: string) => (can?.(module, "read") ? () => onNavigate?.(to) : undefined);
+  const openDay = (query: string) => opens("daily_attendance", `daily?view=today${query}`);
+  // "Present" counts three statuses; filter by one only when it is the only one with people in it.
+  const presentStatuses = att
+    ? ([["PRESENT", att.present], ["HALF_DAY", att.halfDay], ["INCOMPLETE", att.incomplete]] as const).filter(([, n]) => n > 0)
+    : [];
+  const presentQuery = presentStatuses.length === 1 ? `&status=${presentStatuses[0][0]}` : presentStatuses.length === 0 ? "&status=PRESENT" : "";
+  const notInStatus = today && today.notIn === 0 && today.absent > 0 ? "ABSENT" : "NOT_IN";
 
   return (
     <div className="space-y-6">
@@ -181,8 +166,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </div>
 
       {/* Totals */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-        <KpiTile label="Total employees" value={total} hint="Registered workforce" icon={Users} tone="bg-emerald-50" iconTone="text-emerald-600" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+        <KpiTile label="Total employees" value={total} hint="Registered workforce" icon={Users} tone="bg-emerald-50" iconTone="text-emerald-600" onClick={opens("employees", "employees")} />
         <KpiTile
           label={stats.attendance ? "Present today" : "Checked in today"}
           value={attended}
@@ -190,6 +175,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           icon={UserCheck}
           tone="bg-sky-100"
           iconTone="text-sky-600"
+          onClick={openDay(presentQuery)}
         />
         <KpiTile
           label="Not in yet"
@@ -198,14 +184,15 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           icon={UserX}
           tone="bg-amber-50"
           iconTone="text-amber-600"
+          onClick={openDay(`&status=${notInStatus}`)}
         />
-        <KpiTile label="Late arrivals" value={stats.attendance?.lateDays ?? 0} hint="Came after on-time" icon={Clock} tone="bg-rose-50" iconTone="text-rose-600" />
-        <KpiTile label="On leave" value={stats.attendance?.leave ?? 0} hint="Approved leave today" icon={Plane} tone="bg-violet-100" iconTone="text-violet-600" />
-        <KpiTile label="Overtime yesterday" value={minutesText(overtimeYesterday)} hint="Total across everyone" icon={Timer} tone="bg-teal-50" iconTone="text-teal-600" />
+        <KpiTile label="Late arrivals" value={stats.attendance?.lateDays ?? 0} hint="Came after on-time" icon={Clock} tone="bg-rose-50" iconTone="text-rose-600" onClick={openDay("&late=1")} />
+        <KpiTile label="On leave" value={stats.attendance?.leave ?? 0} hint="Approved leave today" icon={Plane} tone="bg-violet-100" iconTone="text-violet-600" onClick={openDay("&status=LEAVE")} />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <Card className="border border-white bg-white p-5 shadow-card xl:col-span-2">
+      {/* Trend (half the row), quick access and today's status side by side on wide screens. */}
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
+        <Card className={`border border-white bg-white p-5 shadow-card md:col-span-2 ${quickLinks.length > 0 ? "" : "xl:col-span-3"}`}>
           <h3 className="mb-3 text-sm font-semibold text-ink">Attendance overview</h3>
           {stats.attendance ? (
             overview.data ? <TrendChart days={overview.data.days} /> : <p className="py-10 text-center text-sm text-ink-2">Loading...</p>
@@ -214,6 +201,24 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           )}
         </Card>
 
+        {quickLinks.length > 0 && (
+          <Card className="border border-white bg-white p-5 shadow-card">
+            <h3 className="mb-3 text-sm font-semibold text-ink">Quick access</h3>
+            <div className="grid grid-cols-2 gap-3">
+              {quickLinks.map((l) => (
+                <button
+                  key={l.tab}
+                  type="button"
+                  onClick={() => onNavigate?.(l.tab)}
+                  className="flex flex-col items-center gap-1.5 rounded-2xl bg-slate-50 px-3 py-3 text-xs font-medium text-ink transition-all hover:-translate-y-0.5 hover:bg-white hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                  <l.icon className={`h-6 w-6 ${l.color}`} />
+                  {l.label}
+                </button>
+              ))}
+            </div>
+          </Card>
+        )}
         <Card className="border border-white bg-white p-5 shadow-card">
           <h3 className="mb-3 text-sm font-semibold text-ink">Today's status</h3>
           <StatusDonut
@@ -226,35 +231,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           />
           {stats.attendance && stats.attendance.lateDays > 0 && (
             <p className="mt-3 text-center text-xs text-ink-2">{stats.attendance.lateDays} of the present people arrived late.</p>
-          )}
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        {quickLinks.length > 0 && (
-          <Card className="border border-white bg-white p-5 shadow-card">
-            <h3 className="mb-3 text-sm font-semibold text-ink">Quick access</h3>
-            <div className="grid grid-cols-2 gap-3">
-              {quickLinks.map((l) => (
-                <button
-                  key={l.tab}
-                  type="button"
-                  onClick={() => onNavigate?.(l.tab)}
-                  className="flex flex-col items-center gap-2 rounded-2xl bg-slate-50 px-3 py-4 text-xs font-medium text-ink transition-all hover:-translate-y-0.5 hover:bg-white hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                >
-                  <l.icon className={`h-6 w-6 ${l.color}`} />
-                  {l.label}
-                </button>
-              ))}
-            </div>
-          </Card>
-        )}
-        <Card className={`border border-white bg-white p-5 shadow-card ${quickLinks.length > 0 ? "xl:col-span-2" : "xl:col-span-3"}`}>
-          <h3 className="mb-4 text-sm font-semibold text-ink">Department attendance today</h3>
-          {stats.attendance ? (
-            <DepartmentBars rows={overview.data?.departments ?? []} />
-          ) : (
-            <p className="py-6 text-center text-sm text-ink-2">Shown to people who can read attendance.</p>
           )}
         </Card>
       </div>
@@ -409,27 +385,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               </Card>
             )}
 
-            {quickActions.length > 0 && (
-              <Card className="bg-white border border-white shadow-card  p-5">
-                <h3 className="font-semibold text-slate-900 text-sm mb-3">Quick setup</h3>
-                <div className="space-y-1.5">
-                  {quickActions.map(({ label, icon: Icon, onClick }) => (
-                    <button
-                      key={label}
-                      onClick={onClick}
-                      className="w-full flex items-center gap-3 px-3 py-2 rounded-lg border border-slate-200 text-sm text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
-                    >
-                      <Icon className="w-4 h-4 text-slate-400" />
-                      <span className="flex-1">{label}</span>
-                      <Plus className="w-4 h-4 text-slate-300" />
-                    </button>
-                  ))}
-                </div>
-              </Card>
-            )}
           </div>
         )}
       </div>
+
+      <Card className="border border-white bg-white p-5 shadow-card">
+        <h3 className="mb-4 text-sm font-semibold text-ink">Department attendance today</h3>
+        {stats.attendance ? (
+          <DepartmentBars rows={overview.data?.departments ?? []} />
+        ) : (
+          <p className="py-6 text-center text-sm text-ink-2">Shown to people who can read attendance.</p>
+        )}
+      </Card>
     </div>
   );
 };

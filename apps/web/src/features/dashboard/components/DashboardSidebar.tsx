@@ -1,5 +1,5 @@
 import { BrandLogo, BrandMark } from "@/components/BrandMark";
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import {
   CalendarDays,
   CalendarX2,
@@ -30,6 +30,7 @@ import {
   Globe,
   Building,
   LogOut,
+  Workflow,
 } from "lucide-react";
 import { Role, type AuthUser } from "@biometric/shared";
 import { createCan } from "../../auth/lib/permissions";
@@ -37,10 +38,8 @@ import {
   canReadAny,
   isEmployeePortal,
   SHIFT_PAGE_MODULES,
-  REQUEST_MODULES,
 } from "../../auth/hooks/usePermissions";
 import { useUiStore } from "../../../stores/useUiStore";
-import { NotificationsPanel } from "../../requests/components/NotificationsPanel";
 import { punchesLabel } from "../page-copy";
 import {
   BranchedMenu,
@@ -59,9 +58,11 @@ import { SidebarNavGroup } from "./SidebarNavGroup";
 const SETTINGS_CATEGORY = "Settings";
 
 /** The sidebar's labelled groups. Each section of the menu belongs to one; the order inside a group follows the menu. */
+// Daily work first, then the one-time setup in the order it is done (see the Workbench page).
 const NAV_GROUPS: { id: string; label: string; categories: string[] }[] = [
-  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Workforce", "My Department", "Attendance", "Reports", "Devices", "Approvals", "Requests"] },
-  { id: "setup", label: "Setup", categories: ["Organization"] },
+  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Attendance", "Approvals", "Requests", "Reports"] },
+  { id: "people", label: "People and devices", categories: ["Workforce", "My Department", "Devices"] },
+  { id: "setup", label: "Setup", categories: ["Organization", "Schedules and rules"] },
 ];
 
 /** "DAILY OPERATION  -": a muted heading that folds its group of pages. */
@@ -98,8 +99,6 @@ interface DashboardSidebarProps {
   groupsCount: number;
   usersCount?: number;
   devicesCount?: number;
-  /** Pending requests the user can handle (badge on "Requests & Approvals"). */
-  pendingRequests?: number;
   /** Waiting requests per type (MANUAL_LOG, LEAVE, OVERTIME, TRAINING). */
   pendingByType?: Record<string, number>;
   /** For the branch switcher card under the logo. */
@@ -120,7 +119,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   groupsCount,
   usersCount,
   devicesCount = 0,
-  pendingRequests = 0,
   pendingByType,
   onToggleSidebar,
   selectedBranch,
@@ -244,13 +242,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       sections.push({ category: "Devices", icon: Cpu, items: deviceItems });
     }
 
-    // 5. TIME & ATTENDANCE (AREA E): every item follows its own module
+    // 5. TIME & ATTENDANCE (AREA E): what happens every day. Shifts and rules are set up once (below).
     const attendanceItems: NavSection["items"] = [];
-    // One page with a step each for breaks, time tables, shifts and assignments.
-    if (canReadAny(can, SHIFT_PAGE_MODULES)) {
-      attendanceItems.push({ id: "shifts", label: "Shifts", icon: Clock });
-    }
-    // Breaks are the first step of the Shifts page (no separate menu item).
     if (can("daily_attendance", "read")) {
       attendanceItems.push({ id: "daily", label: "Daily Attendance", icon: CalendarCheck });
     }
@@ -258,14 +251,24 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     if (user?.employeeId) {
       attendanceItems.push({ id: "my-attendance", label: "My Attendance", icon: CalendarCheck });
     }
-    // Decides how attendance is judged, so it sits with Shifts rather than in Settings.
-    if (can("policy_rules", "read")) {
-      attendanceItems.push({ id: "holidays", label: "Holidays", icon: CalendarDays });
-      attendanceItems.push({ id: "rules", label: "Rules", icon: Sliders });
-      attendanceItems.push({ id: "alerts", label: "Alerts", icon: Bell });
-    }
-    if (attendanceItems.length > 0) {
+    // The Workbench leads the section: clicking "Attendance" opens it (see openSection).
+    if (attendanceItems.length > 0 || canReadAny(can, SHIFT_PAGE_MODULES) || can("policy_rules", "read")) {
+      attendanceItems.unshift({ id: "workbench", label: "Workbench", icon: Workflow });
       sections.push({ category: "Attendance", icon: CalendarCheck, items: attendanceItems });
+    }
+
+    // Set up once, in this order: the Shifts page (breaks, timetables, shifts, assignments), then the rules.
+    const scheduleItems: NavSection["items"] = [];
+    if (canReadAny(can, SHIFT_PAGE_MODULES)) {
+      scheduleItems.push({ id: "shifts", label: "Shifts", icon: Clock });
+    }
+    if (can("policy_rules", "read")) {
+      scheduleItems.push({ id: "rules", label: "Rules", icon: Sliders });
+      scheduleItems.push({ id: "holidays", label: "Holidays", icon: CalendarDays });
+      scheduleItems.push({ id: "alerts", label: "Alerts", icon: Bell });
+    }
+    if (scheduleItems.length > 0) {
+      sections.push({ category: "Schedules and rules", icon: Clock, items: scheduleItems });
     }
     // Reports is one page, so it is its own entry in the menu, not tucked inside Attendance.
     if (can("reports", "read")) {
@@ -352,7 +355,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     groupsCount,
     usersCount,
     devicesCount,
-    pendingRequests,
     pendingByType,
     user,
   ]);
@@ -393,6 +395,22 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           }
     );
 
+  /**
+   * A click on a section heading folds or unfolds it. Attendance also shows its Workbench straight
+   * away, so people see what to do without picking a page; a second click there folds the section.
+   */
+  const toggleSection = (label: string, open: boolean) => {
+    const section = allNavSections.find((s) => s.category === label);
+    const hasWorkbench = section?.items.some((i) => i.id === "workbench");
+    if (hasWorkbench && activeTab !== "workbench") {
+      openOnlyNavSection(label, allNavSections.map((s) => s.category));
+      onTabChange("workbench");
+      return;
+    }
+    if (open) openOnlyNavSection(label, allNavSections.map((s) => s.category));
+    else setNavSectionOpen(label, false);
+  };
+
   const initials = (user?.username || "AD").slice(0, 2).toUpperCase();
   const builtInDisplay = {
     COMPANY_ADMIN: {
@@ -422,9 +440,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   // A company-made role shows its own name.
   const roleDisplay = user?.customRoleName ? { ...builtInDisplay, label: user.customRoleName } : builtInDisplay;
 
-  // The bell is for people who can see at least one kind of request.
-  const canOpenRequests = !isEmployeePortal(user) && canReadAny(can, REQUEST_MODULES);
-  const [isNotificationsOpen, setNotificationsOpen] = useState(false);
 
   const settingsButton = (
     <button
@@ -443,35 +458,45 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   );
 
   const employeePortal = isEmployeePortal(user);
-  // Someone who can reach only one branch sees its name instead of a switcher.
-  const isBranchScoped = branchesList.length <= 1 && role !== Role.COMPANY_ADMIN;
+  // With only one branch to work in there is nothing to switch: show that branch itself.
+  const openBranches = branchesList.filter((b) => b.isActive !== false);
+  const onlyBranch = openBranches.length === 1 ? openBranches[0] : null;
+  const isFixedBranch = Boolean(onlyBranch) || (openBranches.length === 0 && role !== Role.COMPANY_ADMIN);
+  const pickedBranch = onlyBranch ?? (selectedBranch !== "ALL" ? branchesList.find((b) => b.name.toLowerCase() === selectedBranch.toLowerCase()) : undefined);
   const switcherTitle =
-    selectedBranch !== "ALL"
+    pickedBranch?.name ??
+    (selectedBranch !== "ALL" && !isFixedBranch
       ? selectedBranch
-      : isBranchScoped
-        ? branchesList[0]?.name || "My branch"
+      : isFixedBranch
+        ? "My branch"
         : user?.scope?.branchIds
           ? "All my branches"
-          : "All branches";
-  const switcherHint = isBranchScoped ? "Your branch" : `${branchesList.length} branch${branchesList.length === 1 ? "" : "es"}`;
+          : "All branches");
+  const people = (n: number) => `${n} ${n === 1 ? "employee" : "employees"}`;
+  const totalPeople = openBranches.reduce((sum, b) => sum + (b.employeeCount ?? 0), 0);
+  const switcherHint = pickedBranch
+    ? people(pickedBranch.employeeCount ?? 0)
+    : openBranches.length > 0
+      ? `${openBranches.length} branches, ${people(totalPeople)}`
+      : "No branch yet";
 
   const switcherCard = (
-    <span className="group flex w-full items-center gap-3 rounded-2xl border border-white bg-white p-2.5 text-left shadow-card transition-shadow group-hover:shadow-float">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary ring-1 ring-inset ring-primary/10">
-        <Building className="h-[18px] w-[18px]" />
+    <span
+      className={`flex w-full items-center gap-3 text-left ${
+        isSidebarCollapsed ? "justify-center" : "rounded-2xl border border-slate-200/80 bg-white p-2.5"
+      } ${isFixedBranch ? "" : "transition-colors group-hover:border-primary/40"}`}
+      title={isFixedBranch ? switcherTitle : undefined}
+    >
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
+        <Building className="h-[18px] w-[18px]" aria-hidden="true" />
       </span>
       {!isSidebarCollapsed && (
         <>
           <span className="min-w-0 flex-1">
-            <span className="block text-[10px] font-semibold uppercase leading-none tracking-wider text-ink-3">Branch</span>
-            <span className="mt-1 block truncate text-[13px] font-semibold leading-tight text-ink">{switcherTitle}</span>
-            <span className="block truncate text-[11px] leading-tight text-ink-3">{switcherHint}</span>
+            <span className="block truncate text-[13px] font-semibold leading-tight text-ink">{switcherTitle}</span>
+            <span className="mt-0.5 block truncate text-[11px] leading-tight text-ink-3">{switcherHint}</span>
           </span>
-          {!isBranchScoped && (
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-50 text-ink-2 transition-colors group-hover:bg-primary-soft group-hover:text-primary">
-              <ChevronsUpDown className="h-3.5 w-3.5" />
-            </span>
-          )}
+          {!isFixedBranch && <ChevronsUpDown className="h-4 w-4 shrink-0 text-ink-3 group-hover:text-primary" aria-hidden="true" />}
         </>
       )}
     </span>
@@ -491,14 +516,15 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             onClick={onToggleSidebar}
             title="Expand sidebar"
             aria-label="Expand sidebar"
-            className="flex h-8 w-8 items-center justify-center rounded-full"
+            className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           >
-            <BrandMark className="h-9 w-9" />
+            {/* 48 px draws the symbol as large as it is inside the full logo at the same height. */}
+            <BrandMark className="h-12 w-12 max-w-none" />
           </button>
         ) : (
           <>
             <div className="flex min-w-0 items-center">
-              <BrandLogo className="h-10 w-auto max-w-full" />
+              <BrandLogo className="h-12 w-auto max-w-full" />
             </div>
             {onToggleSidebar && !isNarrow && (
               <button
@@ -518,7 +544,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       {/* Branch switcher */}
       {!employeePortal && (
         <div className={isSidebarCollapsed ? "px-3 pb-2" : "px-3 pb-3"}>
-          {isBranchScoped ? (
+          {isFixedBranch ? (
             switcherCard
           ) : (
             <DropdownMenu>
@@ -539,6 +565,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                   <DropdownMenuItem key={b.id} onClick={() => onSelectBranch(b.name)} className="cursor-pointer flex items-center gap-2">
                     <Building className="h-4 w-4 text-ink-3" />
                     <span className="flex-1 truncate">{b.name}</span>
+                    <span className="text-[11px] tabular-nums text-ink-3">{b.employeeCount ?? 0}</span>
                     {selectedBranch.toLowerCase() === b.name.toLowerCase() && <Check className="h-4 w-4 text-primary" />}
                   </DropdownMenuItem>
                 ))}
@@ -568,7 +595,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                     indent={36}
                     active={activeTab}
                     open={items.flatMap((sec, i) => (!closedNavSections.includes(sec.label) ? [i] : []))}
-                    onToggle={(i, open) => (open ? openOnlyNavSection(items[i].label, allNavSections.map((s) => s.category)) : setNavSectionOpen(items[i].label, false))}
+                    onToggle={(i, open) => toggleSection(items[i].label, open)}
                     onSelect={onTabChange}
                   />
                 </div>
@@ -587,38 +614,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
         {filteredNavSections.length === 0 && <div className="p-4 text-center text-xs text-ink-3">No pages available</div>}
       </div>
-
-      {/* Notifications: what is waiting for this person (pending requests) */}
-      {canOpenRequests && (
-        <div className="shrink-0 px-3 pb-1">
-          <button
-            type="button"
-            onClick={() => setNotificationsOpen(true)}
-            aria-haspopup="dialog"
-            aria-expanded={isNotificationsOpen}
-            title={pendingRequests > 0 ? `${pendingRequests} requests waiting` : "Notifications"}
-            className={`group flex w-full items-center gap-3 rounded-full border py-2 text-[13px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
-              isSidebarCollapsed ? "justify-center px-0" : "px-2.5"
-            } ${isNotificationsOpen ? "border-white bg-white text-ink shadow-card" : "border-transparent text-ink-2 hover:bg-row-hover hover:text-ink"}`}
-          >
-            <span className="relative">
-              <Bell className="h-[18px] w-[18px] shrink-0 text-ink-3 group-hover:text-ink-2" />
-              {isSidebarCollapsed && pendingRequests > 0 && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-red-500" />}
-            </span>
-            {!isSidebarCollapsed && (
-              <>
-                <span className="flex-1 truncate text-left">Notifications</span>
-                {pendingRequests > 0 && (
-                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-semibold text-white">
-                    {pendingRequests > 99 ? "99+" : pendingRequests}
-                  </span>
-                )}
-              </>
-            )}
-          </button>
-          <NotificationsPanel open={isNotificationsOpen} onOpenChange={setNotificationsOpen} can={can} onOpenPage={onTabChange} />
-        </div>
-      )}
 
       {/* Account */}
       <div className="shrink-0 p-3">

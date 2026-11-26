@@ -1,5 +1,6 @@
 import type { AttendanceSort } from "../services/attendance.service";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Button,
   DropdownMenu,
@@ -47,6 +48,15 @@ interface AttendanceViewProps {
 export const AttendanceView: React.FC<AttendanceViewProps> = ({ can, branch, search }) => {
   const { filters, setFilters, sort: chosenSort, setSort } = useStoredFilters();
   const [status, setStatus] = useState<DayStatus | null>(null);
+  // A dashboard card links here as ?view=today (plus status or late): apply it once, then tidy the address.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get("view") !== "today") return;
+    const asked = params.get("status");
+    setFilters({ ...emptyFilters(), late: params.get("late") === "1" });
+    setStatus(asked && asked in DAY_STATUS_LABEL ? (asked as DayStatus) : null);
+    setParams({}, { replace: true });
+  }, [params, setParams, setFilters]);
   const [page, setPage] = useState(1);
   const [checking, setChecking] = useState<DayTarget | null>(null);
   const [recalcOpen, setRecalcOpen] = useState(false);

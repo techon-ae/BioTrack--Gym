@@ -55,6 +55,8 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
       return { title: "Devices", description: "Your biometric terminals, where they are and whether they are online." };
     case "messages":
       return { title: "Broadcasts", description: "Show a message on device screens, to one person or to everyone." };
+    case "workbench":
+      return { title: "Workbench", description: "What to set up, in order, and where the daily work happens. Click a step to open it." };
     case "shifts":
       return ctx.employeePortal
         ? { title: "My Shifts", description: "Which shift you work on each day, with weekends and holidays." }

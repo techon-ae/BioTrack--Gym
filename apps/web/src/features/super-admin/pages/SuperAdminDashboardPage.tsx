@@ -384,7 +384,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
               )}
             </button>
 
-            <BrandMark dark className="h-10 w-10" />
+            <BrandMark className="h-10 w-10" />
 
             <div>
               <div className="flex items-center gap-2">

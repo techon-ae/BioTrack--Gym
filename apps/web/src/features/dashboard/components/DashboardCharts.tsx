@@ -11,18 +11,29 @@ export const KpiTile: React.FC<{
   /** Tile background and the icon colour, e.g. "bg-emerald-50", "text-emerald-600". */
   tone: string;
   iconTone: string;
-}> = ({ label, value, hint, icon: Icon, tone, iconTone }) => (
-  <div className="flex items-center gap-4 rounded-3xl border border-white bg-white px-5 py-4 shadow-card transition-transform duration-200 hover:-translate-y-0.5">
+  /** Opens the list behind the number. Left out (no right to see it): the tile is not clickable. */
+  onClick?: () => void;
+}> = ({ label, value, hint, icon: Icon, tone, iconTone, onClick }) => {
+  const Tile = onClick ? "button" : "div";
+  return (
+  <Tile
+    {...(onClick ? { type: "button" as const, onClick, title: `Open ${label.toLowerCase()}` } : {})}
+    className={cn(
+      "flex w-full items-center gap-4 rounded-3xl border border-white bg-white px-5 py-4 text-left shadow-card",
+      onClick && "transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+    )}
+  >
     <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-full", tone)}>
       <Icon className={cn("h-5 w-5", iconTone)} />
     </span>
-    <div className="min-w-0">
-      <p className="text-[13px] text-ink-2">{label}</p>
-      <p className="text-2xl font-semibold leading-tight tabular-nums tracking-tight text-ink">{value}</p>
-      <p className="text-xs text-ink-3">{hint}</p>
-    </div>
-  </div>
-);
+    <span className="block min-w-0">
+      <span className="block text-[13px] text-ink-2">{label}</span>
+      <span className="block text-2xl font-semibold leading-tight tabular-nums tracking-tight text-ink">{value}</span>
+      <span className="block text-xs text-ink-3">{hint}</span>
+    </span>
+  </Tile>
+  );
+};
 
 const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 

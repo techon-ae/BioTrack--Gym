@@ -24,7 +24,7 @@ interface NotificationsPanelProps {
 /** Side panel of what is waiting for this person: one card per pending request, decided right there. */
 export const NotificationsPanel: React.FC<NotificationsPanelProps> = ({ open, onOpenChange, can, onOpenPage }) => (
   <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent side="left">
+    <SheetContent side="right">
       <header className="border-b border-slate-200 px-5 py-4">
         <SheetTitle className="text-base font-semibold">Notifications</SheetTitle>
         <SheetDescription className="text-xs text-slate-500">Requests waiting for a decision, oldest first.</SheetDescription>

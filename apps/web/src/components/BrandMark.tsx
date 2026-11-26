@@ -2,10 +2,10 @@ import React from "react";
 
 // The files come from the BioTrack logo kit (public/brand). `dark` picks the version made for dark backgrounds.
 
-/** The BioTrack symbol alone, for small places: a fingerprint inside a ring. */
-export const BrandMark: React.FC<{ className?: string; dark?: boolean }> = ({ className = "h-9 w-9", dark = false }) => (
+/** The BioTrack symbol alone: a detailed fingerprint inside a ring, in the bright purple-to-cyan colours (light and dark pages). */
+export const BrandMark: React.FC<{ className?: string }> = ({ className = "h-9 w-9" }) => (
   <img
-    src={dark ? "/brand/biotrack-symbol-on-dark.svg" : "/brand/biotrack-symbol-small-color.svg"}
+    src="/brand/biotrack-symbol-on-dark.svg"
     alt="BioTrack"
     className={className}
     draggable={false}

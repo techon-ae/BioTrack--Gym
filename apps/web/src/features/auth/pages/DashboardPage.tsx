@@ -37,6 +37,7 @@ import { TerminateEmployeeModal } from "../../employees/components/TerminateEmpl
 import { CreateGroupModal } from "../../employees/components/CreateGroupModal";
 import { SettingsHubView, type SettingsSubTab } from "../../users/components/SettingsHubView";
 import { ShiftsView } from "../../shifts/components/ShiftsView";
+import { WorkbenchView } from "../../dashboard/components/WorkbenchView";
 import { MyShiftsView } from "../../shifts/components/MyShiftsView";
 import { RulesView } from "../../rules/components/RulesView";
 import { HolidaysView } from "../../rules/components/HolidaysView";
@@ -48,6 +49,7 @@ import { ReportsView } from "../../reports/components/ReportsView";
 import { RequestsView } from "../../requests/components/RequestsView";
 import { RequestTypeView } from "../../requests/components/RequestTypeView";
 import { usePendingCounts } from "../../requests/hooks/useRequests";
+import { NotificationsButton } from "../../requests/components/NotificationsButton";
 import { DevicesView } from "../../devices/components/DevicesView";
 import { DeviceFormModal } from "../../devices/components/DeviceFormModal";
 import { DeviceSecretModal } from "../../devices/components/DeviceSecretModal";
@@ -66,7 +68,7 @@ import { CreateUserModal } from "../../users/components/CreateUserModal";
 
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
-  "dashboard", "punches", "branches", "departments", "designations", "employees", "groups",
+  "dashboard", "workbench", "punches", "branches", "departments", "designations", "employees", "groups",
   "devices", "messages", "shifts", "daily", "my-attendance", "leave", "holidays", "rules", "alerts", "reports",
   "requests", "manual-logs", "overtime", "training", "my-requests", "settings", "users", "permissions", "audit", "display",
 ]);
@@ -79,7 +81,6 @@ export const DashboardPage: React.FC = () => {
   const { tab: routeTab, sub: routeSub } = useParams<{ tab: string; sub?: string }>();
   const activeTab = routeTab ?? "dashboard";
   const setActiveTab = (tab: string) => navigate(`/${tab}`);
-  const handleTabChange = setActiveTab;
 
   const isSettingsTab =
     activeTab === "settings" ||
@@ -99,6 +100,17 @@ export const DashboardPage: React.FC = () => {
     soundEnabled,
     toggleSound,
   } = useUiStore();
+
+  // A page filter belongs to the page it was typed for: opening another page clears it.
+  const handleTabChange = (tab: string) => {
+    setSearchQuery("");
+    setActiveTab(tab);
+  };
+  /** A search result: open its page, narrowed to the picked person, device or text. */
+  const openFromSearch = (to: string, filter: string) => {
+    setSearchQuery(filter);
+    setActiveTab(to);
+  };
 
   const {
     role,
@@ -367,7 +379,6 @@ export const DashboardPage: React.FC = () => {
           groupsCount={navCounts.groups}
           usersCount={navCounts.users}
           devicesCount={navCounts.devices}
-          pendingRequests={pendingRequests}
           pendingByType={pendingRequestCounts.data}
           branchesList={branchesList}
           onSelectBranch={setSelectedBranch}
@@ -380,16 +391,18 @@ export const DashboardPage: React.FC = () => {
           <AppTopBar
             crumbs={crumbs}
             onHome={() => handleTabChange("dashboard")}
-            showSearch={!employeePortal}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
+            search={employeePortal ? undefined : { can, activeTab, pageTitle: page.title, devices: devices.allDevices, onOpen: openFromSearch }}
             soundEnabled={soundEnabled}
             onToggleSound={toggleSound}
+            notifications={
+              !employeePortal && canHandleRequests ? <NotificationsButton count={pendingRequests} can={can} onOpenPage={handleTabChange} /> : undefined
+            }
             actions={pageActions}
           />
 
           <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain px-6 pb-6 pt-2 lg:px-8 lg:pb-8 lg:pt-2 space-y-5">
-              {!isSettingsTab && (
+              {/* No title block on the dashboard (its greeting says what it shows) or the Workbench (its headings do). */}
+              {!isSettingsTab && activeTab !== "dashboard" && activeTab !== "workbench" && (
                 <PageHeader
                   icon={meta.icon}
                   title={page.title}
@@ -447,12 +460,6 @@ export const DashboardPage: React.FC = () => {
                         punches={livePunches}
                         canViewDevices={can("devices", "read")}
                         canViewPunches={can("punches", "read") || Boolean(user?.employeeId)}
-                        canCreateBranch={can("branches", "create")}
-                        canCreateDept={can("departments", "create")}
-                        canCreateDesig={can("designations", "create")}
-                        onOpenCreateBranch={() => org.openCreateBranch()}
-                        onOpenCreateDept={() => org.openCreateDept()}
-                        onOpenCreateDesig={() => org.openCreateDesig()}
                         onViewAllPunches={() => setActiveTab("punches")}
                         branchId={selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null}
                         can={can}
@@ -521,6 +528,8 @@ export const DashboardPage: React.FC = () => {
                       onRotateSecret={devices.rotateSecret}
                     />
                   )}
+
+                  {activeTab === "workbench" && !employeePortal && <WorkbenchView can={can} onOpen={handleTabChange} />}
 
                   {activeTab === "shifts" && !employeePortal && <ShiftsView can={can} branchId={activeBranchObj?.id ?? null} />}
 

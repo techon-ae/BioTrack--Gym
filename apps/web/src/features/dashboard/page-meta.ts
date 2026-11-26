@@ -22,6 +22,7 @@ import {
   UserCog,
   Zap,
   FileText,
+  Workflow,
   type LucideIcon,
 } from "lucide-react";
 
@@ -35,6 +36,7 @@ export interface PageMeta {
 /** Where each page lives and which icon it wears. The sidebar uses the same sections. */
 export const PAGE_META: Record<string, PageMeta> = {
   dashboard: { section: "Overview", icon: LayoutDashboard },
+  workbench: { section: "Attendance", icon: Workflow },
   punches: { section: "Overview", icon: Zap },
   branches: { section: "Organization", icon: Building2 },
   departments: { section: "Organization", icon: Users2 },
@@ -44,13 +46,13 @@ export const PAGE_META: Record<string, PageMeta> = {
   pins: { section: "Workforce", icon: Binary },
   devices: { section: "Devices", icon: Cpu },
   messages: { section: "Devices", icon: MessageSquare },
-  shifts: { section: "Attendance", icon: Clock },
+  shifts: { section: "Schedules and rules", icon: Clock },
   daily: { section: "Attendance", icon: CalendarCheck },
   "my-attendance": { section: "Attendance", icon: CalendarCheck },
-  leave: { section: "Attendance", icon: CalendarX2 },
-  holidays: { section: "Attendance", icon: CalendarDays },
-  rules: { section: "Attendance", icon: Sliders },
-  alerts: { section: "Attendance", icon: Bell },
+  leave: { section: "Approvals", icon: CalendarX2 },
+  holidays: { section: "Schedules and rules", icon: CalendarDays },
+  rules: { section: "Schedules and rules", icon: Sliders },
+  alerts: { section: "Schedules and rules", icon: Bell },
   reports: { section: "Reports", icon: BarChart3 },
   requests: { section: "Approvals", icon: FileText },
   "manual-logs": { section: "Approvals", icon: FileText },
