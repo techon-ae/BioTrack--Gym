@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   MOST_USED_REPORTS,
+  dayColumns,
   OLD_REPORT_GROUP,
   REPORT_GROUPS,
   REPORT_DEFINITIONS,
@@ -138,4 +139,9 @@ test("csv quotes commas and quotes and neutralises formulas", () => {
     { a: "=SUM(A1)", n: -4 },
   ]);
   assert.equal(csv, 'A,"N, total"\r\n"He said ""hi"", ok",3\r\n\'=SUM(A1),-4\r\n');
+});
+
+test("day columns of a monthly grid carry the weekday", () => {
+  const days = dayColumns("2026-11-01", "2026-11-03");
+  assert.deepEqual(days.map((d) => [d.key, d.label]), [["d1", "1 Sun"], ["d2", "2 Mon"], ["d3", "3 Tue"]]);
 });

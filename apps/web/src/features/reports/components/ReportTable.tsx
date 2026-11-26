@@ -33,6 +33,9 @@ interface ReportTableProps {
   legend?: boolean;
   /** A button at the end of each row (for example, open the day to fix it). */
   rowAction?: (row: ReportRow) => React.ReactNode;
+  /** Columns hidden with the Columns menu; the export leaves them out too. */
+  hiddenColumns: string[];
+  onHiddenColumnsChange: (hidden: string[]) => void;
 }
 
 const LEGEND_ORDER: ReportDayStatus[] = ["PRESENT", "ABSENT", "HALF_DAY", "INCOMPLETE", "AT_WORK", "NOT_IN", "LEAVE", "HOLIDAY", "WEEKEND"];
@@ -157,14 +160,26 @@ function renderCell(column: ReportColumn, row: ReportRow, grid: boolean): React.
 }
 
 /** Any report's rows as a table: the server sends the columns, so one component serves them all. */
-export const ReportTable: React.FC<ReportTableProps> = ({ columns, rows, pagination, emptyMessage, grid, legend = false, rowAction }) => {
+export const ReportTable: React.FC<ReportTableProps> = ({ columns, rows, pagination, emptyMessage, grid, legend = false, rowAction, hiddenColumns, onHiddenColumnsChange }) => {
   const defs = useMemo<ColumnDef<ReportRow>[]>(
     () => [
       ...columns.map((column): ColumnDef<ReportRow> => ({
         id: column.key,
-        header: () => (
-          <span className={cn(column.type === "minutes" || column.type === "number" ? "block text-right" : undefined)}>{column.label}</span>
-        ),
+        meta: { label: column.label },
+        // The day columns of a monthly grid are the report itself: always shown.
+        enableHiding: !(grid && /^d\d+$/.test(column.key)),
+        header: () =>
+          grid && /^d\d+$/.test(column.key) ? (
+            // A day of the month: the date over its weekday, weekends a little stronger.
+            <span className="block text-center leading-tight">
+              <span className="block">{column.label.split(" ")[0]}</span>
+              <span className={cn("block text-[10px] normal-case", /Sat|Sun/.test(column.label) ? "font-bold text-ink-2" : "font-medium text-ink-3")}>
+                {column.label.split(" ")[1]}
+              </span>
+            </span>
+          ) : (
+            <span className={cn(column.type === "minutes" || column.type === "number" ? "block text-right" : undefined)}>{column.label}</span>
+          ),
         cell: ({ row }) => (
           <div
             className={cn(
@@ -187,7 +202,14 @@ export const ReportTable: React.FC<ReportTableProps> = ({ columns, rows, paginat
   return (
     <div className="overflow-x-auto">
       {legend && <Legend />}
-      <DataTable columns={defs} data={rows} serverPagination={pagination} emptyMessage={emptyMessage} />
+      <DataTable
+        columns={defs}
+        data={rows}
+        serverPagination={pagination}
+        emptyMessage={emptyMessage}
+        hiddenColumns={hiddenColumns}
+        onHiddenColumnsChange={onHiddenColumnsChange}
+      />
     </div>
   );
 };

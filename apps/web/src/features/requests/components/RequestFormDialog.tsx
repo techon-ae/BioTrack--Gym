@@ -152,7 +152,13 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
           </div>
         </FormField>
       )}
-      {!mine && !multi && (
+      {/* Opened for one person (the day check): who it is for is fixed. */}
+      {!mine && !multi && preset?.employeeId && (
+        <FormField label="Employee" htmlFor="req-employee-fixed">
+          <Input id="req-employee-fixed" value={form.employeeLabel} readOnly className="bg-slate-50 text-ink-2" />
+        </FormField>
+      )}
+      {!mine && !multi && !preset?.employeeId && (
         <FormField label="Employee" htmlFor="req-employee" required hint="Type a name or employee code.">
           <Combobox
             id="req-employee"

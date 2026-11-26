@@ -106,8 +106,10 @@ export const Combobox: React.FC<ComboboxProps> = ({
         autoComplete="off"
         disabled={disabled}
         value={open ? query : selectedLabel ?? ""}
-        placeholder={placeholder}
-        onFocus={() => setOpen(true)}
+        // While searching, the current choice stays visible as the hint.
+        placeholder={open && selectedLabel ? selectedLabel : placeholder}
+        // Opens on a click or typing, not on focus: a dialog that focuses its first field must not pop the list over the form.
+        onMouseDown={() => !disabled && setOpen(true)}
         onKeyDown={onKeyDown}
         onChange={(e) => {
           setOpen(true);

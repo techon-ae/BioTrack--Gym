@@ -7,12 +7,25 @@ import {
   getSortedRowModel,
   getFilteredRowModel,
   type SortingState,
+  type VisibilityState,
   useReactTable,
 } from "@tanstack/react-table";
 import { ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { cn } from "../utils";
 import { Pagination } from "./pagination";
 import { Skeleton } from "./skeleton";
+import { ColumnPicker, columnLabel } from "./column-picker";
+
+const STORAGE_PREFIX = "biometric-table-columns:";
+
+function readHidden(key: string): string[] {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(STORAGE_PREFIX + key) ?? "[]");
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 /** Server-side paging: the parent owns the page and passes only the current page of rows as `data`. */
 export interface ServerPagination {
@@ -41,6 +54,16 @@ interface DataTableProps<TData, TValue> {
   empty?: React.ReactNode;
   /** What the rows are called in "Showing 1-10 of 141 ___". */
   noun?: string;
+  /**
+   * Remembers which columns are hidden, in this browser. Left out, the column ids are the key, so
+   * every table keeps its own choice. A column with no text header (or `meta.label`) is always shown.
+   */
+  columnsKey?: string;
+  /** Hidden column ids, controlled by the parent (it then stores them). */
+  hiddenColumns?: string[];
+  onHiddenColumnsChange?: (hidden: string[]) => void;
+  /** Off: no "Columns" menu. */
+  columnPicker?: boolean;
 }
 
 export function DataTable<TData, TValue>({
@@ -56,10 +79,32 @@ export function DataTable<TData, TValue>({
   isLoading: isLoadingProp,
   empty,
   noun = "results",
+  columnsKey,
+  hiddenColumns,
+  onHiddenColumnsChange,
+  columnPicker = true,
 }: DataTableProps<TData, TValue>) {
   const isLoading = isLoadingProp ?? /^loading\b/i.test(emptyMessage);
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [internalGlobalFilter, setInternalGlobalFilter] = React.useState("");
+
+  // Columns hidden with the "Columns" menu: the parent's list, else kept in this browser per table.
+  const storageKey = columnsKey ?? columns.map((c, i) => c.id ?? ("accessorKey" in c ? String(c.accessorKey) : String(i))).join("|");
+  const [ownHidden, setOwnHidden] = React.useState<string[]>(() => readHidden(storageKey));
+  React.useEffect(() => setOwnHidden(readHidden(storageKey)), [storageKey]);
+  const hidden = hiddenColumns ?? ownHidden;
+  const setHidden = (next: string[]) => {
+    if (onHiddenColumnsChange) onHiddenColumnsChange(next);
+    if (hiddenColumns === undefined) {
+      setOwnHidden(next);
+      try {
+        window.localStorage.setItem(STORAGE_PREFIX + storageKey, JSON.stringify(next));
+      } catch {
+        // Storage blocked: the choice lasts until the page is left.
+      }
+    }
+  };
+  const columnVisibility: VisibilityState = Object.fromEntries(hidden.map((id) => [id, false]));
 
   const globalFilter = controlledGlobalFilter !== undefined ? controlledGlobalFilter : internalGlobalFilter;
   const setGlobalFilter = onGlobalFilterChange || setInternalGlobalFilter;
@@ -73,6 +118,10 @@ export function DataTable<TData, TValue>({
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     onGlobalFilterChange: setGlobalFilter,
+    onColumnVisibilityChange: (updater) => {
+      const next = typeof updater === "function" ? updater(columnVisibility) : updater;
+      setHidden(Object.entries(next).filter(([, visible]) => !visible).map(([id]) => id));
+    },
     ...(serverPagination
       ? {
           manualPagination: true,
@@ -90,6 +139,7 @@ export function DataTable<TData, TValue>({
     state: {
       sorting,
       globalFilter,
+      columnVisibility,
       ...(serverPagination
         ? {
             pagination: {
@@ -106,8 +156,13 @@ export function DataTable<TData, TValue>({
     },
   });
 
+  // Offered when at least three columns have a name to show in the menu.
+  const showPicker = columnPicker && table.getAllLeafColumns().filter((c) => c.getCanHide() && columnLabel(c.columnDef)).length >= 3;
+  const visibleCount = table.getVisibleLeafColumns().length;
+
   return (
     <div className={cn("space-y-5", className)}>
+
       {/* One card: header row stays at the top, rows scroll, pagination stays at the bottom. */}
       <div
         className={cn(
@@ -181,7 +236,7 @@ export function DataTable<TData, TValue>({
               {isLoading ? (
                 Array.from({ length: 8 }, (_, r) => (
                   <tr key={`sk-${r}`}>
-                    {columns.map((_c, c) => (
+                    {table.getVisibleLeafColumns().map((_c, c) => (
                       <td key={c} className="h-14 px-4 align-middle">
                         <Skeleton className={cn("h-4", ["w-3/4", "w-1/2", "w-2/3", "w-5/6"][(r + c) % 4])} />
                       </td>
@@ -216,7 +271,7 @@ export function DataTable<TData, TValue>({
               ) : (
                 <tr>
                   <td
-                    colSpan={columns.length}
+                    colSpan={visibleCount}
                     className={empty ? "p-0" : "h-24 text-center text-slate-400"}
                   >
                     {empty ?? emptyMessage}
@@ -227,7 +282,10 @@ export function DataTable<TData, TValue>({
           </table>
         </div>
 
-        <div className={cn("shrink-0 border-t px-4 py-2.5 empty:hidden", dark ? "border-slate-800 bg-slate-950" : "border-line bg-white")}>
+        {/* Footer: the Columns menu on the left, paging on the right. */}
+        <div className={cn("flex shrink-0 items-center gap-3 border-t px-4 py-2.5 empty:hidden", dark ? "border-slate-800 bg-slate-950" : "border-line bg-white")}>
+          {showPicker && <ColumnPicker table={table} dark={dark} />}
+          <div className="min-w-0 flex-1 empty:hidden">
           <Pagination
             page={table.getState().pagination.pageIndex + 1}
             pageCount={table.getPageCount()}
@@ -236,6 +294,7 @@ export function DataTable<TData, TValue>({
             pageSize={table.getState().pagination.pageSize}
             noun={noun}
           />
+          </div>
         </div>
       </div>
     </div>

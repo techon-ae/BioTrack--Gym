@@ -489,11 +489,18 @@ export function monthRange(date: string): { from: string; to: string } {
 }
 
 /** One column per day of the month for a grid report. */
+const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** One column per day of the month, labelled with the date and its weekday: "1 Sun", "2 Mon". */
 export function dayColumns(from: string, to: string): ReportColumn[] {
+  const year = Number(from.slice(0, 4));
+  const month = Number(from.slice(5, 7));
   const first = Number(from.slice(8, 10));
   const last = Number(to.slice(8, 10));
   const out: ReportColumn[] = [];
-  for (let d = first; d <= last; d++) out.push(col(`d${d}`, String(d)));
+  for (let d = first; d <= last; d++) {
+    out.push(col(`d${d}`, `${d} ${WEEKDAY_SHORT[new Date(Date.UTC(year, month - 1, d)).getUTCDay()]}`));
+  }
   return out;
 }
 

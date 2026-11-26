@@ -39,9 +39,36 @@ export function useReportOptions() {
 }
 
 /** Downloads the current report as CSV or Excel and says if it was cut short. */
+const HIDDEN_KEY = "biometric-report-hidden-columns:";
+
+function readHiddenColumns(kind: string): string[] {
+  try {
+    const value = JSON.parse(window.localStorage.getItem(HIDDEN_KEY + kind) ?? "[]");
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Columns hidden in one report, remembered in this browser. */
+export function useReportColumns(kind: string): [string[], (hidden: string[]) => void] {
+  const [state, setState] = useState<{ kind: string; hidden: string[] }>(() => ({ kind, hidden: readHiddenColumns(kind) }));
+  // Opening another report reads that report's own choice.
+  const hidden = state.kind === kind ? state.hidden : readHiddenColumns(kind);
+  const set = (next: string[]) => {
+    setState({ kind, hidden: next });
+    try {
+      window.localStorage.setItem(HIDDEN_KEY + kind, JSON.stringify(next));
+    } catch {
+      // Storage blocked: kept until the page is left.
+    }
+  };
+  return [hidden, set];
+}
+
 export function useReportDownload() {
   return useMutation({
-    mutationFn: ({ params, format }: { params: ReportParams; format: ExportFormat }) => reportsApi.download(params, format),
+    mutationFn: ({ params, format, hide }: { params: ReportParams; format: ExportFormat; hide?: string[] }) => reportsApi.download(params, format, hide),
     onSuccess: (truncated, { format }) =>
       truncated
         ? toast.warning(

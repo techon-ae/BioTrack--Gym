@@ -63,4 +63,10 @@ export class ExportReportQueryDto extends ReportQueryDto {
   @IsOptional()
   @IsIn(EXPORT_FORMATS)
   format?: (typeof EXPORT_FORMATS)[number];
+
+  @ApiPropertyOptional({ example: "branch,department", description: "Column keys to leave out of the file, comma separated" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  hide?: string;
 }

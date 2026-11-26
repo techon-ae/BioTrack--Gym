@@ -15,6 +15,7 @@ export { RadioGroup, RadioGroupItem, RadioGroupIndicator } from "./components/ra
 export * from "./components/data-table";
 export * from "./components/toaster";
 export { type ColumnDef } from "@tanstack/react-table";
+export { ColumnPicker, columnLabel } from "./components/column-picker";
 
 // Core components (one file each)
 // Named exports on purpose: they take precedence over the lucide star export below

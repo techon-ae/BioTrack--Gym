@@ -28,7 +28,7 @@ import { presetRange, rangeProblem } from "../../attendance/lib/dates";
 import { useDebouncedValue, type DayTarget } from "../../attendance/hooks/useAttendance";
 import { DayCheckDialog } from "../../attendance/components/DayCheckDialog";
 import { datesFor, useReportFilters } from "../hooks/useReportFilters";
-import { useReport, useReportDownload, useReportOptions } from "../hooks/useReports";
+import { useReport, useReportColumns, useReportDownload, useReportOptions } from "../hooks/useReports";
 import { ReportFilterBar } from "./ReportFilterBar";
 import { ReportsCenter, type CenterSection } from "./ReportsCenter";
 import { useReportsMeta } from "../hooks/useReportsMeta";
@@ -68,6 +68,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
   const monthly = definition.period === "month";
   const options = useReportOptions();
   const download = useReportDownload();
+  // Hidden columns per report, kept in this browser; the files are made with the same columns.
+  const [hiddenColumns, setHiddenColumns] = useReportColumns(kind);
   // Each report offers its own date choices and "who" filters. A filter it does not offer is not
   // sent either, so a name typed in another report cannot narrow this one out of sight.
   const dateChoices = reportDates(definition);
@@ -155,9 +157,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="bottom" align="end" sideOffset={6}>
-                <DropdownMenuItem onSelect={() => download.mutate({ params, format: "pdf" })}>PDF (.pdf)</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => download.mutate({ params, format: "xlsx" })}>Excel (.xlsx)</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => download.mutate({ params, format: "csv" })}>CSV</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => download.mutate({ params, format: "pdf", hide: hiddenColumns })}>PDF (.pdf)</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => download.mutate({ params, format: "xlsx", hide: hiddenColumns })}>Excel (.xlsx)</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => download.mutate({ params, format: "csv", hide: hiddenColumns })}>CSV</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -198,6 +200,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
               )
             ) : (
           <ReportTable
+            hiddenColumns={hiddenColumns}
+            onHiddenColumnsChange={setHiddenColumns}
             columns={columns}
             rows={problem || waitingForEmployee || report.data?.kind !== kind ? [] : (report.data?.rows ?? [])}
             grid={Boolean(definition.grid)}

@@ -61,7 +61,11 @@ export class ReportsController {
   ) {
     const format = q.format === "xlsx" || q.format === "pdf" ? q.format : "csv";
     // A PDF is built in memory page by page, so it holds fewer rows than a spreadsheet file.
-    const run = await this.reports.run(orgOf(user), scopeOf(user), kind, q, format === "pdf" ? MAX_REPORT_PDF_ROWS : MAX_REPORT_EXPORT_ROWS);
+    const full = await this.reports.run(orgOf(user), scopeOf(user), kind, q, format === "pdf" ? MAX_REPORT_PDF_ROWS : MAX_REPORT_EXPORT_ROWS);
+    // Columns hidden on the screen are left out of the file; at least one column always stays.
+    const hide = new Set((q.hide ?? "").split(",").map((k) => k.trim()).filter(Boolean));
+    const kept = full.columns.filter((c) => !hide.has(c.key));
+    const run = { ...full, columns: kept.length > 0 ? kept : full.columns };
     const xlsx = format === "xlsx";
     res.set({
       "Content-Type": xlsx ? XLSX_TYPE : format === "pdf" ? "application/pdf" : "text/csv; charset=utf-8",

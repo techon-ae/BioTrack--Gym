@@ -39,8 +39,8 @@ export const reportsApi = {
   employeeOptions: (search: string) => apiClient<ComboboxOption[]>(`/reports/employee-options?${query({ search })}`),
 
   /** Downloads the report as a file. Returns true when the file was cut at the row limit. */
-  async download(p: ReportParams, format: ExportFormat): Promise<boolean> {
-    const response = await fetch(`${API_BASE_URL}/reports/${p.kind}/export?${query({ ...filterQuery(p), format })}`, {
+  async download(p: ReportParams, format: ExportFormat, hide: string[] = []): Promise<boolean> {
+    const response = await fetch(`${API_BASE_URL}/reports/${p.kind}/export?${query({ ...filterQuery(p), format, hide: hide.join(",") || undefined })}`, {
       credentials: "include",
     });
     if (!response.ok) {
