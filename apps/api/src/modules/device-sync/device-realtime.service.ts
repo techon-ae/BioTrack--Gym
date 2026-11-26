@@ -7,9 +7,9 @@ import { DeviceSyncService, type SyncDevice } from "./device-sync.service";
 import { DeviceLiveStatus } from "./device-sync-signal";
 
 /** How often the list of terminals is checked, and dropped links are retried. */
-const REFRESH_MS = 15_000;
+const REFRESH_MS = 5_000;
 const RETRY_BASE_MS = 5_000;
-const RETRY_MAX_MS = 60_000;
+const RETRY_MAX_MS = 15_000;
 /** A device with an open live link is marked "seen" this often, so the app shows it online only while the link is up. */
 const HEARTBEAT_MS = 20_000;
 

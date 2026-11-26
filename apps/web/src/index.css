@@ -115,6 +115,27 @@
     background: var(--color-primary-border);
     color: var(--color-ink);
   }
+  /* Tailwind leaves buttons with the arrow cursor: show the hand on everything that can be clicked. */
+  :where(
+    button,
+    summary,
+    select,
+    [role="button"],
+    [role="tab"],
+    [role="menuitem"],
+    [role="menuitemcheckbox"],
+    [role="menuitemradio"],
+    [role="option"],
+    [role="switch"],
+    [role="checkbox"],
+    [role="radio"],
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="file"],
+    label[for]:has(+ [role="switch"])
+  ):not(:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: pointer;
+  }
 }
 
 @layer components {

@@ -13,7 +13,6 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Inbox,
-  UserX,
   Clock,
   Plane,
   CalendarDays,
@@ -141,7 +140,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         { label: "Absent", count: stats.attendance.absent, color: "bg-rose-500", hint: "Did not work the day" },
       ].filter((seg) => seg.count > 0 || seg.label === "Present")
     : [{ label: "Checked in", count: stats.present, color: "bg-emerald-500", hint: "Has punched today" }];
-  const hasSidePanel = canViewDevices;
   // A total opens the list behind it: Daily Attendance for today, narrowed to what the card counts.
   const opens = (module: "employees" | "daily_attendance", to: string) => (can?.(module, "read") ? () => onNavigate?.(to) : undefined);
   const openDay = (query: string) => opens("daily_attendance", `daily?view=today${query}`);
@@ -150,7 +148,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     ? ([["PRESENT", att.present], ["HALF_DAY", att.halfDay], ["INCOMPLETE", att.incomplete]] as const).filter(([, n]) => n > 0)
     : [];
   const presentQuery = presentStatuses.length === 1 ? `&status=${presentStatuses[0][0]}` : presentStatuses.length === 0 ? "&status=PRESENT" : "";
-  const notInStatus = today && today.notIn === 0 && today.absent > 0 ? "ABSENT" : "NOT_IN";
 
   return (
     <div className="space-y-6">
@@ -166,28 +163,34 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       </div>
 
       {/* Totals */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+      <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 ${canViewDevices ? "2xl:grid-cols-5" : "2xl:grid-cols-4"}`}>
         <KpiTile label="Total employees" value={total} hint="Registered workforce" icon={Users} tone="bg-emerald-50" iconTone="text-emerald-600" onClick={opens("employees", "employees")} />
         <KpiTile
           label={stats.attendance ? "Present today" : "Checked in today"}
           value={attended}
-          hint={total > 0 ? `${Math.round((attended / total) * 100)}% of total` : "No employees yet"}
+          hint={total > 0 ? `${Math.round((attended / total) * 100)}% of total, ${notIn} not in yet` : "No employees yet"}
           icon={UserCheck}
           tone="bg-sky-100"
           iconTone="text-sky-600"
           onClick={openDay(presentQuery)}
         />
-        <KpiTile
-          label="Not in yet"
-          value={notIn}
-          hint={total > 0 ? `${Math.round((notIn / total) * 100)}% of total` : "-"}
-          icon={UserX}
-          tone="bg-amber-50"
-          iconTone="text-amber-600"
-          onClick={openDay(`&status=${notInStatus}`)}
-        />
         <KpiTile label="Late arrivals" value={stats.attendance?.lateDays ?? 0} hint="Came after on-time" icon={Clock} tone="bg-rose-50" iconTone="text-rose-600" onClick={openDay("&late=1")} />
         <KpiTile label="On leave" value={stats.attendance?.leave ?? 0} hint="Approved leave today" icon={Plane} tone="bg-violet-100" iconTone="text-violet-600" onClick={openDay("&status=LEAVE")} />
+        {canViewDevices && (
+          <KpiTile
+            label="Devices online"
+            value={`${onlineDevices} of ${devices.length}`}
+            hint={
+              devices.length === 0
+                ? "No devices registered"
+                : [offlineDevices > 0 && `${offlineDevices} offline`, neverConnected > 0 && `${neverConnected} never seen`].filter(Boolean).join(", ") || "All connected"
+            }
+            icon={Cpu}
+            tone={offlineDevices > 0 ? "bg-rose-50" : "bg-emerald-50"}
+            iconTone={offlineDevices > 0 ? "text-rose-600" : "text-emerald-600"}
+            onClick={onViewDevices}
+          />
+        )}
       </div>
 
       {/* Trend (half the row), quick access and today's status side by side on wide screens. */}
@@ -235,13 +238,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
+      <div>
         {/* Live activity */}
-        <Card
-          className={`${
-            hasSidePanel ? "xl:col-span-2" : "xl:col-span-3"
-          } bg-white border border-white shadow-card  overflow-hidden`}
-        >
+        <Card className="overflow-hidden border border-white bg-white shadow-card">
           <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
             <div className="flex items-center gap-2.5">
               <span className="relative flex h-2 w-2">
@@ -323,70 +322,6 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           )}
         </Card>
 
-        {hasSidePanel && (
-          <div className="space-y-6">
-            {canViewDevices && (
-              <Card className="bg-white border border-white shadow-card  overflow-hidden">
-                <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-                  <h3 className="font-semibold text-slate-900 text-sm">Device health</h3>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={onViewDevices}
-                    className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-1"
-                  >
-                    Manage <ArrowRight className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-                {devices.length === 0 ? (
-                  <div className="px-5 py-8 text-center">
-                    <Cpu className="w-5 h-5 text-slate-300 mx-auto" />
-                    <p className="mt-2 text-sm text-slate-500">No devices registered</p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="grid grid-cols-3 divide-x divide-slate-100 text-center py-3">
-                      <div>
-                        <p className="text-lg font-semibold text-emerald-600 tabular-nums">
-                          {onlineDevices}
-                        </p>
-                        <p className="text-[11px] text-slate-400">Online</p>
-                      </div>
-                      <div>
-                        <p className="text-lg font-semibold text-rose-600 tabular-nums">
-                          {offlineDevices}
-                        </p>
-                        <p className="text-[11px] text-slate-400">Offline</p>
-                      </div>
-                      <div>
-                        <p className="text-lg font-semibold text-slate-500 tabular-nums">
-                          {neverConnected}
-                        </p>
-                        <p className="text-[11px] text-slate-400">Never seen</p>
-                      </div>
-                    </div>
-                    <ul className="divide-y divide-slate-100 border-t border-slate-100">
-                      {devices.slice(0, 4).map((d) => {
-                        const s = getConnectionStatus(d.lastSeenAt, d.liveOnline);
-                        return (
-                          <li key={d.id} className="px-5 py-2.5 flex items-center gap-3">
-                            <span className={`w-2 h-2 rounded-full shrink-0 ${s.dot}`} />
-                            <div className="min-w-0 flex-1">
-                              <p className="text-sm text-slate-800 truncate">{d.name}</p>
-                              <p className="text-[11px] text-slate-400 truncate">{d.branchName}</p>
-                            </div>
-                            <span className="text-xs text-slate-500 shrink-0">{s.label}</span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </>
-                )}
-              </Card>
-            )}
-
-          </div>
-        )}
       </div>
 
       <Card className="border border-white bg-white p-5 shadow-card">

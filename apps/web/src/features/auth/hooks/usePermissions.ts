@@ -11,7 +11,6 @@ const TAB_MODULE: Record<string, ModuleKey> = {
   groups: "employee_groups",
   pins: "biometric_pins",
   devices: "devices",
-  messages: "broadcasts",
   shifts: "shifts",
   daily: "daily_attendance",
   punches: "punches",

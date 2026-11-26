@@ -56,10 +56,6 @@ import { DeviceSecretModal } from "../../devices/components/DeviceSecretModal";
 import { DeleteDeviceModal } from "../../devices/components/DeleteDeviceModal";
 import { useDevices } from "../../devices/hooks/useDevices";
 import { useSidebarCounts } from "../../dashboard/hooks/useSidebarCounts";
-import { MessagesView } from "../../messages/components/MessagesView";
-import { MessageComposeModal } from "../../messages/components/MessageComposeModal";
-import { MessageDetailModal } from "../../messages/components/MessageDetailModal";
-import { useMessages } from "../../messages/hooks/useMessages";
 import { useOrganization } from "../../organization/hooks/useOrganization";
 import { useEmployees } from "../../employees/hooks/useEmployees";
 import { useUsers } from "../../users/hooks/useUsers";
@@ -69,7 +65,7 @@ import { CreateUserModal } from "../../users/components/CreateUserModal";
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
   "dashboard", "workbench", "punches", "branches", "departments", "designations", "employees", "groups",
-  "devices", "messages", "shifts", "daily", "my-attendance", "leave", "holidays", "rules", "alerts", "reports",
+  "devices", "shifts", "daily", "my-attendance", "leave", "holidays", "rules", "alerts", "reports",
   "requests", "manual-logs", "overtime", "training", "my-requests", "settings", "users", "permissions", "audit", "display",
 ]);
 
@@ -199,10 +195,6 @@ export const DashboardPage: React.FC = () => {
   const pendingRequestCounts = usePendingCounts(canHandleRequests);
   const pendingRequests = Object.values(pendingRequestCounts.data ?? {}).reduce((a, b) => a + b, 0);
 
-  const canViewMessages = can("broadcasts", "read");
-  const canSendMessages = can("broadcasts", "create");
-  const canDeleteMessages = can("broadcasts", "delete");
-  const messages = useMessages({ enabled: canViewMessages, searchQuery });
 
   const canViewAllPunches = can("punches", "read");
   const canAddPunch = canViewAllPunches && can("manual_logs", "create") && can("manual_logs", "update");
@@ -329,15 +321,6 @@ export const DashboardPage: React.FC = () => {
           >
             <Plus className="w-3.5 h-3.5" />
             Add device
-          </Button>
-        ) : activeTab === "messages" && canSendMessages ? (
-          <Button
-            variant="primary"
-            onClick={messages.openCreate}
-            className="gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            New broadcast
           </Button>
         ) : activeTab === "punches" && canAddPunch ? (
           <Button variant="primary" onClick={() => setAddPunchOpen(true)} className="gap-1.5">
@@ -601,18 +584,6 @@ export const DashboardPage: React.FC = () => {
                     />
                   )}
 
-                  {activeTab === "messages" && canViewMessages && (
-                    <MessagesView
-                      messages={messages.messages}
-                      summary={messages.summary}
-                      pagination={messages.pagination}
-                      isLoading={messages.isLoading}
-                      canDelete={canDeleteMessages}
-                      onView={messages.openDetail}
-                      onDelete={messages.requestDelete}
-                    />
-                  )}
-
                   {activeTab === "shifts" && employeePortal && <MyShiftsView />}
                 </>
               )}
@@ -641,20 +612,6 @@ export const DashboardPage: React.FC = () => {
 
       <DeleteDeviceModal {...devices.deleteModal} />
       <DeviceSecretModal {...devices.secretModal} />
-
-      <MessageComposeModal {...messages.composeModal} />
-
-      <MessageDetailModal {...messages.detailModal} canRetry={canSendMessages} />
-
-      <ConfirmDialog
-        open={messages.deleteModal.open}
-        onOpenChange={messages.deleteModal.onOpenChange}
-        title="Delete Message"
-        description="This removes the message and its delivery records. Devices that already received it may keep showing it until it expires."
-        confirmLabel="Delete"
-        isLoading={messages.deleteModal.isLoading}
-        onConfirm={messages.deleteModal.onConfirm}
-      />
 
       <CreateUserModal {...users.createModal} />
     </div>

@@ -24,7 +24,6 @@ export const SEARCH_PAGES: SearchPage[] = [
   { to: "employees", title: "Employees", keywords: "staff people workforce register user id", modules: ["employees"] },
   { to: "groups", title: "Employee Groups", keywords: "team", modules: ["employee_groups"] },
   { to: "devices", title: "Devices", keywords: "machine terminal zkteco timmy biometric", modules: ["devices"] },
-  { to: "messages", title: "Broadcasts", keywords: "message sms notice", modules: ["broadcasts"] },
   { to: "branches", title: "Branches", keywords: "office site location", modules: ["branches"] },
   { to: "departments", title: "Departments", keywords: "team section", modules: ["departments"] },
   { to: "designations", title: "Designations", keywords: "job title position", modules: ["designations"] },
@@ -42,7 +41,7 @@ export const SEARCH_PAGES: SearchPage[] = [
 ];
 
 /** Pages whose list is narrowed by the page search, so "Filter this page" is offered there. */
-export const FILTERABLE_PAGES = new Set(["employees", "branches", "departments", "designations", "groups", "devices", "messages", "users", "daily", "reports"]);
+export const FILTERABLE_PAGES = new Set(["employees", "branches", "departments", "designations", "groups", "devices", "users", "daily", "reports"]);
 
 /** Pages matching every word typed, title matches first. */
 export function matchPages(pages: readonly SearchPage[], query: string, limit = 5): SearchPage[] {

@@ -9,7 +9,11 @@ import { DeviceSyncService } from "./device-sync.service";
 import { DeviceLiveStatus, DeviceSyncSignal } from "./device-sync-signal";
 import { MiniSocket, startMiniWsServer } from "./mini-ws";
 
-const HEARTBEAT_MS = 30_000;
+/** WebSocket terminals are pinged this often; one that answered pings and then goes silent is gone. */
+const HEARTBEAT_MS = 5_000;
+const WS_SILENCE_LIMIT_MS = 15_000;
+/** How often an open connection is written to `last_seen_at`. */
+const TOUCH_MS = 20_000;
 const USER_FLUSH_MS = 2000;
 const MAX_LIST_PAGES = 200;
 /** Safety stop for a terminal that never ends its history pages. */
@@ -22,7 +26,7 @@ const UNKNOWN_ID = 99999999;
 /** A connection must say who it is (`reg`) within this time. */
 const REG_TIMEOUT_MS = 20_000;
 /** A terminal that talks in plain web requests (domain mode) counts as offline after this long without one. */
-const HTTP_OFFLINE_MS = 45_000;
+const HTTP_OFFLINE_MS = 15_000;
 /** This many refused attempts from one address within the window bans it for BAN_MS. */
 const MAX_REFUSALS = 10;
 const REFUSAL_WINDOW_MS = 10 * 60_000;
@@ -323,9 +327,20 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     this.log.log(`Terminal ${serial} (${dev.name}) connected from ${socket.remote}`);
 
     await this.touch(link, true);
+    let touchedAt = Date.now();
     link.heartbeat = setInterval(() => {
+      // A pulled cable or power cut sends no close: notice the silence. Only for firmware that answers
+      // pings, so a terminal that never does is not dropped while healthy.
+      if (socket.answersPings && Date.now() - socket.lastHeardAt > WS_SILENCE_LIMIT_MS) {
+        this.log.warn(`Terminal ${serial} stopped answering; closing its connection`);
+        socket.terminate();
+        return;
+      }
       socket.ping();
-      void this.touch(link, false);
+      if (Date.now() - touchedAt >= TOUCH_MS) {
+        touchedAt = Date.now();
+        void this.touch(link, false);
+      }
     }, HEARTBEAT_MS);
     link.heartbeat.unref();
 

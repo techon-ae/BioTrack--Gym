@@ -26,9 +26,9 @@ const CMD_CANCELCAPTURE = 57;
 const CMD_STARTVERIFY = 60;
 const EF_ATTLOG = 1;
 
-const KEEPALIVE_MS = 25_000;
+const KEEPALIVE_MS = 5_000;
 /** No bytes at all (not even the answer to a keepalive) for this long means the link is dead. */
-const SILENCE_LIMIT_MS = 75_000;
+const SILENCE_LIMIT_MS = 15_000;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

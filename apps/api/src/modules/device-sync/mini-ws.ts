@@ -45,6 +45,9 @@ export class MiniSocket {
   private closed = false;
   private messageHandler: (text: string) => void = () => undefined;
   private closeHandler: () => void = () => undefined;
+  /** When anything last arrived, and whether the other side has ever answered a ping. */
+  lastHeardAt = Date.now();
+  answersPings = false;
 
   constructor(private readonly raw: Duplex, remote: string) {
     this.remote = remote;
@@ -73,6 +76,11 @@ export class MiniSocket {
     if (!this.closed) this.raw.write(frame(OP_PING, Buffer.alloc(0)));
   }
 
+  /** Drops a connection that is dead (no close frame would ever be answered). */
+  terminate() {
+    this.finish();
+  }
+
   close() {
     if (this.closed) return;
     try {
@@ -97,6 +105,7 @@ export class MiniSocket {
   }
 
   private onData(chunk: Buffer) {
+    this.lastHeardAt = Date.now();
     this.buffer = this.buffer.length ? Buffer.concat([this.buffer, chunk]) : chunk;
     for (;;) {
       if (this.buffer.length < 2) return;
@@ -143,7 +152,10 @@ export class MiniSocket {
       if (!this.closed) this.raw.write(frame(OP_PONG, payload));
       return;
     }
-    if (opcode === OP_PONG) return;
+    if (opcode === OP_PONG) {
+      this.answersPings = true;
+      return;
+    }
     if (opcode === OP_TEXT || opcode === OP_BINARY) {
       this.parts = [];
       this.partsSize = 0;

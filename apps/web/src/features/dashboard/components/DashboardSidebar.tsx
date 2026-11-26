@@ -11,7 +11,6 @@ import {
   UserCheck,
   FolderKanban,
   Cpu,
-  MessageSquare,
   Clock,
   CalendarCheck,
   FileText,
@@ -235,9 +234,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     if (can("devices", "read")) {
       deviceItems.push({ id: "devices", label: "Devices", icon: Cpu, count: `${devicesCount}` });
     }
-    if (can("broadcasts", "read")) {
-      deviceItems.push({ id: "messages", label: "Broadcasts", icon: MessageSquare });
-    }
     if (deviceItems.length > 0) {
       sections.push({ category: "Devices", icon: Cpu, items: deviceItems });
     }
@@ -384,8 +380,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   // The expanded sidebar: each section is a heading with its pages (icon and count) underneath.
   const toMenuItems = (sections: NavSection[]): BranchedMenuItem[] =>
     sections.map((sec) =>
-      // A section that is just one page (Reports) is a plain entry, with nothing to open.
-      sec.category === "Reports" && sec.items.length === 1
+      // A section that is just one page (Reports, Devices) is a plain entry, with nothing to open.
+      (sec.category === "Reports" || sec.category === "Devices") && sec.items.length === 1
         ? { label: sec.category, icon: <sec.icon className="h-[18px] w-[18px]" />, value: sec.items[0].id }
         : {
             label: sec.category,
@@ -483,12 +479,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   const switcherCard = (
     <span
       className={`flex w-full items-center gap-3 text-left ${
-        isSidebarCollapsed ? "justify-center" : "rounded-2xl border border-slate-200/80 bg-white p-2.5"
-      } ${isFixedBranch ? "" : "transition-colors group-hover:border-primary/40"}`}
+        isSidebarCollapsed ? "justify-center" : "rounded-full border border-white bg-white px-2.5 py-2 shadow-card"
+      } ${isFixedBranch ? "" : "transition-shadow group-hover:shadow-float"}`}
       title={isFixedBranch ? switcherTitle : undefined}
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-white">
-        <Building className="h-[18px] w-[18px]" aria-hidden="true" />
+      {/* The same plain icon as the menu rows below; on its own it needs a circle to look clickable. */}
+      <span className={`flex shrink-0 items-center justify-center ${isSidebarCollapsed ? "h-9 w-9 rounded-full border border-white bg-white shadow-card" : ""}`}>
+        <Building2 className="h-[18px] w-[18px] text-ink" aria-hidden="true" />
       </span>
       {!isSidebarCollapsed && (
         <>
@@ -549,7 +546,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" className="group w-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30" title={switcherTitle}>
+                <button type="button" className="group w-full rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30" title={switcherTitle}>
                   {switcherCard}
                 </button>
               </DropdownMenuTrigger>
