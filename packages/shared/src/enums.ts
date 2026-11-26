@@ -95,6 +95,13 @@ export const MissingCheckoutResult = {
 export type MissingCheckoutResult =
   (typeof MissingCheckoutResult)[keyof typeof MissingCheckoutResult];
 
+/** How worked time is read from punches: first in to last out, or every in and out pair. */
+export const PunchPairing = {
+  FIRST_LAST: "FIRST_LAST",
+  EVERY_PAIR: "EVERY_PAIR",
+} as const;
+export type PunchPairing = (typeof PunchPairing)[keyof typeof PunchPairing];
+
 export const AlertFrequency = {
   DAILY: "DAILY",
   WEEKLY: "WEEKLY",

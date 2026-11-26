@@ -57,7 +57,7 @@ export const employees = pgTable(
       .on(table.organization_id, table.device_pin)
       .where(sql`${table.status} != 'TERMINATED'`),
     // Letters and digits only: every machine brand accepts that much. Stricter brand rules
-    // (ZKTeco: digits only) are checked in code, per machine (packages/shared/src/pins.ts).
+    // (ZKTeco: up to 9 characters) are checked in code, per machine (packages/shared/src/pins.ts).
     check("employees_pin_format_chk", sql`${table.device_pin} ~ '^[A-Za-z0-9]{1,20}$'`),
     check("employees_gender_chk", sql`${table.gender} IS NULL OR ${table.gender} IN ('MALE', 'FEMALE', 'OTHER')`),
     check("employees_card_no_chk", sql`${table.card_no} IS NULL OR ${table.card_no} ~ '^[0-9]{1,10}$'`),

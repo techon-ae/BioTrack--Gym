@@ -16,11 +16,12 @@ export interface DevicePinRule {
   label: string;
 }
 
-const ZKTECO: DevicePinRule = { pattern: /^[0-9]{1,9}$/, label: "numbers only, up to 9 digits" };
+const ZKTECO: DevicePinRule = { pattern: /^[A-Za-z0-9]{1,9}$/, label: "letters and numbers, up to 9 characters" };
 
 /**
- * Keyed by `devices.protocol`. ZKTeco keypads take digits only; 9 digits is the common
- * firmware default (newer models allow more), so this is the safe rule.
+ * Keyed by `devices.protocol`. Letters work only on ZKTeco models that have an alphanumeric
+ * User ID setting switched on; others take digits only. 9 characters is the common firmware
+ * default for the length (newer models allow more).
  */
 export const DEVICE_PIN_RULES: Record<string, DevicePinRule> = {
   ZKTECO_ADMS: ZKTECO,

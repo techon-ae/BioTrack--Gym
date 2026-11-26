@@ -21,10 +21,10 @@ test("pinProblem: letters and digits up to 20", () => {
   assert.match(pinProblem("1".repeat(21))!, /at most 20/);
 });
 
-test("pinDeviceProblem: ZKTeco takes digits only, up to 9; unknown brands use the global rule", () => {
+test("pinDeviceProblem: ZKTeco takes letters and digits, up to 9; unknown brands use the global rule", () => {
   assert.equal(pinDeviceProblem("123456789", "ZKTECO_ADMS"), null);
-  assert.match(pinDeviceProblem("1234567890", "ZKTECO_ADMS")!, /up to 9 digits/);
-  assert.match(pinDeviceProblem("AB12", "ZKTECO_PULL")!, /numbers only/);
+  assert.match(pinDeviceProblem("1234567890", "ZKTECO_ADMS")!, /up to 9 characters/);
+  assert.equal(pinDeviceProblem("AB12", "ZKTECO_PULL"), null);
   assert.equal(pinDeviceProblem("AB12", "GENERIC_JSON"), null);
 });
 

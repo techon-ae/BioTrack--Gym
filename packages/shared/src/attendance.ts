@@ -29,6 +29,7 @@ import {
 } from "./shifts.ts";
 import type { DayType, RuleSetSettings } from "./rules.ts";
 import type { DayStatus, PunchSource, PunchState, RequestStatus } from "./enums.ts";
+import { gapMs, mergeSpans, pairInstants, totalMs, type Span } from "./punch-pairing.ts";
 
 // ── Types ───────────────────────────────────────────────────────────
 
@@ -297,6 +298,37 @@ function breakMinutes(i: AttendanceInput, used: AttendancePunch[], span: [number
   return { minutes: minutesOf(total), from: "the shift's scheduled breaks" };
 }
 
+/** "Count every in and out": drops a punch that follows the counted one too closely to be a real exit or return. */
+function dropRepeats(used: AttendancePunch[], verdicts: PunchVerdict[]): AttendancePunch[] {
+  const kept: AttendancePunch[] = [];
+  for (const p of used) {
+    const previous = kept[kept.length - 1];
+    if (!previous || p.at.getTime() - previous.at.getTime() >= MIN_STAY_MINUTES * MINUTE) {
+      kept.push(p);
+      continue;
+    }
+    const v = verdicts.find((x) => x.id === p.id);
+    if (v) {
+      v.used = false;
+      v.reason = "DUPLICATE";
+    }
+  }
+  return kept;
+}
+
+/**
+ * Worked and break minutes when every pair counts. Time between pairs is not work. A scheduled break
+ * is taken off only where the person stayed in through it, and not at all when they punched breaks.
+ */
+function pairedMinutes(i: AttendanceInput, used: AttendancePunch[], stays: Span[]): { worked: number; brk: { minutes: number; from: string } } {
+  if (stays.length === 0) return { worked: 0, brk: { minutes: 0, from: "none" } };
+  const punchedBreaks = used.some((p) => p.state === "BREAK_OUT") && used.some((p) => p.state === "BREAK_IN");
+  const scheduled = punchedBreaks ? 0 : stays.reduce((sum, stay) => sum + breakMinutes(i, [], stay).minutes, 0);
+  const worked = Math.max(0, minutesOf(totalMs(stays)) - scheduled);
+  const span = minutesOf(stays[stays.length - 1][1] - stays[0][0]);
+  return { worked, brk: { minutes: Math.max(0, span - worked), from: "time out between punches and breaks stayed in for" } };
+}
+
 // ── Overtime ────────────────────────────────────────────────────────
 
 function clampOvertime(minutes: number, min: number | null, max: number | null): number {
@@ -305,16 +337,17 @@ function clampOvertime(minutes: number, min: number | null, max: number | null):
   return minutes;
 }
 
-/** Approved overtime time inside the punches. `regular` (the shift itself) is left out: it is normal work, not overtime. */
-function approvedOvertime(i: AttendanceInput, span: [number, number] | null, regular?: [number, number]): number {
-  if (!span) return 0;
+/** Approved overtime time inside the time at work. `regular` (the shift itself) is left out: it is normal work, not overtime. */
+function approvedOvertime(i: AttendanceInput, spans: Span[], regular?: Span): number {
   let total = 0;
   for (const r of i.requests) {
     if (r.type !== "OVERTIME") continue;
-    const from = Math.max(r.startAt.getTime(), span[0]);
-    const to = Math.min(r.endAt.getTime(), span[1]);
-    if (to <= from) continue;
-    total += to - from - (regular ? overlapMs(from, to, regular[0], regular[1]) : 0);
+    for (const span of spans) {
+      const from = Math.max(r.startAt.getTime(), span[0]);
+      const to = Math.min(r.endAt.getTime(), span[1]);
+      if (to <= from) continue;
+      total += to - from - (regular ? overlapMs(from, to, regular[0], regular[1]) : 0);
+    }
   }
   return minutesOf(total);
 }
@@ -327,7 +360,7 @@ function unscheduledMinutes(minutes: number, side: UnscheduledSide): number {
 
 function overtimeFor(
   i: AttendanceInput,
-  span: [number, number] | null,
+  spans: Span[],
   workedMinutes: number,
   window: ShiftWindow | null,
   trace: TraceStep[]
@@ -346,7 +379,7 @@ function overtimeFor(
       trace.push({ step: "OVERTIME", text: `${label} overtime is off, so time worked today is not overtime.` });
       return 0;
     }
-    const raw = r.overtimeMode === "AUTO" ? workedMinutes : approvedOvertime(i, span);
+    const raw = r.overtimeMode === "AUTO" ? workedMinutes : approvedOvertime(i, spans);
     const min = isHoliday ? r.holidayOtMinMinutes : r.weekendOtMinMinutes;
     const max = isHoliday ? r.holidayOtMaxMinutes : r.weekendOtMaxMinutes;
     const ot = clampOvertime(raw, min, max);
@@ -374,7 +407,7 @@ function overtimeFor(
     const required = flexTable!.fullDayMinutes as number;
     const over = Math.max(0, workedMinutes - required);
     if (r.overtimeMode === "APPROVAL") {
-      raw = Math.min(over, approvedOvertime(i, span));
+      raw = Math.min(over, approvedOvertime(i, spans));
       what = `${formatMinutes(raw)} of approved overtime, within the ${formatMinutes(over)} worked beyond the ${formatMinutes(required)} required`;
     } else {
       raw = over;
@@ -382,25 +415,31 @@ function overtimeFor(
     }
   } else if (r.overtimeMode === "APPROVAL") {
     // Only approved time outside the shift itself counts: approved hours inside the shift are normal work.
-    raw = approvedOvertime(i, span, window ? [window.start.getTime(), window.end.getTime()] : undefined);
+    raw = approvedOvertime(i, spans, window ? [window.start.getTime(), window.end.getTime()] : undefined);
     what = raw > 0 ? `${formatMinutes(raw)} of approved overtime was worked outside the shift` : "No approved overtime was worked outside the shift";
   } else {
     // AUTO: time after the shift end, and before the start when the timetable counts early in.
-    if (!window || !span) {
+    if (!window || spans.length === 0) {
       trace.push({ step: "OVERTIME", text: "No shift end to measure overtime from." });
       return 0;
     }
     const unscheduled = i.shifts.day?.timeTable.unscheduled;
+    // Time before the start and after the end, without the time spent out in between.
+    const [first, last] = [spans[0][0], spans[spans.length - 1][1]];
+    const start = window.start.getTime();
+    const end = window.end.getTime();
+    const before = minutesOf(start - first - gapMs(spans, first, start));
+    const after = minutesOf(last - end - gapMs(spans, end, last));
     if (unscheduled) {
-      const early = unscheduledMinutes(minutesOf(window.start.getTime() - span[0]), unscheduled.earlyIn);
-      const late = unscheduledMinutes(minutesOf(span[1] - window.end.getTime()), unscheduled.lateOut);
+      const early = unscheduledMinutes(before, unscheduled.earlyIn);
+      const late = unscheduledMinutes(after, unscheduled.lateOut);
       raw = early + late;
       const parts: string[] = [];
       if (early > 0) parts.push(`${formatMinutes(early)} before the shift started`);
       if (late > 0) parts.push(`${formatMinutes(late)} after the shift ended`);
       what = parts.length > 0 ? `Counted ${parts.join(" and ")} (this timetable's unscheduled time settings)` : "No unscheduled time counted";
     } else {
-      raw = minutesOf(span[1] - window.end.getTime());
+      raw = after;
       what = raw > 0 ? `Stayed ${formatMinutes(raw)} after the shift ended` : "Did not stay after the shift ended";
     }
   }
@@ -513,6 +552,8 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
     }
     used = kept;
   }
+  const paired = i.rules?.punchPairing === "EVERY_PAIR";
+  if (paired) used = dropRepeats(used, verdicts);
 
   // 4. Punches.
   const ignored = verdicts.filter((v) => !v.used && v.reason !== "OTHER_DAY").length;
@@ -530,7 +571,9 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   const firstIn = checkInPunch?.at ?? null;
   // With an "earliest check-out", a last punch before it is a punch during the day, not the check-out.
   const earliestOut = window?.checkOutStart ?? null;
-  const lastUsed = used.length >= 2 ? used[used.length - 1] : null;
+  // When every pair counts, an odd number of punches means the last stay was never closed.
+  const unclosed = paired && used.length % 2 === 1;
+  const lastUsed = used.length >= 2 && !unclosed ? used[used.length - 1] : null;
   const checkOutPunch = lastUsed && (!earliestOut || lastUsed.at.getTime() >= earliestOut.getTime()) ? lastUsed : null;
   if (lastUsed && !checkOutPunch && earliestOut) {
     trace.push({
@@ -546,11 +589,29 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
       text: `The last punch (${localTimeOf(lastPunch, tz)}) is under ${MIN_STAY_MINUTES} min after the check-in, so it is not counted as a check-out.`,
     });
   }
-  const punchSpan: [number, number] | null = firstIn && lastOut ? [firstIn.getTime(), lastOut.getTime()] : null;
-  const brk = punchSpan ? breakMinutes(i, used, punchSpan) : { minutes: 0, from: "none" };
-  let worked = punchSpan ? Math.max(0, minutesOf(punchSpan[1] - punchSpan[0]) - brk.minutes) : 0;
+  if (unclosed && used.length > 1) {
+    trace.push({
+      step: "PUNCHES",
+      text: `The last punch (${localTimeOf(used[used.length - 1].at, tz)}) is a check-in with no check-out after it.`,
+    });
+  }
+  const punchSpan: Span | null = firstIn && lastOut ? [firstIn.getTime(), lastOut.getTime()] : null;
+  // The time at work from punches: every in and out pair, or first in to last out.
+  const stays: Span[] = paired ? pairInstants(used.map((p) => p.at.getTime())) : punchSpan ? [punchSpan] : [];
+  let worked: number;
+  let brk: { minutes: number; from: string };
+  if (paired) {
+    ({ worked, brk } = pairedMinutes(i, used, stays));
+    if (stays.length > 0) {
+      const list = stays.map(([s, e]) => `${localTimeOf(new Date(s), tz)} to ${localTimeOf(new Date(e), tz)}`);
+      trace.push({ step: "PUNCHES", text: `Every in and out counts. At work ${list.join(", ")}.` });
+    }
+  } else {
+    brk = punchSpan ? breakMinutes(i, used, punchSpan) : { minutes: 0, from: "none" };
+    worked = punchSpan ? Math.max(0, minutesOf(punchSpan[1] - punchSpan[0]) - brk.minutes) : 0;
+  }
   for (const [s, e] of training) {
-    worked += minutesOf(e - s - (punchSpan ? overlapMs(s, e, punchSpan[0], punchSpan[1]) : 0));
+    worked += minutesOf(e - s - stays.reduce((sum, stay) => sum + overlapMs(s, e, stay[0], stay[1]), 0));
   }
   const starts = [firstIn?.getTime(), ...training.map((t) => t[0])].filter((v): v is number => v !== undefined);
   const ends = [lastOut?.getTime(), ...training.map((t) => t[1])].filter((v): v is number => v !== undefined);
@@ -558,6 +619,9 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   const presenceEnd = ends.length ? Math.max(...ends) : null;
   const presenceSpan: [number, number] | null =
     presenceStart !== null && presenceEnd !== null && presenceEnd > presenceStart ? [presenceStart, presenceEnd] : null;
+
+  // Overtime looks at the time actually at work. A day with no check-out and no training earns none.
+  const workSpans: Span[] = !presenceSpan ? [] : paired ? mergeSpans([...stays, ...training]) : [presenceSpan];
 
   // Late and early only on a working day with a shift. Inside the grace they count as 0.
   // Flexible hours are never late and never leave early: only the hours worked count.
@@ -578,7 +642,7 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
 
   if (firstIn) {
     const parts = [`First in ${localTimeOf(firstIn, tz)}`, lastOut ? `last out ${localTimeOf(lastOut, tz)}` : "no check-out"];
-    if (punchSpan) parts.push(`worked ${formatMinutes(worked)}`, `break ${formatMinutes(brk.minutes)} (${brk.from})`);
+    if (stays.length > 0) parts.push(`worked ${formatMinutes(worked)}`, `break ${formatMinutes(brk.minutes)} (${brk.from})`);
     trace.push({ step: "TIMES", text: parts.join(", ") + "." });
   } else if (training.length) {
     trace.push({ step: "TIMES", text: `No punches, but ${formatMinutes(worked)} of approved training counts as worked.` });
@@ -601,7 +665,7 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
 
   const row = (status: DayStatus, why: string, opts: { leaveId?: string } = {}): AttendanceOutcome => {
     // An absent day earns no overtime, whatever was punched.
-    const overtime = status === "ABSENT" ? 0 : overtimeFor(i, presenceSpan, worked, window, trace);
+    const overtime = status === "ABSENT" ? 0 : overtimeFor(i, workSpans, worked, window, trace);
     trace.push({ step: "STATUS", text: `${DAY_STATUS_LABEL[status]}: ${why}${open ? " The day is still running, so this can change." : ""}` });
     return {
       kind: "ROW",

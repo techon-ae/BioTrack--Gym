@@ -95,6 +95,8 @@ export const missingCheckoutResultEnum = pgEnum("missing_checkout_result", [
   "ABSENT",
 ]);
 
+export const punchPairingEnum = pgEnum("punch_pairing", ["FIRST_LAST", "EVERY_PAIR"]);
+
 // 13. AlertFrequency
 export const alertFrequencyEnum = pgEnum("alert_frequency", [
   "DAILY",

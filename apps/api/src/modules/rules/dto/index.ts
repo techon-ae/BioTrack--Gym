@@ -20,6 +20,7 @@ import { MAX_RULE_MINUTES, WEEKEND_COLORS } from "@biometric/shared";
 
 const OVERTIME_MODES = ["DISABLED", "APPROVAL", "AUTO"] as const;
 const MISSING_CHECKOUT = ["INCOMPLETE", "ABSENT"] as const;
+const PUNCH_PAIRING = ["FIRST_LAST", "EVERY_PAIR"] as const;
 const ALERT_FREQUENCIES = ["NONE", "DAILY", "WEEKLY", "MONTHLY"] as const;
 const WEB_PUNCH = ["OFF", "BRANCH_AREA", "ANYWHERE"] as const;
 const SCOPED = ["DEPARTMENT", "GROUP", "EMPLOYEE"] as const;
@@ -180,6 +181,11 @@ export class RuleSettingsDto {
   @ApiProperty({ enum: MISSING_CHECKOUT })
   @IsIn(MISSING_CHECKOUT)
   missingCheckoutResult: (typeof MISSING_CHECKOUT)[number];
+
+  @ApiPropertyOptional({ enum: PUNCH_PAIRING, description: "How worked time is read from punches. Default FIRST_LAST." })
+  @IsOptional()
+  @IsIn(PUNCH_PAIRING)
+  punchPairing?: (typeof PUNCH_PAIRING)[number];
 
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()

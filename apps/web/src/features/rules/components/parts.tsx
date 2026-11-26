@@ -31,7 +31,7 @@ export const RULE_TABS = [
   { id: "covers", label: "Who follows it", hint: "Who these rules apply to", icon: Users },
   { id: "weekends", label: "Weekends", hint: "Days off every week", icon: CalendarOff },
   { id: "overtime", label: "Overtime", hint: "Time beyond the shift", icon: Timer },
-  { id: "calculation", label: "Missing check-out", hint: "Checked in, never out", icon: Clock },
+  { id: "calculation", label: "Punches", hint: "Worked time, check-out", icon: Clock },
 ] as const;
 export type RuleTab = (typeof RULE_TABS)[number]["id"];
 

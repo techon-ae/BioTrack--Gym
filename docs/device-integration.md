@@ -58,7 +58,7 @@ These are implemented in `packages/punch-core/src/zkteco/` and are easy to break
 **App to terminal (an employee is added in the app).**
 1. `EmployeesService.createEmployee` / update calls `DeviceSyncSignal.request(organizationId)`.
 2. `DeviceSyncService.requestOrganization` waits 2 s (to batch several changes), then `syncAll(organizationId)`.
-3. For each `ZKTECO_PULL` device of the company, `syncDevice` reads the terminal's users (`readZkUsers`), imports anyone missing into the app, then computes `employeesFor(device, pinsOnDevice)`: all ACTIVE employees of the terminal's branch whose PIN passes the device PIN rule (`pinDeviceProblem`, digits only, up to 9 for ZKTeco).
+3. For each `ZKTECO_PULL` device of the company, `syncDevice` reads the terminal's users (`readZkUsers`), imports anyone missing into the app, then computes `employeesFor(device, pinsOnDevice)`: all ACTIVE employees of the terminal's branch whose PIN passes the device PIN rule (`pinDeviceProblem`, letters and digits, up to 9 for ZKTeco).
 4. `writeZkUsers` adds new people and brings existing ones up to date. A person whose PIN is not valid for the terminal is reported once in the API log ("Change the User ID").
 5. The photo uploaded in the employee form is treated as the face for the device (user decision); whether the terminal accepts a face template from a photo over this protocol was never confirmed (ADMS `BIOPHOTO` was offered as a follow-up and not built).
 

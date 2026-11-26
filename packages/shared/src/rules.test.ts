@@ -90,6 +90,7 @@ const VALID: RuleSetSettings = {
   lateGraceMinutes: 0,
   earlyGraceMinutes: 0,
   missingCheckoutResult: "INCOMPLETE",
+  punchPairing: "FIRST_LAST",
   webPunch: "OFF",
   alertLateLimit: 3,
   alertEarlyLeaveLimit: null,

@@ -60,7 +60,7 @@ export const DevicePinField: React.FC<DevicePinFieldProps> = ({ open, value, bra
       error={blocking}
       hint={
         manual
-          ? "Digits only (up to 9) for the devices in use. It must not belong to anyone else."
+          ? "Up to 9 characters. Letters need a ZKTeco device with alphanumeric User ID switched on; other devices take digits only. It must not belong to anyone else."
           : "Generated automatically: the next free number. It is also the ID on the device, and it cannot be changed later."
       }
     >
@@ -70,7 +70,7 @@ export const DevicePinField: React.FC<DevicePinFieldProps> = ({ open, value, bra
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={suggestion.isFetching ? "Generating..." : "e.g. 1050"}
-          inputMode="numeric"
+          inputMode={manual ? "text" : "numeric"}
           autoComplete="off"
           readOnly={!manual}
           className={`font-mono tracking-wider ${manual ? "" : "bg-slate-50 text-ink-2"}`}

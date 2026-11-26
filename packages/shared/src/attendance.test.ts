@@ -39,6 +39,7 @@ const RULES: RuleSetSettings = {
   lateGraceMinutes: 0,
   earlyGraceMinutes: 0,
   missingCheckoutResult: "INCOMPLETE",
+  punchPairing: "FIRST_LAST",
   webPunch: "OFF",
   alertLateLimit: null,
   alertEarlyLeaveLimit: null,

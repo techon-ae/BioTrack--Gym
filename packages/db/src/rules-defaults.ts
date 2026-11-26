@@ -16,6 +16,7 @@ export function defaultGlobalRuleSet(organizationId: string): NewRuleSet {
     // A forgotten check-out must not turn into hours of overtime: 2 h a day until the admin changes it.
     workday_ot_max_minutes: 120,
     missing_checkout_result: "INCOMPLETE",
+    punch_pairing: "FIRST_LAST",
     alert_frequency: "NONE",
     is_active: true,
   };

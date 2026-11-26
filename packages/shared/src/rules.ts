@@ -12,7 +12,7 @@
  *   3. Are these settings allowed?                  -> validateRuleSettings
  */
 import { weekdayOf, type EmployeeContext } from "./shifts.ts";
-import type { AlertFrequency, MissingCheckoutResult, OvertimeMode, RuleScope, WebPunchMode } from "./enums.ts";
+import type { AlertFrequency, MissingCheckoutResult, OvertimeMode, PunchPairing, RuleScope, WebPunchMode } from "./enums.ts";
 
 // ── Types ───────────────────────────────────────────────────────────
 
@@ -47,6 +47,8 @@ export interface RuleSetSettings {
   /** Leaving early by up to this many minutes is forgiven. */
   earlyGraceMinutes: number;
   missingCheckoutResult: MissingCheckoutResult;
+  /** FIRST_LAST: time between first and last punch. EVERY_PAIR: only the time between each in and the next out. */
+  punchPairing: PunchPairing;
   alertLateLimit: number | null;
   alertEarlyLeaveLimit: number | null;
   alertAbsenceLimit: number | null;

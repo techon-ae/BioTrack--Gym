@@ -18,6 +18,7 @@ import {
   ruleScopeEnum,
   overtimeModeEnum,
   missingCheckoutResultEnum,
+  punchPairingEnum,
   alertFrequencyEnum,
   alertTypeEnum,
   alertStatusEnum,
@@ -72,6 +73,8 @@ export const rule_sets = pgTable(
     missing_checkout_result: missingCheckoutResultEnum("missing_checkout_result")
       .default("INCOMPLETE")
       .notNull(),
+    // How worked time is read from punches.
+    punch_pairing: punchPairingEnum("punch_pairing").default("FIRST_LAST").notNull(),
     alert_late_limit: integer("alert_late_limit"),
     alert_early_leave_limit: integer("alert_early_leave_limit"),
     alert_absence_limit: integer("alert_absence_limit"),

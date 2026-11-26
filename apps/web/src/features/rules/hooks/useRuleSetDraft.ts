@@ -18,7 +18,7 @@ const SETTING_KEYS: (keyof RuleSetSettings)[] = [
   "weeklyOtEnabled", "weeklyOtMinMinutes", "weeklyOtMaxMinutes",
   "lateHalfDayFromMin", "lateFullDayFromMin", "earlyHalfDayFromMin", "earlyFullDayFromMin",
   "lateGraceMinutes", "earlyGraceMinutes",
-  "missingCheckoutResult", "alertLateLimit", "alertEarlyLeaveLimit", "alertAbsenceLimit",
+  "missingCheckoutResult", "punchPairing", "alertLateLimit", "alertEarlyLeaveLimit", "alertAbsenceLimit",
   "alertFrequency", "alertWeekday", "alertMonthDay", "webPunch",
 ];
 
