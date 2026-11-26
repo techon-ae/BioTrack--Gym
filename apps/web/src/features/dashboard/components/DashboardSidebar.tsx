@@ -37,8 +37,10 @@ import {
   canReadAny,
   isEmployeePortal,
   SHIFT_PAGE_MODULES,
+  REQUEST_MODULES,
 } from "../../auth/hooks/usePermissions";
 import { useUiStore } from "../../../stores/useUiStore";
+import { NotificationsPanel } from "../../requests/components/NotificationsPanel";
 import { punchesLabel } from "../page-copy";
 import {
   BranchedMenu,
@@ -420,10 +422,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   // A company-made role shows its own name.
   const roleDisplay = user?.customRoleName ? { ...builtInDisplay, label: user.customRoleName } : builtInDisplay;
 
-  // The bell opens the first approvals page this person can see.
-  const REQUEST_PAGES = ["manual-logs", "leave", "overtime", "training"];
-  const requestsPage = allNavSections.flatMap((sec) => sec.items).find((item) => REQUEST_PAGES.includes(item.id))?.id;
-  const canOpenRequests = Boolean(requestsPage);
+  // The bell is for people who can see at least one kind of request.
+  const canOpenRequests = !isEmployeePortal(user) && canReadAny(can, REQUEST_MODULES);
+  const [isNotificationsOpen, setNotificationsOpen] = useState(false);
 
   const settingsButton = (
     <button
@@ -592,11 +593,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         <div className="shrink-0 px-3 pb-1">
           <button
             type="button"
-            onClick={() => requestsPage && onTabChange(requestsPage)}
+            onClick={() => setNotificationsOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={isNotificationsOpen}
             title={pendingRequests > 0 ? `${pendingRequests} requests waiting` : "Notifications"}
-            className={`group flex w-full items-center gap-3 rounded-full border border-transparent py-2 text-[13px] font-medium text-ink-2 transition-colors hover:bg-row-hover hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+            className={`group flex w-full items-center gap-3 rounded-full border py-2 text-[13px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
               isSidebarCollapsed ? "justify-center px-0" : "px-2.5"
-            }`}
+            } ${isNotificationsOpen ? "border-white bg-white text-ink shadow-card" : "border-transparent text-ink-2 hover:bg-row-hover hover:text-ink"}`}
           >
             <span className="relative">
               <Bell className="h-[18px] w-[18px] shrink-0 text-ink-3 group-hover:text-ink-2" />
@@ -613,6 +616,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               </>
             )}
           </button>
+          <NotificationsPanel open={isNotificationsOpen} onOpenChange={setNotificationsOpen} can={can} onOpenPage={onTabChange} />
         </div>
       )}
 

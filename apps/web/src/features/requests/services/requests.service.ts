@@ -2,12 +2,13 @@ import { apiClient } from "@/lib/api-client";
 import type {
   ComboboxOption,
 } from "@biometric/ui";
-import type { PendingCounts, RequestDetail, RequestInput, RequestPage, RequestStatus, RequestType } from "@biometric/shared";
+import type { ApprovalSettings, PendingCounts, RequestDetail, RequestInput, RequestPage, RequestStatus, RequestType } from "@biometric/shared";
 
 export type StatusFilter = RequestStatus | "ALL";
 
 export interface RequestListParams {
-  type: RequestType;
+  /** Left out: every type the person can read. */
+  type?: RequestType;
   status: StatusFilter;
   page: number;
   pageSize: number;
@@ -23,8 +24,8 @@ export type RequestPayload = Omit<RequestInput, "employeeId"> & { employeeId?: s
 
 const json = (data: unknown) => JSON.stringify(data);
 const qs = (p: RequestListParams) => {
-  const q = new URLSearchParams({ type: p.type, status: p.status, page: String(p.page), pageSize: String(p.pageSize) });
-  for (const k of ["leaveType", "search", "from", "to"] as const) if (p[k]) q.set(k, p[k] as string);
+  const q = new URLSearchParams({ status: p.status, page: String(p.page), pageSize: String(p.pageSize) });
+  for (const k of ["type", "leaveType", "search", "from", "to"] as const) if (p[k]) q.set(k, p[k] as string);
   return q.toString();
 };
 
@@ -33,6 +34,8 @@ const clean = (payload: RequestPayload) =>
   Object.fromEntries(Object.entries(payload).filter(([, v]) => v !== null && v !== undefined && v !== ""));
 
 export const requestsApi = {
+  settings: () => apiClient<ApprovalSettings>("/requests/settings"),
+  saveSettings: (s: ApprovalSettings) => apiClient<ApprovalSettings>("/requests/settings", { method: "PUT", body: json(s) }),
   list: (p: RequestListParams) => apiClient<RequestPage>(`/requests?${qs(p)}`),
   listMine: (p: RequestListParams) => apiClient<RequestPage>(`/requests/mine?${qs(p)}`),
   get: (id: string, mine: boolean) => apiClient<RequestDetail>(mine ? `/requests/mine/${id}` : `/requests/${id}`),

@@ -8,6 +8,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   UseGuards,
 } from "@nestjs/common";
@@ -16,12 +17,13 @@ import type { CrudAction } from "@biometric/shared";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { RequirePermission } from "../../common/decorators/access.decorator";
+import { RequirePermission, RequireRoles } from "../../common/decorators/access.decorator";
+import { Role } from "@biometric/shared";
 import type { PermissionKey } from "../../common/decorators/access.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { RequestsService } from "./requests.service";
 import { toActor } from "./request-access";
-import { CreateOwnRequestDto, CreateRequestDto, DecisionDto, ListRequestsQueryDto } from "./dto";
+import { ApprovalSettingsDto, CreateOwnRequestDto, CreateRequestDto, DecisionDto, ListRequestsQueryDto } from "./dto";
 
 const idPipe = new ParseUUIDPipe({ exceptionFactory: () => new BadRequestException("Invalid id.") });
 
@@ -61,6 +63,19 @@ export class RequestsController {
   }
 
   // ── Approvers ─────────────────────────────────────────────────────
+
+  @Get("settings")
+  @ApiOperation({ summary: "Approval settings: whether requests need the manager first, then HR" })
+  settings(@CurrentUser() user: UserResponseDto) {
+    return this.requestsService.settings(toActor(user).organizationId);
+  }
+
+  @Put("settings")
+  @RequireRoles(Role.COMPANY_ADMIN)
+  @ApiOperation({ summary: "Turn two-step approval (manager, then HR) on or off (company admin)" })
+  saveSettings(@CurrentUser() user: UserResponseDto, @Body() dto: ApprovalSettingsDto) {
+    return this.requestsService.saveSettings(toActor(user), { twoStepApproval: dto.twoStepApproval });
+  }
 
   @Get("pending-counts")
   @ApiOperation({ summary: "Pending requests per type that I can handle" })

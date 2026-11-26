@@ -123,7 +123,7 @@ function describe(d: Day): { title: string; detail: string | null } {
     case "shift":
       return {
         title: `${clock12(d.shift?.startTime)} to ${clock12(d.shift?.endTime)}`,
-        detail: d.shift ? `${d.shift.name}, ${formatDuration(spanMinutes(d.shift.startTime, d.shift.endTime))}` : null,
+        detail: d.shift ? `${d.shift.name}, ${formatDuration(spanMinutes(d.shift.startTime, d.shift.endTime, d.shift.crossesMidnight))}` : null,
       };
     case "weekend":
       return { title: "Weekend", detail: "No work expected" };

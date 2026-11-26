@@ -11,6 +11,9 @@ export * from "./attendance.js";
 export * from "./pins.js";
 export * from "./geo.js";
 export * from "./reports.js";
+export * from "./leave.js";
+export * from "./overtime.js";
+export * from "./attendance-lock.js";
 
 export * from "./permissions.js";
 export * from "./employee-profile.js";

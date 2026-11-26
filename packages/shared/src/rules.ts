@@ -12,6 +12,7 @@
  *   3. Are these settings allowed?                  -> validateRuleSettings
  */
 import { weekdayOf, type EmployeeContext } from "./shifts.ts";
+import { validateOtLevels, type OtLevels, type OtRoundMode } from "./overtime.ts";
 import type { AlertFrequency, MissingCheckoutResult, OvertimeMode, PunchPairing, RuleScope, WebPunchMode } from "./enums.ts";
 
 // ── Types ───────────────────────────────────────────────────────────
@@ -33,9 +34,15 @@ export interface RuleSetSettings {
   holidayOtEnabled: boolean;
   holidayOtMinMinutes: number | null;
   holidayOtMaxMinutes: number | null;
+  /** Weekly overtime: time worked in a week beyond `weeklyOtMinMinutes`, at most `weeklyOtMaxMinutes`. Shown in reports. */
   weeklyOtEnabled: boolean;
   weeklyOtMinMinutes: number | null;
   weeklyOtMaxMinutes: number | null;
+  /** Overtime is rounded to this many minutes (null: not rounded), before the minimum and maximum. */
+  otRoundUnit: number | null;
+  otRoundMode: OtRoundMode;
+  /** Up to three levels per kind of overtime, each with a pay rate. */
+  otLevels: OtLevels;
   /** Late by this many minutes or more: half day. Empty: never half day. */
   lateHalfDayFromMin: number | null;
   /** Late by this many minutes or more: full day. Empty: never full day. */
@@ -284,6 +291,7 @@ export function validateRuleSettings(s: RuleSetSettings): string[] {
   checkRange("Weekend overtime", s.weekendOtMinMinutes, s.weekendOtMaxMinutes, errors);
   checkRange("Holiday overtime", s.holidayOtMinMinutes, s.holidayOtMaxMinutes, errors);
   checkRange("Weekly overtime", s.weeklyOtMinMinutes, s.weeklyOtMaxMinutes, errors);
+  errors.push(...validateOtLevels(s.otLevels, s.otRoundUnit));
 
   const limits = [s.alertLateLimit, s.alertEarlyLeaveLimit, s.alertAbsenceLimit];
   if (limits.some((v) => v !== null && (!Number.isInteger(v) || v < 0))) {

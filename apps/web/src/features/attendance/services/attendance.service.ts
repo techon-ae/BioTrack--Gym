@@ -1,6 +1,6 @@
 import { apiClient } from "@/lib/api-client";
 import type { ComboboxOption } from "@biometric/ui";
-import type { AttendancePage, AttendanceQueueStatus, DayCheck, DayStatus } from "@biometric/shared";
+import type { AttendanceLock, AttendancePage, AttendanceQueueStatus, DayCheck, DayStatus } from "@biometric/shared";
 
 export interface AttendanceFilters {
   from: string;
@@ -44,6 +44,8 @@ const query = (params: Record<string, string | number | null | undefined>) => {
 const json = (data: unknown) => JSON.stringify(data);
 
 export const attendanceApi = {
+  lock: () => apiClient<AttendanceLock>("/attendance/lock"),
+  setLock: (lockDay: number | null) => apiClient<AttendanceLock>("/attendance/lock", { method: "PUT", body: JSON.stringify({ lockDay }) }),
   list: (f: AttendanceFilters) =>
     apiClient<AttendancePage>(`/attendance?${query({ ...f, attention: f.attention ? "true" : null, late: f.late ? "true" : null })}`),
   departments: (branchId?: string | null) =>

@@ -59,6 +59,7 @@ export {
 } from "./components/multi-select";
 export { Skeleton } from "./components/skeleton";
 export { ConfirmDialog, type ConfirmDialogProps } from "./components/confirm-dialog";
+export { Sheet, SheetContent, SheetTitle, SheetDescription } from "./components/sheet";
 export { FormDialog, FormSection, type FormDialogProps, type FormSectionProps } from "./components/form-dialog";
 export { StatusBadge, type StatusBadgeProps } from "./components/status-badge";
 export { RowMenu, type RowMenuProps, type RowMenuItem } from "./components/row-menu";

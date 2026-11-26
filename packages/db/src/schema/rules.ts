@@ -2,6 +2,7 @@ import {
   pgTable,
   uuid,
   varchar,
+  jsonb,
   integer,
   smallint,
   boolean,
@@ -63,6 +64,10 @@ export const rule_sets = pgTable(
     weekly_ot_enabled: boolean("weekly_ot_enabled").default(false).notNull(),
     weekly_ot_min_minutes: integer("weekly_ot_min_minutes"),
     weekly_ot_max_minutes: integer("weekly_ot_max_minutes"),
+    // Overtime rounding (minutes, null = none) and up to three levels with pay rates per kind (OtLevels in shared).
+    ot_round_unit: integer("ot_round_unit"),
+    ot_round_mode: varchar("ot_round_mode", { length: 10 }).default("DOWN").notNull(),
+    ot_levels: jsonb("ot_levels").$type<Record<string, { level1UpTo: number | null; level2UpTo: number | null; rates: number[] }>>().default({}).notNull(),
     late_half_day_from_min: integer("late_half_day_from_min"),
     late_full_day_from_min: integer("late_full_day_from_min"),
     early_half_day_from_min: integer("early_half_day_from_min"),

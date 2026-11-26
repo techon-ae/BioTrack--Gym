@@ -10,6 +10,7 @@ import {
   branches,
   departments,
   employees,
+  organizations,
   punches,
   request_histories,
   requests,
@@ -24,10 +25,12 @@ import { localToUtc } from "@biometric/punch-core";
 import {
   FULL_SCOPE,
   RequestType,
+  approvalStep,
   nextDay,
   requestWorkDates,
   storedToInput,
   validateRequest,
+  type ApprovalSettings,
   type PendingCounts,
   type RequestDetail,
   type RequestInput,
@@ -37,6 +40,7 @@ import {
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { RecalcQueueService } from "../attendance-queue/recalc-queue.service";
+import { assertDatesOpen } from "../attendance-queue/attendance-lock";
 import { assertCan, can, scopeCondition, scopeFor, type RequestActor } from "./request-access";
 import type { CreateOwnRequestDto, CreateRequestDto, ListRequestsQueryDto } from "./dto";
 
@@ -46,7 +50,9 @@ const DEFAULT_PAGE_SIZE = 25;
 type Decision = "APPROVED" | "REJECTED" | "REVOKED";
 type Tx = Parameters<Parameters<DatabaseService["db"]["transaction"]>[0]>[0];
 
-const userName = (column: typeof requests.created_by_user_id | typeof requests.decided_by_user_id | typeof request_histories.by_user_id) =>
+const userName = (
+  column: typeof requests.created_by_user_id | typeof requests.decided_by_user_id | typeof requests.manager_approved_by_user_id | typeof request_histories.by_user_id
+) =>
   sql<string | null>`(select u.username from users u where u.id = ${column})`;
 
 /** Columns of one request row, joined with the employee, branch and department. */
@@ -71,6 +77,9 @@ const COLUMNS = {
   createdByName: userName(requests.created_by_user_id),
   decidedAt: requests.decided_at,
   decidedByName: userName(requests.decided_by_user_id),
+  managerApprovedAt: requests.manager_approved_at,
+  managerApprovedByName: userName(requests.manager_approved_by_user_id),
+  managerApprovedById: requests.manager_approved_by_user_id,
 };
 
 /** Postgres error code, also when the driver wraps the error in `cause`. */
@@ -286,6 +295,7 @@ export class RequestsService {
     if (!employee) throw new NotFoundException("Employee not found.");
     if (employee.status === "TERMINATED") throw new BadRequestException("This employee has left the company.");
 
+    await assertDatesOpen(this.db, actor.organizationId, requestWorkDates(input));
     const times = this.toColumns(input, employee.timezone);
     const now = new Date();
     try {
@@ -376,7 +386,19 @@ export class RequestsService {
     if (actor.employeeId && actor.employeeId === row.employeeId) {
       throw new ForbiddenException("You cannot decide your own request.");
     }
+    if (decision === "APPROVED") {
+      const step = approvalStep({
+        twoStep: (await this.settings(actor.organizationId)).twoStepApproval,
+        actorRole: actor.role,
+        actorId: actor.id,
+        managerApprovedBy: row.managerApprovedById,
+      });
+      if ("refused" in step) throw new ForbiddenException(step.refused);
+      if (step.step === "MANAGER") return this.managerApprove(actor, row, note);
+    }
     const from: RequestStatus = decision === "REVOKED" ? "APPROVED" : "PENDING";
+    // Approving or revoking changes attendance, so it cannot touch a locked period. Rejecting changes nothing.
+    if (decision !== "REJECTED") await assertDatesOpen(this.db, actor.organizationId, requestWorkDates(storedToInput(row, row.timezone)));
 
     await this.db.transaction(async (tx) => {
       const changed = await tx
@@ -421,6 +443,55 @@ export class RequestsService {
       await this.audit(tx, actor, `REQUEST_${decision}`, id, { type: row.type, employeeId: row.employeeId });
     });
     return this.getOne(actor, id);
+  }
+
+  /** Two-step approval, first step: the manager agrees. The request stays PENDING for HR; attendance does not change yet. */
+  private async managerApprove(actor: RequestActor, row: { employeeId: string; type: string } & { id: string }, note?: string): Promise<RequestDetail> {
+    await this.db.transaction(async (tx) => {
+      const changed = await tx
+        .update(requests)
+        .set({ manager_approved_by_user_id: actor.id, manager_approved_at: new Date(), updated_at: new Date() })
+        .where(
+          and(
+            eq(requests.id, row.id),
+            eq(requests.organization_id, actor.organizationId),
+            eq(requests.status, "PENDING"),
+            sql`${requests.manager_approved_by_user_id} IS NULL`
+          )
+        )
+        .returning({ id: requests.id });
+      if (changed.length === 0) throw new ConflictException("This request was already approved by a manager or decided.");
+      await tx.insert(request_histories).values({
+        organization_id: actor.organizationId,
+        request_id: row.id,
+        action: "MANAGER_APPROVED",
+        by_user_id: actor.id,
+        note: note?.trim() || null,
+      });
+      await this.audit(tx, actor, "REQUEST_MANAGER_APPROVED", row.id, { type: row.type, employeeId: row.employeeId });
+    });
+    return this.getOne(actor, row.id);
+  }
+
+  /** The company's approval setting. */
+  async settings(organizationId: string): Promise<ApprovalSettings> {
+    const [org] = await this.db
+      .select({ twoStep: organizations.two_step_approval })
+      .from(organizations)
+      .where(eq(organizations.id, organizationId));
+    return { twoStepApproval: org?.twoStep ?? false };
+  }
+
+  /** Turns two-step approval on or off (company admin only, checked by the controller). */
+  async saveSettings(actor: RequestActor, settings: ApprovalSettings): Promise<ApprovalSettings> {
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(organizations)
+        .set({ two_step_approval: settings.twoStepApproval, updated_at: new Date() })
+        .where(eq(organizations.id, actor.organizationId));
+      await this.audit(tx, actor, "APPROVAL_SETTINGS_CHANGED", actor.organizationId, { ...settings });
+    });
+    return this.settings(actor.organizationId);
   }
 
   /** What an approval changes besides the status: a manual log becomes one MANUAL punch. */

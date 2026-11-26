@@ -63,14 +63,10 @@ export class ShiftsService {
     }
     if (!crossesMidnight && end < start) {
       throw new BadRequestException(
-        "End time must be after start time. Tick 'Crosses midnight' for night work."
+        "End time must be after start time. Turn on 'Ends the next day' for night work."
       );
     }
-    if (crossesMidnight && end > start) {
-      throw new BadRequestException(
-        "A time table that crosses midnight must end before it starts (e.g. 22:00 to 06:00)."
-      );
-    }
+    // Ending the next day with an end after the start is allowed (BioTime's cross-day): 04:00 to 06:00 the next day is 26 hours.
   }
 
   /** A half day cannot need more hours than a full day. */

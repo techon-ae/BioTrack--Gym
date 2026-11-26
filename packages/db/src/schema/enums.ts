@@ -172,6 +172,7 @@ export const requestActionEnum = pgEnum("request_action", [
   "APPROVED",
   "REJECTED",
   "REVOKED",
+  "MANAGER_APPROVED",
 ]);
 
 // 21. AlertType

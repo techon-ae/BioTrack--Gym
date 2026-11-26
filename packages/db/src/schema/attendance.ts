@@ -118,6 +118,10 @@ export const daily_attendances = pgTable(
     late_minutes: integer("late_minutes").default(0).notNull(),
     early_leave_minutes: integer("early_leave_minutes").default(0).notNull(),
     overtime_minutes: integer("overtime_minutes").default(0).notNull(),
+    // overtime_minutes split into the rule set's levels (they add up to it).
+    ot_level1_minutes: integer("ot_level1_minutes").default(0).notNull(),
+    ot_level2_minutes: integer("ot_level2_minutes").default(0).notNull(),
+    ot_level3_minutes: integer("ot_level3_minutes").default(0).notNull(),
     leave_request_id: uuid("leave_request_id").references(() => requests.id, {
       onDelete: "set null",
     }),

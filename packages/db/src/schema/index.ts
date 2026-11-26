@@ -7,3 +7,4 @@ export * from "./schedules";
 export * from "./rules";
 export * from "./attendance";
 export * from "./requests";
+export * from "./leave";

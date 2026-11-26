@@ -7,6 +7,7 @@ import {
   daily_attendances,
   departments,
   employees,
+  organizations,
   shifts,
   and,
   asc,
@@ -20,7 +21,10 @@ import {
   isRealDate,
   localDateOf,
   localTimeOf,
+  lockProblem,
   sameResult,
+  validateLockDay,
+  type AttendanceLock,
   type AttendanceOutcome,
   type AttendancePage,
   type AttendanceQueueStatus,
@@ -29,6 +33,7 @@ import {
   type ResolvedScope,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { readAttendanceLock } from "../attendance-queue/attendance-lock";
 import { dayWhere, employeeWhere } from "../../common/scope/scope-filter";
 import { RecalcQueueService, type RecalcTarget } from "../attendance-queue/recalc-queue.service";
 import { AttendanceEngineService, type DayRun } from "./attendance-engine.service";
@@ -70,6 +75,29 @@ function nameOrCode(search?: string) {
 /** Reads saved attendance, explains a day, and starts recalculations. */
 @Injectable()
 export class AttendanceService {
+  /** The company's attendance lock. */
+  lock(organizationId: string): Promise<AttendanceLock> {
+    return readAttendanceLock(this.db, organizationId);
+  }
+
+  /** Sets the lock day (company admin only, checked by the controller) and writes the audit log. */
+  async setLock(organizationId: string, actorId: string, lockDay: number | null): Promise<AttendanceLock> {
+    const problem = validateLockDay(lockDay);
+    if (problem) throw new BadRequestException(problem);
+    await this.db.transaction(async (tx) => {
+      await tx.update(organizations).set({ attendance_lock_day: lockDay, updated_at: new Date() }).where(eq(organizations.id, organizationId));
+      await tx.insert(audit_logs).values({
+        organization_id: organizationId,
+        user_id: actorId,
+        action: "ATTENDANCE_LOCK_CHANGED",
+        entity: "organizations",
+        entity_id: organizationId,
+        details: { lockDay },
+      });
+    });
+    return this.lock(organizationId);
+  }
+
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly engine: AttendanceEngineService,
@@ -311,6 +339,8 @@ export class AttendanceService {
     const emp = await this.dayInScope(organizationId, scope, employeeId, date);
     const startedAt = new Date();
     const snap = await this.engine.snapshotFor(organizationId, employeeId, date);
+    const locked = lockProblem([date], snap.lockedBefore);
+    if (locked) throw new BadRequestException(locked);
     const run = await this.engine.recalculate(snap, employeeId, date);
     if (!run) throw new NotFoundException("Employee not found.");
     const cleared = await this.db

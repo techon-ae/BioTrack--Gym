@@ -16,7 +16,61 @@ import {
   Min,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { MAX_RULE_MINUTES, WEEKEND_COLORS } from "@biometric/shared";
+import { Type } from "class-transformer";
+import { ArrayMinSize, IsNumber, ValidateNested } from "class-validator";
+import { MAX_OT_RATE, MAX_OT_ROUND_UNIT, MAX_RULE_MINUTES, OT_ROUND_MODES, WEEKEND_COLORS } from "@biometric/shared";
+
+/** One kind of overtime split into levels: level 1 to `level1UpTo` minutes, level 2 to `level2UpTo`, then level 3. */
+export class OtLevelRuleDto {
+  @ApiPropertyOptional({ nullable: true, example: 120 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_RULE_MINUTES)
+  level1UpTo?: number | null;
+
+  @ApiPropertyOptional({ nullable: true, example: 240 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_RULE_MINUTES)
+  level2UpTo?: number | null;
+
+  @ApiProperty({ example: [1.25, 1.5, 2], description: "Pay rate of levels 1, 2 and 3" })
+  @IsArray()
+  @ArrayMinSize(3)
+  @ArrayMaxSize(3)
+  @IsNumber({ maxDecimalPlaces: 2 }, { each: true })
+  @Min(0, { each: true })
+  @Max(MAX_OT_RATE, { each: true })
+  rates: number[];
+}
+
+export class OtLevelsDto {
+  @ApiPropertyOptional({ type: OtLevelRuleDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => OtLevelRuleDto)
+  workday?: OtLevelRuleDto;
+
+  @ApiPropertyOptional({ type: OtLevelRuleDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => OtLevelRuleDto)
+  weekend?: OtLevelRuleDto;
+
+  @ApiPropertyOptional({ type: OtLevelRuleDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => OtLevelRuleDto)
+  holiday?: OtLevelRuleDto;
+
+  @ApiPropertyOptional({ type: OtLevelRuleDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => OtLevelRuleDto)
+  weekly?: OtLevelRuleDto;
+}
 
 const OVERTIME_MODES = ["DISABLED", "APPROVAL", "AUTO"] as const;
 const MISSING_CHECKOUT = ["INCOMPLETE", "ABSENT"] as const;
@@ -135,6 +189,24 @@ export class RuleSettingsDto {
   @Min(0)
   @Max(MAX_RULE_MINUTES)
   weeklyOtMaxMinutes?: number | null;
+
+  @ApiPropertyOptional({ nullable: true, example: 15, description: "Round overtime to this many minutes. Empty: no rounding." })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_OT_ROUND_UNIT)
+  otRoundUnit?: number | null;
+
+  @ApiPropertyOptional({ enum: OT_ROUND_MODES, description: "Default DOWN" })
+  @IsOptional()
+  @IsIn(OT_ROUND_MODES)
+  otRoundMode?: (typeof OT_ROUND_MODES)[number];
+
+  @ApiPropertyOptional({ type: OtLevelsDto, description: "Overtime levels and pay rates per kind; kinds left out have one level at rate 1" })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => OtLevelsDto)
+  otLevels?: OtLevelsDto;
 
   @ApiPropertyOptional({ nullable: true, example: 30 })
   @IsOptional()

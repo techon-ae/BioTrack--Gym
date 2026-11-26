@@ -81,6 +81,7 @@ async function bootstrap() {
     .addTag("Rules & Holidays (Area E)", "Global, department and group rule sets: holidays, weekends, overtime, late and early rules, alert limits")
     .addTag("Alerts (Area E)", "Log of late, early-leave and absence alerts that were sent or tried")
     .addTag("Approvals (Area G)", "Manual logs, leave, overtime and training: add, approve, reject, revoke, with history")
+    .addTag("Leave balances", "Yearly leave allowance per leave type, balances per person and HR adjustments")
     .addTag("Attendance", "Daily attendance worked out from punches, shifts, rules and approved requests; recalculation and day check")
     .addTag("Reports", "Transactional, daily, weekly, monthly and summary reports worked out from existing tables, with CSV export")
     .addTag("Biometric PINs", "The PIN each employee is known by on the machines, unknown PINs, and sending employees to machines")

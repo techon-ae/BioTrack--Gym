@@ -5,6 +5,8 @@ import { Card, Button, EmptyState, PageHeader, Tabs, TabsList, TabsTrigger, Tabs
 import { UsersView } from "./UsersView";
 import { SettingsOverview } from "./SettingsOverview";
 import { DisplaySettings } from "./DisplaySettings";
+import { AttendanceLockCard } from "../../attendance/components/AttendanceLockCard";
+import { ApprovalStepsCard } from "../../requests/components/ApprovalStepsCard";
 import { organizationApi } from "../../organization/services/organization.service";
 import { RolePermissionsView } from "./RolePermissionsView";
 import { useCustomRoles } from "../hooks/useCustomRoles";
@@ -182,6 +184,13 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
           onOpenTab={onSubTabChange}
           onOpenPage={onOpenPage}
         />
+      )}
+
+      {activeSubTab === "overview" && isMaster && (
+        <>
+          <AttendanceLockCard />
+          <ApprovalStepsCard />
+        </>
       )}
 
       {activeSubTab === "display" && <DisplaySettings />}

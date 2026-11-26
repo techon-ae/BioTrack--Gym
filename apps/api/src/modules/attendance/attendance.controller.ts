@@ -5,6 +5,7 @@ import {
   Get,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   UnauthorizedException,
   UseGuards,
@@ -13,12 +14,13 @@ import { ApiBearerAuth, ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swa
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { RequirePermission } from "../../common/decorators/access.decorator";
+import { RequirePermission, RequireRoles } from "../../common/decorators/access.decorator";
+import { Role } from "@biometric/shared";
 import { scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { AttendanceService } from "./attendance.service";
 import { AttendanceFiltersService } from "./attendance-filters.service";
-import { DayQueryDto, ListAttendanceQueryDto, MyDayQueryDto, OverviewQueryDto, RecalculateDayDto, RecalculateRangeDto } from "./dto";
+import { AttendanceLockDto, DayQueryDto, ListAttendanceQueryDto, MyDayQueryDto, OverviewQueryDto, RecalculateDayDto, RecalculateRangeDto } from "./dto";
 
 const orgOf = (user: UserResponseDto): string => {
   if (!user.organizationId) throw new UnauthorizedException("No active organization context.");
@@ -35,6 +37,19 @@ export class AttendanceController {
     private readonly attendance: AttendanceService,
     private readonly filters: AttendanceFiltersService
   ) {}
+
+  @Get("lock")
+  @ApiOperation({ summary: "The attendance lock: lock day and the first day still open" })
+  lock(@CurrentUser() user: UserResponseDto) {
+    return this.attendance.lock(orgOf(user));
+  }
+
+  @Put("lock")
+  @RequireRoles(Role.COMPANY_ADMIN)
+  @ApiOperation({ summary: "Set the lock day (company admin): from that day of each month the month before is closed" })
+  setLock(@CurrentUser() user: UserResponseDto, @Body() dto: AttendanceLockDto) {
+    return this.attendance.setLock(orgOf(user), user.id, dto.lockDay ?? null);
+  }
 
   @Get("mine")
   @ApiOperation({ summary: "The signed-in employee's own days" })

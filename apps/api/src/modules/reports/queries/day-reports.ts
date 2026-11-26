@@ -39,7 +39,12 @@ export const dailyWorkedHours =(ctx: ReportContext) =>
   dayReport(ctx, sql`${firstIn}, ${lastOut}, ${D.worked_minutes} AS "worked", ${D.break_minutes} AS "breaks"`, sql`${D.worked_minutes} > 0`);
 
 export const dailyOvertime = (ctx: ReportContext) =>
-  dayReport(ctx, sql`${D.worked_minutes} AS "worked", ${D.overtime_minutes} AS "overtime"`, sql`${D.overtime_minutes} > 0`);
+  dayReport(
+    ctx,
+    sql`${D.worked_minutes} AS "worked", ${D.overtime_minutes} AS "overtime", ${D.ot_level1_minutes} AS "otLevel1",
+      ${D.ot_level2_minutes} AS "otLevel2", ${D.ot_level3_minutes} AS "otLevel3"`,
+    sql`${D.overtime_minutes} > 0`
+  );
 
 /** The leave request's own dates: it is stored as midnight to the midnight after the last day. */
 export const dailyLeave = (ctx: ReportContext) =>

@@ -7,6 +7,7 @@ import { describeWhen } from "../lib/format";
 import { RequestTable, type RowAction } from "./RequestTable";
 import { RequestFormDialog } from "./RequestFormDialog";
 import { RequestHistoryDialog } from "./RequestHistoryDialog";
+import { MyLeaveBalance } from "../../leave/components/MyLeaveBalance";
 
 const PAGE_SIZE = 25;
 const STATUSES: { value: StatusFilter; label: string }[] = [
@@ -162,6 +163,8 @@ export const RequestTypeTab: React.FC<{
           </Button>
         )}
       </div>
+
+      {mine && type === "LEAVE" && <MyLeaveBalance />}
 
       {list.isError ? (
         <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">

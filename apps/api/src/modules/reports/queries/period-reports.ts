@@ -1,4 +1,4 @@
-import { daily_attendances, departments, employee_groups, employee_group_members, employees, branches, eq, and, sql } from "@biometric/db";
+import { daily_attendances, departments, employee_groups, employee_group_members, employees, branches, rule_sets, eq, and, sql } from "@biometric/db";
 import { employeeWhere } from "../../../common/scope/scope-filter";
 import {
   BY_PERSON,
@@ -20,12 +20,19 @@ const MONTH = sql`to_char(${D.work_date}, 'YYYY-MM')`;
 const PERSON_GROUP = sql`${E.id}, ${branches.id}, ${departments.id}`;
 
 /** Totals per person for each week (Monday first). */
-function perPersonByPeriod(ctx: ReportContext, period: "week" | "month", columns: ReturnType<typeof sql>, having: ReturnType<typeof sql>): ReportQuery {
+function perPersonByPeriod(
+  ctx: ReportContext,
+  period: "week" | "month",
+  columns: ReturnType<typeof sql>,
+  having: ReturnType<typeof sql>,
+  joins: ReturnType<typeof sql> = sql``
+): ReportQuery {
   const key = period === "week" ? WEEK : MONTH;
   const label = period === "week" ? sql`${WEEK}::text AS "week"` : sql`${MONTH} AS "month"`;
   return {
     inner: sql`SELECT ${label}, ${PERSON_COLUMNS}, ${columns}
       ${PERSON_FROM}
+      ${joins}
       WHERE ${dayConditions(ctx)}
       GROUP BY ${key}, ${PERSON_GROUP}
       HAVING ${having}`,
@@ -37,11 +44,38 @@ const workedColumns = sql`(count(*) FILTER (WHERE ${D.worked_minutes} > 0))::int
   coalesce(sum(${D.worked_minutes}), 0)::int AS "worked", coalesce(sum(${D.break_minutes}), 0)::int AS "breaks"`;
 const overtimeColumns = sql`(count(*) FILTER (WHERE ${D.overtime_minutes} > 0))::int AS "days",
   coalesce(sum(${D.overtime_minutes}), 0)::int AS "overtime"`;
+
+const RS = rule_sets;
+/** The rule set the day was worked out with: its overtime levels and weekly limits. */
+const DAY_RULES = sql`LEFT JOIN ${RS} ON ${RS.id} = ${D.rule_set_id}`;
+/** The overtime kind of the day, as the key of `rule_sets.ot_levels`. */
+const OT_KIND = sql`(CASE ${D.day_type} WHEN 'WORKING' THEN 'workday' WHEN 'WEEKEND' THEN 'weekend' ELSE 'holiday' END)`;
+const rate = (level: number) => sql`coalesce((${RS.ot_levels} -> ${OT_KIND} -> 'rates' ->> ${level})::numeric, 1)`;
+/** Overtime as paid minutes: each level times its pay rate (the shared `paidMinutes`). */
+const PAID_OVERTIME = sql`coalesce(round(sum(${D.ot_level1_minutes} * ${rate(0)} + ${D.ot_level2_minutes} * ${rate(1)} + ${D.ot_level3_minutes} * ${rate(2)})), 0)::int`;
+
+/**
+ * Weekly overtime (the shared `weeklyOvertime`): time worked in the week beyond the rule set's weekly
+ * hours, at most its weekly maximum. The rule set of the week's latest day decides.
+ */
+const WEEKLY_OVERTIME = sql`(CASE WHEN (array_agg(${RS.weekly_ot_enabled} ORDER BY ${D.work_date} DESC))[1]
+    AND (array_agg(${RS.weekly_ot_min_minutes} ORDER BY ${D.work_date} DESC))[1] IS NOT NULL
+  THEN least(
+    greatest(0, coalesce(sum(${D.worked_minutes}), 0) - (array_agg(${RS.weekly_ot_min_minutes} ORDER BY ${D.work_date} DESC))[1]),
+    coalesce((array_agg(${RS.weekly_ot_max_minutes} ORDER BY ${D.work_date} DESC))[1], 2147483647))
+  ELSE 0 END)::int`;
 const anyWork = sql`sum(${D.worked_minutes}) > 0`;
 const anyOvertime = sql`sum(${D.overtime_minutes}) > 0`;
 
 export const weeklyWorkedHours = (ctx: ReportContext) => perPersonByPeriod(ctx, "week", workedColumns, anyWork);
-export const weeklyOvertime = (ctx: ReportContext) => perPersonByPeriod(ctx, "week", overtimeColumns, anyOvertime);
+export const weeklyOvertime = (ctx: ReportContext) =>
+  perPersonByPeriod(
+    ctx,
+    "week",
+    sql`${overtimeColumns}, coalesce(sum(${D.worked_minutes}), 0)::int AS "worked", ${WEEKLY_OVERTIME} AS "weeklyOvertime"`,
+    sql`sum(${D.overtime_minutes}) > 0 OR ${WEEKLY_OVERTIME} > 0`,
+    DAY_RULES
+  );
 export const monthlyWorkedHours = (ctx: ReportContext) => perPersonByPeriod(ctx, "month", workedColumns, anyWork);
 export const monthlyOvertime = (ctx: ReportContext) => perPersonByPeriod(ctx, "month", overtimeColumns, anyOvertime);
 
@@ -82,8 +116,13 @@ export const summaryPayroll = (ctx: ReportContext): ReportQuery => {
         coalesce(sum(${D.late_minutes}), 0)::int AS "lateMinutes",
         coalesce(sum(${D.early_leave_minutes}), 0)::int AS "earlyMinutes",
         coalesce(sum(${D.worked_minutes}), 0)::int AS "worked",
-        coalesce(sum(${D.overtime_minutes}), 0)::int AS "overtime"
+        coalesce(sum(${D.overtime_minutes}), 0)::int AS "overtime",
+        coalesce(sum(${D.ot_level1_minutes}), 0)::int AS "otLevel1",
+        coalesce(sum(${D.ot_level2_minutes}), 0)::int AS "otLevel2",
+        coalesce(sum(${D.ot_level3_minutes}), 0)::int AS "otLevel3",
+        ${PAID_OVERTIME} AS "overtimePaid"
       ${PERSON_FROM}
+      ${DAY_RULES}
       WHERE ${dayConditions(ctx)} AND NOT ${D.provisional}
       GROUP BY ${PERSON_GROUP}`,
     order: BY_PERSON,

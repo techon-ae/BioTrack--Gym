@@ -1,7 +1,7 @@
 import { Type } from "class-transformer";
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import type { DayStatus } from "@biometric/shared";
+import { MAX_LOCK_DAY, type DayStatus } from "@biometric/shared";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_MESSAGE = "Use a date like 2026-11-10.";
@@ -101,6 +101,16 @@ export class MyDayQueryDto {
   @ApiProperty({ example: "2026-11-10" })
   @Matches(DATE, { message: DATE_MESSAGE })
   date: string;
+}
+
+/** Body of "set the attendance lock day". */
+export class AttendanceLockDto {
+  @ApiPropertyOptional({ nullable: true, example: 5, description: "From this day of each month the month before is locked. Null: no lock." })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_LOCK_DAY)
+  lockDay?: number | null;
 }
 
 /** Body of "recalculate this one day now". */

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   validateRequest,
+  approvalStep,
   requestWorkDates,
   nextDay,
   isRealDate,
@@ -87,4 +88,15 @@ test("only pending can be decided, only approved can be revoked", () => {
   assert.equal(canDecide("APPROVED"), false);
   assert.equal(canRevoke("APPROVED"), true);
   assert.equal(canRevoke("PENDING"), false);
+});
+
+test("approvalStep: one step, or the manager first and HR after", () => {
+  const base = { twoStep: true, actorId: "u-hr", managerApprovedBy: null as string | null };
+  assert.deepEqual(approvalStep({ ...base, twoStep: false, actorRole: "HR_ADMIN" }), { step: "FINAL" });
+  assert.deepEqual(approvalStep({ ...base, actorRole: "MANAGER", actorId: "u-m" }), { step: "MANAGER" });
+  assert.ok("refused" in approvalStep({ ...base, actorRole: "MANAGER", actorId: "u-m", managerApprovedBy: "u-m" }));
+  assert.ok("refused" in approvalStep({ ...base, actorRole: "HR_ADMIN" }));
+  assert.deepEqual(approvalStep({ ...base, actorRole: "HR_ADMIN", managerApprovedBy: "u-m" }), { step: "FINAL" });
+  assert.deepEqual(approvalStep({ ...base, actorRole: "COMPANY_ADMIN" }), { step: "FINAL" });
+  assert.ok("refused" in approvalStep({ ...base, actorRole: "COMPANY_ADMIN", actorId: "u-m", managerApprovedBy: "u-m" }));
 });

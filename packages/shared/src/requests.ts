@@ -93,6 +93,35 @@ export interface RequestItem {
   createdByName: string | null;
   decidedAt: string | null;
   decidedByName: string | null;
+  /** Two-step approval: when and by whom the manager approved (still PENDING for HR). */
+  managerApprovedAt: string | null;
+  managerApprovedByName: string | null;
+}
+
+/** Company setting for approvals. */
+export interface ApprovalSettings {
+  /** Manager first, then HR. Off: one approval decides. */
+  twoStepApproval: boolean;
+}
+
+/**
+ * Which step an approval is under two-step approval (manager first, then HR):
+ * a Manager gives the first step; anyone else with the approve right gives the final one after it.
+ * A company admin may give the final approval straight away (for people with no manager).
+ */
+export function approvalStep(o: {
+  twoStep: boolean;
+  actorRole: string;
+  actorId: string;
+  managerApprovedBy: string | null;
+}): { step: "MANAGER" | "FINAL" } | { refused: string } {
+  if (!o.twoStep) return { step: "FINAL" };
+  if (o.actorRole === "MANAGER") {
+    return o.managerApprovedBy ? { refused: "The manager has already approved this request; HR gives the final approval." } : { step: "MANAGER" };
+  }
+  if (!o.managerApprovedBy && o.actorRole !== "COMPANY_ADMIN") return { refused: "This request waits for the manager's approval first." };
+  if (o.managerApprovedBy === o.actorId) return { refused: "The final approval must come from someone other than the manager who approved it." };
+  return { step: "FINAL" };
 }
 
 export interface RequestHistoryItem {

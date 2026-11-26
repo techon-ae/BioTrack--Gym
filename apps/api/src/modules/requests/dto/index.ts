@@ -91,6 +91,12 @@ export class DecisionDto {
   note?: string;
 }
 
+export class ApprovalSettingsDto {
+  @ApiProperty({ description: "Manager first, then HR. Off: one approval decides." })
+  @IsBoolean()
+  twoStepApproval: boolean;
+}
+
 export class ListRequestsQueryDto {
   @ApiPropertyOptional({ enum: TYPES })
   @IsOptional()

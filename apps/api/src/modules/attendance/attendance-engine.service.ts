@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { daily_attendances, and, eq, sql } from "@biometric/db";
-import { computeDay, type AttendanceOutcome } from "@biometric/shared";
+import { computeDay, isLocked, type AttendanceOutcome } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import type { DbOrTx } from "../attendance-queue/recalc-queue.service";
 import { AttendanceEventsService } from "../attendance-live/attendance-events.service";
@@ -45,10 +45,11 @@ export class AttendanceEngineService {
   }
 
   /**
-   * Works out a day and saves it. Returns null when the employee no longer exists.
-   * After the commit, open live streams are told the day changed.
+   * Works out a day and saves it. Returns null when the employee no longer exists, or the day is in a
+   * locked period (its saved result stays as it was). After the commit, open live streams are told the day changed.
    */
   async recalculate(snap: OrgSnapshot, employeeId: string, workDate: string): Promise<DayRun | null> {
+    if (isLocked(workDate, snap.lockedBefore)) return null;
     const run = await this.db.transaction(async (tx): Promise<DayRun | null> => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${employeeId}:${workDate}`}, 0))`);
       const inputs = await this.inputsService.loadDay(tx, snap, employeeId, workDate, new Date());
@@ -107,6 +108,9 @@ export class AttendanceEngineService {
       late_minutes: r.lateMinutes,
       early_leave_minutes: r.earlyLeaveMinutes,
       overtime_minutes: r.overtimeMinutes,
+      ot_level1_minutes: r.overtimeLevels[0],
+      ot_level2_minutes: r.overtimeLevels[1],
+      ot_level3_minutes: r.overtimeLevels[2],
       leave_request_id: r.leaveRequestId,
       calculated_at: new Date(),
     };

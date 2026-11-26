@@ -68,6 +68,8 @@ export const TimeTableDialog: React.FC<{
   const [unscheduled, setUnscheduled] = useState<UnscheduledTime>(DEFAULT_UNSCHEDULED);
   /** Which settings tab is open. */
   const [tab, setTab] = useState("limits");
+  /** "Ends next day" (BioTime's cross-day). Only the person turns it on: the times alone never decide it. */
+  const [nextDay, setNextDay] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -79,8 +81,10 @@ export const TimeTableDialog: React.FC<{
       setDays({ full: "", half: "" });
       setFlexible(false);
       setUnscheduled(DEFAULT_UNSCHEDULED);
+      setNextDay(false);
       return;
     }
+    setNextDay(editing.crossesMidnight);
     setUnscheduled(editing.unscheduled ?? DEFAULT_UNSCHEDULED);
     setDays({ full: asHours(editing.fullDayMinutes), half: asHours(editing.halfDayMinutes) });
     setFlexible(editing.flexible);
@@ -114,15 +118,18 @@ export const TimeTableDialog: React.FC<{
     setAuto((a) => ({ ...a, [key]: false }));
   };
 
-  const hours = { startTime: form.startTime, endTime: form.endTime, crossesMidnight: endsNextDay(form.startTime, form.endTime) };
+  const hours = { startTime: form.startTime, endTime: form.endTime, crossesMidnight: nextDay };
   const hoursReady = Boolean(form.startTime && form.endTime);
   const sameTime = hoursReady && form.startTime === form.endTime;
+  /** An end before the start cannot be on the same day: the person fixes the times or turns the switch on. */
+  const endBeforeStart = endsNextDay(form.startTime, form.endTime) && !nextDay;
+  const timesOk = hoursReady && !sameTime && !endBeforeStart;
   const windowsMissing = !form.checkInEnd || !form.checkOutEnd;
   const windowProblem = flexible
     ? null
     : windowsMissing
     ? "Fill in \"On time until\" and \"Latest check-out\"."
-    : hoursReady && !sameTime
+    : timesOk
       ? timeTableWindowProblem({
           ...hours,
           checkInStart: form.checkInStart || null,
@@ -137,10 +144,12 @@ export const TimeTableDialog: React.FC<{
   const updateHours = (patch: Partial<Pick<Form, "startTime" | "endTime">>) => {
     const next = { ...form, ...patch };
     if (next.startTime && next.endTime && next.startTime !== next.endTime) {
-      const nextHours = { startTime: next.startTime, endTime: next.endTime, crossesMidnight: endsNextDay(next.startTime, next.endTime) };
+      const nextHours = { startTime: next.startTime, endTime: next.endTime, crossesMidnight: nextDay };
+      // While the end is before the start with the switch off, the hours are not valid yet: keep the breaks.
+      const unfinished = endsNextDay(next.startTime, next.endTime) && !nextDay;
       const kept = form.breakIds.filter((id) => {
         const b = breaks.find((x) => x.id === id);
-        return !b || breakFitsTimeTable(b, nextHours);
+        return unfinished || !b || breakFitsTimeTable(b, nextHours);
       });
       if (kept.length !== form.breakIds.length) {
         const dropped = form.breakIds.length - kept.length;
@@ -159,13 +168,13 @@ export const TimeTableDialog: React.FC<{
 
   /** Why a break cannot be picked right now (null = it can). */
   const blockedReason = (b: BreakItem): string | null => {
-    if (!hoursReady || sameTime) return null;
+    if (!timesOk) return null;
     if (!breakFitsTimeTable(b, hours)) return `outside ${clock12(form.startTime)} to ${clock12(form.endTime)}`;
     const clash = breaks.find((o) => o.id !== b.id && form.breakIds.includes(o.id) && breaksOverlap(b, o, hours));
     return clash ? `overlaps ${clash.name}` : null;
   };
   const picked = breaks.filter((b) => form.breakIds.includes(b.id));
-  const totalMinutes = hoursReady && !sameTime ? spanMinutes(form.startTime, form.endTime) : 0;
+  const totalMinutes = timesOk ? spanMinutes(form.startTime, form.endTime, nextDay) : 0;
   const breakMinutes = picked.reduce((sum, b) => sum + spanMinutes(b.startTime, b.endTime), 0);
   const workMinutes = Math.max(0, totalMinutes - breakMinutes);
   const fullMinutes = asMinutes(days.full) ?? workMinutes;
@@ -180,15 +189,15 @@ export const TimeTableDialog: React.FC<{
         : null;
   const dayProblem =
     flexProblem ??
-    [days.full, days.half].some((v) => v.trim() !== "" && (Number.isNaN(Number(v)) || Number(v) < 0 || Number(v) > 24))
+    ([days.full, days.half].some((v) => v.trim() !== "" && (Number.isNaN(Number(v)) || Number(v) < 0 || Number(v) > 24))
       ? "Enter hours between 0 and 24."
       : halfMinutes > fullMinutes
         ? "A half day cannot need more hours than a full day."
-        : null;
+        : null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (sameTime || windowProblem || dayProblem) {
+    if (sameTime || endBeforeStart || windowProblem || dayProblem) {
       if (dayProblem) setTab("days");
       else if (windowProblem) setTab("limits");
       return;
@@ -278,6 +287,25 @@ export const TimeTableDialog: React.FC<{
         <FormField label={flexible ? "Latest finish" : "Ends"} htmlFor="tt-end" required>
           <TimePicker id="tt-end" value={form.endTime} onChange={(v) => updateHours({ endTime: v })} invalid={sameTime} />
         </FormField>
+      </div>
+
+      <div className="flex items-start justify-between gap-4 rounded-lg border border-slate-200 px-4 py-3">
+        <div>
+          <label htmlFor="tt-next-day" className="text-sm font-medium text-slate-900">
+            {flexible ? "Latest finish is the next day" : "Ends the next day"}
+          </label>
+          <p className="text-xs text-slate-500">
+            {nextDay
+              ? `${clock12(form.startTime)} today to ${clock12(form.endTime)} tomorrow${timesOk ? `: ${asHours(totalMinutes)} h` : ""}.`
+              : "Turn on when the end is on the next calendar day, e.g. 04:00 to 06:00 the next day."}
+          </p>
+          {endBeforeStart && (
+            <p className="mt-1 text-xs font-medium text-rose-600" role="alert">
+              The end is before the start. Fix the times, or turn this on if it ends the next day.
+            </p>
+          )}
+        </div>
+        <Switch id="tt-next-day" checked={nextDay} onCheckedChange={setNextDay} />
       </div>
 
       {flexible ? (

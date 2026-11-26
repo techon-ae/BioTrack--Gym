@@ -1,0 +1,119 @@
+/**
+ * Leave allowances and balances (pure functions, no database).
+ *
+ * A company gives each leave type a number of days per calendar year, all of it on 1 January.
+ * Someone who joins or leaves during the year gets the share of the year they are employed,
+ * rounded to the nearest half day. HR can add or take away days for one person and one year
+ * (an adjustment, for example days carried over). Days taken are the saved LEAVE days of
+ * that type, so weekends and holidays inside a leave never count.
+ */
+import { LEAVE_TYPES, type LeaveType } from "./requests.ts";
+
+export const MAX_LEAVE_DAYS_PER_YEAR = 366;
+
+/** One leave type's yearly allowance for the company. Null days: no limit is tracked. */
+export interface LeavePolicy {
+  leaveType: LeaveType;
+  daysPerYear: number | null;
+}
+
+/** One person's position for one leave type and year. */
+export interface LeaveBalance {
+  leaveType: LeaveType;
+  /** Allowance for the share of the year employed. Null when the type has no allowance. */
+  entitled: number | null;
+  /** Days added (or taken away) by HR for this year. */
+  adjusted: number;
+  /** Saved LEAVE days of this type in the year. */
+  taken: number;
+  /** Calendar days of pending leave requests of this type inside the year. */
+  pending: number;
+  /** entitled + adjusted - taken. Null when the type has no allowance. */
+  remaining: number | null;
+}
+
+export interface LeaveBalanceRow {
+  employeeId: string;
+  employeeName: string;
+  employeeCode: string;
+  branchName: string | null;
+  departmentName: string | null;
+  balances: LeaveBalance[];
+}
+
+export interface LeaveBalancePage {
+  year: number;
+  items: LeaveBalanceRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface LeaveAdjustmentInput {
+  employeeId: string;
+  leaveType: LeaveType;
+  year: number;
+  /** Positive adds days, negative takes them away. Halves allowed. */
+  days: number;
+  reason: string;
+}
+
+const isLeapYear = (year: number) => (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+const dayOfYear = (date: string): number => {
+  const [y, m, d] = date.split("-").map(Number);
+  return Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 86_400_000) + 1;
+};
+
+/** Days of `year` inside the employment dates ("YYYY-MM-DD", inclusive; null = open). */
+export function employedDaysInYear(year: number, joinDate: string | null, endDate: string | null): number {
+  const total = isLeapYear(year) ? 366 : 365;
+  const from = joinDate && joinDate > `${year}-01-01` ? (joinDate > `${year}-12-31` ? total + 1 : dayOfYear(joinDate)) : 1;
+  const to = endDate && endDate < `${year}-12-31` ? (endDate < `${year}-01-01` ? 0 : dayOfYear(endDate)) : total;
+  return Math.max(0, to - from + 1);
+}
+
+/** Rounds to the nearest half day. */
+export const toHalfDays = (days: number): number => Math.round(days * 2) / 2;
+
+/** The allowance for the share of the year someone is employed, to the nearest half day. */
+export function entitlement(daysPerYear: number, year: number, joinDate: string | null, endDate: string | null): number {
+  const total = isLeapYear(year) ? 366 : 365;
+  return toHalfDays((daysPerYear * employedDaysInYear(year, joinDate, endDate)) / total);
+}
+
+export function balanceFor(
+  policy: LeavePolicy | undefined,
+  year: number,
+  employee: { joinDate: string | null; endDate: string | null },
+  used: { adjusted: number; taken: number; pending: number }
+): Omit<LeaveBalance, "leaveType"> {
+  const entitled = policy?.daysPerYear == null ? null : entitlement(policy.daysPerYear, year, employee.joinDate, employee.endDate);
+  return {
+    entitled,
+    adjusted: used.adjusted,
+    taken: used.taken,
+    pending: used.pending,
+    remaining: entitled === null ? null : toHalfDays(entitled + used.adjusted - used.taken),
+  };
+}
+
+/** Leave types that are tracked: the ones with an allowance, plus any with days taken or adjusted. */
+export function trackedTypes(policies: readonly LeavePolicy[]): LeaveType[] {
+  const limited = new Set(policies.filter((p) => p.daysPerYear !== null).map((p) => p.leaveType));
+  return LEAVE_TYPES.filter((t) => limited.has(t));
+}
+
+export function validateAllowance(days: number | null): string | null {
+  if (days === null) return null;
+  if (!Number.isFinite(days) || days < 0 || days > MAX_LEAVE_DAYS_PER_YEAR || toHalfDays(days) !== days) {
+    return `Days per year must be 0 to ${MAX_LEAVE_DAYS_PER_YEAR}, in half days.`;
+  }
+  return null;
+}
+
+export function validateAdjustment(days: number): string | null {
+  if (!Number.isFinite(days) || days === 0 || Math.abs(days) > MAX_LEAVE_DAYS_PER_YEAR || toHalfDays(days) !== days) {
+    return "Enter the days to add or take away, in half days (for example 2 or -1.5).";
+  }
+  return null;
+}

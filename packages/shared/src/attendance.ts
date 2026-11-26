@@ -30,6 +30,7 @@ import {
 import type { DayType, RuleSetSettings } from "./rules.ts";
 import type { DayStatus, PunchSource, PunchState, RequestStatus } from "./enums.ts";
 import { gapMs, mergeSpans, pairInstants, totalMs, type Span } from "./punch-pairing.ts";
+import { otKindOf, roundMinutes, splitLevels, type OtSplit } from "./overtime.ts";
 
 // ── Types ───────────────────────────────────────────────────────────
 
@@ -121,6 +122,8 @@ export interface DayResult {
   lateMinutes: number;
   earlyLeaveMinutes: number;
   overtimeMinutes: number;
+  /** The overtime split into the rule set's levels for this kind of day (all level 1 without levels). */
+  overtimeLevels: OtSplit;
   leaveRequestId: string | null;
   shiftId: string | null;
   ruleSetId: string | null;
@@ -331,7 +334,9 @@ function pairedMinutes(i: AttendanceInput, used: AttendancePunch[], stays: Span[
 
 // ── Overtime ────────────────────────────────────────────────────────
 
-function clampOvertime(minutes: number, min: number | null, max: number | null): number {
+/** Rounds overtime to the rule set's unit, then applies the minimum and maximum. */
+function clampOvertime(i: AttendanceInput, raw: number, min: number | null, max: number | null): number {
+  const minutes = i.rules ? roundMinutes(raw, i.rules.otRoundUnit, i.rules.otRoundMode) : raw;
   if (min !== null && minutes < min) return 0;
   if (max !== null && minutes > max) return max;
   return minutes;
@@ -382,7 +387,7 @@ function overtimeFor(
     const raw = r.overtimeMode === "AUTO" ? workedMinutes : approvedOvertime(i, spans);
     const min = isHoliday ? r.holidayOtMinMinutes : r.weekendOtMinMinutes;
     const max = isHoliday ? r.holidayOtMaxMinutes : r.weekendOtMaxMinutes;
-    const ot = clampOvertime(raw, min, max);
+    const ot = clampOvertime(i, raw, min, max);
     trace.push({
       step: "OVERTIME",
       text:
@@ -444,7 +449,7 @@ function overtimeFor(
     }
   }
 
-  const ot = clampOvertime(raw, r.workdayOtMinMinutes, r.workdayOtMaxMinutes);
+  const ot = clampOvertime(i, raw, r.workdayOtMinMinutes, r.workdayOtMaxMinutes);
   trace.push({
     step: "OVERTIME",
     text:
@@ -682,6 +687,7 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
         lateMinutes: late,
         earlyLeaveMinutes: early,
         overtimeMinutes: overtime,
+        overtimeLevels: splitLevels(overtime, i.rules?.otLevels[otKindOf(i.dayType)]),
         leaveRequestId: opts.leaveId ?? null,
         shiftId: shift?.shiftId ?? null,
         ruleSetId: i.ruleSetId,
@@ -731,7 +737,7 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
 // ── API shapes (shared by the API and the web app) ──────────────────
 
 /** A result as sent over the API: instants as ISO strings. */
-export type DayResultView = Omit<DayResult, "firstInAt" | "lastOutAt"> & {
+export type DayResultView = Omit<DayResult, "firstInAt" | "lastOutAt" | "overtimeLevels"> & {
   firstInAt: string | null;
   lastOutAt: string | null;
 };

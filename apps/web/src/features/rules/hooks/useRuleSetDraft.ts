@@ -16,6 +16,7 @@ const SETTING_KEYS: (keyof RuleSetSettings)[] = [
   "weekendOtEnabled", "weekendOtMinMinutes", "weekendOtMaxMinutes",
   "holidayOtEnabled", "holidayOtMinMinutes", "holidayOtMaxMinutes",
   "weeklyOtEnabled", "weeklyOtMinMinutes", "weeklyOtMaxMinutes",
+  "otRoundUnit", "otRoundMode", "otLevels",
   "lateHalfDayFromMin", "lateFullDayFromMin", "earlyHalfDayFromMin", "earlyFullDayFromMin",
   "lateGraceMinutes", "earlyGraceMinutes",
   "missingCheckoutResult", "punchPairing", "alertLateLimit", "alertEarlyLeaveLimit", "alertAbsenceLimit",

@@ -1,6 +1,16 @@
 import type { RuleSet, NewRuleSet } from "@biometric/db";
-import type { RuleSetSettings } from "@biometric/shared";
+import { OT_KINDS, type OtLevels, type OtRoundMode, type RuleSetSettings } from "@biometric/shared";
 import type { RuleSettingsDto } from "./dto";
+
+/** Only the kinds that were sent, with every field present. */
+function levelsFromDto(dto: RuleSettingsDto["otLevels"]): OtLevels {
+  const levels: OtLevels = {};
+  for (const kind of OT_KINDS) {
+    const rule = dto?.[kind];
+    if (rule) levels[kind] = { level1UpTo: rule.level1UpTo ?? null, level2UpTo: rule.level2UpTo ?? null, rates: [rule.rates[0], rule.rates[1], rule.rates[2]] };
+  }
+  return levels;
+}
 
 /** A rule set row's settings in API shape. */
 export function toSettings(row: RuleSet): RuleSetSettings {
@@ -21,6 +31,9 @@ export function toSettings(row: RuleSet): RuleSetSettings {
     weeklyOtEnabled: row.weekly_ot_enabled,
     weeklyOtMinMinutes: row.weekly_ot_min_minutes,
     weeklyOtMaxMinutes: row.weekly_ot_max_minutes,
+    otRoundUnit: row.ot_round_unit,
+    otRoundMode: row.ot_round_mode as OtRoundMode,
+    otLevels: (row.ot_levels ?? {}) as OtLevels,
     lateHalfDayFromMin: row.late_half_day_from_min,
     lateFullDayFromMin: row.late_full_day_from_min,
     earlyHalfDayFromMin: row.early_half_day_from_min,
@@ -58,6 +71,9 @@ export function settingsFromDto(dto: RuleSettingsDto): RuleSetSettings {
     weeklyOtEnabled: dto.weeklyOtEnabled,
     weeklyOtMinMinutes: dto.weeklyOtMinMinutes ?? null,
     weeklyOtMaxMinutes: dto.weeklyOtMaxMinutes ?? null,
+    otRoundUnit: dto.otRoundUnit ?? null,
+    otRoundMode: dto.otRoundMode ?? "DOWN",
+    otLevels: levelsFromDto(dto.otLevels),
     lateHalfDayFromMin: dto.lateHalfDayFromMin ?? null,
     lateFullDayFromMin: dto.lateFullDayFromMin ?? null,
     earlyHalfDayFromMin: dto.earlyHalfDayFromMin ?? null,
@@ -96,6 +112,9 @@ export function settingsToColumns(s: RuleSetSettings): Omit<NewRuleSet, "organiz
     weekly_ot_enabled: s.weeklyOtEnabled,
     weekly_ot_min_minutes: s.weeklyOtMinMinutes,
     weekly_ot_max_minutes: s.weeklyOtMaxMinutes,
+    ot_round_unit: s.otRoundUnit,
+    ot_round_mode: s.otRoundMode,
+    ot_levels: s.otLevels,
     late_half_day_from_min: s.lateHalfDayFromMin,
     late_full_day_from_min: s.lateFullDayFromMin,
     early_half_day_from_min: s.earlyHalfDayFromMin,

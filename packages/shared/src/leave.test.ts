@@ -1,0 +1,42 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { balanceFor, employedDaysInYear, entitlement, trackedTypes, validateAdjustment, validateAllowance } from "./leave.ts";
+
+test("employed days: whole year, joined mid-year, left mid-year, outside the year", () => {
+  assert.equal(employedDaysInYear(2026, null, null), 365);
+  assert.equal(employedDaysInYear(2028, null, null), 366);
+  assert.equal(employedDaysInYear(2026, "2026-07-01", null), 184);
+  assert.equal(employedDaysInYear(2026, null, "2026-01-31"), 31);
+  assert.equal(employedDaysInYear(2026, "2027-01-05", null), 0);
+  assert.equal(employedDaysInYear(2026, null, "2025-12-31"), 0);
+  assert.equal(employedDaysInYear(2026, "2020-03-01", null), 365);
+});
+
+test("entitlement: full year upfront, a joiner gets their share to the half day", () => {
+  assert.equal(entitlement(30, 2026, "2019-05-01", null), 30);
+  assert.equal(entitlement(30, 2026, "2026-07-01", null), 15);
+  assert.equal(entitlement(21, 2026, "2026-10-01", null), 5.5);
+  assert.equal(entitlement(30, 2026, "2027-02-01", null), 0);
+});
+
+test("balance: allowance plus adjustment minus taken; no allowance means no limit", () => {
+  const employee = { joinDate: null, endDate: null };
+  assert.deepEqual(balanceFor({ leaveType: "ANNUAL", daysPerYear: 30 }, 2026, employee, { adjusted: 2, taken: 10, pending: 3 }), {
+    entitled: 30,
+    adjusted: 2,
+    taken: 10,
+    pending: 3,
+    remaining: 22,
+  });
+  assert.equal(balanceFor(undefined, 2026, employee, { adjusted: 0, taken: 4, pending: 0 }).remaining, null);
+});
+
+test("tracked types and input checks", () => {
+  assert.deepEqual(trackedTypes([{ leaveType: "SICK", daysPerYear: 15 }, { leaveType: "ANNUAL", daysPerYear: 30 }, { leaveType: "UNPAID", daysPerYear: null }]), ["SICK", "ANNUAL"]);
+  assert.equal(validateAllowance(30), null);
+  assert.equal(validateAllowance(null), null);
+  assert.ok(validateAllowance(2.3));
+  assert.ok(validateAllowance(-1));
+  assert.equal(validateAdjustment(-1.5), null);
+  assert.ok(validateAdjustment(0));
+});

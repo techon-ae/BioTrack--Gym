@@ -20,7 +20,7 @@ interface Props {
 }
 
 const workedMinutes = (t: TimeTableItem) =>
-  spanMinutes(t.startTime, t.endTime) - t.breaks.reduce((sum, b) => sum + spanMinutes(b.startTime, b.endTime), 0);
+  spanMinutes(t.startTime, t.endTime, t.crossesMidnight) - t.breaks.reduce((sum, b) => sum + spanMinutes(b.startTime, b.endTime), 0);
 
 /** Step 2: timetable (start, end) with the breaks taken during them. */
 export const TimeTablesSection: React.FC<Props> = ({ timeTables, breaks, shifts, isLoading, onChanged, rights, next }) => {

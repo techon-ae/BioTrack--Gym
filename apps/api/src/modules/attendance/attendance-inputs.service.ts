@@ -19,7 +19,7 @@ import {
   type RosterDay,
   type RuleSet,
 } from "@biometric/db";
-import { anchorShift, addDays, dayTypeFor, resolveAssignment, resolveRuleSet, shiftAppliesOn, zonedTimeToUtc, type AssignmentRule, type AttendanceInput, type ResolvableRuleSet, type ShiftDay, type ShiftRule, hoursOn } from "@biometric/shared";
+import { anchorShift, addDays, dayTypeFor, localDateOf, lockedBefore, resolveAssignment, resolveRuleSet, shiftAppliesOn, zonedTimeToUtc, type AssignmentRule, type AttendanceInput, type ResolvableRuleSet, type ShiftDay, type ShiftRule, hoursOn } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { ShiftsService } from "../shifts/shifts.service";
 import { toSettings } from "../rules/rules.mapper";
@@ -44,6 +44,8 @@ type SnapshotRuleSet = ResolvableRuleSet & { name: string; row: RuleSet };
 export interface OrgSnapshot {
   organizationId: string;
   defaultTimeZone: string;
+  /** First open day: earlier days are in a locked period and are never saved again. Null: no lock. */
+  lockedBefore: string | null;
   employees: Map<string, SnapshotEmployee>;
   branchTimeZone: Map<string, string>;
   ruleSets: SnapshotRuleSet[];
@@ -86,7 +88,7 @@ export class AttendanceInputsService {
     const [org, branchRows, emps, members, setRows, links, personLinks, holidayRows, assignmentRows, rosterRows, shiftList, tables] =
       await Promise.all([
         this.db
-          .select({ tz: organizations.default_timezone })
+          .select({ tz: organizations.default_timezone, lockDay: organizations.attendance_lock_day })
           .from(organizations)
           .where(eq(organizations.id, organizationId))
           .then((r) => r[0]),
@@ -168,6 +170,7 @@ export class AttendanceInputsService {
     return {
       organizationId,
       defaultTimeZone: org?.tz ?? "UTC",
+      lockedBefore: lockedBefore(localDateOf(new Date(), org?.tz || "UTC"), org?.lockDay ?? null),
       employees: new Map(emps.map((e) => [e.id, { ...e, groupIds: groupsOf.get(e.id) ?? [] }])),
       branchTimeZone: new Map(branchRows.map((b) => [b.id, b.tz])),
       ruleSets: setRows.map((row) => ({

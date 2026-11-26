@@ -6,6 +6,7 @@ import {
   doublePrecision,
   text,
   check,
+  smallint,
   boolean,
   timestamp,
   uniqueIndex,
@@ -35,9 +36,15 @@ export const organizations = pgTable("organizations", {
     (): AnyPgColumn => superAdmins.id,
     { onDelete: "set null" }
   ),
+  // Attendance lock (BioTime's lock date): from this day of each month the month before is closed. Null: off.
+  attendance_lock_day: smallint("attendance_lock_day"),
+  // Requests need the manager's approval first, then HR's (BioTime-style workflow). Off: one approval.
+  two_step_approval: boolean("two_step_approval").default(false).notNull(),
   created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-});
+}, (table) => [
+  check("organizations_lock_day_chk", sql`${table.attendance_lock_day} IS NULL OR ${table.attendance_lock_day} BETWEEN 1 AND 28`),
+]);
 
 // 2. Branch (`branches`)
 export const branches = pgTable(

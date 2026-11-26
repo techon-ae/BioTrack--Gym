@@ -32,6 +32,9 @@ const RULES: RuleSetSettings = {
   weeklyOtEnabled: false,
   weeklyOtMinMinutes: null,
   weeklyOtMaxMinutes: null,
+  otRoundUnit: null,
+  otRoundMode: "DOWN",
+  otLevels: {},
   lateHalfDayFromMin: null,
   lateFullDayFromMin: null,
   earlyHalfDayFromMin: null,
@@ -542,4 +545,26 @@ test("can leave from: leaving at or after it is not early, before it the full ea
   // It must sit inside the shift.
   assert.equal(timeTableWindowProblem({ ...GENERAL.timeTable, leaveFrom: "17:30" }), "Can leave from must be at or before the end time.");
   assert.equal(timeTableWindowProblem({ ...GENERAL.timeTable, leaveFrom: "08:00" }), "Can leave from must be after the start time.");
+});
+
+test("overtime is rounded, then split into the levels of the day's kind", () => {
+  const rules = {
+    overtimeMode: "AUTO" as const,
+    otRoundUnit: 30,
+    otRoundMode: "DOWN" as const,
+    otLevels: { workday: { level1UpTo: 60, level2UpTo: null, rates: [1.25, 1.5, 2] as [number, number, number] } },
+  };
+  const r = rowOf(computeDay(input({ punches: dayPunches("09:00", "18:40") }, rules)));
+  assert.equal(r.overtimeMinutes, 90);
+  assert.deepEqual(r.overtimeLevels, [60, 30, 0]);
+});
+
+test("a timetable can end the next day after its start time (04:00 to 06:00 next day = 26 h)", () => {
+  const long: ShiftDay = { shiftId: "s-long", shiftName: "Long duty", timeTable: { startTime: "04:00", endTime: "06:00", crossesMidnight: true }, breaks: [] };
+  const punches = [punch(D, "03:55"), punch(addDays(D, 1), "06:05")];
+  const r = rowOf(computeDay(input({ shifts: { prev: null, day: long, next: null }, punches })));
+  assert.equal(r.status, "PRESENT");
+  assert.equal(r.workedMinutes, 26 * 60 + 10);
+  assert.equal(r.lateMinutes, 0);
+  assert.equal(r.earlyLeaveMinutes, 0);
 });

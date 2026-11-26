@@ -49,6 +49,9 @@ export const requests = pgTable(
       onDelete: "set null",
     }),
     decided_at: timestamp("decided_at", { withTimezone: true }),
+    // Two-step approval (organizations.two_step_approval): the manager's step. The status stays PENDING until HR decides.
+    manager_approved_by_user_id: uuid("manager_approved_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    manager_approved_at: timestamp("manager_approved_at", { withTimezone: true }),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

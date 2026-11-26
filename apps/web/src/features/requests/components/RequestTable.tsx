@@ -69,6 +69,11 @@ export const RequestTable: React.FC<RequestTableProps> = ({
             <div>
               <Badge variant={s.variant}>{s.label}</Badge>
               {row.original.autoApproved && <span className="mt-1 block text-[11px] text-slate-500">Auto approved</span>}
+              {row.original.status === "PENDING" && row.original.managerApprovedAt && (
+                <span className="mt-1 block text-[11px] text-emerald-700">
+                  Manager approved ({row.original.managerApprovedByName ?? "-"}), waiting for HR
+                </span>
+              )}
             </div>
           );
         },

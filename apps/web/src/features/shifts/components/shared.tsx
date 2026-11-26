@@ -18,10 +18,10 @@ const minutesOf = (hhmm: string) => {
   return h * 60 + m;
 };
 
-/** Minutes from start to end; an end at or before the start means the next day. */
-export function spanMinutes(start: string, end: string): number {
+/** Minutes from start to end; an end at or before the start, or `nextDay`, means the end is the next day (04:00 to 06:00 next day = 26 h). */
+export function spanMinutes(start: string, end: string, nextDay = false): number {
   const diff = minutesOf(end) - minutesOf(start);
-  return diff > 0 ? diff : diff + 24 * 60;
+  return diff > 0 && !nextDay ? diff : diff + 24 * 60;
 }
 
 /** True when the end time is earlier than the start, so the hours run past midnight. */
@@ -60,7 +60,7 @@ export const TimeRange: React.FC<{ start: string; end: string; showDuration?: bo
       {clock12(start)} <span className="font-normal text-slate-400">to</span> {clock12(end)}
     </span>
     {nextDay && <span className="text-xs font-medium text-violet-600">next day</span>}
-    {showDuration && <span className="text-xs text-slate-500">{formatDuration(spanMinutes(start, end))}</span>}
+    {showDuration && <span className="text-xs text-slate-500">{formatDuration(spanMinutes(start, end, nextDay))}</span>}
   </span>
 );
 
@@ -184,7 +184,7 @@ export function AlignedTable<T extends { id: string }>({
       });
     }
     return cols;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the callbacks are re-read on every render by the parent
+     
   }, [columns, showActions, Icon, iconFor, rowLabel, onEdit, onDelete, editTitle, deleteTitle, canEdit, canDelete]);
 
   // Rows that are all loaded can be searched here (name, times, anything shown as text); server-paged lists are filtered by their parent.

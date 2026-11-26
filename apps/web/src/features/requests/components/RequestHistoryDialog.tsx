@@ -11,6 +11,7 @@ const ACTION_LABEL: Record<RequestAction, string> = {
   APPROVED: "Approved",
   REJECTED: "Rejected",
   REVOKED: "Revoked",
+  MANAGER_APPROVED: "Approved by the manager",
 };
 
 const DOT: Record<RequestAction, string> = {
@@ -19,6 +20,7 @@ const DOT: Record<RequestAction, string> = {
   APPROVED: "bg-emerald-500",
   REJECTED: "bg-rose-500",
   REVOKED: "bg-slate-500",
+  MANAGER_APPROVED: "bg-emerald-300",
 };
 
 /** One request: what it is for, and every step taken on it, oldest first. */

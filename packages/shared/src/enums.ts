@@ -184,6 +184,8 @@ export const RequestAction = {
   APPROVED: "APPROVED",
   REJECTED: "REJECTED",
   REVOKED: "REVOKED",
+  /** Two-step approval: the manager agreed; the request still waits for HR's final approval. */
+  MANAGER_APPROVED: "MANAGER_APPROVED",
 } as const;
 export type RequestAction = (typeof RequestAction)[keyof typeof RequestAction];
 
