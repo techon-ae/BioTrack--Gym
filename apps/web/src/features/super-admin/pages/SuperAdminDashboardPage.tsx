@@ -4,15 +4,12 @@ import { Plus, RefreshCw } from "lucide-react";
 import { Breadcrumb, Button, ConfirmDialog, PageHeader, toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { useSuperAdminAuth } from "../context/SuperAdminAuthContext";
-import { superAdminApi, superAdminKeys, type CompanyItem, type Plan } from "../services/super-admin.service";
+import { superAdminApi, superAdminKeys, type CompanyItem } from "../services/super-admin.service";
 import { CompaniesView } from "../components/CompaniesView";
-import { CreateCompanyModal } from "../components/CreateCompanyModal";
+import { CompanyDialog } from "../components/CompanyDialog";
 import { SuperAdminAuditView } from "../components/SuperAdminAuditView";
 import { SuperAdminDevicesView } from "../components/SuperAdminDevicesView";
 import { SuperAdminSidebar } from "../components/SuperAdminSidebar";
-import { PlanDialog } from "../components/subscriptions/PlanDialog";
-import { SubscriptionDialog } from "../components/subscriptions/SubscriptionDialog";
-import { SubscriptionsView } from "../components/subscriptions/SubscriptionsView";
 import { NAV_SECTIONS, PAGE_TEXT, type SuperAdminTab } from "../lib/pages";
 
 const PAGE_ICON = new Map(NAV_SECTIONS.flatMap((s) => s.items.map((i) => [i.id, i.icon] as const)));
@@ -22,16 +19,10 @@ export const SuperAdminDashboardPage: React.FC = () => {
   const { admin, logout } = useSuperAdminAuth();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<SuperAdminTab>("companies");
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [suspending, setSuspending] = useState<CompanyItem | null>(null);
   const companies = useQuery({ queryKey: superAdminKeys.companies, queryFn: superAdminApi.getCompanies });
-  const plans = useQuery({ queryKey: superAdminKeys.plans, queryFn: superAdminApi.getPlans });
-  const subscriptions = useQuery({ queryKey: superAdminKeys.subscriptions, queryFn: superAdminApi.getSubscriptions });
-  // null: closed. An empty company id: the person picks the company in the dialog.
-  const [subscribing, setSubscribing] = useState<{ companyId: string } | null>(null);
-  // null: closed. "new": add a plan.
-  const [planOpen, setPlanOpen] = useState<Plan | "new" | null>(null);
-  const subscribe = useCallback((company: CompanyItem) => setSubscribing({ companyId: company.id }), []);
+  // null: closed. "new": add a company; a company: edit it.
+  const [editing, setEditing] = useState<CompanyItem | "new" | null>(null);
   const isFetching = useIsFetching({ queryKey: superAdminKeys.all }) > 0;
   const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey: superAdminKeys.all }), [queryClient]);
 
@@ -73,26 +64,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
               <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
               Refresh
             </Button>
-            {activeTab === "subscriptions" && (
-              <>
-                <Button variant="outline" onClick={() => setPlanOpen("new")} className="gap-1.5">
-                  <Plus className="h-3.5 w-3.5" />
-                  New plan
-                </Button>
-                <Button
-                  variant="primary"
-                  onClick={() => setSubscribing({ companyId: "" })}
-                  disabled={!plans.data?.some((p) => p.isActive)}
-                  title={plans.data?.some((p) => p.isActive) ? undefined : "Create a plan first"}
-                  className="gap-1.5"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  New subscription
-                </Button>
-              </>
-            )}
             {activeTab === "companies" && (
-              <Button variant="primary" onClick={() => setIsCreateOpen(true)} className="gap-1.5">
+              <Button variant="primary" onClick={() => setEditing("new")} className="gap-1.5">
                 <Plus className="h-3.5 w-3.5" />
                 Add company
               </Button>
@@ -102,16 +75,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
           <main className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 pb-8 pt-2 lg:px-8">
             <PageHeader title={page.title} description={page.description} icon={PAGE_ICON.get(activeTab)} />
 
-            {activeTab === "subscriptions" ? (
-              <SubscriptionsView
-                plans={plans.data ?? []}
-                subscriptions={subscriptions.data ?? []}
-                isLoading={plans.isLoading || subscriptions.isLoading}
-                error={plans.error ?? subscriptions.error}
-                onEditPlan={setPlanOpen}
-                onChanged={refresh}
-              />
-            ) : activeTab === "devices" ? (
+            {activeTab === "devices" ? (
               <SuperAdminDevicesView />
             ) : activeTab === "audit" ? (
               <SuperAdminAuditView />
@@ -125,31 +89,14 @@ export const SuperAdminDashboardPage: React.FC = () => {
                 isLoading={companies.isLoading}
                 onSuspend={setSuspending}
                 onReactivate={reactivate}
-                subscriptions={subscriptions.data ?? []}
-                onSubscribe={subscribe}
+                onEdit={setEditing}
               />
             )}
           </main>
         </div>
       </div>
 
-      <CreateCompanyModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onSuccess={() => {
-          toast.success("Company created with the default rules and its first administrator.");
-          void refresh();
-        }}
-      />
-      <PlanDialog plan={planOpen} onClose={() => setPlanOpen(null)} onSaved={() => void refresh()} />
-      <SubscriptionDialog
-        request={subscribing}
-        companies={companies.data ?? []}
-        plans={plans.data ?? []}
-        subscriptions={subscriptions.data ?? []}
-        onClose={() => setSubscribing(null)}
-        onSaved={() => void refresh()}
-      />
+      <CompanyDialog company={editing} onClose={() => setEditing(null)} onSaved={() => void refresh()} />
       <ConfirmDialog
         open={suspending !== null}
         onOpenChange={(open) => !open && setSuspending(null)}

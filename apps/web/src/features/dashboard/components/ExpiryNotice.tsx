@@ -7,17 +7,16 @@ import { apiClient } from "@/lib/api-client";
 import { useAuth } from "../../auth/hooks/useAuth";
 
 interface Notice {
-  planName: string;
-  endsOn: string;
+  validUntil: string;
   daysLeft: number;
 }
 
-/** Tells a company admin, from 14 days before, that the subscription is about to end. */
-export const SubscriptionNotice: React.FC = () => {
+/** Tells a company admin, from 14 days before, that the company's access is about to end. */
+export const ExpiryNotice: React.FC = () => {
   const isAdmin = useAuth().user?.role === Role.COMPANY_ADMIN;
   const query = useQuery({
-    queryKey: ["subscription", "notice"],
-    queryFn: async () => (await apiClient<{ notice: Notice | null }>("/subscription/notice")).notice,
+    queryKey: ["expiry", "notice"],
+    queryFn: async () => (await apiClient<{ notice: Notice | null }>("/expiry/notice")).notice,
     enabled: isAdmin,
     refetchInterval: 60 * 60_000,
   });
@@ -35,10 +34,8 @@ export const SubscriptionNotice: React.FC = () => {
     >
       <CalendarClock className="h-5 w-5 shrink-0" aria-hidden="true" />
       <p>
-        <span className="font-semibold">
-          Your {notice.planName} subscription ends {when}
-        </span>{" "}
-        ({formatDate(notice.endsOn)}). The day after, nobody can sign in until it is renewed. Contact your BioTrack provider.
+        <span className="font-semibold">Your BioTrack access ends {when}</span> ({formatDate(notice.validUntil)}). The day after, nobody
+        can sign in until it is renewed. Contact your BioTrack provider.
       </p>
     </div>
   );

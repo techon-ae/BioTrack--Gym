@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { AlertCircle, Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { Button } from "@biometric/ui";
 import { emailProblem } from "@biometric/shared";
-import { AUTH_BUTTON, AuthHeading, AuthLayout } from "../../auth/components/AuthLayout";
+import { AUTH_BUTTON, AuthError, AuthHeading, AuthLayout } from "../../auth/components/AuthLayout";
 import { LoginField } from "../../auth/components/LoginField";
 import { useSuperAdminAuth } from "../context/SuperAdminAuthContext";
 
@@ -40,14 +40,9 @@ export const SuperAdminLoginPage: React.FC = () => {
 
   return (
     <AuthLayout>
+      <AuthError message={error} />
       <AuthHeading title="Super Admin" description="Manage companies and devices." />
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        {error && (
-          <div role="alert" className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
-            <AlertCircle className="h-4 w-4 shrink-0 text-rose-500" aria-hidden="true" />
-            <span>{error}</span>
-          </div>
-        )}
         <LoginField
           id="super-admin-email"
           label="Email"

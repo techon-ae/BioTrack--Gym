@@ -1,36 +1,30 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, Building2, CheckCircle2, Clock, Cpu, CreditCard, ShieldCheck, Users, XCircle } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, Clock, Cpu, Pencil, ShieldCheck, Users, XCircle } from "lucide-react";
 import { DataTable, FilterBar, RowMenu, SearchField, StatCard, StatusBadge, formatDate, type ColumnDef } from "@biometric/ui";
-import { currentSubscription } from "@biometric/shared";
+import { VALIDITY_STATUS_LABEL, validityStatus, type ValidityStatus } from "@biometric/shared";
 import { localToday } from "@/lib/local-date";
-import { SubscriptionBadge } from "./subscriptions/SubscriptionBadge";
-import type { CompanyItem, Subscription } from "../services/super-admin.service";
+import { money } from "../lib/money";
+import type { CompanyItem } from "../services/super-admin.service";
 
 const plural = (n: number, word: string) => (n === 1 ? word : `${word}s`);
+
+/** The shared badge colours these by name. */
+const VALIDITY_TONE: Record<Exclude<ValidityStatus, "NO_END">, string> = { ACTIVE: "ACTIVE", EXPIRING: "PENDING", EXPIRED: "TERMINATED" };
 
 interface CompaniesViewProps {
   companies: CompanyItem[];
   isLoading: boolean;
+  onEdit: (company: CompanyItem) => void;
   onSuspend: (company: CompanyItem) => void;
   onReactivate: (company: CompanyItem) => void;
-  /** Every subscription, to show each company's current one. */
-  subscriptions: Subscription[];
-  onSubscribe: (company: CompanyItem) => void;
 }
 
-/** The company list: totals on top, then every company with what it uses. */
-export const CompaniesView: React.FC<CompaniesViewProps> = ({
-  companies,
-  isLoading,
-  onSuspend,
-  onReactivate,
-  subscriptions,
-  onSubscribe,
-}) => {
+/** The company list: totals on top, then every company with what it uses and until when. */
+export const CompaniesView: React.FC<CompaniesViewProps> = ({ companies, isLoading, onEdit, onSuspend, onReactivate }) => {
   const [search, setSearch] = useState("");
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return companies.filter((c) => !q || c.name.toLowerCase().includes(q));
+    return companies.filter((c) => !q || [c.name, ...c.adminEmails].some((text) => text.toLowerCase().includes(q)));
   }, [companies, search]);
 
   const count = (status: string) => companies.filter((c) => c.status === status).length;
@@ -41,14 +35,23 @@ export const CompaniesView: React.FC<CompaniesViewProps> = ({
       {
         accessorKey: "name",
         header: "Company",
-        cell: ({ row }) => (
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-              <Building2 className="h-4 w-4" />
-            </span>
-            <span className="text-sm font-semibold text-ink">{row.original.name}</span>
-          </div>
-        ),
+        cell: ({ row }) => {
+          const [email, ...others] = row.original.adminEmails;
+          return (
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
+                <Building2 className="h-4 w-4" />
+              </span>
+              <div>
+                <span className="block text-sm font-semibold text-ink">{row.original.name}</span>
+                <span className="block text-xs text-ink-3" title={row.original.adminEmails.join(", ")}>
+                  {email ?? "No admin email"}
+                  {others.length > 0 && ` +${others.length} more`}
+                </span>
+              </div>
+            </div>
+          );
+        },
       },
       {
         accessorKey: "status",
@@ -56,11 +59,33 @@ export const CompaniesView: React.FC<CompaniesViewProps> = ({
         cell: ({ row }) => (
           <div>
             <StatusBadge status={row.original.status} />
-            {row.original.status === "SUSPENDED" && row.original.suspendedForSubscription && (
-              <span className="mt-1 block text-[11px] text-ink-3">Subscription ended</span>
+            {row.original.status === "SUSPENDED" && row.original.suspendedForExpiry && (
+              <span className="mt-1 block text-[11px] text-ink-3">End date passed</span>
             )}
           </div>
         ),
+      },
+      {
+        id: "validUntil",
+        header: "Valid until",
+        accessorFn: (c) => c.validUntil ?? "",
+        cell: ({ row }) => {
+          const { validUntil, price, currency } = row.original;
+          const status = validityStatus(validUntil, localToday());
+          return (
+            <div>
+              {validUntil && status !== "NO_END" ? (
+                <span className="flex items-center gap-2">
+                  <span className="whitespace-nowrap text-sm text-ink">{formatDate(validUntil)}</span>
+                  <StatusBadge status={VALIDITY_TONE[status]} label={VALIDITY_STATUS_LABEL[status]} />
+                </span>
+              ) : (
+                <span className="text-xs text-ink-3">{VALIDITY_STATUS_LABEL.NO_END}</span>
+              )}
+              {price !== null && <span className="block text-[11px] text-ink-3">{money(price, currency)}</span>}
+            </div>
+          );
+        },
       },
       {
         accessorKey: "timezone",
@@ -73,40 +98,23 @@ export const CompaniesView: React.FC<CompaniesViewProps> = ({
         ),
       },
       {
-        id: "subscription",
-        header: "Subscription",
-        cell: ({ row }) => {
-          const current = currentSubscription(
-            subscriptions.filter((s) => s.companyId === row.original.id),
-            localToday()
-          );
-          if (!current) return <span className="text-xs text-ink-3">None</span>;
-          return (
-            <div>
-              <span className="mr-2 text-sm font-medium text-ink">{current.planName}</span>
-              <SubscriptionBadge subscription={current} />
-              <span className="block text-[11px] text-ink-3">until {formatDate(current.endsOn)}</span>
-            </div>
-          );
-        },
-      },
-      {
         id: "usage",
         header: "In use",
         cell: ({ row }) => {
           const c = row.original;
+          const of = (max?: number | null) => (max ? ` of ${max}` : "");
           return (
             <div className="space-y-1">
               <span className="flex items-center gap-1.5 text-xs font-medium text-ink">
                 <Users className="h-3.5 w-3.5 text-primary" />
                 {c.usage?.employees || 0}
-                {c.maxEmployees ? ` of ${c.maxEmployees}` : ""} active employees
+                {of(c.maxEmployees)} active employees
               </span>
               <span className="flex items-center gap-1.5 text-[11px] text-ink-2">
                 <Cpu className="h-3 w-3 text-ink-3" />
                 {c.usage?.devices || 0}
-                {c.maxDevices ? ` of ${c.maxDevices}` : ""} {plural(c.usage?.devices || 0, "device")}, {c.usage?.branches || 0}{" "}
-                {(c.usage?.branches || 0) === 1 ? "branch" : "branches"}
+                {of(c.maxDevices)} {plural(c.maxDevices || c.usage?.devices || 0, "device")}, {c.usage?.branches || 0}
+                {of(c.maxBranches)} {(c.maxBranches || c.usage?.branches || 0) === 1 ? "branch" : "branches"}
               </span>
             </div>
           );
@@ -123,7 +131,7 @@ export const CompaniesView: React.FC<CompaniesViewProps> = ({
               <RowMenu
                 label={`Actions for ${c.name}`}
                 items={[
-                  { label: "New subscription", icon: CreditCard, onSelect: () => onSubscribe(c) },
+                  { label: "Edit company", icon: Pencil, onSelect: () => onEdit(c) },
                   c.status === "ACTIVE"
                     ? { label: "Suspend company", icon: XCircle, tone: "danger", separated: true, onSelect: () => onSuspend(c) }
                     : { label: "Reactivate company", icon: CheckCircle2, separated: true, onSelect: () => onReactivate(c) },
@@ -134,7 +142,7 @@ export const CompaniesView: React.FC<CompaniesViewProps> = ({
         },
       },
     ],
-    [onSuspend, onReactivate, onSubscribe, subscriptions]
+    [onEdit, onSuspend, onReactivate]
   );
 
   return (
@@ -145,7 +153,7 @@ export const CompaniesView: React.FC<CompaniesViewProps> = ({
         <StatCard label="Suspended" value={count("SUSPENDED")} hint="Cannot sign in" icon={AlertTriangle} />
         <StatCard label="Active employees" value={employees} hint="Across all companies" icon={Users} />
       </div>
-      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search company name..." />}>
+      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search name or email" />}>
         <span className="text-sm text-ink-2">
           {visible.length} {visible.length === 1 ? "company" : "companies"}
         </span>

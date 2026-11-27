@@ -21,7 +21,7 @@ services:
       retries: 5
 
   # =========================================================================
-  # 2. AUTO-INIT: Pushes Drizzle schema & seeds demo roles/users on start
+  # 2. AUTO-INIT: Pushes the Drizzle schema and creates the first Super Admin
   # =========================================================================
   db-init:
     build:
@@ -33,6 +33,9 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:password123@postgres:5432/biometric?schema=public}
+      # Used only while there is no Super Admin. These defaults are for local use.
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:-superadmin@mphasis.com}
+      SUPER_ADMIN_PASSWORD: ${SUPER_ADMIN_PASSWORD:-admin123}
     command: >
       sh -c "pnpm --filter @biometric/db db:push && pnpm --filter @biometric/db db:seed && pnpm --filter @biometric/db db:rls"
     restart: "no"
@@ -70,8 +73,8 @@ services:
       APP_URL: ${APP_URL:-}
       # Encrypts saved FTP/SFTP passwords (empty = derived from JWT_SECRET).
       SECRETS_KEY: ${SECRETS_KEY:-}
-      # Seconds between checks of subscription end dates (warnings and suspension); 0 = off.
-      SUBSCRIPTION_CHECK_INTERVAL_SECONDS: ${SUBSCRIPTION_CHECK_INTERVAL_SECONDS:-300}
+      # Seconds between checks of company end dates (warnings and suspension); 0 = off.
+      EXPIRY_CHECK_INTERVAL_SECONDS: ${EXPIRY_CHECK_INTERVAL_SECONDS:-300}
       # true allows scheduled reports to FTP/SFTP servers on a private network.
       REPORT_DELIVERY_ALLOW_PRIVATE: ${REPORT_DELIVERY_ALLOW_PRIVATE:-false}
     ports:

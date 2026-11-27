@@ -12,7 +12,7 @@ import { FilterChip } from "../../dashboard/components/FilterChip";
 
 // Modular Subcomponents
 import { AppTopBar } from "../../dashboard/components/AppTopBar";
-import { SubscriptionNotice } from "../../dashboard/components/SubscriptionNotice";
+import { ExpiryNotice } from "../../dashboard/components/ExpiryNotice";
 import { FALLBACK_META, PAGE_META } from "../../dashboard/page-meta";
 import { DashboardSidebar } from "../../dashboard/components/DashboardSidebar";
 import { OverviewView } from "../../dashboard/components/OverviewView";
@@ -388,7 +388,7 @@ export const DashboardPage: React.FC = () => {
             }
             actions={pageActions}
           />
-          <SubscriptionNotice />
+          <ExpiryNotice />
 
           <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain px-6 pb-6 pt-2 lg:px-8 lg:pb-8 lg:pt-2 space-y-5">
               {/* No title block on the dashboard (its greeting says what it shows) or the Workbench (its headings do). */}

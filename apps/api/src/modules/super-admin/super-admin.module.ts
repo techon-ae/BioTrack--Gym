@@ -4,10 +4,8 @@ import { ConfigModule, ConfigService } from "@nestjs/config";
 import { PassportModule } from "@nestjs/passport";
 import { SuperAdminController } from "./super-admin.controller";
 import { SuperAdminService } from "./super-admin.service";
-import { SubscriptionsController } from "./subscriptions.controller";
-import { SubscriptionsService } from "./subscriptions.service";
-import { SubscriptionExpiryService } from "./subscription-expiry.service";
-import { SubscriptionNoticeController } from "./subscription-notice.controller";
+import { CompanyExpiryService } from "./company-expiry.service";
+import { ExpiryNoticeController } from "./expiry-notice.controller";
 import { MailModule } from "../../common/mail/mail.module";
 import { SuperAdminJwtStrategy } from "./guards/super-admin-jwt.strategy";
 import { DatabaseModule } from "../../database/database.module";
@@ -31,8 +29,8 @@ import { getJwtSecret } from "../../common/config/jwt-secret";
       }),
     }),
   ],
-  controllers: [SuperAdminController, SubscriptionsController, SubscriptionNoticeController],
-  providers: [SuperAdminService, SubscriptionsService, SubscriptionExpiryService, SuperAdminJwtStrategy],
+  controllers: [SuperAdminController, ExpiryNoticeController],
+  providers: [SuperAdminService, CompanyExpiryService, SuperAdminJwtStrategy],
   exports: [SuperAdminService],
 })
 export class SuperAdminModule {}

@@ -9,13 +9,14 @@ import {
   HttpCode,
   HttpStatus,
   Req,
+  Put,
   ParseUUIDPipe,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiCookieAuth } from "@nestjs/swagger";
 import type { Request as ExpressRequest, Response } from "express";
 import { SuperAdminService } from "./super-admin.service";
-import { SuperAdminLoginDto, CreateCompanyDto } from "./dto";
+import { SuperAdminLoginDto, CreateCompanyDto, CompanySettingsDto } from "./dto";
 import { SuperAdminAuthGuard } from "./guards/super-admin-auth.guard";
 
 /** Request after SuperAdminJwtStrategy has attached the authenticated admin. */
@@ -98,6 +99,15 @@ export class SuperAdminController {
   @ApiOperation({ summary: "Provision a new customer company with limits and starter admin" })
   async createCompany(@Body() dto: CreateCompanyDto, @Req() req: SuperAdminRequest) {
     return await this.superAdminService.createCompany(dto, req.user.id);
+  }
+
+  @Put("companies/:id")
+  @UseGuards(SuperAdminAuthGuard)
+  @ApiBearerAuth()
+  @ApiCookieAuth()
+  @ApiOperation({ summary: "Change a company's name, time zone, limits, price and end date" })
+  async updateCompany(@Param("id", ParseUUIDPipe) id: string, @Body() dto: CompanySettingsDto, @Req() req: SuperAdminRequest) {
+    return await this.superAdminService.updateCompany(id, dto, req.user.id);
   }
 
   @Post("companies/:id/suspend")

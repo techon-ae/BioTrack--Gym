@@ -189,7 +189,7 @@ export class EmployeesImportService {
       .select({ max: organizations.max_employees })
       .from(organizations)
       .where(eq(organizations.id, organizationId));
-    let free = (org?.max ?? 1000) - existing.filter((e) => e.status === "ACTIVE").length;
+    let free = (org?.max ?? Infinity) - existing.filter((e) => e.status === "ACTIVE").length;
 
     const usedCodes = new Set(existing.map((e) => key(e.code)));
     const heldPins = new Set(existing.filter((e) => e.status !== "TERMINATED").map((e) => e.pin));

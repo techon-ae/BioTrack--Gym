@@ -7,7 +7,7 @@ How to test the whole app by hand in the browser, with the demo data.
 1. Start everything: `pnpm dev` (API on port 4000, web on port 3000).
    - If you changed anything in `packages/shared` or `packages/db`, stop the API and start it again.
      The API does not reload those packages by itself.
-2. Add the demo data: `pnpm demo:seed`.
+2. Create the demo company once: `pnpm db:seed:demo`. Then add the demo data: `pnpm demo:seed`.
    - It is safe to run again. It only adds what is missing.
    - It adds:
      - 24 employees (codes `DM-001` to `DM-024`) in 3 branches and 8 departments
@@ -17,7 +17,7 @@ How to test the whole app by hand in the browser, with the demo data.
      - 3 demo machines ("Demo gate - ...") and 3 weeks of punches
      - requests in every state, two logins and a broadcast
 3. Open `http://localhost:3000`.
-   - Company ID is always `mphasis-demo`.
+   - Sign in with an email from the table in section 2.
    - The password is always `admin123`.
 4. Wait about 30 seconds after seeding. The attendance engine works out the days in the
    background. Daily Attendance fills in by itself.
@@ -29,13 +29,13 @@ two people at once.
 
 | Login | Role | What they should see |
 |---|---|---|
-| `admin` | Company Admin | Everything, in every branch |
-| `hradmin` | HR Admin | People, shifts, attendance and requests in all branches |
-| `branchadmin` | Branch Admin | Only Abu Dhabi Hub |
-| `manager` | Manager (Sarah, Technology & Operations) | Only their own department |
-| `supportlead` | Manager (Sneha, Customer Support) | Only Customer Support |
-| `employee` | Employee (John) | Only their own records (self-service pages) |
-| `rahul` | Employee (Rahul Verma, DM-010) | Only his own records |
+| `admin@mphasis.com` | Company Admin | Everything, in every branch |
+| `hradmin@mphasis.com` | HR Admin | People, shifts, attendance and requests in all branches |
+| `branchadmin@mphasis.com` | Branch Admin | Only Abu Dhabi Hub |
+| `manager@mphasis.com` | Manager (Sarah, Technology & Operations) | Only their own department |
+| `sneha.lead@demo.local` | Manager (Sneha, Customer Support) | Only Customer Support |
+| `employee@mphasis.com` | Employee (John) | Only their own records (self-service pages) |
+| `rahul@demo.local` | Employee (Rahul Verma, DM-010) | Only his own records |
 
 ## 3. Page by page
 

@@ -10,7 +10,10 @@ const PROFILE_REFRESH_MS = 2 * 60_000;
 interface AuthContextType {
   user: AuthUser | null;
   isAuthenticated: boolean;
+  /** Checking for a saved session, or signing out. */
   isLoading: boolean;
+  /** A sign-in is on its way. */
+  isSigningIn: boolean;
   error: string | null;
   /** Resolves to a list of companies when one has to be picked, else null (signed in). */
   login: (credentials: LoginInput) => Promise<CompanyChoice[] | null>;
@@ -30,6 +33,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     if (user?.timeFormat) setTimeFormat(user.timeFormat);
   }, [user?.timeFormat]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isSigningIn, setIsSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Check current session from HTTP-Only cookie on mount
@@ -82,7 +86,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [signedIn]);
 
   const login = async (credentials: LoginInput) => {
-    setIsLoading(true);
+    setIsSigningIn(true);
     setError(null);
     try {
       const response = await authApi.login(credentials);
@@ -94,7 +98,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setError(msg);
       throw err;
     } finally {
-      setIsLoading(false);
+      setIsSigningIn(false);
     }
   };
 
@@ -119,6 +123,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         user,
         isAuthenticated: !!user,
         isLoading,
+        isSigningIn,
         error,
         login,
         logout,

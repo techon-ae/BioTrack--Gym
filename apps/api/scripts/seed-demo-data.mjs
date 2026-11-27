@@ -354,8 +354,8 @@ async function main() {
   if ((anyRequest.items ?? anyRequest).length === 0) await seedRequests(today, empOf);
 
   // Logins: a team lead (manager of Customer Support) and an employee
-  await ensureUser({ username: "supportlead", role: "MANAGER", employeeId: empOf("DM-013").id, email: "sneha.lead@demo.local" });
-  await ensureUser({ username: "rahul", role: "EMPLOYEE", employeeId: empOf("DM-010").id, email: "rahul@demo.local" });
+  await ensureUser({ role: "MANAGER", employeeId: empOf("DM-013").id, email: "sneha.lead@demo.local" });
+  await ensureUser({ role: "EMPLOYEE", employeeId: empOf("DM-010").id, email: "rahul@demo.local" });
 
   // A broadcast to the Abu Dhabi machines
   try {
@@ -459,13 +459,13 @@ async function ensureSupportRules(ruleSets, globalFull, support, holidayDate) {
   }
 }
 
-async function ensureUser({ username, role, employeeId, email }) {
+async function ensureUser({ role, employeeId, email }) {
   try {
-    await api("POST", "/users", { username, email, password: "admin123", role, employeeId });
-    log(`  + login ${username} (${role})`);
+    await api("POST", "/users", { email, password: "admin123", role, employeeId });
+    log(`  + login ${email} (${role})`);
   } catch (err) {
-    if (err.status === 409) log(`  = login ${username} already exists`);
-    else log(`  ! login ${username} skipped: ${err.message}`);
+    if (err.status === 409) log(`  = login ${email} already exists`);
+    else log(`  ! login ${email} skipped: ${err.message}`);
   }
 }
 

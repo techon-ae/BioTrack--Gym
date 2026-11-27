@@ -264,9 +264,10 @@ pnpm docker:db-only
 pnpm db:push
 ```
 
-### 3. Run Seed Script (Creates Super Admin & Demo Branch/Role Accounts)
+### 3. Run Seed Script
 ```bash
-pnpm db:seed
+pnpm db:seed        # only the Super Admin (set SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD)
+pnpm db:seed:demo   # local testing: also the demo company and its logins (password admin123)
 ```
 
 ### 4. Launch Drizzle Studio (Visual DB Browser)
@@ -306,7 +307,7 @@ flowchart TD
 | Service | Container Name | Role & Purpose |
 | :--- | :--- | :--- |
 | **`postgres`** | `biometric-postgres` | Official PostgreSQL 16 Alpine database with health checks and persistent storage volume (`postgres_data`). |
-| **`db-init`** | `biometric-db-init` | Runs automatically after Postgres is healthy. Pushes the Drizzle schema and seeds initial corporate tenant & test accounts. Once complete, it shuts down cleanly. |
+| **`db-init`** | `biometric-db-init` | Runs automatically after Postgres is healthy. Pushes the Drizzle schema and creates the first Super Admin (no company). Once complete, it shuts down cleanly. |
 | **`api`** | `biometric-api` | Multi-stage NestJS backend container. Exposes port `4000` (REST API & Swagger) and port `4370` (ZKTeco Biometric Terminal listener). |
 | **`web`** | `biometric-web` | Production Nginx container serving compiled React SPA assets on port `3000`. Acts as a **Reverse Proxy** forwarding all `/api/` calls to the `api` container. |
 

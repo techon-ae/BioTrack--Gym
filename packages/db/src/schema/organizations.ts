@@ -9,6 +9,8 @@ import {
   smallint,
   boolean,
   timestamp,
+  numeric,
+  date,
   uniqueIndex,
   primaryKey,
   type AnyPgColumn,
@@ -31,8 +33,16 @@ export const organizations = pgTable("organizations", {
   max_devices: integer("max_devices"),
   trial_ends_at: timestamp("trial_ends_at", { withTimezone: true }),
   suspended_at: timestamp("suspended_at", { withTimezone: true }),
-  // Suspended automatically because the subscription ended: a new subscription reactivates it by itself.
-  suspended_for_subscription: boolean("suspended_for_subscription").default(false).notNull(),
+  // Set by the Super Admin: the last day the company may use the app (null: no end), and what it pays.
+  valid_until: date("valid_until"),
+  price: numeric("price", { precision: 10, scale: 2 }),
+  currency: varchar("currency", { length: 3 }).default("AED").notNull(),
+  // Suspended automatically because valid_until passed: moving the date forward reactivates it by itself.
+  suspended_for_expiry: boolean("suspended_for_expiry").default(false).notNull(),
+  // Each holds the end date it was done for (warning 14 days before, 3 days before, suspension).
+  expiry_warned_early_for: date("expiry_warned_early_for"),
+  expiry_warned_late_for: date("expiry_warned_late_for"),
+  expiry_handled_for: date("expiry_handled_for"),
   cancelled_at: timestamp("cancelled_at", { withTimezone: true }),
   created_by_super_admin_id: uuid("created_by_super_admin_id").references(
     (): AnyPgColumn => superAdmins.id,

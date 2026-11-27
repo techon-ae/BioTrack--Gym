@@ -21,6 +21,7 @@ import {
   devices,
   employees,
   eq,
+  asc,
   desc,
   and,
   sql,
@@ -28,8 +29,9 @@ import {
 import { DevicesService } from "../devices/devices.service";
 import { DeviceLiveStatus } from "../device-sync/device-sync-signal";
 import { DatabaseService } from "../../database/database.service";
-import { SuperAdminLoginDto, CreateCompanyDto } from "./dto";
-import { passwordProblem } from "@biometric/shared";
+import { SuperAdminLoginDto, CreateCompanyDto, CompanySettingsDto } from "./dto";
+import { CompanyExpiryService } from "./company-expiry.service";
+import { localDateOf, passwordProblem } from "@biometric/shared";
 import { usernameFor } from "../../common/utils/internal-username";
 
 @Injectable()
@@ -37,6 +39,7 @@ export class SuperAdminService {
   private readonly logger = new Logger(SuperAdminService.name);
 
   constructor(
+    private readonly expiry: CompanyExpiryService,
     private readonly devicesService: DevicesService,
     private readonly live: DeviceLiveStatus,
     private readonly databaseService: DatabaseService,
@@ -123,6 +126,13 @@ export class SuperAdminService {
       .from(organizations)
       .orderBy(desc(organizations.created_at));
 
+    // Who signs in to run each company, oldest account first.
+    const admins = await this.databaseService.db
+      .select({ orgId: users.organization_id, email: users.email })
+      .from(users)
+      .where(and(eq(users.role, "COMPANY_ADMIN"), eq(users.is_active, true)))
+      .orderBy(asc(users.created_at));
+
     // Calculate usage metrics per company
     const results = await Promise.all(
       orgs.map(async (org) => {
@@ -145,9 +155,12 @@ export class SuperAdminService {
           id: org.id,
           name: org.name,
           slug: org.slug,
+          adminEmails: admins.flatMap((a) => (a.orgId === org.id && a.email ? [a.email] : [])),
           status: org.status,
           timezone: org.default_timezone,
-          planCode: org.plan_code || "PRO",
+          price: org.price === null ? null : Number(org.price),
+          currency: org.currency,
+          validUntil: org.valid_until,
           maxBranches: org.max_branches,
           maxEmployees: org.max_employees,
           maxDevices: org.max_devices,
@@ -156,9 +169,8 @@ export class SuperAdminService {
             employees: employeeCount.length,
             devices: deviceCount.length,
           },
-          trialEndsAt: org.trial_ends_at,
           suspendedAt: org.suspended_at,
-          suspendedForSubscription: org.suspended_for_subscription,
+          suspendedForExpiry: org.suspended_for_expiry,
           createdAt: org.created_at,
         };
       }),
@@ -178,33 +190,79 @@ export class SuperAdminService {
     }
   }
 
-  async createCompany(dto: CreateCompanyDto, adminId: string) {
-    const slug = dto.slug ? dto.slug.toLowerCase().trim() : await this.freeSlug(dto.name);
-
-    const existing = await this.databaseService.db
-      .select({ id: organizations.id })
-      .from(organizations)
-      .where(eq(organizations.slug, slug))
-      .limit(1);
-
-    if (existing.length > 0) {
-      throw new ConflictException(`The company code '${slug}' is already taken.`);
+  /** The time zone, name, limits, price and end date as columns, after checking them. */
+  private settings(dto: CompanySettingsDto, before?: { timeZone: string; validUntil: string | null }) {
+    const timeZone = dto.defaultTimezone || before?.timeZone || "Asia/Dubai";
+    try {
+      new Intl.DateTimeFormat("en", { timeZone });
+    } catch {
+      throw new BadRequestException(`"${timeZone}" is not a time zone.`);
     }
+    const validUntil = dto.validUntil || null;
+    if (validUntil) {
+      const date = new Date(`${validUntil}T00:00:00Z`);
+      if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== validUntil) {
+        throw new BadRequestException("Enter a real date.");
+      }
+      // A date that is already over would suspend the company the moment it is saved. An old date left
+      // as it was may stay, so an ended company can still be edited.
+      if (validUntil !== before?.validUntil && validUntil < localDateOf(new Date(), timeZone)) {
+        throw new BadRequestException("The end date is already past.");
+      }
+    }
+    return {
+      name: dto.name.trim(),
+      default_timezone: timeZone,
+      max_branches: dto.maxBranches ?? null,
+      max_employees: dto.maxEmployees ?? null,
+      max_devices: dto.maxDevices ?? null,
+      price: dto.price === undefined || dto.price === null ? null : dto.price.toFixed(2),
+      currency: dto.currency || "AED",
+      valid_until: validUntil,
+    };
+  }
 
-    return await this.databaseService.db.transaction(async (tx) => {
+  async updateCompany(companyId: string, dto: CompanySettingsDto, adminId: string) {
+    const [org] = await this.databaseService.db.select().from(organizations).where(eq(organizations.id, companyId)).limit(1);
+    if (!org) throw new NotFoundException("Company not found");
+    const values = this.settings(dto, { timeZone: org.default_timezone, validUntil: org.valid_until });
+
+    await this.databaseService.db.transaction(async (tx) => {
+      await tx.update(organizations).set({ ...values, updated_at: new Date() }).where(eq(organizations.id, companyId));
+      await tx.insert(audit_logs).values({
+        super_admin_id: adminId,
+        organization_id: companyId,
+        action: "COMPANY_UPDATED",
+        entity: "organizations",
+        entity_id: companyId,
+        details: {
+          name: values.name,
+          endDate: values.valid_until,
+          maxBranches: values.max_branches,
+          maxEmployees: values.max_employees,
+          maxDevices: values.max_devices,
+          price: values.price,
+          currency: values.currency,
+        },
+      });
+    });
+    // A new end date may bring the company back, or warn about it, at once.
+    await this.expiry.check(companyId);
+    return { message: `Company '${values.name}' saved.` };
+  }
+
+  async createCompany(dto: CreateCompanyDto, adminId: string) {
+    const values = this.settings(dto);
+    const slug = await this.freeSlug(values.name);
+
+    const created = await this.databaseService.db.transaction(async (tx) => {
       // 1. Create Organization
       const [newOrg] = await tx
         .insert(organizations)
         .values({
-          name: dto.name.trim(),
+          ...values,
           slug,
           status: "ACTIVE",
-          default_timezone: dto.defaultTimezone || "Asia/Kolkata",
-          plan_code: dto.planCode || "PRO",
-          max_branches: dto.maxBranches,
-          max_employees: dto.maxEmployees,
-          max_devices: dto.maxDevices,
-          trial_ends_at: dto.trialEndsAt ? new Date(dto.trialEndsAt) : null,
           created_by_super_admin_id: adminId,
         })
         .returning();
@@ -218,7 +276,7 @@ export class SuperAdminService {
         .values({
           organization_id: newOrg.id,
           name: "Main Branch",
-          timezone: dto.defaultTimezone || "Asia/Kolkata",
+          timezone: values.default_timezone,
           is_active: true,
         })
         .returning();
@@ -260,7 +318,6 @@ export class SuperAdminService {
         details: {
           name: newOrg.name,
           slug: newOrg.slug,
-          planCode: newOrg.plan_code,
           firstAdminEmail: adminUser.email,
         },
       });
@@ -273,6 +330,8 @@ export class SuperAdminService {
         },
       };
     });
+    await this.expiry.check(created.company.id);
+    return created;
   }
 
   async suspendCompany(companyId: string, adminId: string) {
@@ -293,8 +352,8 @@ export class SuperAdminService {
         .set({
           status: "SUSPENDED",
           suspended_at: new Date(),
-          // By hand: a new subscription does not bring it back.
-          suspended_for_subscription: false,
+          // By hand: moving the end date does not bring it back.
+          suspended_for_expiry: false,
         })
         .where(eq(organizations.id, companyId));
 
@@ -335,7 +394,7 @@ export class SuperAdminService {
         .set({
           status: "ACTIVE",
           suspended_at: null,
-          suspended_for_subscription: false,
+          suspended_for_expiry: false,
         })
         .where(eq(organizations.id, companyId));
 

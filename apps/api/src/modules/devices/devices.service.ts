@@ -245,7 +245,7 @@ export class DevicesService {
       .from(devices)
       .where(and(eq(devices.organization_id, organizationId), sql`${devices.removed_at} IS NULL`));
     if (count >= company.max) {
-      throw new BadRequestException(`Your plan allows ${company.max} device${company.max === 1 ? "" : "s"}. Remove one, or ask for a larger plan.`);
+      throw new BadRequestException(`Your company allows ${company.max} device${company.max === 1 ? "" : "s"}. Remove one, or ask your BioTrack provider to raise the limit.`);
     }
   }
 

@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { AlertCircle, ArrowLeft } from "lucide-react";
 import { BrandLogo } from "@/components/BrandMark";
 import { LoginShowcase } from "./LoginShowcase";
 
@@ -15,14 +15,32 @@ export const AuthHeading: React.FC<{ title: string; description: string }> = ({ 
   </div>
 );
 
+/**
+ * A sign-in failure. It takes no room of its own and sits in the space above what follows it, so
+ * nothing moves when it appears or goes.
+ */
+export const AuthError: React.FC<{ message?: string | null }> = ({ message }) => (
+  <div className="relative">
+    {message && (
+      <div className="absolute inset-x-0 bottom-0 pb-3">
+        <div role="alert" className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+          <AlertCircle className="h-4 w-4 shrink-0 text-rose-500" aria-hidden="true" />
+          <span>{message}</span>
+        </div>
+      </div>
+    )}
+  </div>
+);
+
 /** The frame of every signed-out page: the form on the left, the product picture on the right (wide screens). */
 export const AuthLayout: React.FC<{ children: React.ReactNode; backToSignIn?: boolean }> = ({ children, backToSignIn = false }) => (
   // One flat colour: the cut corner of the picture is painted in it, so they must match.
   <main className="flex h-dvh overflow-hidden bg-[#edf0f8] font-sans">
     <section className="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 py-6 sm:px-8 lg:max-w-[44%] lg:px-12 lg:py-8">
-      {/* my-auto centres the form, and still lets it scroll on a short screen. */}
-      <div className="mx-auto my-auto w-full max-w-sm py-4 pb-[10vh] [@media(max-height:760px)]:pb-4">
-        <BrandLogo className="mx-auto mb-16 h-20 w-auto [@media(max-height:760px)]:mb-8 [@media(max-height:760px)]:h-14" />
+      {/* Held from the top, not centred: a message under a box then moves only what is below it.
+          The room under the logo is where AuthError shows. */}
+      <div className="mx-auto mb-auto w-full max-w-sm pb-4 pt-[16vh] [@media(max-height:760px)]:pt-[8vh]">
+        <BrandLogo className="mx-auto mb-[5.5rem] h-20 w-auto [@media(max-height:760px)]:h-14" />
         {children}
         {backToSignIn && (
           <p className="mt-6 text-center">

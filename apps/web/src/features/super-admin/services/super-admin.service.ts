@@ -1,4 +1,3 @@
-import type { BillingPeriod } from "@biometric/shared";
 import { apiClient } from "@/lib/api-client";
 
 export interface SuperAdminUser {
@@ -17,30 +16,39 @@ export interface CompanyItem {
   id: string;
   name: string;
   slug: string;
+  /** Active company administrators, the first one added first. */
+  adminEmails: string[];
   status: "TRIAL" | "ACTIVE" | "SUSPENDED" | "CANCELLED";
   timezone: string;
-  planCode: string;
-  maxBranches?: number | null;
-  maxEmployees?: number | null;
-  maxDevices?: number | null;
+  maxBranches: number | null;
+  maxEmployees: number | null;
+  maxDevices: number | null;
+  price: number | null;
+  currency: string;
+  /** The last day the company may use the app; null: no end. */
+  validUntil: string | null;
   usage: CompanyUsage;
-  trialEndsAt?: string | null;
   suspendedAt?: string | null;
-  /** Suspended automatically because the subscription ended. */
-  suspendedForSubscription?: boolean;
+  /** Suspended automatically because the end date passed. */
+  suspendedForExpiry: boolean;
   createdAt: string;
 }
 
-export interface CreateCompanyInput {
+/** What can be set for a company. Null: no limit, no price, no end date. */
+export interface CompanySettings {
   name: string;
-  defaultTimezone?: string;
-  planCode?: string;
-  maxBranches?: number;
-  maxEmployees?: number;
-  maxDevices?: number;
-  trialEndsAt?: string;
+  defaultTimezone: string;
+  maxBranches: number | null;
+  maxEmployees: number | null;
+  maxDevices: number | null;
+  price: number | null;
+  currency: string;
+  validUntil: string | null;
+}
+
+export interface CreateCompanyInput extends CompanySettings {
   firstAdminEmail: string;
-  firstAdminPassword?: string;
+  firstAdminPassword: string;
 }
 
 /** A registered terminal, of any company. */
@@ -72,50 +80,11 @@ export interface PlatformAuditLog {
   superAdminName: string | null;
 }
 
-export interface PlanInput {
-  name: string;
-  price: number;
-  currency: string;
-  billingPeriod: BillingPeriod;
-  maxBranches: number | null;
-  maxEmployees: number | null;
-  maxDevices: number | null;
-}
-
-export interface Plan extends PlanInput {
-  id: string;
-  isActive: boolean;
-}
-
-export interface SubscriptionInput {
-  companyId: string;
-  planId: string;
-  startsOn: string;
-  endsOn: string;
-  price?: number;
-  note?: string;
-}
-
-export interface Subscription extends Omit<PlanInput, "name"> {
-  id: string;
-  companyId: string;
-  companyName: string;
-  planId: string;
-  planName: string;
-  startsOn: string;
-  endsOn: string;
-  note: string | null;
-  cancelledAt: string | null;
-  createdAt: string;
-}
-
 export const superAdminKeys = {
   all: ["super-admin"] as const,
   companies: ["super-admin", "companies"] as const,
   devices: ["super-admin", "devices"] as const,
   audit: ["super-admin", "audit"] as const,
-  plans: ["super-admin", "plans"] as const,
-  subscriptions: ["super-admin", "subscriptions"] as const,
 };
 
 export const superAdminApi = {
@@ -143,34 +112,6 @@ export const superAdminApi = {
     return (await apiClient<{ companies: CompanyItem[] }>("/super-admin/companies")).companies;
   },
 
-  async getPlans() {
-    return (await apiClient<{ plans: Plan[] }>("/super-admin/plans")).plans;
-  },
-
-  createPlan(data: PlanInput) {
-    return apiClient<Plan>("/super-admin/plans", { method: "POST", body: JSON.stringify(data) });
-  },
-
-  updatePlan(id: string, data: PlanInput) {
-    return apiClient<Plan>(`/super-admin/plans/${id}`, { method: "PUT", body: JSON.stringify(data) });
-  },
-
-  setPlanActive(id: string, isActive: boolean) {
-    return apiClient<Plan>(`/super-admin/plans/${id}/active`, { method: "PATCH", body: JSON.stringify({ isActive }) });
-  },
-
-  async getSubscriptions() {
-    return (await apiClient<{ subscriptions: Subscription[] }>("/super-admin/subscriptions")).subscriptions;
-  },
-
-  createSubscription(data: SubscriptionInput) {
-    return apiClient<Subscription>("/super-admin/subscriptions", { method: "POST", body: JSON.stringify(data) });
-  },
-
-  cancelSubscription(id: string) {
-    return apiClient<{ message: string }>(`/super-admin/subscriptions/${id}/cancel`, { method: "POST" });
-  },
-
   async getDevices() {
     return (await apiClient<{ devices: PlatformDevice[] }>("/super-admin/devices")).devices;
   },
@@ -187,6 +128,10 @@ export const superAdminApi = {
       method: "POST",
       body: JSON.stringify(data),
     });
+  },
+
+  updateCompany(id: string, data: CompanySettings) {
+    return apiClient<{ message: string }>(`/super-admin/companies/${id}`, { method: "PUT", body: JSON.stringify(data) });
   },
 
   async suspendCompany(id: string) {

@@ -85,8 +85,8 @@ export class SignInService {
       const [{ user, org }] = matched;
       if (!user.is_active) throw new UnauthorizedException("Account is disabled. Please contact your HR department.");
       throw new UnauthorizedException(
-        org.status === "SUSPENDED" && org.suspended_for_subscription
-          ? "Your company's subscription has ended. Contact your BioTrack provider to renew."
+        org.status === "SUSPENDED" && org.suspended_for_expiry
+          ? "Your company's access has ended. Contact your BioTrack provider to renew."
           : org.status === "SUSPENDED"
           ? "Your organization account is suspended. Please contact your billing administrator."
           : "This organization account has been closed."

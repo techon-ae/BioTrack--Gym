@@ -9,4 +9,3 @@ export * from "./attendance";
 export * from "./requests";
 export * from "./leave";
 export * from "./report-schedules";
-export * from "./subscriptions";

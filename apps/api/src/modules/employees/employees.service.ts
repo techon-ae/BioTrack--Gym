@@ -76,7 +76,7 @@ export class EmployeesService {
 
       // Check current ACTIVE employee count against plan quota (only ACTIVE count)
       const targetStatus = dto.status || "ACTIVE";
-      const maxEmployeesLimit = org.maxEmployees ?? 1000;
+      const maxEmployeesLimit = org.maxEmployees ?? Infinity; // empty: no limit
       if (targetStatus === "ACTIVE") {
         const [activeCountRes] = await tx
           .select({ count: sql<number>`count(*)::int` })
@@ -299,7 +299,7 @@ export class EmployeesService {
             )
           );
 
-        const maxEmployeesLimit = org.maxEmployees ?? 1000;
+        const maxEmployeesLimit = org.maxEmployees ?? Infinity; // empty: no limit
         if ((activeCountRes?.count ?? 0) >= maxEmployeesLimit) {
           throw new BadRequestException(
             `Cannot activate employee: company plan limit reached (${maxEmployeesLimit} active employees allowed)`
