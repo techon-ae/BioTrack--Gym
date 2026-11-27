@@ -1,11 +1,11 @@
 import React, { useState } from "react";
-import { Button, FormDialog, Plus, RefreshCw, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@biometric/ui";
+import { Button, FormDialog, Plus, RefreshCw, Skeleton } from "@biometric/ui";
 import type { DayCheck } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import { useAttendanceMutations, useDayCheck, type DayTarget } from "../hooks/useAttendance";
 import { formatDay } from "../lib/dates";
 import { DayPunches } from "./DayPunches";
-import { DaySummary } from "./DaySummary";
+import { DaySummary, readableTimes } from "./DaySummary";
 import { DayTimeline } from "./DayTimeline";
 import { AddPunchDialog } from "../../punches/components/AddPunchDialog";
 import { addDays } from "@biometric/shared";
@@ -29,6 +29,13 @@ function missingPunch(check: DayCheck): RequestPreset {
   };
 }
 
+/** A day off with no punches misses none. */
+function mayMissPunch(check: DayCheck): boolean {
+  const status = check.fresh.kind === "ROW" ? check.fresh.result.status : null;
+  const dayOff = status === "LEAVE" || status === "HOLIDAY" || status === "WEEKEND";
+  return !dayOff || check.punches.some((p) => p.used);
+}
+
 interface DayCheckDialogProps {
   /** The day to explain; employeeId MY_DAY reads the signed-in employee's own day. */
   target: DayTarget | null;
@@ -39,8 +46,8 @@ interface DayCheckDialogProps {
 }
 
 /**
- * "Why did this day get this result?" Answer first (status, one sentence, six numbers),
- * the day on a timeline, then the details in two tabs: the steps, and the punches.
+ * "Why did this day get this result?" Answer first (status, reason, the numbers that matter),
+ * then the timeline, anything else that explains the result, and the punches.
  */
 export const DayCheckDialog: React.FC<DayCheckDialogProps> = ({ target, onClose, canRecalculate, canAddPunch = false }) => {
   const check = useDayCheck(target);
@@ -55,20 +62,15 @@ export const DayCheckDialog: React.FC<DayCheckDialogProps> = ({ target, onClose,
       <FormDialog
         open={target !== null}
         onOpenChange={(open) => !open && onClose()}
-        size="xl"
+        size="md"
         title={data ? data.employee.name : "Day check"}
-        description={data ? `${formatDay(data.workDate)}, employee ${data.employee.code}. Why this day got its result.` : "Loading..."}
-        footerNote={
-          offerRecalculate
-            ? "This saved result is behind the latest data, which happens after a change the app could not see (for example a fix made directly in the database). Recalculate saves the new result."
-            : "Days update by themselves when punches, shifts, rules or requests change."
-        }
+        description={data ? `${formatDay(data.workDate)} · ID ${data.employee.code}` : "Loading..."}
         footer={
           <>
             <Button variant="outline" size="sm" onClick={onClose}>
               Close
             </Button>
-            {data && canAddPunch && (
+            {data && canAddPunch && mayMissPunch(data) && (
               <Button variant={offerRecalculate ? "outline" : "primary"} size="sm" onClick={() => setAdding(true)} className="gap-1.5">
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Add missing punch
@@ -108,30 +110,31 @@ export const DayCheckDialog: React.FC<DayCheckDialogProps> = ({ target, onClose,
   );
 };
 
-const DayBody: React.FC<{ check: DayCheck; canRecalculate: boolean }> = ({ check, canRecalculate }) => (
-  <>
-    <DaySummary check={check} canRecalculate={canRecalculate} />
-    <DayTimeline check={check} />
-    <Tabs defaultValue="steps">
-      <TabsList aria-label="Details">
-        <TabsTrigger value="steps">How it was worked out</TabsTrigger>
-        <TabsTrigger value="punches">Punches ({check.punches.filter((p) => p.used).length} counted)</TabsTrigger>
-      </TabsList>
-      <TabsContent value="steps" className="pt-4">
-        <ol className="space-y-3">
-          {check.trace.map((step, i) => (
-            <li key={i} className="flex gap-3 text-sm leading-relaxed text-slate-700">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
-                {i + 1}
-              </span>
-              <span className="pt-0.5">{step.text}</span>
-            </li>
+/** Steps the top of the dialog already says: the shift, the kind of day and the result. */
+const SHOWN_ABOVE = new Set(["SHIFT", "DAY_TYPE", "STATUS"]);
+
+/** Under the summary, each part only when there is something to show: timeline, notes, punches. */
+const DayBody: React.FC<{ check: DayCheck; canRecalculate: boolean }> = ({ check, canRecalculate }) => {
+  const notes = check.trace.filter((step) => !step.quiet && !SHOWN_ABOVE.has(step.step));
+  const hasPunches = check.punches.some((p) => p.reason !== "OTHER_DAY");
+
+  return (
+    <>
+      <DaySummary check={check} canRecalculate={canRecalculate} />
+      {hasPunches && <DayTimeline check={check} />}
+      {notes.length > 0 && (
+        <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-700 marker:text-slate-400">
+          {notes.map((step, i) => (
+            <li key={i}>{readableTimes(step.text)}</li>
           ))}
-        </ol>
-      </TabsContent>
-      <TabsContent value="punches" className="pt-4">
-        <DayPunches check={check} />
-      </TabsContent>
-    </Tabs>
-  </>
-);
+        </ul>
+      )}
+      {hasPunches && (
+        <section className="space-y-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-2">Punches</h3>
+          <DayPunches check={check} />
+        </section>
+      )}
+    </>
+  );
+};

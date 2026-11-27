@@ -10,7 +10,7 @@ const MIN_LABEL_GAP = 0.08;
  * One day on a line: the shift hours as a pale band, the time at work as a bar inside it,
  * and each punch as a tick (counted ones solid, ignored ones faint). Only counted punches get
  * a time label, and labels that would overlap are skipped; the Punches tab lists them all.
- * Decorative: the steps say the same thing in words.
+ * Decorative: the summary and the punch list say the same thing in words.
  */
 export const DayTimeline: React.FC<{ check: DayCheck }> = ({ check }) => {
   const { shift, timeZone, workDate } = check;
@@ -58,7 +58,7 @@ export const DayTimeline: React.FC<{ check: DayCheck }> = ({ check }) => {
             ].map(([t, label]) => (
               <span
                 key={String(t)}
-                className="absolute top-[4.25rem] -translate-x-1/2 text-[11px] tabular-nums text-blue-700"
+                className="absolute top-[4.25rem] -translate-x-1/2 whitespace-nowrap text-[11px] tabular-nums text-blue-700"
                 style={{ left: pos(t as number) }}
               >
                 {label}
@@ -97,14 +97,16 @@ export const DayTimeline: React.FC<{ check: DayCheck }> = ({ check }) => {
             <span className="h-3 w-5 rounded-sm bg-blue-100 ring-1 ring-inset ring-blue-200" /> Shift hours
           </span>
         )}
-        {workStart !== null && (
+        {workStart !== null && workEnd !== null && (
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-5 rounded-full bg-blue-600" /> Time at work
           </span>
         )}
-        <span className="inline-flex items-center gap-1.5">
-          <span className="h-3.5 w-0 border-l-2 border-slate-800" /> Punch counted
-        </span>
+        {used.length > 0 && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-3.5 w-0 border-l-2 border-slate-800" /> Punch counted
+          </span>
+        )}
         {punches.some((p) => !p.used) && (
           <span className="inline-flex items-center gap-1.5">
             <span className="h-3.5 w-0 border-l-2 border-dashed border-slate-300" /> Punch ignored

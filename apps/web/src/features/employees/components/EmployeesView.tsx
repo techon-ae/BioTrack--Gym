@@ -1,12 +1,15 @@
-import React, { useMemo } from "react";
-import { ArrowRightLeft, Pencil, RefreshCw, Trash2, UserX } from "lucide-react";
-import { AvatarChip, Button, DataTable, FilterBar, FilterSelect, RowMenu, SearchField, StatusBadge, type ColumnDef, type RowMenuItem, type ServerPagination, formatClock } from "@biometric/ui";
-import { API_BASE_URL } from "@/lib/api-client";
+import React, { useCallback, useMemo } from "react";
+import { AvatarChip, Button, DataTable, FilterBar, FilterSelect, RowMenu, SearchField, StatusBadge, type ColumnDef, type ServerPagination, formatClock } from "@biometric/ui";
 import type { EmployeeRecord } from "@biometric/shared";
 import type { TodayShift } from "../services/employees.service";
 import type { BranchItem, DepartmentItem } from "../../organization/services/organization.service";
+import { employeeActions, type EmployeeActionHandlers } from "../lib/employee-actions";
+import { EMPLOYEE_STATUS_LABEL, employeeName, employeePhotoUrl } from "../lib/employee-display";
+import type { AttendanceRights } from "./EmployeeAttendanceTab";
+import { EmployeeDetailPanel } from "./EmployeeDetailPanel";
+import { EmployeeSideList } from "./EmployeeSideList";
 
-interface EmployeesViewProps {
+interface EmployeesViewProps extends EmployeeActionHandlers {
   /** The current page of employees (filtering and paging happen on the server). */
   employees: EmployeeRecord[];
   isLoading?: boolean;
@@ -24,18 +27,16 @@ interface EmployeesViewProps {
   searchText: string;
   onSearchTextChange: (text: string) => void;
   onResetFilters: () => void;
-  onOpenEdit: (emp: EmployeeRecord) => void;
-  /** Asks to delete someone who never worked (the server refuses anyone with history). */
-  onRequestDelete: (emp: EmployeeRecord) => void;
-  onOpenTransfer: (emp: EmployeeRecord) => void;
-  onOpenTerminate: (emp: EmployeeRecord) => void;
-  onReactivate: (emp: EmployeeRecord) => void;
+  /** The employee shown beside the list (from the address); null shows the full table. */
+  selectedId: string | null;
+  /** Opens an employee, or the table with null. */
+  onSelect: (employeeId: string | null) => void;
+  /** What the person may do with an employee's attendance in the side view. */
+  attendance: AttendanceRights;
   /** Edit, transfer, terminate and reactivate need the employees update right; without it there is no actions column. */
   canUpdate: boolean;
   canDelete?: boolean;
 }
-
-const STATUS_LABEL: Record<EmployeeRecord["status"], string> = { ACTIVE: "Active", INACTIVE: "Inactive", TERMINATED: "Ended" };
 
 export const EmployeesView: React.FC<EmployeesViewProps> = ({
   employees,
@@ -60,7 +61,17 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   onReactivate,
   canUpdate,
   canDelete = false,
+  attendance,
+  selectedId,
+  onSelect,
 }) => {
+  const close = useCallback(() => onSelect(null), [onSelect]);
+  const open = useCallback((emp: EmployeeRecord) => onSelect(emp.id), [onSelect]);
+  const actions = useMemo<EmployeeActionHandlers>(
+    () => ({ onOpenEdit, onRequestDelete, onOpenTransfer, onOpenTerminate, onReactivate }),
+    [onOpenEdit, onRequestDelete, onOpenTransfer, onOpenTerminate, onReactivate]
+  );
+
   const columns = useMemo<ColumnDef<EmployeeRecord>[]>(() => {
     const base: ColumnDef<EmployeeRecord>[] = [
       {
@@ -77,10 +88,9 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         header: "Employee",
         cell: ({ row }) => {
           const emp = row.original;
-          const photo = emp.photoUpdatedAt ? `${API_BASE_URL}/employees/${emp.id}/photo?v=${new Date(emp.photoUpdatedAt).getTime()}` : null;
           return (
             <div className="min-w-0">
-              <AvatarChip name={`${emp.firstName} ${emp.lastName ?? ""}`.trim()} src={photo} />
+              <AvatarChip name={employeeName(emp)} src={employeePhotoUrl(emp)} />
               <span className="mt-0.5 block truncate pl-1 text-[11px] text-ink-3">{emp.email || emp.mobile || emp.phone || "No contact"}</span>
             </div>
           );
@@ -136,7 +146,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
       {
         accessorKey: "status",
         header: "Status",
-        cell: ({ row }) => <StatusBadge status={row.original.status} label={STATUS_LABEL[row.original.status]} />,
+        cell: ({ row }) => <StatusBadge status={row.original.status} label={EMPLOYEE_STATUS_LABEL[row.original.status]} />,
       },
     ];
     if (!canUpdate && !canDelete) return base;
@@ -146,33 +156,46 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         id: "actions",
         header: "",
         enableSorting: false,
-        cell: ({ row }) => {
-          const emp = row.original;
-          const items: RowMenuItem[] = [
-            ...(canUpdate
-              ? ([
-                  { label: "Edit details", icon: Pencil, onSelect: () => onOpenEdit(emp) },
-                  { label: "Transfer", icon: ArrowRightLeft, onSelect: () => onOpenTransfer(emp) },
-                  emp.status !== "TERMINATED"
-                    ? { label: "End employment", icon: UserX, tone: "danger", separated: true, onSelect: () => onOpenTerminate(emp) }
-                    : { label: "Reactivate", icon: RefreshCw, separated: true, onSelect: () => onReactivate(emp) },
-                ] as RowMenuItem[])
-              : []),
-            ...(canDelete ? [{ label: "Delete employee", icon: Trash2, tone: "danger" as const, separated: canUpdate, onSelect: () => onRequestDelete(emp) }] : []),
-          ];
-          return (
-            <div className="flex justify-end">
-              <RowMenu items={items} label={`Actions for ${emp.firstName}`} />
-            </div>
-          );
-        },
+        cell: ({ row }) => (
+          <div className="flex justify-end">
+            <RowMenu
+              items={employeeActions(row.original, actions, canUpdate, canDelete)}
+              label={`Actions for ${row.original.firstName}`}
+            />
+          </div>
+        ),
       },
     ];
-  }, [shiftsByEmployee, canUpdate, canDelete, onOpenEdit, onRequestDelete, onOpenTransfer, onOpenTerminate, onReactivate]);
+  }, [shiftsByEmployee, canUpdate, canDelete, actions]);
 
   const branchValue =
     branchesList.find((b) => b.name.toLowerCase() === branchFilter.toLowerCase())?.name ?? branchFilter;
   const filtered = branchFilter !== "ALL" || deptFilter !== "ALL" || statusFilter !== "ALL" || searchText;
+
+  if (selectedId) {
+    return (
+      <div className="grid items-start gap-5 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <EmployeeSideList
+          employees={employees}
+          isLoading={isLoading}
+          selectedId={selectedId}
+          onSelect={open}
+          searchText={searchText}
+          onSearchTextChange={onSearchTextChange}
+          pagination={pagination}
+        />
+        <EmployeeDetailPanel
+          employeeId={selectedId}
+          listed={employees.find((e) => e.id === selectedId)}
+          onClose={close}
+          actions={actions}
+          canUpdate={canUpdate}
+          canDelete={canDelete}
+          attendance={attendance}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -222,6 +245,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         data={employees}
         isLoading={isLoading}
         serverPagination={pagination}
+        onRowClick={open}
         emptyMessage="No employees found matching filter criteria."
       />
     </div>

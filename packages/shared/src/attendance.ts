@@ -95,6 +95,8 @@ export type TraceStepKind =
 export interface TraceStep {
   step: TraceStepKind;
   text: string;
+  /** Adds nothing beside the day's numbers and punch list (nothing applied, or it repeats them): screens may leave it out. */
+  quiet?: boolean;
 }
 
 export type PunchIgnoredReason = "DUPLICATE" | "NOT_APPROVED" | "OTHER_DAY" | "OUTSIDE_WINDOW";
@@ -372,7 +374,7 @@ function overtimeFor(
 ): number {
   const r = i.rules;
   if (!r || r.overtimeMode === "DISABLED") {
-    trace.push({ step: "OVERTIME", text: "Overtime is off in the rules, so none is counted." });
+    trace.push({ step: "OVERTIME", text: "Overtime is off in the rules, so none is counted.", quiet: true });
     return 0;
   }
 
@@ -381,7 +383,7 @@ function overtimeFor(
     const enabled = isHoliday ? r.holidayOtEnabled : r.weekendOtEnabled;
     const label = isHoliday ? "Holiday" : "Weekend";
     if (!enabled) {
-      trace.push({ step: "OVERTIME", text: `${label} overtime is off, so time worked today is not overtime.` });
+      trace.push({ step: "OVERTIME", text: `${label} overtime is off, so time worked today is not overtime.`, quiet: workedMinutes === 0 });
       return 0;
     }
     const raw = r.overtimeMode === "AUTO" ? workedMinutes : approvedOvertime(i, spans);
@@ -394,13 +396,14 @@ function overtimeFor(
         r.overtimeMode === "AUTO"
           ? `${label} work counts as overtime: ${formatMinutes(raw)} worked, ${formatMinutes(ot)} counted after the limits.`
           : `${label} overtime needs approval: ${formatMinutes(raw)} approved and worked, ${formatMinutes(ot)} counted after the limits.`,
+      quiet: raw === 0 && ot === 0,
     });
     return ot;
   }
 
   // Working day: work out the extra time first, then apply the rule set's working-day limits.
   if (!r.workdayOtEnabled) {
-    trace.push({ step: "OVERTIME", text: "Normal-day overtime is off, so time worked beyond the shift is not overtime." });
+    trace.push({ step: "OVERTIME", text: "Normal-day overtime is off, so time worked beyond the shift is not overtime.", quiet: true });
     return 0;
   }
   const flexTable = i.shifts.day?.timeTable;
@@ -425,7 +428,7 @@ function overtimeFor(
   } else {
     // AUTO: time after the shift end, and before the start when the timetable counts early in.
     if (!window || spans.length === 0) {
-      trace.push({ step: "OVERTIME", text: "No shift end to measure overtime from." });
+      trace.push({ step: "OVERTIME", text: "No shift end to measure overtime from.", quiet: true });
       return 0;
     }
     const unscheduled = i.shifts.day?.timeTable.unscheduled;
@@ -450,12 +453,15 @@ function overtimeFor(
   }
 
   const ot = clampOvertime(i, raw, r.workdayOtMinMinutes, r.workdayOtMaxMinutes);
+  const none = raw === 0 && ot === 0;
   trace.push({
     step: "OVERTIME",
-    text:
-      ot === raw
+    text: none
+      ? `${what}.`
+      : ot === raw
         ? `${what}: counted as overtime.`
         : `${what}; ${formatMinutes(ot)} counted after the working-day limits.`,
+    quiet: none,
   });
   return ot;
 }
@@ -538,6 +544,8 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   trace.push({
     step: "REQUESTS",
     text: requestNotes.length ? `Approved requests: ${requestNotes.join(", ")}.` : "No approved requests for this day.",
+    // Leave decides the day, so the result already says it.
+    quiet: requestNotes.every((note) => note === "approved leave"),
   });
 
   // 3b. Punch limits of the timetable. A punch before "earliest check-in" or after "latest check-out"
@@ -565,10 +573,13 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   trace.push({
     step: "PUNCHES",
     text:
-      used.length === 0
-        ? "No punches for this day."
-        : `${used.length} punch${used.length === 1 ? "" : "es"} used: ${used.map((p) => localTimeOf(p.at, tz)).join(", ")}.` +
-          (ignored ? ` ${ignored} ignored (duplicate or not approved).` : ""),
+      (used.length === 0
+        ? ignored
+          ? "No punch counted."
+          : "No punches for this day."
+        : `${used.length} punch${used.length === 1 ? "" : "es"} used: ${used.map((p) => localTimeOf(p.at, tz)).join(", ")}.`) +
+      (ignored ? ` ${ignored} ignored.` : ""),
+    quiet: true,
   });
 
   // 5. Times. Presence = punches, plus approved training inside the shift.
@@ -648,7 +659,7 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   if (firstIn) {
     const parts = [`First in ${localTimeOf(firstIn, tz)}`, lastOut ? `last out ${localTimeOf(lastOut, tz)}` : "no check-out"];
     if (stays.length > 0) parts.push(`worked ${formatMinutes(worked)}`, `break ${formatMinutes(brk.minutes)} (${brk.from})`);
-    trace.push({ step: "TIMES", text: parts.join(", ") + "." });
+    trace.push({ step: "TIMES", text: parts.join(", ") + ".", quiet: true });
   } else if (training.length) {
     trace.push({ step: "TIMES", text: `No punches, but ${formatMinutes(worked)} of approved training counts as worked.` });
   }
@@ -656,6 +667,7 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
     trace.push({
       step: "TIMES",
       text: late > 0 ? `Late by ${formatMinutes(late)}.` : `Late by ${formatMinutes(rawLate)}, within the ${lateGrace} min grace: not counted.`,
+      quiet: late > 0,
     });
   }
   if (judged && rawEarly > 0 && !open) {
@@ -665,6 +677,7 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
         early > 0
           ? `Left ${formatMinutes(early)} early.`
           : `Left ${formatMinutes(rawEarly)} early, within the ${earlyGrace} min grace: not counted.`,
+      quiet: early > 0,
     });
   }
 

@@ -16,6 +16,7 @@ import type { EditEmployeeValues } from "../components/EditEmployeeModal";
 export const employeesKeys = {
   employees: ["employees", "list"] as const,
   options: ["employees", "options"] as const,
+  detail: ["employees", "detail"] as const,
   groups: ["employees", "groups"] as const,
 };
 
@@ -181,6 +182,7 @@ export function useEmployees({
   const refreshEmployees = () => {
     queryClient.invalidateQueries({ queryKey: employeesKeys.employees });
     queryClient.invalidateQueries({ queryKey: employeesKeys.options });
+    queryClient.invalidateQueries({ queryKey: employeesKeys.detail });
   };
   const refreshGroups = () => queryClient.invalidateQueries({ queryKey: employeesKeys.groups });
 

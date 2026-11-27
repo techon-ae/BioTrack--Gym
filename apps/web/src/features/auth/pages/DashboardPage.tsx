@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { canReadAny, REQUEST_MODULES, usePermissions } from "../hooks/usePermissions";
@@ -80,6 +80,11 @@ export const DashboardPage: React.FC = () => {
   const { tab: routeTab, sub: routeSub } = useParams<{ tab: string; sub?: string }>();
   const activeTab = routeTab ?? "dashboard";
   const setActiveTab = (tab: string) => navigate(`/${tab}`);
+  // Closing replaces the address, so Back never lands on someone who was deleted.
+  const openEmployee = useCallback(
+    (id: string | null) => (id ? navigate(`/employees/${id}`) : navigate("/employees", { replace: true })),
+    [navigate]
+  );
 
   const isSettingsTab =
     activeTab === "settings" ||
@@ -194,6 +199,8 @@ export const DashboardPage: React.FC = () => {
     devices: devices.allDevices,
   });
 
+  // /employees/<id> opens that employee beside the list.
+  const openEmployeeId = activeTab === "employees" ? (routeSub ?? null) : null;
   const canHandleRequests = canReadAny(can, REQUEST_MODULES);
   const pendingRequestCounts = usePendingCounts(canHandleRequests);
   const pendingRequests = Object.values(pendingRequestCounts.data ?? {}).reduce((a, b) => a + b, 0);
@@ -391,8 +398,9 @@ export const DashboardPage: React.FC = () => {
           <ExpiryNotice />
 
           <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain px-6 pb-6 pt-2 lg:px-8 lg:pb-8 lg:pt-2 space-y-5">
-              {/* No title block on the dashboard (its greeting says what it shows) or the Workbench (its headings do). */}
-              {!isSettingsTab && activeTab !== "dashboard" && activeTab !== "workbench" && (
+              {/* No title block on the dashboard (its greeting says what it shows), the Workbench (its headings do)
+                  or an employee's side view (the person's name heads it). */}
+              {!isSettingsTab && activeTab !== "dashboard" && activeTab !== "workbench" && !openEmployeeId && (
                 <PageHeader
                   icon={meta.icon}
                   title={page.title}
@@ -496,7 +504,18 @@ export const DashboardPage: React.FC = () => {
                   )}
 
                   {activeTab === "employees" && (
-                    <EmployeesView {...employees.employeesView} canUpdate={can("employees", "update")} canDelete={can("employees", "delete")} />
+                    <EmployeesView
+                      {...employees.employeesView}
+                      selectedId={openEmployeeId}
+                      onSelect={openEmployee}
+                      canUpdate={can("employees", "update")}
+                      canDelete={can("employees", "delete")}
+                      attendance={{
+                        read: can("daily_attendance", "read"),
+                        recalculate: can("daily_attendance", "update"),
+                        addPunch: can("manual_logs", "create") && can("manual_logs", "update"),
+                      }}
+                    />
                   )}
 
                   {activeTab === "groups" && (

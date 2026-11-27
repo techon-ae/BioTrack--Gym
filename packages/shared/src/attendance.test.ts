@@ -577,3 +577,12 @@ test("a timetable that does not judge by hours: in and out is a full day", () =>
   const judged = rowOf(computeDay(input({ punches: dayPunches("09:00", "10:00") })));
   assert.equal(judged.status, "ABSENT");
 });
+
+test("steps that only say nothing applied are marked quiet", () => {
+  const absent = computeDay(input({ punches: [] }));
+  const quiet = absent.trace.filter((t) => t.quiet).map((t) => t.step);
+  assert.ok(quiet.includes("REQUESTS") && quiet.includes("PUNCHES"));
+  assert.equal(absent.trace.at(-1)?.step, "STATUS");
+  assert.ok(!absent.trace.at(-1)?.quiet);
+});
+

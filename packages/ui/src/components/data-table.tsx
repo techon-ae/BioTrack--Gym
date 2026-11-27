@@ -64,6 +64,16 @@ interface DataTableProps<TData, TValue> {
   onHiddenColumnsChange?: (hidden: string[]) => void;
   /** Off: no "Columns" menu. */
   columnPicker?: boolean;
+  /** Makes rows clickable (and reachable by keyboard). Buttons and menus inside a row keep working. */
+  onRowClick?: (row: TData) => void;
+}
+
+/** True when the click was on the row itself, not on a control in it or in a menu opened from it. */
+function isRowClick(event: React.MouseEvent<HTMLElement>): boolean {
+  const target = event.target as HTMLElement;
+  // A menu is drawn elsewhere on the page, yet its clicks still reach the row.
+  if (!event.currentTarget.contains(target)) return false;
+  return !target.closest("button, a, input, select, textarea, label");
 }
 
 export function DataTable<TData, TValue>({
@@ -83,6 +93,7 @@ export function DataTable<TData, TValue>({
   hiddenColumns,
   onHiddenColumnsChange,
   columnPicker = true,
+  onRowClick,
 }: DataTableProps<TData, TValue>) {
   const isLoading = isLoadingProp ?? /^loading\b/i.test(emptyMessage);
   const [sorting, setSorting] = React.useState<SortingState>([]);
@@ -249,8 +260,17 @@ export function DataTable<TData, TValue>({
                     key={row.id}
                     className={cn(
                       "group transition-colors",
-                      ""
+                      onRowClick && "cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
                     )}
+                    {...(onRowClick && {
+                      tabIndex: 0,
+                      onClick: (event: React.MouseEvent<HTMLTableRowElement>) => {
+                        if (isRowClick(event)) onRowClick(row.original);
+                      },
+                      onKeyDown: (event: React.KeyboardEvent<HTMLTableRowElement>) => {
+                        if (event.key === "Enter" && event.target === event.currentTarget) onRowClick(row.original);
+                      },
+                    })}
                   >
                     {row.getVisibleCells().map((cell) => (
                       <td

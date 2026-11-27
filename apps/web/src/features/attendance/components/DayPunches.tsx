@@ -23,10 +23,6 @@ export const DayPunches: React.FC<{ check: DayCheck }> = ({ check }) => {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-600">
-        {used.length} punch{used.length === 1 ? "" : "es"} counted
-        {ignored.length > 0 ? `, ${ignored.length} ignored (repeats, unapproved or another day's).` : "."}
-      </p>
       <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
         {shown.map((p) => (
           <li key={p.id} className={cn("grid grid-cols-[5.5rem_1fr_auto] items-center gap-3 px-4 py-2.5 text-sm", !p.used && "bg-slate-50/60")}>
