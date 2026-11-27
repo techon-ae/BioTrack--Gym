@@ -3,6 +3,7 @@ import {
   UnauthorizedException,
   ConflictException,
   NotFoundException,
+  BadRequestException,
   Logger,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
@@ -26,6 +27,7 @@ import {
 } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
 import { SuperAdminLoginDto, CreateCompanyDto } from "./dto";
+import { DEFAULT_PASSWORD_LEVEL, passwordProblem } from "@biometric/shared";
 
 @Injectable()
 export class SuperAdminService {
@@ -215,6 +217,9 @@ export class SuperAdminService {
 
       // 5. Create Initial Company Administrator
       const starterPassword = dto.firstAdminPassword || "Admin@123";
+      // A new company starts with the default rule; its administrator can change it afterwards.
+      const weak = passwordProblem(starterPassword, DEFAULT_PASSWORD_LEVEL, "admin");
+      if (weak) throw new BadRequestException(weak);
       const hashedPassword = await bcrypt.hash(starterPassword, 10);
 
       const [adminUser] = await tx

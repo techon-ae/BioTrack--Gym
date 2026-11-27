@@ -6,9 +6,13 @@ import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { JwtStrategy } from "./strategies/jwt.strategy";
 import { getJwtSecret } from "../../common/config/jwt-secret";
+import { MailModule } from "../../common/mail/mail.module";
+import { PasswordController } from "./password.controller";
+import { PasswordService } from "./password.service";
 
 @Module({
   imports: [
+    MailModule,
     PassportModule.register({ defaultStrategy: "jwt" }),
     JwtModule.registerAsync({
       imports: [ConfigModule],
@@ -21,8 +25,8 @@ import { getJwtSecret } from "../../common/config/jwt-secret";
       }),
     }),
   ],
-  controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
-  exports: [AuthService, JwtModule, PassportModule],
+  controllers: [AuthController, PasswordController],
+  providers: [AuthService, JwtStrategy, PasswordService],
+  exports: [AuthService, PasswordService, JwtModule, PassportModule],
 })
 export class AuthModule {}

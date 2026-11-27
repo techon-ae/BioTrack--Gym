@@ -19,6 +19,7 @@ import { FULL_SCOPE, type ResolvedScope } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { branchWhere } from "../../common/scope/scope-filter";
 import { CreateBranchDto, UpdateBranchLocationDto } from "./dto";
+import { assertPasswordAllowed } from "../../common/utils/password-policy";
 
 @Injectable()
 export class BranchesService {
@@ -96,6 +97,8 @@ export class BranchesService {
           `Username "${dto.username.trim()}" is already assigned to a user in this organization.`
         );
       }
+
+      await assertPasswordAllowed(tx, organizationId, dto.password, dto.username);
 
       // Timezone copied directly from the company
       const [newBranch] = await tx

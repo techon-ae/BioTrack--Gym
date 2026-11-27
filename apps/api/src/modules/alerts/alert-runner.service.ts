@@ -17,7 +17,7 @@ import type { AlertType } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { resolveScope } from "../../common/scope/resolve-scope";
 import { employeeWhere } from "../../common/scope/scope-filter";
-import { AlertMailerService } from "./alert-mailer.service";
+import { MailerService } from "../../common/mail/mailer.service";
 import { buildAlertEmail } from "./alert-email";
 import { alertPeriodFor, type AlertPeriod } from "./alert-schedule";
 
@@ -62,7 +62,7 @@ export class AlertRunnerService {
 
   constructor(
     private readonly databaseService: DatabaseService,
-    private readonly mailer: AlertMailerService
+    private readonly mailer: MailerService
   ) {}
 
   private get db() {

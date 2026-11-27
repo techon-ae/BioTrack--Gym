@@ -7,7 +7,7 @@ import { shiftsApi, type AssignTarget, type AssignmentItem, type ShiftItem } fro
 import { ASSIGNMENTS_PAGE_SIZE, useAssignmentsPage } from "../hooks/useAssignments";
 import { ChangeShiftDialog, EndAssignmentDialog, addDaysIso } from "./AssignmentActionDialogs";
 import { AssignShiftDialog } from "./AssignShiftDialog";
-import { ExcelIcon } from "./ExcelIcon";
+import { ExcelIcon } from "@/components/ExcelIcon";
 import { ImportAssignmentsDialog } from "./ImportAssignmentsDialog";
 import { AlignedTable, formatDay, type TableColumn } from "./shared";
 import { SectionActions, SectionPanel, type NextStep, type SectionRights } from "./section";

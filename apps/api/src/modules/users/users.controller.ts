@@ -35,6 +35,8 @@ import { CustomRolesService } from "./custom-roles.service";
 import { UserAccessService } from "./user-access.service";
 import { scopeOf } from "../../common/scope/scope-filter";
 import { Role, roleForAccessKind } from "@biometric/shared";
+import { UserPasswordService } from "./user-password.service";
+import { SetPasswordDto } from "../auth/dto/password.dto";
 
 const idPipe = new ParseUUIDPipe({ exceptionFactory: () => new BadRequestException("Invalid id.") });
 
@@ -47,7 +49,8 @@ export class UsersController {
   constructor(
     private readonly usersService: UsersService,
     private readonly customRolesService: CustomRolesService,
-    private readonly userAccess: UserAccessService
+    private readonly userAccess: UserAccessService,
+    private readonly userPasswords: UserPasswordService
   ) {}
 
   private getOrgId(user: UserResponseDto): string {
@@ -112,6 +115,24 @@ export class UsersController {
     // A custom-role account is stored as the built-in role matching its reach.
     const role = input.customRoleId ? roleForAccessKind(access.kind) : input.role;
     return this.usersService.createUser(orgId, { ...input, role }, actor, access, user.id);
+  }
+
+  // ==========================================
+  // SET A NEW PASSWORD
+  // ==========================================
+  @Post(":id/password")
+  @RequirePermission(["users", "update"])
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Set a new password for another account and sign it out everywhere",
+    description: "Refused when the account can do or see more than the person asking (Company Admin may reset any).",
+  })
+  resetPassword(
+    @CurrentUser() user: UserResponseDto,
+    @Param("id", ParseUUIDPipe) userId: string,
+    @Body() dto: SetPasswordDto
+  ) {
+    return this.userPasswords.reset(this.getOrgId(user), user, scopeOf(user), userId, dto.newPassword);
   }
 
   // ==========================================

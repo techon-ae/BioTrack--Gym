@@ -2,18 +2,24 @@ import { Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { createTransport, type Transporter } from "nodemailer";
 
-export interface AlertEmail {
+export interface Email {
   to: string[];
   subject: string;
   text: string;
+  attachments?: { filename: string; content: Buffer; contentType: string }[];
 }
 
-/** Sends alert emails over SMTP. Configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM. */
+/** Sends email over SMTP. Configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM. */
 @Injectable()
-export class AlertMailerService {
+export class MailerService {
   private transporter: Transporter | null = null;
 
   constructor(private readonly config: ConfigService) {}
+
+  /** Whether the server has what it needs to send email. */
+  isConfigured(): boolean {
+    return Boolean(this.config.get<string>("SMTP_HOST") && this.config.get<string>("SMTP_FROM"));
+  }
 
   private getTransporter(): Transporter {
     if (this.transporter) return this.transporter;
@@ -33,7 +39,7 @@ export class AlertMailerService {
     return this.transporter;
   }
 
-  async send(email: AlertEmail): Promise<void> {
+  async send(email: Email): Promise<void> {
     const from = this.config.get<string>("SMTP_FROM");
     if (!from) throw new Error("Email is not configured: set SMTP_FROM on the API.");
     await this.getTransporter().sendMail({
@@ -41,6 +47,7 @@ export class AlertMailerService {
       to: email.to,
       subject: email.subject,
       text: email.text,
+      attachments: email.attachments,
     });
   }
 }

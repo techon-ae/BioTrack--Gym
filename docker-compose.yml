@@ -60,6 +60,18 @@ services:
       COOKIE_NAME: ${COOKIE_NAME:-access_token}
       COOKIE_MAX_AGE_DAYS: 7
       WEB_URL: ${WEB_URL:-http://localhost:3000}
+      # Email: alerts, scheduled reports and "forgot password". Empty SMTP_HOST = no email.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      # The address people open the app at; reset links point there. Empty = no reset by email.
+      APP_URL: ${APP_URL:-}
+      # Encrypts saved FTP/SFTP passwords (empty = derived from JWT_SECRET).
+      SECRETS_KEY: ${SECRETS_KEY:-}
+      # true allows scheduled reports to FTP/SFTP servers on a private network.
+      REPORT_DELIVERY_ALLOW_PRIVATE: ${REPORT_DELIVERY_ALLOW_PRIVATE:-false}
     ports:
       - "4000:4000"
       # Timmy terminals connect in here. Nothing listens on 4370: the server connects OUT to ZKTeco terminals on it.

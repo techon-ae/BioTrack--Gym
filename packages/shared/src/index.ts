@@ -18,3 +18,5 @@ export * from "./attachments.js";
 
 export * from "./permissions.js";
 export * from "./employee-profile.js";
+export * from "./password.js";
+export * from "./report-schedules.js";

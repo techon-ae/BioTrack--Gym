@@ -16,7 +16,6 @@ import {
   audit_logs,
   eq,
   and,
-  or,
   desc,
 } from "@biometric/db";
 import {
@@ -36,8 +35,10 @@ import { DatabaseService } from "../../database/database.service";
 import { CreateUserDto } from "./dto/create-user.dto";
 import { UpdateRolePermissionsDto } from "./dto/role-permissions.dto";
 import { resolveRoleModules } from "../../common/permissions/role-permissions.mapper";
-import { employeeWhere, inIds } from "../../common/scope/scope-filter";
+import { employeeWhere } from "../../common/scope/scope-filter";
 import { UserAccessService, type CheckedAccess } from "./user-access.service";
+import { userWhere } from "./user-visibility";
+import { assertPasswordAllowed } from "../../common/utils/password-policy";
 
 const sameFlags = (a: ActionFlags, b: ActionFlags) =>
   a.create === b.create && a.read === b.read && a.update === b.update && a.delete === b.delete;
@@ -75,11 +76,6 @@ export class UsersService {
    * Accounts the person may see: everyone's for whole-company access; for chosen branches the
    * accounts of those branches; otherwise the accounts of the people they can see.
    */
-  private userWhere(scope: ResolvedScope) {
-    if (scope.kind === "ALL") return undefined;
-    return or(scope.kind === "BRANCHES" ? inIds(users.branch_id, scope.branchIds) : undefined, employeeWhere(scope));
-  }
-
   async getUsers(organizationId: string, scope: ResolvedScope = FULL_SCOPE): Promise<UserListItem[]> {
     const rows = await this.databaseService.db
       .select({
@@ -107,7 +103,7 @@ export class UsersService {
       .leftJoin(employees, eq(users.employee_id, employees.id))
       .leftJoin(departments, eq(employees.department_id, departments.id))
       .leftJoin(custom_roles, eq(users.custom_role_id, custom_roles.id))
-      .where(and(eq(users.organization_id, organizationId), this.userWhere(scope)))
+      .where(and(eq(users.organization_id, organizationId), userWhere(scope)))
       .orderBy(desc(users.created_at));
 
     const access = await this.userAccess.summaries(
@@ -250,6 +246,8 @@ export class UsersService {
       }
     }
 
+    await assertPasswordAllowed(this.databaseService.db, organizationId, dto.password, normalizedUsername);
+
     // Hash password securely
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
@@ -320,7 +318,7 @@ export class UsersService {
       })
       .from(users)
       .leftJoin(employees, eq(users.employee_id, employees.id))
-      .where(and(eq(users.id, userId), eq(users.organization_id, organizationId), this.userWhere(actor)))
+      .where(and(eq(users.id, userId), eq(users.organization_id, organizationId), userWhere(actor)))
       .limit(1);
 
     if (!existing) {

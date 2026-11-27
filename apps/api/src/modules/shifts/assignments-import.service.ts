@@ -1,8 +1,9 @@
-import { BadRequestException, HttpException, Injectable } from "@nestjs/common";
+import { HttpException, Injectable } from "@nestjs/common";
 import ExcelJS from "exceljs";
 import { employees, and, eq, inArray, or, sql } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
 import { inIds } from "../../common/scope/scope-filter";
+import { readFirstSheet, toIsoDate } from "../../common/excel/excel-cells";
 import { ShiftsService } from "./shifts.service";
 import { AssignmentsService } from "./assignments.service";
 
@@ -27,46 +28,7 @@ export interface ImportResult {
   errors: ImportRowError[];
 }
 
-interface ParsedRow {
-  row: number;
-  code: string;
-  shift: string;
-  start: string;
-  end: string | null;
-}
-
 const HEADERS = ["Employee ID", "Shift", "Start date", "End date (optional)"];
-
-/** The text of a cell, whatever Excel stored in it (text, number, date, rich text, formula). */
-function cellText(value: ExcelJS.CellValue): string {
-  if (value === null || value === undefined) return "";
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
-  if (typeof value === "object") {
-    const v = value as unknown as Record<string, unknown>;
-    if (Array.isArray(v.richText)) return (v.richText as { text: string }[]).map((t) => t.text).join("").trim();
-    if ("result" in v) return cellText(v.result as ExcelJS.CellValue);
-    if ("text" in v) return String(v.text ?? "").trim();
-    return "";
-  }
-  return String(value).trim();
-}
-
-const realDate = (iso: string) => {
-  const d = new Date(`${iso}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso;
-};
-
-/** "2026-12-01" or day first "01/12/2026", "1-12-2026", "01.12.2026" -> "2026-12-01"; null when it is not a date. */
-function toIsoDate(text: string): string | null {
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-  if (iso) return realDate(text) ? text : null;
-  const dmy = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text);
-  if (dmy) {
-    const out = `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
-    return realDate(out) ? out : null;
-  }
-  return null;
-}
 
 /**
  * Assigns shifts to people from an Excel file: one line per person, naming their employee ID (or user ID),
@@ -126,13 +88,8 @@ export class AssignmentsImportService {
     branchScope: string[] | null,
     dryRun: boolean
   ): Promise<ImportResult> {
-    if (!file || file.length === 0) throw new BadRequestException("Choose an Excel file (.xlsx).");
-    const rows = await this.read(file);
+    const rows = await readFirstSheet(file, ["code", "shift", "start", "end"] as const, IMPORT_MAX_ROWS);
     const result: ImportResult = { total: rows.length, valid: 0, saved: 0, applied: false, errors: [] };
-    if (rows.length === 0) throw new BadRequestException("The file has no lines to import. Fill the Assignments sheet.");
-    if (rows.length > IMPORT_MAX_ROWS) {
-      throw new BadRequestException(`The file has ${rows.length} lines. Upload at most ${IMPORT_MAX_ROWS} at a time.`);
-    }
 
     const allShifts = await this.shiftsService.listShifts(organizationId);
     const shiftByName = new Map(allShifts.map((s) => [s.name.trim().toLowerCase(), s.id]));
@@ -219,30 +176,5 @@ export class AssignmentsImportService {
     result.applied = true;
     result.errors.sort((a, b) => a.row - b.row);
     return result;
-  }
-
-  /** Reads the first sheet: the header is row 1, every non-empty line after it is one assignment. */
-  private async read(file: Buffer): Promise<ParsedRow[]> {
-    const workbook = new ExcelJS.Workbook();
-    try {
-      await workbook.xlsx.load(file as unknown as ArrayBuffer);
-    } catch {
-      throw new BadRequestException("Could not read the file. Upload an Excel file (.xlsx), ideally from the template.");
-    }
-    const sheet = workbook.worksheets[0];
-    if (!sheet) throw new BadRequestException("The file has no sheet.");
-    const out: ParsedRow[] = [];
-    sheet.eachRow({ includeEmpty: false }, (row, number) => {
-      if (number === 1) return;
-      const parsed: ParsedRow = {
-        row: number,
-        code: cellText(row.getCell(1).value),
-        shift: cellText(row.getCell(2).value),
-        start: cellText(row.getCell(3).value),
-        end: cellText(row.getCell(4).value) || null,
-      };
-      if (parsed.code || parsed.shift || parsed.start || parsed.end) out.push(parsed);
-    });
-    return out;
   }
 }

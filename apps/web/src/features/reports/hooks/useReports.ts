@@ -41,7 +41,7 @@ export function useReportOptions() {
 /** Downloads the current report as CSV or Excel and says if it was cut short. */
 const HIDDEN_KEY = "biometric-report-hidden-columns:";
 
-function readHiddenColumns(kind: string): string[] {
+export function readHiddenColumns(kind: string): string[] {
   try {
     const value = JSON.parse(window.localStorage.getItem(HIDDEN_KEY + kind) ?? "[]");
     return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];

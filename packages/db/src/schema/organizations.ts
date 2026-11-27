@@ -40,10 +40,13 @@ export const organizations = pgTable("organizations", {
   attendance_lock_day: smallint("attendance_lock_day"),
   // Requests need the manager's approval first, then HR's (BioTime-style workflow). Off: one approval.
   two_step_approval: boolean("two_step_approval").default(false).notNull(),
+  // How strong new passwords must be: BASIC, MEDIUM or STRONG (PASSWORD_RULES in @biometric/shared).
+  password_level: varchar("password_level", { length: 10 }).default("MEDIUM").notNull(),
   created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   check("organizations_lock_day_chk", sql`${table.attendance_lock_day} IS NULL OR ${table.attendance_lock_day} BETWEEN 1 AND 28`),
+  check("organizations_password_level_chk", sql`${table.password_level} IN ('BASIC', 'MEDIUM', 'STRONG')`),
 ]);
 
 // 2. Branch (`branches`)

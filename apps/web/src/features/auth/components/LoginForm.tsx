@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { Button, Input } from "@biometric/ui";
 import { loginSchema } from "@biometric/shared";
@@ -159,6 +160,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
           />
           Remember me for 30 days
         </label>
+        <Link to="/forgot-password" className="text-xs font-semibold text-blue-600 hover:text-blue-700">
+          Forgot password?
+        </Link>
       </div>
 
       {/* Submit */}

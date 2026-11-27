@@ -4,3 +4,5 @@ packages:
 allowBuilds:
   esbuild: true
   "@scarf/scarf": false
+  ssh2: false
+  cpu-features: false

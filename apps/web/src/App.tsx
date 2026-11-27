@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "./features/auth/context/AuthContext";
 import { ProtectedRoute } from "./features/auth/components/ProtectedRoute";
 import { LoginPage } from "./features/auth/pages/LoginPage";
+import { ForgotPasswordPage } from "./features/auth/pages/ForgotPasswordPage";
+import { ResetPasswordPage } from "./features/auth/pages/ResetPasswordPage";
 import { SuperAdminAuthProvider } from "./features/super-admin/context/SuperAdminAuthContext";
 import { SuperAdminProtectedRoute } from "./features/super-admin/components/SuperAdminProtectedRoute";
 import { SuperAdminLoginPage } from "./features/super-admin/pages/SuperAdminLoginPage";
@@ -45,6 +47,8 @@ export const App: React.FC = () => {
 
               {/* Client Biometric Portal Routes */}
               <Route path="/login" element={<LoginPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route element={<ProtectedRoute />}>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 {/* One URL per page: /employees, /devices, /daily, ... (the tab id is the path) */}

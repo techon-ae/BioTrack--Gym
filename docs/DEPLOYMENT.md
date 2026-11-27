@@ -162,3 +162,22 @@ Test (should answer `101 Switching Protocols`):
 `curl -i -m 5 -H "Connection: Upgrade" -H "Upgrade: websocket" -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==" http://device.biotec.techon.ae/`
 
 For each client: register the terminal in the app (serial number exactly as printed, type Timmy, "Device sends punches to server"), then on the terminal set Server Req = Yes, Use domainNm = Yes, DomainNm = `device.biotec.techon.ae`, SerPortNo = `80`. Tenancy is by the unique serial number. The listener refuses unknown serials, drops connections that do not say who they are within 20 s, and bans an address after 10 refused attempts (details in `docs/device-integration.md`, section 9).
+
+## Email, password reset and scheduled reports
+
+Add these to the server `.env`, then recreate the `api` container.
+
+```
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=...
+SMTP_PASS=...
+SMTP_FROM="BioTrack <no-reply@example.com>"
+APP_URL=https://biotec.techon.ae
+SECRETS_KEY=<a long random text, kept with your other secrets>
+```
+
+- Without `SMTP_HOST` and `SMTP_FROM`, alerts and email reports fail, and "Forgot password" asks people to contact their administrator.
+- `APP_URL` is where password reset links point.
+- `SECRETS_KEY` encrypts saved FTP and SFTP passwords. If it changes, those passwords must be typed again.
+- Keep `REPORT_DELIVERY_ALLOW_PRIVATE` unset on a shared server. Set it to `true` only when the FTP or SFTP server is on your own private network.

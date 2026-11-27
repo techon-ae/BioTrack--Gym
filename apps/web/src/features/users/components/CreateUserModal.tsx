@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { FormDialog, FormSection, Input, Select } from "@biometric/ui";
-import { Role, defaultAccessKind, type CustomRoleItem, type EmployeeRecord } from "@biometric/shared";
+import { Role, defaultAccessKind, generatePassword, type CustomRoleItem, type EmployeeRecord } from "@biometric/shared";
+import { usePasswordPolicy } from "../../auth/services/password.service";
 import { Shield, User, Sparkles } from "lucide-react";
 import { AccessField } from "./AccessField";
 import type { BranchItem } from "../../organization/services/organization.service";
@@ -37,13 +38,11 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
   const isEmployeeLogin = userData.role === Role.EMPLOYEE && !userData.customRoleId;
   const [showPassword, setShowPassword] = useState(false);
 
+  const passwordPolicy = usePasswordPolicy(open);
+
   const handleGeneratePassword = () => {
-    const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%";
-    let gen = "Pass@";
-    for (let i = 0; i < 6; i++) {
-      gen += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    onDataChange({ ...userData, password: gen });
+    onDataChange({ ...userData, password: generatePassword() });
+    setShowPassword(true);
   };
 
   return (
@@ -111,7 +110,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             className="text-[11px] text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1 cursor-pointer"
           >
             <Sparkles className="w-3 h-3 text-amber-500" />
-            Generate Strong
+            Generate
           </button>
         </div>
         <div className="relative">
@@ -119,7 +118,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             type={showPassword ? "text" : "password"}
             value={userData.password}
             onChange={(e) => onDataChange({ ...userData, password: e.target.value })}
-            placeholder="Minimum 6 characters"
+            placeholder="Type or generate one"
             required
             className="font-mono text-xs pr-16"
           />
@@ -131,6 +130,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             {showPassword ? "Hide" : "Show"}
           </button>
         </div>
+        <p className="mt-1 text-[11px] text-slate-500">{passwordPolicy.text}</p>
       </div>
 
       {/* 4. Role: what the person may do */}

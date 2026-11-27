@@ -15,6 +15,7 @@ import {
   MAX_REPORT_RANGE_DAYS,
   OLD_REPORT_GROUP,
   REPORT_GROUPS,
+  Role,
   columnsFor,
   needsEmployee,
   reportDates,
@@ -24,6 +25,8 @@ import {
 } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import type { CanFn } from "../../auth/lib/permissions";
+import { useAuth } from "../../auth/hooks/useAuth";
+import { ScheduledReportsButton } from "./schedules/ScheduledReportsButton";
 import { presetRange, rangeProblem } from "../../attendance/lib/dates";
 import { useDebouncedValue, type DayTarget } from "../../attendance/hooks/useAttendance";
 import { DayCheckDialog } from "../../attendance/components/DayCheckDialog";
@@ -62,6 +65,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
   // One person's month: shown as a calendar, or the same days as a list.
   const [historyView, setHistoryView] = useState<"calendar" | "list">("calendar");
   const kind: ReportKind = opened ?? "daily_time_card";
+  // Only a company admin schedules reports: a schedule sends company data outside the app.
+  const canSchedule = useAuth().user?.role === Role.COMPANY_ADMIN;
   const meta = useReportsMeta();
   const { filters, change, clear, page, setPage } = useReportFilters();
   const definition = reportDefinition(kind)!;
@@ -116,14 +121,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
 
   if (opened === null) {
     return (
-      <ReportsCenter
-        section={section}
-        onSection={(next) => navigate(next === "home" ? "/reports" : `/reports/${next}`)}
-        favorites={meta.favorites}
-        visited={meta.visited}
-        onToggleFavorite={meta.toggleFavorite}
-        onOpen={open}
-      />
+      <div className="space-y-4">
+        {canSchedule && (
+          <div className="flex justify-end">
+            <ScheduledReportsButton />
+          </div>
+        )}
+        <ReportsCenter
+          section={section}
+          onSection={(next) => navigate(next === "home" ? "/reports" : `/reports/${next}`)}
+          favorites={meta.favorites}
+          visited={meta.visited}
+          onToggleFavorite={meta.toggleFavorite}
+          onOpen={open}
+        />
+      </div>
     );
   }
 
@@ -144,6 +156,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
                 problem={problem}
               />
             </div>
+            {canSchedule && !needsEmployee(definition) && (
+              <ScheduledReportsButton
+                preset={{ kind, name: definition.label, branchId: branch?.id, departmentId, groupId }}
+              />
+            )}
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button

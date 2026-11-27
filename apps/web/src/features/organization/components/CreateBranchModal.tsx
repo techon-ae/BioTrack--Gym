@@ -1,5 +1,6 @@
 import React from "react";
 import { FormDialog, FormField, FormSection, Input } from "@biometric/ui";
+import { usePasswordPolicy } from "../../auth/services/password.service";
 
 interface CreateBranchModalProps {
   open: boolean;
@@ -14,7 +15,9 @@ interface CreateBranchModalProps {
   isLoading: boolean;
 }
 
-export const CreateBranchModal: React.FC<CreateBranchModalProps> = ({ open, onOpenChange, branchData, onDataChange, onSubmit, isLoading }) => (
+export const CreateBranchModal: React.FC<CreateBranchModalProps> = ({ open, onOpenChange, branchData, onDataChange, onSubmit, isLoading }) => {
+  const passwordPolicy = usePasswordPolicy(open);
+  return (
   <FormDialog
     open={open}
     onOpenChange={onOpenChange}
@@ -48,7 +51,7 @@ export const CreateBranchModal: React.FC<CreateBranchModalProps> = ({ open, onOp
           required
         />
       </FormField>
-      <FormField label="Admin Password" htmlFor="branch-admin-password" required>
+      <FormField label="Admin Password" htmlFor="branch-admin-password" hint={passwordPolicy.text} required>
         <Input
           id="branch-admin-password"
           type="password"
@@ -60,4 +63,5 @@ export const CreateBranchModal: React.FC<CreateBranchModalProps> = ({ open, onOp
       </FormField>
     </FormSection>
   </FormDialog>
-);
+  );
+};

@@ -28,6 +28,7 @@ import { CreateBranchModal } from "../../organization/components/CreateBranchMod
 import { CreateDepartmentModal } from "../../organization/components/CreateDepartmentModal";
 import { CreateDesignationModal } from "../../organization/components/CreateDesignationModal";
 import { EmployeesView } from "../../employees/components/EmployeesView";
+import { ImportEmployeesButton } from "../../employees/components/ImportEmployeesButton";
 import { EmployeeGroupsView } from "../../employees/components/EmployeeGroupsView";
 import { RegisterEmployeeModal } from "../../employees/components/RegisterEmployeeModal";
 import { TransferEmployeeModal } from "../../employees/components/TransferEmployeeModal";
@@ -296,14 +297,17 @@ export const DashboardPage: React.FC = () => {
             Add designation
           </Button>
         ) : activeTab === "employees" && can("employees", "create") ? (
-          <Button
-            variant="primary"
-            onClick={() => employees.openRegister()}
-            className="gap-1.5"
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            Register employee
-          </Button>
+          <>
+            <ImportEmployeesButton />
+            <Button
+              variant="primary"
+              onClick={() => employees.openRegister()}
+              className="gap-1.5"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              Register employee
+            </Button>
+          </>
         ) : activeTab === "groups" && can("employee_groups", "create") ? (
           <Button
             variant="primary"

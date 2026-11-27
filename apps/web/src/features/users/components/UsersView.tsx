@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import {
   Shield,
   Key,
+  KeyRound,
   Users2,
   Building,
   UserCheck,
@@ -11,11 +12,13 @@ import {
   Mail,
   User,
 } from "lucide-react";
-import { DataTable, FilterBar, FilterSelect, SearchField, type ColumnDef, Button, StatCard, StatusBadge, formatInstantDateTime } from "@biometric/ui";
+import { DataTable, FilterBar, FilterSelect, SearchField, type ColumnDef, StatCard, StatusBadge, formatInstantDateTime, RowMenu, type RowMenuItem } from "@biometric/ui";
 import { ACCESS_SCOPE_LABEL, Role, describeAccess } from "@biometric/shared";
 import type { UserAccountItem } from "../services/users.service";
 import { useCustomRoleMutations, useCustomRoles } from "../hooks/useCustomRoles";
 import { ChangeRoleDialog } from "./ChangeRoleDialog";
+import { ResetPasswordDialog } from "./ResetPasswordDialog";
+import { useAuth } from "../../auth/hooks/useAuth";
 
 interface UsersViewProps {
   users: UserAccountItem[];
@@ -35,6 +38,8 @@ export const UsersView: React.FC<UsersViewProps> = ({
   const customRoles = useCustomRoles();
   const { changeUserRole } = useCustomRoleMutations();
   const [changing, setChanging] = useState<UserAccountItem | null>(null);
+  const [resetting, setResetting] = useState<UserAccountItem | null>(null);
+  const { user: me } = useAuth();
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -165,40 +170,32 @@ export const UsersView: React.FC<UsersViewProps> = ({
       },
       {
         id: "actions",
-        header: "Actions",
+        header: "",
+        enableSorting: false,
         cell: ({ row }) => {
           const u = row.original;
-          return (
-            <div className="flex items-center gap-2">
-              {canUpdate && (
-              <button
-                onClick={() => onToggleStatus(u.id, u.isActive)}
-                title={u.isActive ? "Suspend User Login" : "Activate User Login"}
-                className={`p-1.5 rounded-md border transition-colors shadow-2xs cursor-pointer ${
+          // Your own password is changed from your menu, which asks for the current one.
+          const items: RowMenuItem[] = [
+            ...(canChangeRole ? [{ label: "Change role", icon: Shield, onSelect: () => setChanging(u) }] : []),
+            ...(canUpdate && u.id !== me?.id ? [{ label: "Reset password", icon: KeyRound, onSelect: () => setResetting(u) }] : []),
+            ...(canUpdate
+              ? [
                   u.isActive
-                    ? "bg-white hover:bg-rose-50 text-rose-600 border-rose-200"
-                    : "bg-white hover:bg-emerald-50 text-emerald-600 border-emerald-200"
-                }`}
-              >
-                {u.isActive ? (
-                  <UserX className="w-3.5 h-3.5" />
-                ) : (
-                  <UserCheck className="w-3.5 h-3.5" />
-                )}
-              </button>
-              )}
-              {canChangeRole && (
-                <Button size="sm" variant="outline" className="whitespace-nowrap text-xs" onClick={() => setChanging(u)}>
-                  Change role
-                </Button>
-              )}
+                    ? { label: "Suspend login", icon: UserX, tone: "danger" as const, separated: true, onSelect: () => onToggleStatus(u.id, u.isActive) }
+                    : { label: "Activate login", icon: UserCheck, separated: true, onSelect: () => onToggleStatus(u.id, u.isActive) },
+                ]
+              : []),
+          ];
+          return (
+            <div className="flex justify-end">
+              <RowMenu label={`Actions for ${u.username}`} items={items} />
             </div>
           );
         },
       },
       ] as ColumnDef<UserAccountItem>[]
     ).filter((col) => canUpdate || canChangeRole || col.id !== "actions"),
-    [onToggleStatus, canChangeRole, canUpdate]
+    [onToggleStatus, canChangeRole, canUpdate, me?.id]
   );
 
   const visible = useMemo(() => {
@@ -252,6 +249,8 @@ export const UsersView: React.FC<UsersViewProps> = ({
         noun="accounts"
         emptyMessage={users.length ? "No accounts match the filters." : "No portal user accounts found."}
       />
+
+      <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} />
 
       <ChangeRoleDialog
         user={changing}
