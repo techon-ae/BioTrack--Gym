@@ -8,7 +8,7 @@ Multi-tenant workforce & biometric attendance system ("BioTrack"). pnpm + Turbor
 
 | Package | Name | Role |
 | :--- | :--- | :--- |
-| `apps/api` | `@biometric/api` | NestJS REST API (global prefix `/api`, port 4000, Swagger at `/api/docs`) |
+| `apps/api` | `@biometric/api` | NestJS REST API (global prefix `/api`, port 4000, Swagger at `/api/docs` in development, in production only with `API_DOCS=true`) |
 | `apps/web` | `@biometric/web` | SPA (dev port 3000, Vite proxies `/api` → `localhost:4000`) |
 | `packages/db` | `@biometric/db` | Drizzle schema, client, `withTenant`, seed/migration scripts |
 | `packages/shared` | `@biometric/shared` | Enums (`Role`), `DEFAULT_ROLE_PERMISSIONS`, types, validation, timezone helpers |
@@ -100,6 +100,8 @@ Turns punches into one `daily_attendances` row per employee per day (first in, l
 - **Column picker in every table**: `DataTable` shows a "Columns" menu (`column-picker.tsx`) when at least three columns have a text header or `meta.label`; hidden ids are kept in localStorage (`biometric-table-columns:` + `columnsKey`, default the column ids), or controlled with `hiddenColumns` / `onHiddenColumnsChange`. Reports keep them per report (`useReportColumns`) and send `hide=key1,key2` on export, so the PDF, Excel and CSV leave those columns out; monthly grid day columns cannot be hidden.
 - **Notifications** open as a right side panel (`NotificationsPanel`, `Sheet` in `@biometric/ui`) from the bell in the top bar (`NotificationsButton`).
 
+- **Live streams** use `openLiveStream` (`web/src/lib/live-stream.ts`), which holds an `EventSource` only while the tab is visible: over HTTP/1.1 a browser has six connections per server for all tabs together. Do not create `EventSource` directly.
+- **Rules from the 2026-11-27 bug scan**: nobody suspends their own account, and `assertAnotherCompanyAdmin` (`common/utils/company-admins.ts`) keeps one Company Admin able to sign in; an account whose employee is TERMINATED is refused after the end date (`common/utils/employment.ts`, sign-in and `JwtStrategy`); employee groups can only be changed by someone whose data access covers every member, and lists show only visible members; nobody adjusts their own leave balance; DTO name fields use `@Trimmed()` and update fields that cannot be null use `@Omittable()` (`common/decorators/field.decorator.ts`); `StripNulPipe` removes NUL characters; Super Admin sign-out raises `super_admins.token_version`.
 - **Employee side view**: clicking a row on the Employees page (`DataTable` `onRowClick`) opens `/employees/<id>`, which hides the page title and swaps the table for a narrow list (`EmployeeSideList`) beside `EmployeeDetailPanel`: actions, an Attendance tab (one month, `daily_attendance` read) and Details.
 
 ### Passwords, employee import, scheduled reports (2026-11-27)

@@ -6,6 +6,7 @@ import {
   ForbiddenException,
 } from "@nestjs/common";
 import * as bcrypt from "bcryptjs";
+import { assertAnotherCompanyAdmin } from "../../common/utils/company-admins";
 import {
   users,
   branches,
@@ -14,6 +15,7 @@ import {
   rolePermissions,
   custom_roles,
   audit_logs,
+  sessions,
   eq,
   and,
   desc,
@@ -286,6 +288,9 @@ export class UsersService {
     actor: ResolvedScope = FULL_SCOPE,
     actorId?: string,
   ) {
+    if (!isActive && userId === actorId) {
+      throw new BadRequestException("You cannot suspend your own account. Another administrator can.");
+    }
     // Only accounts the person can see in the list can be switched on or off.
     const [existing] = await this.databaseService.db
       .select({
@@ -311,13 +316,18 @@ export class UsersService {
       throw new ForbiddenException("Only accounts that see the whole company can change administrator accounts.");
     }
 
-    await this.databaseService.db
-      .update(users)
-      .set({
-        is_active: isActive,
-        updated_at: new Date(),
-      })
-      .where(eq(users.id, userId));
+    await this.databaseService.db.transaction(async (tx) => {
+      if (!isActive) await assertAnotherCompanyAdmin(tx, organizationId, { userId });
+      await tx
+        .update(users)
+        .set({
+          is_active: isActive,
+          updated_at: new Date(),
+        })
+        .where(eq(users.id, userId));
+      // Signed out for good: switching the account on again must not bring old sign-ins back.
+      if (!isActive) await tx.update(sessions).set({ revoked_at: new Date() }).where(eq(sessions.user_id, userId));
+    });
 
     await this.logAuditEvent({
       organizationId,

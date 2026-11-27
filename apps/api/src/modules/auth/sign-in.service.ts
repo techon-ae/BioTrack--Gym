@@ -1,8 +1,9 @@
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import * as bcrypt from "bcryptjs";
-import { organizations, users, and, eq, sql, type Organization, type User } from "@biometric/db";
+import { employees, organizations, users, and, eq, sql, type Organization, type User } from "@biometric/db";
 import type { CompanyChoice } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { EMPLOYMENT_ENDED_MESSAGE, employmentEnded } from "../../common/utils/employment";
 import { countFailedAttempt } from "./failed-attempts";
 
 /** The most accounts one name or email address is checked against. */
@@ -52,9 +53,10 @@ export class SignInService {
   async resolve(email: string, password: string, companyId?: string): Promise<SignIn> {
     const db = this.databaseService.db;
     const accounts = await db
-      .select({ user: users, org: organizations })
+      .select({ user: users, org: organizations, employment: employees.status, endDate: employees.end_date })
       .from(users)
       .innerJoin(organizations, eq(users.organization_id, organizations.id))
+      .leftJoin(employees, eq(users.employee_id, employees.id))
       .where(
         and(
           sql`lower(${users.email}) = ${email}`,
@@ -80,10 +82,13 @@ export class SignInService {
     }
     open.filter((_, i) => !fits[i]).forEach((a) => this.miss(a.user.id));
 
-    const usable = matched.filter(({ user, org }) => user.is_active && org.status !== "SUSPENDED" && org.status !== "CANCELLED");
+    const ended = (a: (typeof matched)[number]) => employmentEnded(a.employment, a.endDate, a.org.default_timezone);
+    const usable = matched.filter((a) => a.user.is_active && !ended(a) && a.org.status !== "SUSPENDED" && a.org.status !== "CANCELLED");
     if (usable.length === 0) {
-      const [{ user, org }] = matched;
+      const [first] = matched;
+      const { user, org } = first;
       if (!user.is_active) throw new UnauthorizedException("Account is disabled. Please contact your HR department.");
+      if (ended(first)) throw new UnauthorizedException(EMPLOYMENT_ENDED_MESSAGE);
       throw new UnauthorizedException(
         org.status === "SUSPENDED" && org.suspended_for_expiry
           ? "Your company's access has ended. Contact your BioTrack provider to renew."
@@ -92,7 +97,7 @@ export class SignInService {
           : "This organization account has been closed."
       );
     }
-    if (usable.length === 1) return { account: usable[0] };
+    if (usable.length === 1) return { account: { user: usable[0].user, org: usable[0].org } };
     return {
       companies: usable
         .map(({ org }) => ({ companyId: org.id, name: org.name }))

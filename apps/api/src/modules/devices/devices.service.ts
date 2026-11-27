@@ -282,9 +282,11 @@ export class DevicesService {
   async update(
     organizationId: string,
     id: string,
-    dto: UpdateDeviceDto,
+    input: UpdateDeviceDto,
     branchScope: string[] | null = null
   ) {
+    // Nothing about a device can be set to null; a null means "leave it".
+    const dto = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null)) as UpdateDeviceDto;
     const [existing] = await this.db
       .select({ id: devices.id, protocol: devices.protocol, connectionMode: devices.connection_mode, ipAddress: devices.ip_address })
       .from(devices)

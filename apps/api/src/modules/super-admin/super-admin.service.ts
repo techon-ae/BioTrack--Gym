@@ -107,6 +107,7 @@ export class SuperAdminService {
       email: admin.email,
       name: admin.name,
       isSuperAdmin: true,
+      version: admin.token_version,
     };
 
     const token = this.jwtService.sign(payload);
@@ -118,6 +119,22 @@ export class SuperAdminService {
         email: admin.email,
       },
     };
+  }
+
+  /** Ends every token this super admin holds. A missing or unreadable token is left alone. */
+  async logout(token: string | null) {
+    if (!token) return;
+    let payload: { sub?: string; isSuperAdmin?: boolean };
+    try {
+      payload = this.jwtService.verify(token);
+    } catch {
+      return;
+    }
+    if (!payload.isSuperAdmin || !payload.sub) return;
+    await this.databaseService.db
+      .update(superAdmins)
+      .set({ token_version: sql`${superAdmins.token_version} + 1`, updated_at: new Date() })
+      .where(eq(superAdmins.id, payload.sub));
   }
 
   async getCompanies() {

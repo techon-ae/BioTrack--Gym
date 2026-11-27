@@ -145,10 +145,13 @@ export function buildHandshake(serialNumber: string, timeZone: string): string {
   ].join("\n");
 }
 
+const MAX_COMMAND_ID = 2_147_483_647 * 10 + 9;
+
 const toReport = (fields: Record<string, string>): CommandReport | null => {
   const id = Number(fields.ID);
   const returnCode = Number(fields.Return);
-  return Number.isInteger(id) && Number.isInteger(returnCode) ? { id, returnCode } : null;
+  // Command ids are a database integer times ten plus a part number: anything else is not ours.
+  return Number.isInteger(id) && id >= 0 && id <= MAX_COMMAND_ID && Number.isInteger(returnCode) ? { id, returnCode } : null;
 };
 
 /**

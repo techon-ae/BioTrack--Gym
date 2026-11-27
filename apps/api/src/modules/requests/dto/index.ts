@@ -1,16 +1,5 @@
 import { Type } from "class-transformer";
-import {
-  IsBoolean,
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Matches,
-  Max,
-  MaxLength,
-  Min,
-} from "class-validator";
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, IsISO8601 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { MANUAL_PUNCH_STATES, MAX_LEAVE_TYPE_LENGTH, MAX_REASON_LENGTH, type PunchState, type RequestType } from "@biometric/shared";
 
@@ -129,11 +118,13 @@ export class ListRequestsQueryDto {
   @ApiPropertyOptional({ description: "YYYY-MM-DD: only requests that end after this day starts" })
   @IsOptional()
   @Matches(DATE_RE)
+  @IsISO8601({ strict: true }, { message: "from is not a real date" })
   from?: string;
 
   @ApiPropertyOptional({ description: "YYYY-MM-DD: only requests that start before this day ends" })
   @IsOptional()
   @Matches(DATE_RE)
+  @IsISO8601({ strict: true }, { message: "to is not a real date" })
   to?: string;
 
   @ApiPropertyOptional({ default: 1 })

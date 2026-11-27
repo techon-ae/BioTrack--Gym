@@ -1,20 +1,14 @@
-import {
-  IsString,
-  IsUUID,
-  IsOptional,
-  IsEmail,
-  ValidateIf,
-  MaxLength,
-  IsEnum,
-  Matches,
-} from "class-validator";
+import { IsString, IsUUID, IsOptional, IsEmail, ValidateIf, MaxLength, IsEnum, Matches, IsNotEmpty } from "class-validator";
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { EmployeeStatusInput } from "./create-employee.dto";
 import { EmployeeProfileDto } from "./employee-profile.dto";
+import { Trimmed, Omittable } from "../../../common/decorators/field.decorator";
 
 export class UpdateEmployeeDto extends EmployeeProfileDto {
   @ApiPropertyOptional({ example: "Sarah", description: "First name" })
-  @IsOptional()
+  @Trimmed()
+  @IsNotEmpty({ message: "First name cannot be empty" })
+  @Omittable()
   @IsString()
   @MaxLength(100)
   firstName?: string;

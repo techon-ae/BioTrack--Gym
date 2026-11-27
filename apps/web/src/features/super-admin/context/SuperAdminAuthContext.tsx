@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { superAdminApi, type SuperAdminUser } from "../services/super-admin.service";
 
 interface SuperAdminAuthContextType {
@@ -20,7 +21,11 @@ export const SuperAdminAuthProvider: React.FC<{ children: React.ReactNode }> = (
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Company pages have nothing to do with the console, so they do not ask whether it is signed in.
+  const inConsole = useLocation().pathname.startsWith("/super-admin");
+
   useEffect(() => {
+    if (!inConsole) return;
     async function checkSession() {
       try {
         const { admin } = await superAdminApi.getProfile();
@@ -33,7 +38,7 @@ export const SuperAdminAuthProvider: React.FC<{ children: React.ReactNode }> = (
     }
 
     checkSession();
-  }, []);
+  }, [inConsole]);
 
   const login = async (credentials: { email: string; password: string }) => {
     setIsLoading(true);

@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException, ForbiddenException } from "@nestjs/common";
 import {
   audit_logs,
   branches,
@@ -223,7 +223,16 @@ export class LeaveService {
   }
 
   /** Adds (or takes away) days for one person, type and year. Writes the audit log too. */
-  async adjust(organizationId: string, scope: ResolvedScope, userId: string, dto: CreateLeaveAdjustmentDto) {
+  async adjust(
+    organizationId: string,
+    scope: ResolvedScope,
+    actor: { userId: string; employeeId?: string | null },
+    dto: CreateLeaveAdjustmentDto
+  ) {
+    // Like requests: nobody decides about their own leave.
+    if (actor.employeeId && actor.employeeId === dto.employeeId) {
+      throw new ForbiddenException("You cannot change your own leave balance. Ask someone else with this right.");
+    }
     const problem = validateAdjustment(dto.days);
     if (problem) throw new BadRequestException(problem);
     const reason = dto.reason.trim();
@@ -244,12 +253,12 @@ export class LeaveService {
           year: dto.year,
           days: String(toHalfDays(dto.days)),
           reason,
-          created_by_user_id: userId,
+          created_by_user_id: actor.userId,
         })
         .returning({ id: leave_adjustments.id });
       await tx.insert(audit_logs).values({
         organization_id: organizationId,
-        user_id: userId,
+        user_id: actor.userId,
         action: "LEAVE_BALANCE_ADJUSTED",
         entity: "leave_adjustments",
         entity_id: row.id,

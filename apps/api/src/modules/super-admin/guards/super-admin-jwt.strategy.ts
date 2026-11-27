@@ -11,6 +11,7 @@ export interface SuperAdminJwtPayload {
   sub: string;
   email: string;
   isSuperAdmin: boolean;
+  version?: number;
   iat?: number;
   exp?: number;
 }
@@ -52,6 +53,7 @@ export class SuperAdminJwtStrategy extends PassportStrategy(Strategy, "super-adm
         email: superAdmins.email,
         isActive: superAdmins.is_active,
         lastLoginAt: superAdmins.last_login_at,
+        tokenVersion: superAdmins.token_version,
       })
       .from(superAdmins)
       .where(eq(superAdmins.id, payload.sub))
@@ -61,6 +63,10 @@ export class SuperAdminJwtStrategy extends PassportStrategy(Strategy, "super-adm
       throw new UnauthorizedException("Super Admin account invalid or deactivated");
     }
 
-    return admin;
+    const { tokenVersion, ...signedIn } = admin;
+    if ((payload.version ?? 0) !== tokenVersion) {
+      throw new UnauthorizedException("You signed out. Please sign in again.");
+    }
+    return signedIn;
   }
 }

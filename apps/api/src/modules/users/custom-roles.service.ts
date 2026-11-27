@@ -20,6 +20,7 @@ import {
   type ModuleKey,
   type ModulePermissions,
 } from "@biometric/shared";
+import { assertAnotherCompanyAdmin } from "../../common/utils/company-admins";
 import { DatabaseService } from "../../database/database.service";
 import { resolveCustomRoleModules, resolveRoleModules } from "../../common/permissions/role-permissions.mapper";
 import type { ChangeUserRoleDto, CreateCustomRoleDto, UpdateCustomRoleDto } from "./dto/custom-role.dto";
@@ -193,7 +194,7 @@ export class CustomRolesService {
         .update(custom_roles)
         .set({
           name,
-          description: dto.description !== undefined ? dto.description.trim() || null : current.description,
+          description: dto.description !== undefined ? dto.description?.trim() || null : current.description,
           updated_at: new Date(),
         })
         .where(and(eq(custom_roles.id, id), eq(custom_roles.organization_id, organizationId)));
@@ -319,15 +320,10 @@ export class CustomRolesService {
     if (role === Role.EMPLOYEE && !employeeId) {
       throw new BadRequestException("This role sees only the person's own records. Link an employee record.");
     }
-    if (target.role === Role.COMPANY_ADMIN && role !== Role.COMPANY_ADMIN) {
-      const [{ n }] = await this.db
-        .select({ n: sql<number>`count(*)::int` })
-        .from(users)
-        .where(and(eq(users.organization_id, organizationId), eq(users.role, Role.COMPANY_ADMIN), eq(users.is_active, true)));
-      if (n <= 1) throw new ConflictException("This is the last active Company Admin. Make someone else Company Admin first.");
-    }
-
     await this.db.transaction(async (tx) => {
+      if (target.role === Role.COMPANY_ADMIN && role !== Role.COMPANY_ADMIN) {
+        await assertAnotherCompanyAdmin(tx, organizationId, { userId });
+      }
       await tx
         .update(users)
         .set({

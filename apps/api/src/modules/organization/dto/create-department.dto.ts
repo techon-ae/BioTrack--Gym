@@ -1,8 +1,10 @@
 import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, MinLength } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { Trimmed } from "../../../common/decorators/field.decorator";
 
 export class CreateDepartmentDto {
   @ApiProperty({ example: "Network Operations Center", description: "Department name" })
+  @Trimmed()
   @IsString()
   @IsNotEmpty({ message: "Department name is required" })
   @MinLength(2)

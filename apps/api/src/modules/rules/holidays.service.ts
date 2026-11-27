@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { holidays, rule_sets, audit_logs, eq, and, asc } from "@biometric/db";
 import { validateHoliday, type HolidayItem, type HolidayListItem } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
@@ -44,6 +44,7 @@ export class HolidaysService {
   async create(organizationId: string, actor: RulesActor, ruleSetId: string, dto: HolidayDto): Promise<HolidayItem> {
     const { ruleSet, values } = await this.prepare(organizationId, actor, ruleSetId, dto);
     return this.db.transaction(async (tx) => {
+      await this.assertNotThere(tx, ruleSetId, values);
       const [created] = await tx
         .insert(holidays)
         .values({ organization_id: organizationId, rule_set_id: ruleSetId, ...values })
@@ -63,6 +64,7 @@ export class HolidaysService {
   ): Promise<HolidayItem> {
     const { ruleSet, values } = await this.prepare(organizationId, actor, ruleSetId, dto);
     return this.db.transaction(async (tx) => {
+      await this.assertNotThere(tx, ruleSetId, values, holidayId);
       const [before] = await tx.select(HOLIDAY_COLUMNS).from(holidays).where(this.owned(organizationId, ruleSetId, holidayId));
       const [updated] = await tx
         .update(holidays)
@@ -92,6 +94,26 @@ export class HolidaysService {
       await tx.insert(audit_logs).values(this.audit(organizationId, actor, "HOLIDAY_REMOVED", ruleSetId, removed));
       return { message: `${removed.name} removed.`, id: holidayId };
     });
+  }
+
+  /**
+   * The same name on the same dates twice in one rule set is a mistake. The lock on the rule set makes
+   * two saves made at once wait for each other.
+   */
+  private async assertNotThere(
+    tx: Pick<DatabaseService["db"], "select">,
+    ruleSetId: string,
+    values: { name: string; start_date: string; end_date: string },
+    exceptId?: string
+  ) {
+    await tx.select({ id: rule_sets.id }).from(rule_sets).where(eq(rule_sets.id, ruleSetId)).for("update");
+    const sameDates = await tx
+      .select({ id: holidays.id, name: holidays.name })
+      .from(holidays)
+      .where(and(eq(holidays.rule_set_id, ruleSetId), eq(holidays.start_date, values.start_date), eq(holidays.end_date, values.end_date)));
+    if (sameDates.some((h) => h.id !== exceptId && h.name.toLowerCase() === values.name.toLowerCase())) {
+      throw new ConflictException(`"${values.name}" is already a holiday on these dates.`);
+    }
   }
 
   /** Role check, rule set ownership and the holiday's own rules, then the column values. */

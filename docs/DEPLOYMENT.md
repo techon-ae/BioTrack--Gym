@@ -95,6 +95,9 @@ CI itself (`.github/workflows/ci.yml`): `pnpm typecheck`, `pnpm lint`, `pnpm bui
 - Deploy tags are only `latest`, so there is no one-click image rollback; revert the commit instead (or change the workflow to also tag with the commit SHA).
 - On the Windows developer machine, `pnpm` does not run; builds are done through Docker. Git may convert line endings (LF/CRLF); scripts that edit files should keep each file's own line endings.
 
+- Turn on HTTP/2 for the site (`http2 on;` inside the HTTPS `server` block of `/etc/nginx/sites-available/biotec`, or `listen 443 ssl http2;` on nginx older than 1.25.1; then `sudo nginx -t && sudo systemctl reload nginx`). Without it a browser allows six connections to the site, shared by all tabs, and the live updates of several visible windows can use them all up.
+- The API description at `/api/docs` is off in production. Set `API_DOCS=true` in `~/biometric/.env` only while you need it.
+
 ## 8. Not done / open items
 
 - Alert emails need `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` in `~/biometric/.env`; without them alerts are logged as failed.

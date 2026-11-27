@@ -1,3 +1,4 @@
+import type { ResolvedScope } from "@biometric/shared";
 import {
   BadRequestException,
   ConflictException,
@@ -33,6 +34,7 @@ import {
   type RuleSetSummary,
   type RuleTargets,
 } from "@biometric/shared";
+import { employeeWhere } from "../../common/scope/scope-filter";
 import { DatabaseService } from "../../database/database.service";
 import { RECENT_DAYS, RecalcQueueService, type DbOrTx, type RecalcTarget } from "../attendance-queue/recalc-queue.service";
 import type { CreateRuleSetDto, UpdateRuleSetDto } from "./dto";
@@ -314,7 +316,7 @@ export class RulesService {
   }
 
   /** People for the personal rules picker (not terminated), with the personal rule set already holding each. */
-  async personOptions(organizationId: string, search?: string): Promise<RulePersonOption[]> {
+  async personOptions(organizationId: string, scope: ResolvedScope, search?: string): Promise<RulePersonOption[]> {
     const pattern = likePattern(search);
     const rows = await this.db
       .select({
@@ -334,6 +336,7 @@ export class RulesService {
         and(
           eq(employees.organization_id, organizationId),
           sql`${employees.status} != 'TERMINATED'`,
+          employeeWhere(scope),
           pattern
             ? sql`((${employees.first_name} || coalesce(' ' || ${employees.last_name}, '')) ILIKE ${pattern} OR ${employees.employee_code} ILIKE ${pattern})`
             : undefined

@@ -14,6 +14,7 @@ import {
   MinLength,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { Trimmed } from "../../../common/decorators/field.decorator";
 
 export const DEVICE_TYPES = ["REGISTRATION", "ATTENDANCE", "BOTH"] as const;
 export type DeviceType = (typeof DEVICE_TYPES)[number];
@@ -26,6 +27,7 @@ export type ConnectionMode = (typeof CONNECTION_MODES)[number];
 
 export class CreateDeviceDto {
   @ApiProperty({ example: "Main Entrance Terminal", description: "Device display name" })
+  @Trimmed()
   @IsString()
   @IsNotEmpty({ message: "Device name is required" })
   @MinLength(2)
@@ -33,6 +35,7 @@ export class CreateDeviceDto {
   name: string;
 
   @ApiProperty({ example: "ZK-A1B2C3D4E5", description: "Hardware serial number (globally unique)" })
+  @Trimmed()
   @IsString()
   @IsNotEmpty({ message: "Serial number is required" })
   @MaxLength(100)

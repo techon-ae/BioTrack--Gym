@@ -8,9 +8,11 @@ import {
   MinLength,
 } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
+import { Trimmed } from "../../../common/decorators/field.decorator";
 
 export class CreateDesignationDto {
   @ApiProperty({ example: "Senior Biometric Systems Engineer", description: "Designation title" })
+  @Trimmed()
   @IsString()
   @IsNotEmpty({ message: "Designation name is required" })
   @MinLength(2)

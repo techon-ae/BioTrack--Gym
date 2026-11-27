@@ -18,6 +18,8 @@ import type { Request as ExpressRequest, Response } from "express";
 import { SuperAdminService } from "./super-admin.service";
 import { SuperAdminLoginDto, CreateCompanyDto, CompanySettingsDto } from "./dto";
 import { SuperAdminAuthGuard } from "./guards/super-admin-auth.guard";
+import { extractToken } from "../../common/utils/extract-token";
+import { ReleaseSerialDto } from "./dto/release-serial.dto";
 
 /** Request after SuperAdminJwtStrategy has attached the authenticated admin. */
 type SuperAdminRequest = ExpressRequest & { user: { id: string } };
@@ -62,7 +64,8 @@ export class SuperAdminController {
   @Post("logout")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: "Super Admin Logout" })
-  async logout(@Res({ passthrough: true }) res: Response) {
+  async logout(@Req() req: ExpressRequest, @Res({ passthrough: true }) res: Response) {
+    await this.superAdminService.logout(extractToken(req, this.cookieName));
     res.clearCookie(this.cookieName, {
       httpOnly: true,
       secure: this.isProduction,
@@ -151,8 +154,8 @@ export class SuperAdminController {
   @ApiBearerAuth()
   @ApiCookieAuth()
   @ApiOperation({ summary: "Free up a biometric device serial assigned to wrong company" })
-  async releaseDeviceSerial(@Body("serialNumber") serialNumber: string, @Req() req: SuperAdminRequest) {
-    return await this.superAdminService.releaseDeviceSerial(serialNumber, req.user.id);
+  async releaseDeviceSerial(@Body() dto: ReleaseSerialDto, @Req() req: SuperAdminRequest) {
+    return await this.superAdminService.releaseDeviceSerial(dto.serialNumber, req.user.id);
   }
 }
 

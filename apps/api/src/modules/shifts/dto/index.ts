@@ -19,6 +19,7 @@ import {
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional, PartialType } from "@nestjs/swagger";
 import { Type } from "class-transformer";
+import { Trimmed } from "../../../common/decorators/field.decorator";
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 // Same as TIME_RE, but an empty string is allowed ("no limit").
@@ -33,6 +34,7 @@ export type PeriodType = (typeof PERIOD_TYPES)[number];
 // Step 1: Break time
 export class CreateBreakDto {
   @ApiProperty({ example: "Lunch" })
+  @Trimmed()
   @IsString()
   @IsNotEmpty({ message: "Break name is required" })
   @MinLength(2)
@@ -80,6 +82,7 @@ export class UnscheduledTimeDto {
 
 export class CreateTimeTableDto {
   @ApiProperty({ example: "General 9-6" })
+  @Trimmed()
   @IsString()
   @IsNotEmpty({ message: "Time table name is required" })
   @MinLength(2)
@@ -200,6 +203,7 @@ export class CycleSlotDto {
 // Step 3: Shift
 export class CreateShiftDto {
   @ApiProperty({ example: "Morning Shift" })
+  @Trimmed()
   @IsString()
   @IsNotEmpty({ message: "Shift name is required" })
   @MinLength(2)

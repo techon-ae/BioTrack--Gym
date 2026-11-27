@@ -78,7 +78,7 @@ export class RulesController {
     summary: "People for the personal rules picker (max 20), with the personal rule set already holding each",
   })
   employeeOptions(@CurrentUser() user: UserResponseDto, @Query() query: RulePersonOptionsQueryDto) {
-    return this.rulesService.personOptions(this.orgId(user), query.search);
+    return this.rulesService.personOptions(this.orgId(user), scopeOf(user), query.search);
   }
 
   @Get("group-overlaps")

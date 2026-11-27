@@ -19,6 +19,7 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { ArrayMinSize, IsNumber, ValidateNested } from "class-validator";
 import { MAX_OT_RATE, MAX_OT_ROUND_UNIT, MAX_RULE_MINUTES, OT_ROUND_MODES, WEEKEND_COLORS } from "@biometric/shared";
+import { Trimmed } from "../../../common/decorators/field.decorator";
 
 /** One kind of overtime split into levels: level 1 to `level1UpTo` minutes, level 2 to `level2UpTo`, then level 3. */
 export class OtLevelRuleDto {
@@ -90,6 +91,7 @@ const DATE_MSG = "Dates must be in YYYY-MM-DD format";
  */
 export class RuleSettingsDto {
   @ApiProperty({ example: "Factory rules" })
+  @Trimmed()
   @IsString()
   @IsNotEmpty({ message: "Rule set name is required" })
   @MaxLength(150)
@@ -353,6 +355,7 @@ export class RulePersonOptionsQueryDto {
 
 export class HolidayDto {
   @ApiProperty({ example: "Eid al-Fitr" })
+  @Trimmed()
   @IsString()
   @IsNotEmpty({ message: "Holiday name is required" })
   @MaxLength(150)

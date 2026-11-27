@@ -1,8 +1,10 @@
 import { IsEmail, IsNotEmpty, IsString, MinLength, MaxLength } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
+import { Trimmed } from "../../../common/decorators/field.decorator";
 
 export class CreateBranchDto {
   @ApiProperty({ example: "Downtown Technical Center", description: "Branch physical location name" })
+  @Trimmed()
   @IsString()
   @IsNotEmpty({ message: "Branch name is required" })
   @MinLength(2)

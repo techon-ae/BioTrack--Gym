@@ -1,8 +1,11 @@
-import { IsOptional, IsString, IsUUID, MaxLength, MinLength } from "class-validator";
+import { IsOptional, IsString, IsUUID, MaxLength, MinLength, IsNotEmpty } from "class-validator";
 import { ApiPropertyOptional } from "@nestjs/swagger";
+import { Trimmed } from "../../../common/decorators/field.decorator";
 
 export class UpdateDepartmentDto {
   @ApiPropertyOptional({ example: "Cyber & Cloud Infrastructure" })
+  @Trimmed()
+  @IsNotEmpty({ message: "Name cannot be empty" })
   @IsString()
   @IsOptional()
   @MinLength(2)

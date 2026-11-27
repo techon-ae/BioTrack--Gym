@@ -56,6 +56,8 @@ services:
       NODE_ENV: production
       API_PORT: 4000
       DEVICE_WS_PORT: 7788
+      # true shows the API description at /api/docs (it lists every route; keep it off on a server).
+      API_DOCS: ${API_DOCS:-false}
       DATABASE_URL: ${DATABASE_URL:-postgresql://postgres:password123@postgres:5432/biometric?schema=public}
       APP_DATABASE_URL: ${APP_DATABASE_URL:-postgresql://app:app_password_123@postgres:5432/biometric?schema=public}
       JWT_SECRET: ${JWT_SECRET:-biometric-mphasis-super-secret-jwt-key-dev}

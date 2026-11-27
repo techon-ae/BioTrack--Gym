@@ -193,7 +193,11 @@ export class AttendanceQueueConsumer implements OnModuleInit, OnModuleDestroy {
     const now = Date.now();
     for (const org of result.rows as { id: string; tz: string; swept: string | null }[]) {
       const finished = addDays(localDateOf(new Date(now - DAY_SETTLE_MS), org.tz), -1);
-      const start = org.swept ? addDays(org.swept, 1) : this.queue.retroFloor(localDateOf(new Date(now), org.tz));
+      // Swept past what has finished: the server clock ran ahead and was put right. Those days have not
+      // really been swept, so start again from as far back as the engine reaches.
+      const clockWasAhead = org.swept !== null && org.swept > addDays(finished, 1);
+      const start =
+        org.swept && !clockWasAhead ? addDays(org.swept, 1) : this.queue.retroFloor(localDateOf(new Date(now), org.tz));
       // Today, once a day: everyone with a shift gets a "Not in yet" row until their first punch.
       const today = localDateOf(new Date(now), org.tz);
       if (this.todayQueued.get(org.id) !== today) {
@@ -212,6 +216,10 @@ export class AttendanceQueueConsumer implements OnModuleInit, OnModuleDestroy {
         const queued = await runWithTenant(org.id, () =>
           this.db.transaction(async (tx) => {
             const count = await this.queue.queueRange(tx, org.id, { all: true }, start, end);
+            // Results for days that have not come cannot be right.
+            if (clockWasAhead) {
+              await tx.execute(sql`DELETE FROM daily_attendances WHERE organization_id = ${org.id} AND work_date > current_date + 1`);
+            }
             await tx
               .insert(attendance_sweeps)
               .values({ organization_id: org.id, swept_through: end, updated_at: new Date() })

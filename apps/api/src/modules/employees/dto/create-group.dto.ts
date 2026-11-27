@@ -7,9 +7,11 @@ import {
   IsUUID,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { Trimmed } from "../../../common/decorators/field.decorator";
 
 export class CreateGroupDto {
   @ApiProperty({ example: "Operations Alpha", description: "Employee group display name" })
+  @Trimmed()
   @IsString()
   @IsNotEmpty({ message: "Group name is required" })
   @MaxLength(150)

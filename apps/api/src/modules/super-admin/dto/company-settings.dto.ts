@@ -1,6 +1,7 @@
 import { Type } from "class-transformer";
 import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { Trimmed } from "../../../common/decorators/field.decorator";
 
 const MAX_LIMIT = 1_000_000;
 
@@ -10,6 +11,7 @@ const MAX_LIMIT = 1_000_000;
  */
 export class CompanySettingsDto {
   @ApiProperty({ example: "Acme Trading" })
+  @Trimmed()
   @IsString()
   @IsNotEmpty({ message: "Company name is required" })
   @MaxLength(200)

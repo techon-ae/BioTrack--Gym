@@ -13,6 +13,7 @@ import {
   ValidateNested,
 } from "class-validator";
 import { ACCESS_SCOPE_KINDS, Role, type AccessScopeKind } from "@biometric/shared";
+import { Trimmed } from "../../../common/decorators/field.decorator";
 
 /** Whose data an account sees: the kind, plus chosen branch / department / group ids. */
 export class AccessDto {
@@ -30,6 +31,7 @@ export class AccessDto {
 
 export class CreateCustomRoleDto {
   @ApiProperty({ example: "Shift Supervisor" })
+  @Trimmed()
   @IsString()
   @IsNotEmpty({ message: "Role name is required" })
   @MaxLength(60)
@@ -54,6 +56,7 @@ export class CreateCustomRoleDto {
 /** Name and description can change. */
 export class UpdateCustomRoleDto {
   @ApiPropertyOptional({ example: "Night Shift Supervisor" })
+  @Trimmed()
   @IsOptional()
   @IsString()
   @IsNotEmpty({ message: "Role name cannot be empty" })

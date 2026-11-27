@@ -86,6 +86,6 @@ export class LeaveController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({ summary: "Add or take away leave days for one person, type and year (with a reason)" })
   adjust(@CurrentUser() user: UserResponseDto, @Body() dto: CreateLeaveAdjustmentDto) {
-    return this.leave.adjust(orgOf(user), scopeOf(user), user.id, dto);
+    return this.leave.adjust(orgOf(user), scopeOf(user), { userId: user.id, employeeId: user.employeeId }, dto);
   }
 }

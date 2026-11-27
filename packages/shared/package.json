@@ -18,7 +18,7 @@
     "test": "node --experimental-strip-types --test src/shifts.test.ts src/breaks.test.ts src/rules.test.ts src/requests.test.ts src/access.test.ts src/attendance.test.ts src/pins.test.ts src/geo.test.ts src/reports.test.ts src/punch-pairing.test.ts src/leave.test.ts src/overtime.test.ts src/attendance-lock.test.ts src/attachments.test.ts"
   },
   "dependencies": {
-    "zod": "^3"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@biometric/config": "workspace:*",

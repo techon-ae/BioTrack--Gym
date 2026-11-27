@@ -11,6 +11,7 @@ import {
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { EmployeeProfileDto } from "./employee-profile.dto";
+import { Trimmed } from "../../../common/decorators/field.decorator";
 
 export enum EmployeeStatusInput {
   ACTIVE = "ACTIVE",
@@ -32,6 +33,7 @@ export class CreateEmployeeDto extends EmployeeProfileDto {
   devicePin: string;
 
   @ApiProperty({ example: "Sarah", description: "First name" })
+  @Trimmed()
   @IsString()
   @IsNotEmpty({ message: "First name is required" })
   @MaxLength(100)

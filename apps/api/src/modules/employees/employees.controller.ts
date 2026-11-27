@@ -201,7 +201,7 @@ export class EmployeesController {
   @RequirePermission(["employee_groups", "read"])
   @ApiOperation({ summary: "List Employee Groups (Area C)" })
   async getGroups(@CurrentUser() user: UserResponseDto) {
-    return this.groupsService.getGroups(this.getOrgId(user));
+    return this.groupsService.getGroups(this.getOrgId(user), scopeOf(user));
   }
 
   @Post("groups")
@@ -211,7 +211,7 @@ export class EmployeesController {
     @CurrentUser() user: UserResponseDto,
     @Body() dto: CreateGroupDto
   ) {
-    return this.groupsService.createGroup(this.getOrgId(user), dto);
+    return this.groupsService.createGroup(this.getOrgId(user), scopeOf(user), dto);
   }
 
   @Patch("groups/:id")
@@ -222,7 +222,7 @@ export class EmployeesController {
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: UpdateGroupDto
   ) {
-    return this.groupsService.updateGroup(this.getOrgId(user), id, dto);
+    return this.groupsService.updateGroup(this.getOrgId(user), scopeOf(user), id, dto);
   }
 
   @Delete("groups/:id")
@@ -232,7 +232,7 @@ export class EmployeesController {
     @CurrentUser() user: UserResponseDto,
     @Param("id", ParseUUIDPipe) id: string
   ) {
-    return this.groupsService.deleteGroup(this.getOrgId(user), id);
+    return this.groupsService.deleteGroup(this.getOrgId(user), scopeOf(user), id);
   }
 
   @Get(":id")

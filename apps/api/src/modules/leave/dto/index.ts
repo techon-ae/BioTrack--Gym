@@ -16,6 +16,7 @@ import {
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { MAX_LEAVE_DAYS_PER_YEAR, MAX_LEAVE_TYPE_LENGTH } from "@biometric/shared";
+import { Trimmed } from "../../../common/decorators/field.decorator";
 
 export class LeavePolicyItemDto {
   @ApiProperty({ example: "ANNUAL", description: "A built-in code or a company leave type name" })
@@ -43,6 +44,7 @@ export class SaveLeavePoliciesDto {
 
 export class CreateLeaveTypeDto {
   @ApiProperty({ example: "Hajj leave" })
+  @Trimmed()
   @IsString()
   @IsNotEmpty({ message: "Enter a name" })
   @MaxLength(MAX_LEAVE_TYPE_LENGTH)

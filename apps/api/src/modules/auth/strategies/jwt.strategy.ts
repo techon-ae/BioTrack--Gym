@@ -3,13 +3,14 @@ import { PassportStrategy } from "@nestjs/passport";
 import { Strategy } from "passport-jwt";
 import { ConfigService } from "@nestjs/config";
 import type { Request } from "express";
-import { users, organizations, sessions, custom_roles, eq, and } from "@biometric/db";
+import { users, organizations, sessions, custom_roles, employees, eq, and } from "@biometric/db";
 import type { Role } from "@biometric/shared";
 import { resolveCustomRoleModules } from "../../../common/permissions/role-permissions.mapper";
 import { resolveScope } from "../../../common/scope/resolve-scope";
 import { DatabaseService } from "../../../database/database.service";
 import { getJwtSecret } from "../../../common/config/jwt-secret";
 import { extractToken, hashToken } from "../../../common/utils/extract-token";
+import { EMPLOYMENT_ENDED_MESSAGE, employmentEnded } from "../../../common/utils/employment";
 import { AuthService } from "../auth.service";
 import { UserResponseDto } from "../dto";
 
@@ -42,8 +43,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
 
   /**
    * A valid signature is not enough: the account must still be active, its
-   * organization not suspended/cancelled, and the session not revoked.
-   * One joined query covers all four checks.
+   * organization not suspended/cancelled, the employment not over, and the session not
+   * revoked. One joined query covers all the checks.
    */
   async validate(req: Request, payload: JwtPayload): Promise<UserResponseDto> {
     const token = extractToken(req, ACCESS_COOKIE);
@@ -67,12 +68,16 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
         updatedAt: users.updated_at,
         isActive: users.is_active,
         orgStatus: organizations.status,
+        orgTimeZone: organizations.default_timezone,
+        employment: employees.status,
+        employmentEndDate: employees.end_date,
         sessionExpiresAt: sessions.expires_at,
         sessionRevokedAt: sessions.revoked_at,
       })
       .from(users)
       .leftJoin(organizations, eq(users.organization_id, organizations.id))
       .leftJoin(custom_roles, eq(users.custom_role_id, custom_roles.id))
+      .leftJoin(employees, eq(users.employee_id, employees.id))
       .leftJoin(
         sessions,
         and(eq(sessions.user_id, users.id), eq(sessions.token_hash, hashToken(token))),
@@ -89,6 +94,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
     if (row.orgStatus === "SUSPENDED" || row.orgStatus === "CANCELLED") {
       throw new UnauthorizedException("Your organization account is not active.");
     }
+    if (employmentEnded(row.employment, row.employmentEndDate, row.orgTimeZone)) {
+      throw new UnauthorizedException(EMPLOYMENT_ENDED_MESSAGE);
+    }
     if (
       !row.sessionExpiresAt ||
       row.sessionRevokedAt ||
@@ -100,6 +108,9 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
     const {
       isActive: _isActive,
       orgStatus: _orgStatus,
+      orgTimeZone: _orgTimeZone,
+      employment: _employment,
+      employmentEndDate: _employmentEndDate,
       sessionExpiresAt: _expiresAt,
       sessionRevokedAt: _revokedAt,
       customRolePermissions,

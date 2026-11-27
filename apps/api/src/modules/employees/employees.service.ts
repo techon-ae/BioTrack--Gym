@@ -27,6 +27,7 @@ import { profileForCreate, profileForUpdate } from "./employee-profile";
 import { DatabaseService } from "../../database/database.service";
 import { RECENT_DAYS, RecalcQueueService } from "../attendance-queue/recalc-queue.service";
 import { DeviceUsersService } from "../device-users/device-users.service";
+import { assertAnotherCompanyAdmin } from "../../common/utils/company-admins";
 import { linkOrphanPunches } from "../pins/pin-punches";
 import { employeeWhere } from "../../common/scope/scope-filter";
 import {
@@ -329,6 +330,10 @@ export class EmployeesService {
       }
 
       // 2. Termination Rule: status TERMINATED needs an end date. End date not before join date.
+      if (newStatus === "TERMINATED" && emp.status !== "TERMINATED") {
+        // Their sign-in ends with the employment, so they cannot be the only Company Admin.
+        await assertAnotherCompanyAdmin(tx, organizationId, { employeeId });
+      }
       if (newStatus === "TERMINATED") {
         const effectiveEndDate = dto.endDate !== undefined ? dto.endDate : emp.end_date;
         if (!effectiveEndDate) {

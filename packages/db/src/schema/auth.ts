@@ -27,6 +27,8 @@ export const superAdmins = pgTable("super_admins", {
   failed_login_count: integer("failed_login_count").default(0).notNull(),
   locked_until: timestamp("locked_until", { withTimezone: true }),
   last_login_at: timestamp("last_login_at", { withTimezone: true }),
+  // Raised on sign-out: tokens carrying an older number stop working.
+  token_version: integer("token_version").default(0).notNull(),
   created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });

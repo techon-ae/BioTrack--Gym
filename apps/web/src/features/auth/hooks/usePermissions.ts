@@ -58,6 +58,8 @@ export function usePermissions(user: AuthUser | null, activeTab: string) {
   const employeePortal = isEmployeePortal(user);
 
   const isTabPermitted = useMemo(() => {
+    // "My" pages show one's own records, so even an administrator needs a linked employee record.
+    if ((activeTab === "my-requests" || activeTab === "my-attendance") && !user?.employeeId) return false;
     if (isMaster) return true;
     // Strict employee portal: only their own pages.
     if (employeePortal) return EMPLOYEE_PORTAL_TABS.has(activeTab);
@@ -66,7 +68,7 @@ export function usePermissions(user: AuthUser | null, activeTab: string) {
     if (activeTab === "shifts") return canReadAny(can, SHIFT_PAGE_MODULES);
     if (activeTab === "requests") return canReadAny(can, REQUEST_MODULES);
     // Own requests and own punches need a linked employee record, not a module right.
-    if (activeTab === "my-requests" || activeTab === "my-attendance") return Boolean(user?.employeeId);
+    if (activeTab === "my-requests" || activeTab === "my-attendance") return true;
     if (activeTab === "punches") return can("punches", "read") || Boolean(user?.employeeId);
     const module = TAB_MODULE[activeTab];
     return module ? can(module, "read") : true;

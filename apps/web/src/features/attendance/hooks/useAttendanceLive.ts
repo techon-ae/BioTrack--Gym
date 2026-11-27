@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useQueryClient, type Query, type QueryClient } from "@tanstack/react-query";
 import type { AttendanceLiveMessage } from "@biometric/shared";
 import { API_BASE_URL } from "@/lib/api-client";
+import { openLiveStream } from "@/lib/live-stream";
 
 /**
  * Live attendance updates over Server-Sent Events.
@@ -16,11 +17,6 @@ import { API_BASE_URL } from "@/lib/api-client";
 const DEBOUNCE_MS = 1_000;
 /** A short drop (the server ends each stream after 15 minutes) does not count as offline. */
 const OFFLINE_GRACE_MS = 10_000;
-/** Close the stream when the tab has been hidden this long; reopen when it is shown. */
-const HIDDEN_CLOSE_MS = 5 * 60_000;
-/** When the stream is refused (error page, 401, 404), try again after this, doubling up to the max. */
-const RETRY_MIN_MS = 30_000;
-const RETRY_MAX_MS = 5 * 60_000;
 
 // --- "Is the page live?" shared by every attendance hook ---------------------------------
 let liveNow = false;
@@ -67,7 +63,7 @@ function refresh(client: QueryClient, days: Day[], queue: boolean, everything: b
 }
 
 /**
- * Keeps one live stream open while the attendance page is shown.
+ * Keeps one live stream open while the attendance page is shown (closed while the tab is hidden).
  * `mode` "team" uses /attendance/stream (needs daily_attendance read), "self" the employee portal's own stream.
  */
 export function useAttendanceLive(mode: "team" | "self", enabled = true): boolean {
@@ -78,13 +74,7 @@ export function useAttendanceLive(mode: "team" | "self", enabled = true): boolea
     if (!enabled || typeof window === "undefined" || typeof EventSource === "undefined") return;
 
     const url = `${API_BASE_URL}/attendance/${mode === "self" ? "mine/stream" : "stream"}`;
-    let source: EventSource | null = null;
-    let stopped = false;
-    let connectedBefore = false;
-    let retryMs = RETRY_MIN_MS;
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let offlineTimer: ReturnType<typeof setTimeout> | undefined;
-    let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
     let flushTimer: ReturnType<typeof setTimeout> | undefined;
     let pending: { days: Map<string, Day>; queue: boolean; everything: boolean } = { days: new Map(), queue: false, everything: false };
 
@@ -98,78 +88,42 @@ export function useAttendanceLive(mode: "team" | "self", enabled = true): boolea
       if (!flushTimer) flushTimer = setTimeout(flush, DEBOUNCE_MS);
     };
 
-    const goingOffline = () => {
-      if (!offlineTimer) offlineTimer = setTimeout(() => setLive(false), OFFLINE_GRACE_MS);
-    };
-
-    const open = () => {
-      if (stopped || source) return;
-      clearTimeout(retryTimer);
-      const es = new EventSource(url, { withCredentials: true });
-      source = es;
-
-      es.onopen = () => {
+    const close = openLiveStream(url, {
+      onOpen: (again) => {
         clearTimeout(offlineTimer);
         offlineTimer = undefined;
-        retryMs = RETRY_MIN_MS;
         setLive(true);
-        // Back after a drop: anything that changed meanwhile was missed, so refetch once.
+        // Back after a gap: anything that changed meanwhile was missed, so refetch once.
         // (The first connection follows the page's own first fetch, so it needs none.)
-        if (connectedBefore) {
+        if (again) {
           pending.everything = true;
           schedule();
         }
-        connectedBefore = true;
-      };
-      es.addEventListener("change", (event) => {
-        try {
-          const msg = JSON.parse((event as MessageEvent<string>).data) as AttendanceLiveMessage;
-          for (const d of msg.days) pending.days.set(`${d.employeeId}|${d.workDate}`, d);
-          pending.queue ||= msg.queue;
-          pending.everything ||= msg.refetchAll;
-          schedule();
-        } catch {
-          // A message we cannot read: ignore it; polling still covers us.
-        }
-      });
-      es.onerror = () => {
-        goingOffline();
-        if (es.readyState === EventSource.CLOSED) {
-          // Refused (not a short drop): the browser will not retry by itself.
-          es.close();
-          source = null;
-          retryTimer = setTimeout(open, retryMs);
-          retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
-        }
-        // CONNECTING: the browser reconnects by itself.
-      };
-    };
+      },
+      onError: () => {
+        if (!offlineTimer) offlineTimer = setTimeout(() => setLive(false), OFFLINE_GRACE_MS);
+      },
+      onPause: () => setLive(false),
+      events: {
+        change: (data) => {
+          try {
+            const msg = JSON.parse(data) as AttendanceLiveMessage;
+            for (const d of msg.days) pending.days.set(`${d.employeeId}|${d.workDate}`, d);
+            pending.queue ||= msg.queue;
+            pending.everything ||= msg.refetchAll;
+            schedule();
+          } catch {
+            // A message we cannot read: ignore it; polling still covers us.
+          }
+        },
+      },
+    });
 
-    const close = () => {
-      source?.close();
-      source = null;
-      clearTimeout(retryTimer);
-      setLive(false);
-    };
-
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") {
-        hiddenTimer = setTimeout(close, HIDDEN_CLOSE_MS);
-      } else {
-        clearTimeout(hiddenTimer);
-        open();
-      }
-    };
-
-    open();
-    document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      stopped = true;
-      document.removeEventListener("visibilitychange", onVisibility);
-      clearTimeout(hiddenTimer);
       clearTimeout(offlineTimer);
       clearTimeout(flushTimer);
       close();
+      setLive(false);
     };
   }, [client, mode, enabled]);
 

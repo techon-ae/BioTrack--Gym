@@ -6,6 +6,7 @@ import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import { AppModule } from "./app.module";
+import { StripNulPipe } from "./common/pipes/strip-nul.pipe";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -36,6 +37,7 @@ async function bootstrap() {
 
   // Global validation pipe for all DTOs
   app.useGlobalPipes(
+    new StripNulPipe(),
     new ValidationPipe({
       whitelist: true,
       transform: true,
@@ -54,6 +56,7 @@ async function bootstrap() {
       { path: "iclock/cdata", method: RequestMethod.ALL },
       { path: "iclock/getrequest", method: RequestMethod.ALL },
       { path: "iclock/devicecmd", method: RequestMethod.ALL },
+      { path: "iclock/querydata", method: RequestMethod.ALL },
     ],
   });
 
@@ -108,13 +111,17 @@ async function bootstrap() {
     })
     .build();
 
-  const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup("api/docs", app, swaggerDocument, {
-    swaggerOptions: {
-      persistAuthorization: true,
-    },
-    customSiteTitle: "BioTrack API Documentation",
-  });
+  // The API description lists every route, so a production server shows it only when asked to.
+  const showApiDocs = process.env.API_DOCS ? process.env.API_DOCS === "true" : process.env.NODE_ENV !== "production";
+  if (showApiDocs) {
+    const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup("api/docs", app, swaggerDocument, {
+      swaggerOptions: {
+        persistAuthorization: true,
+      },
+      customSiteTitle: "BioTrack API Documentation",
+    });
+  }
 
   // CORS configuration (Allows browsers to send & receive cookies across origins)
   const allowedOrigins = [
@@ -137,7 +144,7 @@ async function bootstrap() {
   ════════════════════════════════════════════════════════════════
   ➜ Frontend App:    http://localhost:3000
   ➜ Backend API:     http://localhost:${port}/api
-  ➜ Swagger Docs:    http://localhost:${port}/api/docs
+  ➜ Swagger Docs:    ${showApiDocs ? `http://localhost:${port}/api/docs` : "off (set API_DOCS=true)"}
   ➜ Health Check:    http://localhost:${port}/api/health
  
   ════════════════════════════════════════════════════════════════
