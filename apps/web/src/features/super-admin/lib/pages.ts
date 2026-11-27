@@ -24,7 +24,7 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
 
 export const PAGE_TEXT: Record<SuperAdminTab, { title: string; description: string }> = {
   companies: { title: "Companies", description: "Add, suspend and reactivate the companies that use BioTrack." },
-  subscriptions: { title: "Subscriptions", description: "Your plans, and which company has which plan until when." },
+  subscriptions: { title: "Subscriptions", description: "Plans and company subscriptions. A company is suspended the day after its subscription ends." },
   devices: { title: "Devices", description: "Every registered terminal, in every company." },
   audit: { title: "Activity log", description: "The latest 200 sign-ins and changes, across all companies." },
 };

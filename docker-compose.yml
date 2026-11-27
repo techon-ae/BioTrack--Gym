@@ -70,6 +70,8 @@ services:
       APP_URL: ${APP_URL:-}
       # Encrypts saved FTP/SFTP passwords (empty = derived from JWT_SECRET).
       SECRETS_KEY: ${SECRETS_KEY:-}
+      # Seconds between checks of subscription end dates (warnings and suspension); 0 = off.
+      SUBSCRIPTION_CHECK_INTERVAL_SECONDS: ${SUBSCRIPTION_CHECK_INTERVAL_SECONDS:-300}
       # true allows scheduled reports to FTP/SFTP servers on a private network.
       REPORT_DELIVERY_ALLOW_PRIVATE: ${REPORT_DELIVERY_ALLOW_PRIVATE:-false}
     ports:

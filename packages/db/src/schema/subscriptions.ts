@@ -49,6 +49,11 @@ export const company_subscriptions = pgTable(
     ends_on: date("ends_on").notNull(),
     note: varchar("note", { length: 200 }),
     cancelled_at: timestamp("cancelled_at", { withTimezone: true }),
+    // When the warning emails (14 and 3 days before the end) went out.
+    warned_early_at: timestamp("warned_early_at", { withTimezone: true }),
+    warned_late_at: timestamp("warned_late_at", { withTimezone: true }),
+    // When the company was suspended for this period ending; set once, so a reactivation by hand stays.
+    expiry_handled_at: timestamp("expiry_handled_at", { withTimezone: true }),
     created_by_super_admin_id: uuid("created_by_super_admin_id").references(() => superAdmins.id, { onDelete: "set null" }),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },

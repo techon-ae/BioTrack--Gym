@@ -69,8 +69,8 @@ export interface ExpiryItem extends SubscriptionDates {
 /**
  * What is due for one company today.
  * - `warn`: the running subscription ends within 14 (or 3) days and nothing follows it.
- * - `suspend`: nothing covers today and the subscription that ran last has ended. A cancelled one never
- *   suspends: cancelling leaves the company signed in.
+ * - `suspend`: nothing covers today and the last subscription that was not cancelled has ended. Cancelling
+ *   leaves the company signed in: a cancellation made after that end stops the suspension.
  */
 export function expiryAction<T extends ExpiryItem>(
   list: readonly T[],
@@ -85,10 +85,9 @@ export function expiryAction<T extends ExpiryItem>(
     if (daysLeft > EXPIRY_WARNING_DAYS.early) return null;
     return { kind: "warn", subscription: covering, stage: daysLeft <= EXPIRY_WARNING_DAYS.late ? "late" : "early", daysLeft };
   }
-  const last = list
-    .filter((s) => s.startsOn <= today)
-    .slice()
-    .sort((a, b) => b.endsOn.localeCompare(a.endsOn) || Number(Boolean(a.cancelledAt)) - Number(Boolean(b.cancelledAt)))[0];
-  if (!last || last.cancelledAt || last.endsOn >= today || last.expiryHandledAt) return null;
+  const last = live.filter((s) => s.startsOn <= today).sort((a, b) => b.endsOn.localeCompare(a.endsOn))[0];
+  if (!last || last.endsOn >= today || last.expiryHandledAt) return null;
+  // A later subscription was cancelled after this one ended: that cancellation decides, not this end.
+  if (list.some((s) => s.cancelledAt && new Date(s.cancelledAt).toISOString().slice(0, 10) > last.endsOn)) return null;
   return { kind: "suspend", subscription: last };
 }

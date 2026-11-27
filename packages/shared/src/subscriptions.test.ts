@@ -44,7 +44,7 @@ test("warnings go out 14 and 3 days before the end, unless a renewal follows", (
 test("the company is suspended the day after the end, once", () => {
   const s = { startsOn: "2026-11-01", endsOn: "2026-11-30" };
   assert.equal(expiryAction([s], "2026-12-01")?.kind, "suspend");
-  assert.equal(expiryAction([{ ...s, expiryHandledAt: "x" }], "2026-12-05"), null);
+  assert.equal(expiryAction([{ ...s, expiryHandledAt: "2026-12-01" }], "2026-12-05"), null);
   assert.equal(expiryAction([], "2026-12-01"), null);
   // A gap before the next period still suspends; the next period reactivates.
   assert.equal(expiryAction([s, { startsOn: "2026-12-10", endsOn: "2026-12-31" }], "2026-12-01")?.kind, "suspend");
@@ -52,7 +52,16 @@ test("the company is suspended the day after the end, once", () => {
 
 test("cancelling never suspends", () => {
   const old = { startsOn: "2026-01-01", endsOn: "2026-01-31" };
-  const cancelled = { startsOn: "2026-02-01", endsOn: "2026-12-31", cancelledAt: "x" };
+  const cancelled = { startsOn: "2026-02-01", endsOn: "2026-12-31", cancelledAt: "2026-06-15T10:00:00Z" };
   assert.equal(expiryAction([cancelled], "2026-11-01"), null);
   assert.equal(expiryAction([old, cancelled], "2026-11-01"), null);
+});
+
+test("a replaced cancelled subscription does not shield the one that follows it", () => {
+  const dropped = { startsOn: "2026-01-01", endsOn: "2026-12-31", cancelledAt: "2026-01-02T10:00:00Z" };
+  const month = { startsOn: "2026-01-02", endsOn: "2026-01-31" };
+  assert.equal(expiryAction([dropped, month], "2026-02-01")?.kind, "suspend");
+  // A renewal cancelled before the running period ended leaves nothing paid for.
+  const renewal = { startsOn: "2026-02-01", endsOn: "2026-02-28", cancelledAt: "2026-01-20T10:00:00Z" };
+  assert.equal(expiryAction([month, renewal], "2026-02-01")?.kind, "suspend");
 });

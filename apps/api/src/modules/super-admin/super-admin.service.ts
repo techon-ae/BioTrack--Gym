@@ -158,6 +158,7 @@ export class SuperAdminService {
           },
           trialEndsAt: org.trial_ends_at,
           suspendedAt: org.suspended_at,
+          suspendedForSubscription: org.suspended_for_subscription,
           createdAt: org.created_at,
         };
       }),
@@ -292,6 +293,8 @@ export class SuperAdminService {
         .set({
           status: "SUSPENDED",
           suspended_at: new Date(),
+          // By hand: a new subscription does not bring it back.
+          suspended_for_subscription: false,
         })
         .where(eq(organizations.id, companyId));
 
@@ -332,6 +335,7 @@ export class SuperAdminService {
         .set({
           status: "ACTIVE",
           suspended_at: null,
+          suspended_for_subscription: false,
         })
         .where(eq(organizations.id, companyId));
 

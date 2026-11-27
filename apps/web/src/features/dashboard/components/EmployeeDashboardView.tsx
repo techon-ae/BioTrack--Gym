@@ -25,7 +25,7 @@ const longDate = (iso: string) =>
  */
 export const EmployeeDashboardView: React.FC<EmployeeDashboardViewProps> = ({ user, onNavigateTab }) => {
   const home = useEmployeeHome(Boolean(user?.employeeId));
-  const name = user?.name || accountName(user) || "Employee";
+  const name = user?.name || accountName(user).split("@")[0] || "Employee";
   const code = home.day?.employee.code ?? user?.employeeCode ?? null;
 
   if (!user?.employeeId) {

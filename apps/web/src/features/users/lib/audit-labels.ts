@@ -68,6 +68,8 @@ const ACTION_LABELS: Record<string, string> = {
   SUBSCRIPTION_CREATED: "Gave a company a subscription",
   SUBSCRIPTION_CANCELLED: "Cancelled a subscription",
   USER_EMAIL_CHANGED: "Changed an account's email",
+  SUBSCRIPTION_EXPIRED: "Subscription ended: company suspended",
+  SUBSCRIPTION_REACTIVATED: "Subscription renewed: company reactivated",
   PROVISION_COMPANY: "Created a company",
   SUSPEND_COMPANY: "Suspended a company",
   REACTIVATE_COMPANY: "Reactivated a company",

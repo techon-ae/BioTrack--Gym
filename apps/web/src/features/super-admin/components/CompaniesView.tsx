@@ -50,7 +50,18 @@ export const CompaniesView: React.FC<CompaniesViewProps> = ({
           </div>
         ),
       },
-      { accessorKey: "status", header: "Status", cell: ({ row }) => <StatusBadge status={row.original.status} /> },
+      {
+        accessorKey: "status",
+        header: "Status",
+        cell: ({ row }) => (
+          <div>
+            <StatusBadge status={row.original.status} />
+            {row.original.status === "SUSPENDED" && row.original.suspendedForSubscription && (
+              <span className="mt-1 block text-[11px] text-ink-3">Subscription ended</span>
+            )}
+          </div>
+        ),
+      },
       {
         accessorKey: "timezone",
         header: "Time zone",

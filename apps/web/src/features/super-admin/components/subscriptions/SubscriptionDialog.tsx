@@ -91,7 +91,7 @@ export const SubscriptionDialog: React.FC<SubscriptionDialogProps> = ({ request,
       onOpenChange={(open) => !open && onClose()}
       size="md"
       title="New subscription"
-      description="The plan's limits apply to the company as soon as you save."
+      description="The plan's limits apply as soon as you save. The company is suspended the day after the end date."
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();

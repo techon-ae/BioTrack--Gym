@@ -26,6 +26,8 @@ export interface CompanyItem {
   usage: CompanyUsage;
   trialEndsAt?: string | null;
   suspendedAt?: string | null;
+  /** Suspended automatically because the subscription ended. */
+  suspendedForSubscription?: boolean;
   createdAt: string;
 }
 

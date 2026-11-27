@@ -12,8 +12,9 @@ import {
   type CompanySubscriptionRow,
   type SubscriptionPlanRow,
 } from "@biometric/db";
-import type { BillingPeriod } from "@biometric/shared";
+import { localDateOf, type BillingPeriod } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { SubscriptionExpiryService } from "./subscription-expiry.service";
 import type { CreateSubscriptionDto, PlanDto } from "./dto/subscription.dto";
 
 const toPlan = (row: SubscriptionPlanRow) => ({
@@ -70,7 +71,10 @@ const isDuplicate = (err: unknown) => {
 /** Plans and company subscriptions, for the Super Admin console. */
 @Injectable()
 export class SubscriptionsService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly expiry: SubscriptionExpiryService
+  ) {}
 
   private get db() {
     return this.databaseService.db;
@@ -131,20 +135,25 @@ export class SubscriptionsService {
 
   /**
    * Gives a company a plan for a period. Its limits take effect as soon as this is saved, also when the
-   * period starts later. Two subscriptions of one company cannot cover the same day.
+   * period starts later. Two subscriptions of one company cannot cover the same day. A company suspended
+   * because its last subscription ended comes back when this one covers today.
    */
   async create(adminId: string, dto: CreateSubscriptionDto) {
     if (!realDate(dto.startsOn) || !realDate(dto.endsOn)) throw new BadRequestException("Enter real dates.");
     if (dto.endsOn < dto.startsOn) throw new BadRequestException("The end date cannot be before the start date.");
 
-    return this.db.transaction(async (tx) => {
+    const created = await this.db.transaction(async (tx) => {
       // The company row is locked, so two people cannot add overlapping subscriptions at once.
       const [company] = await tx
-        .select({ id: organizations.id, name: organizations.name })
+        .select({ id: organizations.id, name: organizations.name, timeZone: organizations.default_timezone })
         .from(organizations)
         .where(eq(organizations.id, dto.companyId))
         .for("update");
       if (!company) throw new NotFoundException("Company not found.");
+      // A period already over would suspend the company the moment it is saved.
+      if (dto.endsOn < localDateOf(new Date(), company.timeZone || "Asia/Dubai")) {
+        throw new BadRequestException("The end date is already past.");
+      }
       const [plan] = await tx.select().from(subscription_plans).where(eq(subscription_plans.id, dto.planId));
       if (!plan) throw new NotFoundException("Plan not found.");
       if (!plan.is_active) throw new BadRequestException("This plan is switched off. Choose another one.");
@@ -204,6 +213,8 @@ export class SubscriptionsService {
       });
       return toSubscription(row, company.name);
     });
+    await this.expiry.check(created.companyId);
+    return created;
   }
 
   /** Marks a subscription cancelled. The company's limits stay as they are until a new subscription. */

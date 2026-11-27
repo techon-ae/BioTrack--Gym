@@ -31,6 +31,8 @@ export const organizations = pgTable("organizations", {
   max_devices: integer("max_devices"),
   trial_ends_at: timestamp("trial_ends_at", { withTimezone: true }),
   suspended_at: timestamp("suspended_at", { withTimezone: true }),
+  // Suspended automatically because the subscription ended: a new subscription reactivates it by itself.
+  suspended_for_subscription: boolean("suspended_for_subscription").default(false).notNull(),
   cancelled_at: timestamp("cancelled_at", { withTimezone: true }),
   created_by_super_admin_id: uuid("created_by_super_admin_id").references(
     (): AnyPgColumn => superAdmins.id,
