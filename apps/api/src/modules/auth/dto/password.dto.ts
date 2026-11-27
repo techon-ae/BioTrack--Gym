@@ -1,8 +1,7 @@
-import { IsIn, IsNotEmpty, IsString, MaxLength } from "class-validator";
+import { IsNotEmpty, IsString, MaxLength } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
-import { PASSWORD_LEVELS, type PasswordLevel } from "@biometric/shared";
 
-// The strength rule itself depends on the company, so it is checked in the service.
+// The password rule itself is checked in the service (passwordProblem in @biometric/shared).
 
 export class ChangePasswordDto {
   @ApiProperty()
@@ -27,12 +26,6 @@ export class SetPasswordDto {
 }
 
 export class ForgotPasswordDto {
-  @ApiProperty({ example: "mphasis-demo" })
-  @IsString()
-  @IsNotEmpty({ message: "Corporate ID is required" })
-  @MaxLength(100)
-  corporateId: string;
-
   @ApiProperty({ example: "sarah", description: "Username or email" })
   @IsString()
   @IsNotEmpty({ message: "Username or email is required" })
@@ -54,10 +47,4 @@ export class ResetPasswordDto extends ResetTokenDto {
   @IsNotEmpty({ message: "Enter a new password" })
   @MaxLength(200)
   newPassword: string;
-}
-
-export class PasswordPolicyDto {
-  @ApiProperty({ enum: PASSWORD_LEVELS })
-  @IsIn(PASSWORD_LEVELS)
-  level: PasswordLevel;
 }

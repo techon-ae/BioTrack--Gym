@@ -5,7 +5,6 @@ import {
 } from "@nestjs/common";
 import { randomUUID } from "crypto";
 import { JwtService } from "@nestjs/jwt";
-import * as bcrypt from "bcryptjs";
 import {
   users,
   organizations,
@@ -15,19 +14,21 @@ import {
   custom_roles,
   eq,
   and,
-  or,
   sql,
   type User,
+  type Organization,
 } from "@biometric/db";
 import {
   Role,
   type RolePermissionsConfig,
+  type CompanyChoice,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { hashToken } from "../../common/utils/extract-token";
 import { resolveCustomRoleModules, resolveRoleModules } from "../../common/permissions/role-permissions.mapper";
 import { resolveScope } from "../../common/scope/resolve-scope";
 import { LoginDto, UserResponseDto } from "./dto";
+import { SignInService } from "./sign-in.service";
 
 export interface AuthResult {
   accessToken: string;
@@ -42,79 +43,30 @@ export class AuthService {
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly jwtService: JwtService,
+    private readonly signIn: SignInService,
   ) {}
 
+  /**
+   * Signs in with a username or email. When they fit accounts in several companies the list comes back,
+   * and the person signs in again with the chosen company.
+   */
   async login(
     dto: LoginDto,
     meta?: { ip?: string; userAgent?: string },
+  ): Promise<AuthResult | { companies: CompanyChoice[] }> {
+    const found = await this.signIn.resolve(dto.identifier.toLowerCase().trim(), dto.password, dto.companyId);
+    if ("companies" in found) return found;
+    return this.openSession(found.account.user, found.account.org, dto, meta);
+  }
+
+  /** Records the sign-in and returns the session token of an account whose password was just checked. */
+  private async openSession(
+    foundUser: User,
+    org: Organization,
+    dto: LoginDto,
+    meta?: { ip?: string; userAgent?: string },
   ): Promise<AuthResult> {
-    const identifier = dto.identifier.toLowerCase().trim();
-
-    // 1. Resolve Company / Corporate ID (required: never guess a tenant)
-    const corporateId = dto.corporateId.toLowerCase().trim();
-    const [org] = await this.databaseService.db
-      .select()
-      .from(organizations)
-      .where(eq(organizations.slug, corporateId))
-      .limit(1);
-
-    if (!org) {
-      throw new UnauthorizedException(`Corporate ID '${corporateId}' not found`);
-    }
-
-    if (org.status === "SUSPENDED") {
-      throw new UnauthorizedException(
-        "Your organization account is suspended. Please contact your billing administrator.",
-      );
-    }
-
-    if (org.status === "CANCELLED") {
-      throw new UnauthorizedException("This organization account has been closed.");
-    }
-
     const orgId = org.id;
-    const orgSlug = org.slug;
-
-    // 2. Find User within this specific organization
-    const [foundUser] = await this.databaseService.db
-      .select()
-      .from(users)
-      .where(
-        and(
-          eq(users.organization_id, orgId),
-          or(eq(users.username, identifier), eq(users.email, identifier)),
-        ),
-      )
-      .limit(1);
-
-    if (!foundUser) {
-      throw new UnauthorizedException("Invalid username, email, or password");
-    }
-
-    if (!foundUser.is_active) {
-      throw new UnauthorizedException("Account is disabled. Please contact your HR department.");
-    }
-
-    if (foundUser.locked_until && new Date(foundUser.locked_until) > new Date()) {
-      throw new UnauthorizedException("Account is temporarily locked due to too many failed attempts. Try again in 15 minutes.");
-    }
-
-    // 3. Compare passwords against password_hash
-    const isMatch = await bcrypt.compare(dto.password, foundUser.password_hash);
-    if (!isMatch) {
-      // Counted in the database in one statement: attempts sent at the same moment must each
-      // count, or a burst of parallel guesses would never reach the lock (both sides of SET read
-      // the old row, so the lock decision matches the new count).
-      await this.databaseService.db
-        .update(users)
-        .set({
-          failed_login_count: sql`coalesce(${users.failed_login_count}, 0) + 1`,
-          locked_until: sql`case when coalesce(${users.failed_login_count}, 0) + 1 >= 5 then now() + interval '15 minutes' else null end`,
-        })
-        .where(eq(users.id, foundUser.id));
-
-      throw new UnauthorizedException("Invalid username, email, or password");
-    }
 
     // 4. Success: Reset lockout and update login timestamp
     await this.databaseService.db
@@ -149,7 +101,7 @@ export class AuthService {
     const sessionDurationDays = rememberMe ? 30 : 7;
     const expiresAt = new Date(Date.now() + sessionDurationDays * 24 * 60 * 60 * 1000);
 
-    const accessToken = this.generateToken(user, orgSlug, rememberMe);
+    const accessToken = this.generateToken(user, rememberMe);
     const tokenHash = hashToken(accessToken);
 
     // Persist Session
@@ -251,14 +203,13 @@ export class AuthService {
     };
   }
 
-  private generateToken(user: UserResponseDto, corporateId: string, rememberMe: boolean): string {
+  private generateToken(user: UserResponseDto, rememberMe: boolean): string {
     const payload = {
       sub: user.id,
       username: user.username,
       email: user.email,
       role: user.role,
       organizationId: user.organizationId,
-      corporateId,
     };
     return this.jwtService.sign(payload, {
       expiresIn: rememberMe ? "30d" : "7d",

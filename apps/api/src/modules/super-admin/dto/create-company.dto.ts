@@ -15,15 +15,13 @@ export class CreateCompanyDto {
   @IsNotEmpty({ message: "Company name is required" })
   name: string;
 
-  @ApiProperty({
-    example: "mphasis",
-    description: "Corporate ID / unique slug (3-63 chars, lowercase, numbers, hyphens)",
-  })
+  @ApiPropertyOptional({ example: "acme", description: "Internal company code; made from the name when left out" })
+  @IsOptional()
   @IsString()
   @Matches(/^[a-z0-9]([a-z0-9-]{1,61}[a-z0-9])?$/, {
-    message: "Corporate ID must be 3-63 lowercase alphanumeric characters or hyphens, without leading/trailing hyphens",
+    message: "The company code must be 3-63 lowercase letters, numbers or hyphens, without leading or trailing hyphens",
   })
-  slug: string;
+  slug?: string;
 
   @ApiPropertyOptional({ example: "Asia/Kolkata", default: "Asia/Kolkata" })
   @IsString()

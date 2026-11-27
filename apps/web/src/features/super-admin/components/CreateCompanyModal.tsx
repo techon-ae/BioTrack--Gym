@@ -14,9 +14,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
   onSuccess,
 }) => {
   const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
-  const [defaultTimezone, setDefaultTimezone] = useState("Asia/Kolkata");
-  const [planCode, setPlanCode] = useState("PRO");
+  const [defaultTimezone, setDefaultTimezone] = useState("Asia/Dubai");
   const [maxBranches, setMaxBranches] = useState<number | "">("");
   const [maxEmployees, setMaxEmployees] = useState<number | "">("");
   const [maxDevices, setMaxDevices] = useState<number | "">("");
@@ -33,9 +31,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
     try {
       const payload: CreateCompanyInput = {
         name,
-        slug: slug.toLowerCase().trim(),
         defaultTimezone,
-        planCode,
         maxBranches: maxBranches === "" ? undefined : Number(maxBranches),
         maxEmployees: maxEmployees === "" ? undefined : Number(maxEmployees),
         maxDevices: maxDevices === "" ? undefined : Number(maxDevices),
@@ -55,25 +51,23 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
 
   return (
     <FormDialog
-      dark
       open={isOpen}
       onOpenChange={(open) => !open && onClose()}
       size="md"
       title="Provision New Client Company"
-      description="Generates Corporate ID, default rules, and starter Company Admin credentials."
+      description="Creates the company with its default rules and first administrator, who signs in with the email below."
       onSubmit={handleSubmit}
       submitLabel="Provision Company"
       isLoading={isSubmitting}
     >
-      <FormSection columns={1} dark>
+      <FormSection columns={1}>
         {error && (
-          <div className="p-3 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs rounded-lg">
+          <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg">
             {error}
           </div>
         )}
 
-      <Input
-        dark
+      <Input
         label="Company Display Name"
         placeholder="e.g. Acme Global Solutions"
         value={name}
@@ -81,23 +75,11 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
         required
       />
 
-      <Input
-        dark
-        label="Corporate ID / Slug (Unique identifier for login)"
-        placeholder="e.g. acme, techcorp"
-        value={slug}
-        onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
-        required
-        className="font-mono"
-      />
 
-      <div className="grid grid-cols-2 gap-3">
+      <div>
         <div>
-          <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-            Default Timezone
-          </label>
           <Select
-            dark
+            label="Default Timezone"
             value={defaultTimezone}
             onChange={(e) => setDefaultTimezone(e.target.value)}
           >
@@ -109,41 +91,24 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
           </Select>
         </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
-            Subscription Plan
-          </label>
-          <Select
-            dark
-            value={planCode}
-            onChange={(e) => setPlanCode(e.target.value)}
-          >
-            <option value="PRO">PRO Plan</option>
-            <option value="ENTERPRISE">ENTERPRISE Plan</option>
-            <option value="STARTER">STARTER Plan</option>
-          </Select>
-        </div>
       </div>
 
       <div className="grid grid-cols-3 gap-3">
-        <Input
-          dark
+        <Input
           label="Max Branches"
           type="number"
           placeholder="e.g. 5"
           value={maxBranches}
           onChange={(e) => setMaxBranches(e.target.value === "" ? "" : Number(e.target.value))}
         />
-        <Input
-          dark
+        <Input
           label="Max Employees"
           type="number"
           placeholder="e.g. 250"
           value={maxEmployees}
           onChange={(e) => setMaxEmployees(e.target.value === "" ? "" : Number(e.target.value))}
         />
-        <Input
-          dark
+        <Input
           label="Max Devices"
           type="number"
           placeholder="e.g. 10"
@@ -152,13 +117,12 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
         />
       </div>
 
-      <div className="pt-2 border-t border-slate-800">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-blue-400 mb-3">
+      <div className="pt-2 border-t border-line">
+        <h4 className="mb-3 text-sm font-semibold text-ink">
           Initial Company Administrator Credentials
         </h4>
         <div className="space-y-3">
-          <Input
-            dark
+          <Input
             label="Admin Email"
             type="email"
             placeholder="admin@company.com"
@@ -166,8 +130,7 @@ export const CreateCompanyModal: React.FC<CreateCompanyModalProps> = ({
             onChange={(e) => setFirstAdminEmail(e.target.value)}
             required
           />
-          <Input
-            dark
+          <Input
             label="Starter Password"
             type="text"
             placeholder="Admin@123"

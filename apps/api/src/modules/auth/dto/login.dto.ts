@@ -1,15 +1,7 @@
-import { IsNotEmpty, IsOptional, IsString, MinLength, IsBoolean } from "class-validator";
+import { IsNotEmpty, IsOptional, IsString, MinLength, IsBoolean, IsUUID } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 export class LoginDto {
-  @ApiProperty({
-    example: "mphasis-demo",
-    description: "Corporate ID / Company Code",
-  })
-  @IsString()
-  @IsNotEmpty({ message: "Corporate ID is required" })
-  corporateId: string;
-
   @ApiProperty({
     example: "admin",
     description: "Username or work email address",
@@ -26,6 +18,11 @@ export class LoginDto {
   @MinLength(6, { message: "Password must be at least 6 characters" })
   @IsNotEmpty({ message: "Password is required" })
   password: string;
+
+  @ApiPropertyOptional({ description: "The company picked from the list a first sign-in returned" })
+  @IsOptional()
+  @IsUUID("all")
+  companyId?: string;
 
   @ApiPropertyOptional({
     example: true,

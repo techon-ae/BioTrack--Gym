@@ -1,45 +1,17 @@
-// Password rules, shared by the API (which enforces them) and the web forms (which show them).
+// The password rule, shared by the API (which enforces it) and the web forms (which show it).
 
-export const PASSWORD_LEVELS = ["BASIC", "MEDIUM", "STRONG"] as const;
-export type PasswordLevel = (typeof PASSWORD_LEVELS)[number];
-
-export const DEFAULT_PASSWORD_LEVEL: PasswordLevel = "MEDIUM";
+export const MIN_PASSWORD_LENGTH = 6;
 
 /** bcrypt reads only the first 72 bytes, so a longer password would be cut without anyone knowing. */
 export const MAX_PASSWORD_BYTES = 72;
 
-export const PASSWORD_RULES: Record<PasswordLevel, { label: string; minLength: number; text: string }> = {
-  BASIC: { label: "Basic", minLength: 6, text: "At least 6 characters." },
-  MEDIUM: { label: "Medium", minLength: 8, text: "At least 8 characters, with a letter and a number." },
-  STRONG: {
-    label: "Strong",
-    minLength: 10,
-    text: "At least 10 characters, with a capital letter, a small letter, a number and a symbol.",
-  },
-};
+export const PASSWORD_HINT = `At least ${MIN_PASSWORD_LENGTH} characters.`;
 
-export const asPasswordLevel = (value: unknown): PasswordLevel =>
-  PASSWORD_LEVELS.includes(value as PasswordLevel) ? (value as PasswordLevel) : DEFAULT_PASSWORD_LEVEL;
-
-/** Why this password is not allowed at this level, in plain English; null when it is fine. */
-export function passwordProblem(password: string, level: PasswordLevel, username?: string | null): string | null {
-  const rule = PASSWORD_RULES[level];
+/** Why this password is not allowed, in plain English; null when it is fine. */
+export function passwordProblem(password: string): string | null {
   if (!password.trim()) return "Enter a password.";
-  if (password.length < rule.minLength) return `The password needs at least ${rule.minLength} characters.`;
+  if (password.length < MIN_PASSWORD_LENGTH) return `The password needs at least ${MIN_PASSWORD_LENGTH} characters.`;
   if (new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES) return "The password is too long (at most 72 characters).";
-  if (username && password.toLowerCase() === username.trim().toLowerCase()) return "The password cannot be the same as the username.";
-  if (level === "MEDIUM" && !(/\p{L}/u.test(password) && /\d/.test(password))) {
-    return "The password needs at least one letter and one number.";
-  }
-  if (level === "STRONG") {
-    const missing = [
-      /\p{Lu}/u.test(password) ? null : "a capital letter",
-      /\p{Ll}/u.test(password) ? null : "a small letter",
-      /\d/.test(password) ? null : "a number",
-      /[^\p{L}\d\s]/u.test(password) ? null : "a symbol",
-    ].filter(Boolean);
-    if (missing.length) return `The password needs ${missing.join(", ")}.`;
-  }
   return null;
 }
 
@@ -51,8 +23,8 @@ const SETS = {
 };
 
 /**
- * A random 14-character password that passes every level. Characters that look alike (0 O, 1 l I) are
- * left out, since people type these by hand. Uses the platform's secure random numbers.
+ * A random 14-character password with capitals, small letters, numbers and symbols. Characters that look
+ * alike (0 O, 1 l I) are left out, since people type these by hand. Uses the platform's secure random numbers.
  */
 export function generatePassword(length = 14): string {
   const pick = (chars: string) => {

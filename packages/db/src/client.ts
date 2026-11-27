@@ -30,6 +30,14 @@ export function runWithTenant<T>(organizationId: string, fn: () => T): T {
   return tenantStore.run(organizationId, fn);
 }
 
+/**
+ * Run `fn` outside any tenant scope, for the few questions about the whole platform (is this username
+ * taken in any company?). Never use it to read or return another company's data.
+ */
+export function runUnscoped<T>(fn: () => Promise<T>): Promise<T> {
+  return tenantStore.exit(async () => fn());
+}
+
 /** Organization id of the current tenant scope, if any. */
 export function currentTenant(): string | undefined {
   return tenantStore.getStore();

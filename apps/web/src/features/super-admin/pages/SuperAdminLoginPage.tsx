@@ -1,13 +1,17 @@
 import React, { useState } from "react";
-import { Navigate, useNavigate, Link } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import { AlertCircle, Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { Button } from "@biometric/ui";
+import { AUTH_BUTTON, AuthHeading, AuthLayout } from "../../auth/components/AuthLayout";
+import { LoginField } from "../../auth/components/LoginField";
 import { useSuperAdminAuth } from "../context/SuperAdminAuthContext";
-import { Button, Input, Card } from "@biometric/ui";
-import { BrandLogo } from "@/components/BrandMark";
 
+/** Super Admin sign-in, in the same frame as the client sign-in. */
 export const SuperAdminLoginPage: React.FC = () => {
   const { isAuthenticated, isLoading, login, error, clearError } = useSuperAdminAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
 
@@ -23,78 +27,65 @@ export const SuperAdminLoginPage: React.FC = () => {
       await login({ email, password });
       navigate("/super-admin");
     } catch {
-      // Handled in context
+      // Shown from the context.
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center py-12 px-4 sm:px-6 lg:px-8 bg-slate-950 text-slate-100">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center mb-6">
-        <BrandLogo dark className="mx-auto mb-4 h-16 w-auto" />
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-950/80 border border-blue-800/60 text-blue-400 text-xs font-semibold uppercase tracking-wider mb-2">
-          Master Control Room
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-          Super Admin Console
-        </h1>
-        <p className="mt-1 text-sm text-slate-400">
-          Master company provisioning & device management
-        </p>
-      </div>
-
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <Card variant="dark" className="border-slate-800 shadow-2xl p-7">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <div className="p-3 bg-rose-950/60 border border-rose-800/80 text-rose-300 text-sm rounded-lg">
-                {error}
-              </div>
-            )}
-
-            <div>
-              <Input
-                dark
-                label="Super Admin Email"
-                type="email"
-                placeholder="superadmin@mphasis.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-
-            <div>
-              <Input
-                dark
-                label="Password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
-
-            <Button
-              type="submit"
-              variant="primary"
-              isLoading={isSubmitting}
-              className="w-full mt-3 bg-blue-600 hover:bg-blue-500 text-white py-2.5 font-semibold"
+    <AuthLayout>
+      <AuthHeading title="Super Admin" description="Manage companies and devices." />
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {error && (
+          <div role="alert" className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-500" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
+        <LoginField
+          id="super-admin-email"
+          label="Email"
+          icon={Mail}
+          type="email"
+          autoComplete="username"
+          placeholder="Enter your email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+        />
+        <LoginField
+          id="super-admin-password"
+          label="Password"
+          icon={Lock}
+          type={showPassword ? "text" : "password"}
+          autoComplete="current-password"
+          placeholder="Enter your password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+          trailing={
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className="flex rounded-full p-1.5 text-ink-3 hover:bg-slate-100 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
             >
-              Sign In to Super Admin
-            </Button>
-          </form>
-        </Card>
-
-        <p className="text-center text-xs text-slate-500 mt-6">
-          Need regular client login?{" "}
-          <Link to="/login" className="text-blue-400 hover:text-blue-300 font-medium transition-colors">
-            Go to BioTrack Portal &rarr;
-          </Link>
-        </p>
-      </div>
-    </div>
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          }
+        />
+        <Button type="submit" variant="primary" isLoading={isSubmitting} className={`mt-2 ${AUTH_BUTTON}`}>
+          Sign in
+        </Button>
+      </form>
+      <p className="mt-6 text-center text-xs text-slate-600">
+        Not a super admin?{" "}
+        <Link to="/login" className="font-semibold text-primary hover:underline">
+          Company sign in
+        </Link>
+      </p>
+    </AuthLayout>
   );
 };

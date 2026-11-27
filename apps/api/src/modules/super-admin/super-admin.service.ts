@@ -25,15 +25,20 @@ import {
   and,
   sql,
 } from "@biometric/db";
+import { DevicesService } from "../devices/devices.service";
+import { DeviceLiveStatus } from "../device-sync/device-sync-signal";
 import { DatabaseService } from "../../database/database.service";
 import { SuperAdminLoginDto, CreateCompanyDto } from "./dto";
-import { DEFAULT_PASSWORD_LEVEL, passwordProblem } from "@biometric/shared";
+import { passwordProblem } from "@biometric/shared";
+import { claimUsername } from "../../common/utils/username";
 
 @Injectable()
 export class SuperAdminService {
   private readonly logger = new Logger(SuperAdminService.name);
 
   constructor(
+    private readonly devicesService: DevicesService,
+    private readonly live: DeviceLiveStatus,
     private readonly databaseService: DatabaseService,
     private readonly jwtService: JwtService,
   ) {}
@@ -129,7 +134,7 @@ export class SuperAdminService {
         const employeeCount = await this.databaseService.db
           .select({ id: employees.id })
           .from(employees)
-          .where(eq(employees.organization_id, org.id));
+          .where(and(eq(employees.organization_id, org.id), eq(employees.status, "ACTIVE")));
 
         const deviceCount = await this.databaseService.db
           .select({ id: devices.id })
@@ -161,10 +166,20 @@ export class SuperAdminService {
     return results;
   }
 
-  async createCompany(dto: CreateCompanyDto, adminId: string) {
-    const slug = dto.slug.toLowerCase().trim();
+  /** A company code made from the name, with a number added until nobody else has it. */
+  private async freeSlug(name: string): Promise<string> {
+    const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50).replace(/-+$/, "");
+    const stem = base.length >= 3 ? base : `company${base ? `-${base}` : ""}`;
+    for (let n = 1; ; n++) {
+      const slug = n === 1 ? stem : `${stem}-${n}`;
+      const [taken] = await this.databaseService.db.select({ id: organizations.id }).from(organizations).where(eq(organizations.slug, slug)).limit(1);
+      if (!taken) return slug;
+    }
+  }
 
-    // Check if Corporate ID / slug already exists
+  async createCompany(dto: CreateCompanyDto, adminId: string) {
+    const slug = dto.slug ? dto.slug.toLowerCase().trim() : await this.freeSlug(dto.name);
+
     const existing = await this.databaseService.db
       .select({ id: organizations.id })
       .from(organizations)
@@ -172,7 +187,7 @@ export class SuperAdminService {
       .limit(1);
 
     if (existing.length > 0) {
-      throw new ConflictException(`Corporate ID '${slug}' is already taken. Please choose another.`);
+      throw new ConflictException(`The company code '${slug}' is already taken.`);
     }
 
     return await this.databaseService.db.transaction(async (tx) => {
@@ -217,16 +232,18 @@ export class SuperAdminService {
 
       // 5. Create Initial Company Administrator
       const starterPassword = dto.firstAdminPassword || "Admin@123";
-      // A new company starts with the default rule; its administrator can change it afterwards.
-      const weak = passwordProblem(starterPassword, DEFAULT_PASSWORD_LEVEL, "admin");
+      const weak = passwordProblem(starterPassword);
       if (weak) throw new BadRequestException(weak);
       const hashedPassword = await bcrypt.hash(starterPassword, 10);
 
+      // Usernames are unique across companies, so it carries the company code. They can also use their email.
+      const username = `admin.${slug}`.slice(0, 100);
+      await claimUsername(tx, this.databaseService.db, username);
       const [adminUser] = await tx
         .insert(users)
         .values({
           organization_id: newOrg.id,
-          username: "admin",
+          username,
           email: dto.firstAdminEmail.toLowerCase().trim(),
           password_hash: hashedPassword,
           role: "COMPANY_ADMIN",
@@ -333,9 +350,58 @@ export class SuperAdminService {
     return { message: `Company '${org.name}' is now active.` };
   }
 
+  /** Every device that is registered now, with its company and branch. */
+  async getDevices() {
+    const rows = await this.databaseService.db
+      .select({
+        id: devices.id,
+        name: devices.name,
+        serialNumber: devices.serial_number,
+        companyName: organizations.name,
+        companySlug: organizations.slug,
+        branchName: branches.name,
+        protocol: devices.protocol,
+        ipAddress: devices.ip_address,
+        isActive: devices.is_active,
+        lastSeenAt: devices.last_seen_at,
+        lastSyncError: devices.last_sync_error,
+      })
+      .from(devices)
+      .innerJoin(organizations, eq(devices.organization_id, organizations.id))
+      .innerJoin(branches, eq(devices.branch_id, branches.id))
+      .where(sql`${devices.removed_at} IS NULL`)
+      .orderBy(organizations.name, devices.name);
+    return rows.map((row) => ({ ...row, liveOnline: this.live.isOnline(row.id) }));
+  }
+
+  async getAuditLogs() {
+    return this.databaseService.db
+      .select({
+        id: audit_logs.id,
+        action: audit_logs.action,
+        entity: audit_logs.entity,
+        details: audit_logs.details,
+        ipAddress: audit_logs.ip_address,
+        createdAt: audit_logs.created_at,
+        companyName: organizations.name,
+        username: users.username,
+        superAdminName: superAdmins.name,
+      })
+      .from(audit_logs)
+      .leftJoin(organizations, eq(audit_logs.organization_id, organizations.id))
+      .leftJoin(users, eq(audit_logs.user_id, users.id))
+      .leftJoin(superAdmins, eq(audit_logs.super_admin_id, superAdmins.id))
+      .orderBy(desc(audit_logs.created_at))
+      .limit(200);
+  }
+
+  /**
+   * Takes a terminal away from its company, so its serial number can be registered again. Its punches
+   * stay in that company's history, exactly as when the company removes the device itself.
+   */
   async releaseDeviceSerial(serialNumber: string, adminId: string) {
     const [device] = await this.databaseService.db
-      .select()
+      .select({ id: devices.id, organizationId: devices.organization_id })
       .from(devices)
       .where(and(eq(devices.serial_number, serialNumber.trim()), sql`${devices.removed_at} IS NULL`))
       .limit(1);
@@ -344,22 +410,16 @@ export class SuperAdminService {
       throw new NotFoundException(`No device found with serial number '${serialNumber}'`);
     }
 
-    await this.databaseService.db.transaction(async (tx) => {
-      await tx
-        .update(devices)
-        .set({ is_active: false })
-        .where(eq(devices.id, device.id));
-
-      await tx.insert(audit_logs).values({
-        super_admin_id: adminId,
-        organization_id: device.organization_id,
-        action: "RELEASE_DEVICE_SERIAL",
-        entity: "devices",
-        entity_id: device.id,
-        details: { serialNumber, previousOrganizationId: device.organization_id },
-      });
+    await this.devicesService.remove(device.organizationId, device.id);
+    await this.databaseService.db.insert(audit_logs).values({
+      super_admin_id: adminId,
+      organization_id: device.organizationId,
+      action: "RELEASE_DEVICE_SERIAL",
+      entity: "devices",
+      entity_id: device.id,
+      details: { serialNumber: serialNumber.trim(), previousOrganizationId: device.organizationId },
     });
 
-    return { message: `Device serial '${serialNumber}' has been successfully released.` };
+    return { message: `Device serial '${serialNumber}' is free. Its punches stay in the company's history.` };
   }
 }

@@ -38,7 +38,8 @@ import { resolveRoleModules } from "../../common/permissions/role-permissions.ma
 import { employeeWhere } from "../../common/scope/scope-filter";
 import { UserAccessService, type CheckedAccess } from "./user-access.service";
 import { userWhere } from "./user-visibility";
-import { assertPasswordAllowed } from "../../common/utils/password-policy";
+import { assertPasswordAllowed } from "../../common/utils/password-rule";
+import { claimUsername } from "../../common/utils/username";
 
 const sameFlags = (a: ActionFlags, b: ActionFlags) =>
   a.create === b.create && a.read === b.read && a.update === b.update && a.delete === b.delete;
@@ -212,22 +213,6 @@ export class UsersService {
       }
     }
 
-    // Safety Rule 3: Username uniqueness per organization
-    const [existingUser] = await this.databaseService.db
-      .select({ id: users.id })
-      .from(users)
-      .where(
-        and(
-          eq(users.organization_id, organizationId),
-          eq(users.username, normalizedUsername)
-        )
-      )
-      .limit(1);
-
-    if (existingUser) {
-      throw new ConflictException(`Username "${normalizedUsername}" is already taken in this company.`);
-    }
-
     // Safety Rule 4: Email uniqueness per organization if provided
     if (normalizedEmail) {
       const [existingEmail] = await this.databaseService.db
@@ -246,12 +231,14 @@ export class UsersService {
       }
     }
 
-    await assertPasswordAllowed(this.databaseService.db, organizationId, dto.password, normalizedUsername);
+    assertPasswordAllowed(dto.password);
 
     // Hash password securely
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
     const created = await this.databaseService.db.transaction(async (tx) => {
+      // Safety Rule 3: the username is free in every company.
+      await claimUsername(tx, this.databaseService.db, normalizedUsername);
       const [row] = await tx
         .insert(users)
         .values({

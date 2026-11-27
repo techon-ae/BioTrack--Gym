@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import { randomBytes } from "crypto";
 import * as bcrypt from "bcryptjs";
-import { devices, device_users, audit_logs, branches, punches, eq, and, sql, asc } from "@biometric/db";
+import { devices, device_users, audit_logs, branches, punches, eq, and, sql, asc, organizations, type Database } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
 import { inIds } from "../../common/scope/scope-filter";
 import { DeviceUsersService } from "../device-users/device-users.service";
@@ -40,6 +40,8 @@ const rolesToType = (roles: DeviceRole[] | null): DeviceType => {
   if (r.includes("REGISTRATION")) return "REGISTRATION";
   return "ATTENDANCE";
 };
+
+type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 @Injectable()
 export class DevicesService {
@@ -196,30 +198,29 @@ export class DevicesService {
       .orderBy(sql`${devices.removed_at} DESC`)
       .limit(1);
 
-    let deviceId: string;
-    if (removed) {
-      deviceId = removed.id;
-      await this.db.transaction(async (tx) => {
-        await tx
-          .update(devices)
-          .set({ ...values, removed_at: null, last_sync_error: null, pull_lease_until: null, sync_users: false, updated_at: new Date() })
-          .where(and(eq(devices.id, removed.id), eq(devices.organization_id, organizationId)));
-        await tx.insert(audit_logs).values({
-          organization_id: organizationId,
-          user_id: actorId ?? null,
-          action: "DEVICE_RESTORED",
-          entity: "devices",
-          entity_id: removed.id,
-          details: { name, serialNumber },
-        });
+    const deviceId = await this.db.transaction(async (tx) => {
+      await this.assertWithinPlan(tx, organizationId);
+      if (!removed) {
+        const [created] = await tx
+          .insert(devices)
+          .values({ organization_id: organizationId, serial_number: serialNumber, ...values })
+          .returning({ id: devices.id });
+        return created.id;
+      }
+      await tx
+        .update(devices)
+        .set({ ...values, removed_at: null, last_sync_error: null, pull_lease_until: null, sync_users: false, updated_at: new Date() })
+        .where(and(eq(devices.id, removed.id), eq(devices.organization_id, organizationId)));
+      await tx.insert(audit_logs).values({
+        organization_id: organizationId,
+        user_id: actorId ?? null,
+        action: "DEVICE_RESTORED",
+        entity: "devices",
+        entity_id: removed.id,
+        details: { name, serialNumber },
       });
-    } else {
-      const [created] = await this.db
-        .insert(devices)
-        .values({ organization_id: organizationId, serial_number: serialNumber, ...values })
-        .returning({ id: devices.id });
-      deviceId = created.id;
-    }
+      return removed.id;
+    });
 
     const [row] = await this.findRows(organizationId, deviceId, branchScope);
     // Only a device that pushes to the JSON endpoint signs in with the secret; Timmy terminals and
@@ -229,6 +230,23 @@ export class DevicesService {
       ? `Device "${name}" registered again. Its earlier punches are back under it.`
       : `Device "${name}" registered.`;
     return { message, device: this.toItem(row), restored: Boolean(removed), ...(usesSecret && { secret }) };
+  }
+
+  /** The company's plan limit on registered devices. The company row is locked until the device is saved. */
+  private async assertWithinPlan(tx: Tx, organizationId: string) {
+    const [company] = await tx
+      .select({ max: organizations.max_devices })
+      .from(organizations)
+      .where(eq(organizations.id, organizationId))
+      .for("update");
+    if (company?.max == null) return;
+    const [{ count }] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(devices)
+      .where(and(eq(devices.organization_id, organizationId), sql`${devices.removed_at} IS NULL`));
+    if (count >= company.max) {
+      throw new BadRequestException(`Your plan allows ${company.max} device${company.max === 1 ? "" : "s"}. Remove one, or ask for a larger plan.`);
+    }
   }
 
   private newSecret() {

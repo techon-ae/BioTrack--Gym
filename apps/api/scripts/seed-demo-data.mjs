@@ -153,7 +153,7 @@ const DEFAULT_SHIFT = "General Mon to Fri";
 // ── Steps ─────────────────────────────────────────────────────────────
 async function main() {
   log(`Signing in to ${CORPORATE} as ${USER} at ${API} ...`);
-  await api("POST", "/auth/login", { corporateId: CORPORATE, identifier: USER, password: PASSWORD });
+  await api("POST", "/auth/login", { identifier: USER, password: PASSWORD });
 
   // Branches (existing ones are used; creating more is limited by the company's plan)
   const branches = await api("GET", "/organization/branches");

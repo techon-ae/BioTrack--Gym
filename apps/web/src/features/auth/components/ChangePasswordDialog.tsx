@@ -2,16 +2,14 @@ import React, { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { FormDialog, Input, toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
-import { passwordApi, usePasswordPolicy } from "../services/password.service";
+import { passwordApi } from "../services/password.service";
 import { EMPTY_NEW_PASSWORD, NewPasswordFields, newPasswordReady } from "./NewPasswordFields";
 
 /** The signed-in person changes their own password. */
 export const ChangePasswordDialog: React.FC<{
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  username?: string;
-}> = ({ open, onOpenChange, username }) => {
-  const policy = usePasswordPolicy(open);
+}> = ({ open, onOpenChange }) => {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState(EMPTY_NEW_PASSWORD);
 
@@ -45,7 +43,7 @@ export const ChangePasswordDialog: React.FC<{
       submitLabel="Change password"
       loadingLabel="Saving..."
       isLoading={save.isPending}
-      submitDisabled={!current || !newPasswordReady(next, policy.level, username)}
+      submitDisabled={!current || !newPasswordReady(next)}
     >
       <div className="space-y-3">
         <Input
@@ -57,7 +55,7 @@ export const ChangePasswordDialog: React.FC<{
           onChange={(e) => setCurrent(e.target.value)}
           required
         />
-        <NewPasswordFields value={next} onChange={setNext} level={policy.level} username={username} />
+        <NewPasswordFields value={next} onChange={setNext} />
       </div>
     </FormDialog>
   );

@@ -1,0 +1,31 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { currentSubscription, periodEnd, subscriptionStatus } from "./subscriptions.ts";
+
+test("the end of a billing period", () => {
+  assert.equal(periodEnd("2026-11-27", "MONTHLY"), "2026-12-26");
+  assert.equal(periodEnd("2026-12-01", "MONTHLY"), "2026-12-31");
+  assert.equal(periodEnd("2027-01-31", "MONTHLY"), "2027-02-28");
+  assert.equal(periodEnd("2026-11-27", "YEARLY"), "2027-11-26");
+  assert.equal(periodEnd("2028-02-29", "YEARLY"), "2029-02-28");
+});
+
+test("status follows the dates", () => {
+  const s = { startsOn: "2026-11-01", endsOn: "2026-12-31" };
+  assert.equal(subscriptionStatus(s, "2026-10-31"), "UPCOMING");
+  assert.equal(subscriptionStatus(s, "2026-11-01"), "ACTIVE");
+  assert.equal(subscriptionStatus(s, "2026-12-17"), "EXPIRING");
+  assert.equal(subscriptionStatus(s, "2026-12-31"), "EXPIRING");
+  assert.equal(subscriptionStatus(s, "2027-01-01"), "EXPIRED");
+  assert.equal(subscriptionStatus({ ...s, cancelledAt: "2026-11-05" }, "2026-11-10"), "CANCELLED");
+});
+
+test("the current subscription is the covering one, then the next, then the last ended", () => {
+  const old = { startsOn: "2025-01-01", endsOn: "2025-12-31" };
+  const now = { startsOn: "2026-01-01", endsOn: "2026-12-31" };
+  const next = { startsOn: "2027-01-01", endsOn: "2027-12-31" };
+  assert.equal(currentSubscription([old, next, now], "2026-06-01"), now);
+  assert.equal(currentSubscription([old, next], "2026-06-01"), next);
+  assert.equal(currentSubscription([old], "2026-06-01"), old);
+  assert.equal(currentSubscription([{ ...now, cancelledAt: "x" }], "2026-06-01"), null);
+});

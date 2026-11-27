@@ -19,7 +19,8 @@ import { FULL_SCOPE, type ResolvedScope } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { branchWhere } from "../../common/scope/scope-filter";
 import { CreateBranchDto, UpdateBranchLocationDto } from "./dto";
-import { assertPasswordAllowed } from "../../common/utils/password-policy";
+import { assertPasswordAllowed } from "../../common/utils/password-rule";
+import { claimUsername } from "../../common/utils/username";
 
 @Injectable()
 export class BranchesService {
@@ -80,25 +81,9 @@ export class BranchesService {
         );
       }
 
-      // Safety Rule: Check username collision within this company
-      const [existingUser] = await tx
-        .select({ id: users.id })
-        .from(users)
-        .where(
-          and(
-            eq(users.organization_id, organizationId),
-            sql`lower(${users.username}) = lower(${dto.username.trim()})`
-          )
-        )
-        .limit(1);
+      await claimUsername(tx, this.databaseService.db, dto.username);
 
-      if (existingUser) {
-        throw new ConflictException(
-          `Username "${dto.username.trim()}" is already assigned to a user in this organization.`
-        );
-      }
-
-      await assertPasswordAllowed(tx, organizationId, dto.password, dto.username);
+      assertPasswordAllowed(dto.password);
 
       // Timezone copied directly from the company
       const [newBranch] = await tx

@@ -1,30 +1,33 @@
 import React, { useState } from "react";
-import { MailCheck } from "lucide-react";
+import { MailCheck, UserRound } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Button, Input, Skeleton } from "@biometric/ui";
+import { Button, Skeleton } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
-import { AuthCard } from "../components/AuthCard";
+import { AUTH_BUTTON, AuthHeading, AuthLayout } from "../components/AuthLayout";
+import { LoginField } from "../components/LoginField";
 import { passwordApi } from "../services/password.service";
 
 /** Asks for a reset link by email, or says who can help when the server cannot send email. */
 export const ForgotPasswordPage: React.FC = () => {
-  const [corporateId, setCorporateId] = useState(() => localStorage.getItem("biometric_corporate_id") ?? "");
   const [identifier, setIdentifier] = useState("");
   const availability = useQuery({ queryKey: ["password-reset", "available"], queryFn: passwordApi.availability });
-  const request = useMutation({ mutationFn: () => passwordApi.requestLink(corporateId.trim(), identifier.trim()) });
+  const request = useMutation({
+    mutationFn: () => passwordApi.requestLink(identifier.trim()),
+  });
 
   return (
-    <AuthCard title="Forgot your password?" description="We email you a link to choose a new one.">
+    <AuthLayout backToSignIn>
+      <AuthHeading title="Forgot your password?" description="We email you a link to choose a new one." />
       {availability.isLoading ? (
         <Skeleton className="h-32 w-full" />
       ) : availability.data && !availability.data.emailAvailable ? (
-        <p className="text-sm text-ink-2">
+        <p className="rounded-3xl bg-white px-5 py-4 text-center text-sm text-slate-600 shadow-card">
           Reset by email is not set up here. Ask your company administrator to set a new password for you.
         </p>
       ) : request.data ? (
-        <div className="flex items-start gap-3" role="status">
+        <div className="flex items-start gap-3 rounded-3xl bg-white px-5 py-4 shadow-card" role="status">
           <MailCheck className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
-          <p className="text-sm text-ink-2">{request.data.message} It works for 30 minutes.</p>
+          <p className="text-sm text-slate-600">{request.data.message} It works for 30 minutes.</p>
         </div>
       ) : (
         <form
@@ -34,18 +37,26 @@ export const ForgotPasswordPage: React.FC = () => {
             request.mutate();
           }}
         >
-          <Input id="forgot-corporate" label="Corporate ID / Company Code" value={corporateId} onChange={(e) => setCorporateId(e.target.value)} required />
-          <Input id="forgot-identifier" label="Username or Email" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required />
+          <LoginField
+            id="forgot-identifier"
+            label="Email or username"
+            icon={UserRound}
+            autoComplete="username"
+            placeholder="Enter your email or username"
+            value={identifier}
+            onChange={(e) => setIdentifier(e.target.value)}
+            required
+          />
           {request.isError && (
-            <p role="alert" className="text-xs font-medium text-rose-600">
+            <p role="alert" className="pl-4 text-xs font-medium text-rose-600">
               {errorMessage(request.error, "Could not send the link.")}
             </p>
           )}
-          <Button type="submit" variant="primary" className="w-full" isLoading={request.isPending}>
+          <Button type="submit" variant="primary" className={AUTH_BUTTON} isLoading={request.isPending}>
             Email me a link
           </Button>
         </form>
       )}
-    </AuthCard>
+    </AuthLayout>
   );
 };

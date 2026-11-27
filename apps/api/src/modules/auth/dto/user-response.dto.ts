@@ -52,6 +52,10 @@ export class AuthResponseDto {
   @ApiProperty({ example: "Login successful" })
   message: string;
 
-  @ApiProperty({ type: () => UserResponseDto })
-  user: UserResponseDto;
+  @ApiProperty({ type: () => UserResponseDto, required: false })
+  user?: UserResponseDto;
+
+  /** Set instead of `user` when the email and password fit more than one company: sign in again with one. */
+  @ApiProperty({ required: false })
+  companies?: { companyId: string; name: string }[];
 }

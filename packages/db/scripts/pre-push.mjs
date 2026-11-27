@@ -17,9 +17,16 @@ const url = process.env.DATABASE_URL || "postgresql://postgres:password123@127.0
 /** Expression indexes earlier schemas created: replaced by plain ones. */
 const STALE_INDEXES = ["leave_types_org_name_idx"];
 
+/** Columns an earlier schema had and nothing uses any more (their check constraints go with them). */
+const REMOVED_COLUMNS = [{ table: "organizations", column: "password_level" }];
+
 const client = new pg.Client({ connectionString: url.replace(/[?&]schema=[^&]*/, "") });
 await client.connect();
 try {
+  // Removed settings. Dropped here because push would stop to ask about losing data.
+  for (const { table, column } of REMOVED_COLUMNS) {
+    await client.query(`ALTER TABLE IF EXISTS public."${table}" DROP COLUMN IF EXISTS "${column}"`);
+  }
   for (const name of STALE_INDEXES) {
     const { rows } = await client.query(
       "SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = $1 AND indexdef ~* '\\(.*\\(' ",

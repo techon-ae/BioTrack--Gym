@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { authApi } from "../services/auth.service";
 import { ApiError } from "@/lib/api-client";
-import type { AuthUser, LoginInput } from "@biometric/shared";
+import type { AuthUser, CompanyChoice, LoginInput } from "@biometric/shared";
 import { setTimeFormat } from "@biometric/ui";
 
 /** How often the signed-in person's permissions are re-read while the tab is open. */
@@ -12,7 +12,8 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
-  login: (credentials: LoginInput) => Promise<void>;
+  /** Resolves to a list of companies when one has to be picked, else null (signed in). */
+  login: (credentials: LoginInput) => Promise<CompanyChoice[] | null>;
   logout: () => Promise<void>;
   clearError: () => void;
 }
@@ -85,7 +86,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     setError(null);
     try {
       const response = await authApi.login(credentials);
+      if (!response.user) return response.companies ?? null;
       setUser(response.user);
+      return null;
     } catch (err: any) {
       const msg = err.message || "Failed to log in";
       setError(msg);

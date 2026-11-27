@@ -73,7 +73,7 @@ async function bootstrap() {
       "Enterprise Multi-Tenant Workforce Management & Biometric Attendance System API documentation with PostgreSQL Row-Level Security."
     )
     .setVersion("1.0")
-    .addTag("Authentication", "BioCloud 3-field login (Corporate ID, Username, Password) and session verification")
+    .addTag("Authentication", "Sign-in with email or username, passwords and sessions")
     .addTag("Organization Structure (Area A)", "Multi-branch management, branch-tied department hierarchy, and employee designations")
     .addTag("User & Role Management (Area B)", "Portal user account provisioning, RBAC role feature permission toggles & matrix, and audit logs")
     .addTag("Workforce Management (Area C)", "Employee directory, biometric device PINs, branch transfers, terminations, and employee groups")

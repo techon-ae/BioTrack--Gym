@@ -6,7 +6,6 @@ import {
   HttpStatus,
   Patch,
   Post,
-  Put,
   Req,
   UnauthorizedException,
   UseGuards,
@@ -15,14 +14,11 @@ import { ConfigService } from "@nestjs/config";
 import { ApiBearerAuth, ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import type { Request } from "express";
-import { Role } from "@biometric/shared";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
-import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
-import { RequireRoles } from "../../common/decorators/access.decorator";
 import { extractToken } from "../../common/utils/extract-token";
 import { PasswordService } from "./password.service";
-import { ChangePasswordDto, ForgotPasswordDto, PasswordPolicyDto, ResetPasswordDto, ResetTokenDto } from "./dto/password.dto";
+import { ChangePasswordDto, ForgotPasswordDto, ResetPasswordDto, ResetTokenDto } from "./dto/password.dto";
 import type { UserResponseDto } from "./dto/user-response.dto";
 
 const orgOf = (user: UserResponseDto): string => {
@@ -40,25 +36,6 @@ export class PasswordController {
     config: ConfigService
   ) {
     this.cookieName = config.get<string>("COOKIE_NAME", "access_token");
-  }
-
-  @Get("password-policy")
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiCookieAuth()
-  @ApiOperation({ summary: "How strong new passwords must be in this company" })
-  policy(@CurrentUser() user: UserResponseDto) {
-    return this.passwords.policy(orgOf(user));
-  }
-
-  @Put("password-policy")
-  @UseGuards(JwtAuthGuard, PermissionsGuard)
-  @RequireRoles(Role.COMPANY_ADMIN)
-  @ApiBearerAuth()
-  @ApiCookieAuth()
-  @ApiOperation({ summary: "Set the password strength rule (Company Admin)" })
-  setPolicy(@CurrentUser() user: UserResponseDto, @Body() dto: PasswordPolicyDto) {
-    return this.passwords.setPolicy(orgOf(user), user.id, dto.level);
   }
 
   @Patch("me/password")
@@ -82,9 +59,9 @@ export class PasswordController {
   @Post("password-reset/request")
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
-  @ApiOperation({ summary: "Email a reset link; the answer is the same whether the account exists or not" })
+  @ApiOperation({ summary: "Email a reset link for an email or username; the answer never says whether the account exists" })
   request(@Body() dto: ForgotPasswordDto, @Req() req: Request) {
-    return this.passwords.requestLink(dto.corporateId, dto.identifier, req.ip);
+    return this.passwords.requestLink(dto.identifier, req.ip);
   }
 
   @Post("password-reset/check")

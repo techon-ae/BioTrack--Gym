@@ -2,7 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { audit_logs, employees, user_access_items, users, and, eq } from "@biometric/db";
 import { Role, type ResolvedScope, type RolePermissionsConfig } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
-import { assertPasswordAllowed } from "../../common/utils/password-policy";
+import { assertPasswordAllowed } from "../../common/utils/password-rule";
 import { AuthService } from "../auth/auth.service";
 import { PasswordService } from "../auth/password.service";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
@@ -46,7 +46,7 @@ export class UserPasswordService {
     if (!target) throw new NotFoundException("User account not found.");
 
     if (actor.role !== Role.COMPANY_ADMIN) await this.assertNotAbove(organizationId, actor, scope, target);
-    await assertPasswordAllowed(this.db, organizationId, password, target.username);
+    assertPasswordAllowed(password);
 
     await this.db.transaction(async (tx) => {
       await this.passwords.apply(tx, target.id, password);

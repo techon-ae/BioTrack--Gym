@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { FormDialog, FormSection, Input, Select } from "@biometric/ui";
-import { Role, defaultAccessKind, generatePassword, type CustomRoleItem, type EmployeeRecord } from "@biometric/shared";
-import { usePasswordPolicy } from "../../auth/services/password.service";
+import { Role, defaultAccessKind, generatePassword, PASSWORD_HINT, type CustomRoleItem, type EmployeeRecord } from "@biometric/shared";
 import { Shield, User, Sparkles } from "lucide-react";
 import { AccessField } from "./AccessField";
 import type { BranchItem } from "../../organization/services/organization.service";
@@ -37,8 +36,6 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
   const canAssign = (r: Role) => !allowedRoles || allowedRoles.includes(r);
   const isEmployeeLogin = userData.role === Role.EMPLOYEE && !userData.customRoleId;
   const [showPassword, setShowPassword] = useState(false);
-
-  const passwordPolicy = usePasswordPolicy(open);
 
   const handleGeneratePassword = () => {
     onDataChange({ ...userData, password: generatePassword() });
@@ -130,7 +127,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             {showPassword ? "Hide" : "Show"}
           </button>
         </div>
-        <p className="mt-1 text-[11px] text-slate-500">{passwordPolicy.text}</p>
+        <p className="mt-1 text-[11px] text-slate-500">{PASSWORD_HINT}</p>
       </div>
 
       {/* 4. Role: what the person may do */}

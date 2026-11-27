@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { FormDialog, toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
-import { passwordApi, usePasswordPolicy } from "../../auth/services/password.service";
+import { passwordApi } from "../../auth/services/password.service";
 import { EMPTY_NEW_PASSWORD, NewPasswordFields, newPasswordReady } from "../../auth/components/NewPasswordFields";
 
 /** An administrator sets a new password for another account. */
@@ -10,7 +10,6 @@ export const ResetPasswordDialog: React.FC<{
   user: { id: string; username: string } | null;
   onClose: () => void;
 }> = ({ user, onClose }) => {
-  const policy = usePasswordPolicy(user !== null);
   const [next, setNext] = useState(EMPTY_NEW_PASSWORD);
   const close = () => {
     setNext(EMPTY_NEW_PASSWORD);
@@ -39,9 +38,9 @@ export const ResetPasswordDialog: React.FC<{
       submitLabel="Set password"
       loadingLabel="Saving..."
       isLoading={save.isPending}
-      submitDisabled={!newPasswordReady(next, policy.level, user?.username)}
+      submitDisabled={!newPasswordReady(next)}
     >
-      <NewPasswordFields value={next} onChange={setNext} level={policy.level} username={user?.username} />
+      <NewPasswordFields value={next} onChange={setNext} />
     </FormDialog>
   );
 };

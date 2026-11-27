@@ -44,8 +44,8 @@ export class AuthController {
   @Post("login")
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: "Authenticate company user via BioCloud 3-field credentials",
-    description: "Rate-limited to 10 attempts per minute. Authenticates using Corporate ID + Username/Email + Password.",
+    summary: "Sign in with an email or username",
+    description: "Rate-limited to 10 attempts per minute. When the details fit several companies, returns them to pick from.",
   })
   @ApiResponse({
     status: 200,
@@ -63,10 +63,12 @@ export class AuthController {
     const ip = req.ip || req.socket.remoteAddress;
     const userAgent = req.headers["user-agent"];
 
-    const { accessToken, user, rememberMe } = await this.authService.login(dto, {
+    const result = await this.authService.login(dto, {
       ip,
       userAgent,
     });
+    if ("companies" in result) return { message: "Choose your company", companies: result.companies };
+    const { accessToken, user, rememberMe } = result;
 
     const maxAgeMs = (rememberMe ? 30 : 7) * 24 * 60 * 60 * 1000;
 

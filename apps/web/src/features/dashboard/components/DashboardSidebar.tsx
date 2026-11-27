@@ -655,7 +655,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} username={user?.username} />
+        <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
       </div>
     </aside>
   );

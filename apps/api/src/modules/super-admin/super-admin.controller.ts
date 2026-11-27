@@ -118,6 +118,24 @@ export class SuperAdminController {
     return await this.superAdminService.reactivateCompany(id, req.user.id);
   }
 
+  @Get("devices")
+  @UseGuards(SuperAdminAuthGuard)
+  @ApiBearerAuth()
+  @ApiCookieAuth()
+  @ApiOperation({ summary: "Every registered device of every company" })
+  async getDevices() {
+    return { devices: await this.superAdminService.getDevices() };
+  }
+
+  @Get("audit-logs")
+  @UseGuards(SuperAdminAuthGuard)
+  @ApiBearerAuth()
+  @ApiCookieAuth()
+  @ApiOperation({ summary: "The latest 200 events across the platform" })
+  async getAuditLogs() {
+    return { logs: await this.superAdminService.getAuditLogs() };
+  }
+
   @Post("devices/release-serial")
   @UseGuards(SuperAdminAuthGuard)
   @ApiBearerAuth()

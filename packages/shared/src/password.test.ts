@@ -1,25 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generatePassword, passwordProblem, PASSWORD_LEVELS } from "./password.ts";
+import { generatePassword, passwordProblem } from "./password.ts";
 
-test("each level asks for more", () => {
-  assert.equal(passwordProblem("abcdef", "BASIC"), null);
-  assert.match(passwordProblem("abc", "BASIC")!, /at least 6/);
-  assert.match(passwordProblem("abcdefgh", "MEDIUM")!, /number/);
-  assert.equal(passwordProblem("admin123", "MEDIUM"), null);
-  assert.match(passwordProblem("abcdefghij1", "STRONG")!, /capital letter, a symbol/);
-  assert.equal(passwordProblem("Abcdefg-123", "STRONG"), null);
+test("short, blank and over-long passwords are refused", () => {
+  assert.match(passwordProblem("abc")!, /at least 6/);
+  assert.notEqual(passwordProblem("          "), null);
+  assert.match(passwordProblem("a1".repeat(37))!, /too long/);
+  assert.equal(passwordProblem("abcdef"), null);
 });
 
-test("blank, over-long and username-like passwords are refused", () => {
-  assert.notEqual(passwordProblem("          ", "BASIC"), null);
-  assert.match(passwordProblem("a1".repeat(37), "BASIC")!, /too long/);
-  assert.match(passwordProblem("John.Smith1", "MEDIUM", "john.smith1")!, /username/);
-});
-
-test("a generated password passes every level", () => {
+test("a generated password is allowed and mixes the kinds of character", () => {
   for (let i = 0; i < 200; i++) {
     const password = generatePassword();
-    for (const level of PASSWORD_LEVELS) assert.equal(passwordProblem(password, level), null, password);
+    assert.equal(passwordProblem(password), null, password);
+    for (const kind of [/[A-Z]/, /[a-z]/, /\d/, /[^A-Za-z\d]/]) assert.match(password, kind);
   }
 });

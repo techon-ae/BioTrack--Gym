@@ -96,16 +96,16 @@ docker compose up --build
 
 ## 🔑 Quick Access & Seed Credentials
 
-All test accounts use the corporate ID `mphasis-demo` and shared password `admin123`:
+Sign in with the username or email below. All test accounts share the password `admin123`:
 
-| Role | Corporate ID | Username / Email | Password | What It Demonstrates |
-| :--- | :--- | :--- | :--- | :--- |
-| **Super Admin** | *(N/A)* | `superadmin@mphasis.com` | `admin123` | Root master control room (`/super-admin`). Multi-tenant provisioning & device licenses. |
-| **Company Admin** | `mphasis-demo` | `admin` | `admin123` | Master Superuser. Full access to all 7 Areas, Settings Hub, and Role Permissions RBAC. |
-| **Branch Admin** | `mphasis-demo` | `branchadmin` | `admin123` | Scoped to **Abu Dhabi Hub**. Locked branch switcher; hardware and workforce management. |
-| **HR Admin** | `mphasis-demo` | `hradmin` | `admin123` | Workforce directory, shift rosters, policy rules. Hardware terminals hidden. |
-| **Dept Manager** | `mphasis-demo` | `manager` | `admin123` | Technology & Operations HOD. Department team staff, attendance, approvals. |
-| **Staff Employee** | `mphasis-demo` | `employee` | `admin123` | Employee Self-Service Portal (**John Doe**). Personal clock-in, punches, shift schedule. |
+| Role | Username / Email | Password | What It Demonstrates |
+| :--- | :--- | :--- | :--- |
+| **Super Admin** | `superadmin@mphasis.com` | `admin123` | Root master control room (`/super-admin`). Multi-tenant provisioning & device licenses. |
+| **Company Admin** | `admin` | `admin123` | Master Superuser. Full access to all 7 Areas, Settings Hub, and Role Permissions RBAC. |
+| **Branch Admin** | `branchadmin` | `admin123` | Scoped to **Abu Dhabi Hub**. Locked branch switcher; hardware and workforce management. |
+| **HR Admin** | `hradmin` | `admin123` | Workforce directory, shift rosters, policy rules. Hardware terminals hidden. |
+| **Dept Manager** | `manager` | `admin123` | Technology & Operations HOD. Department team staff, attendance, approvals. |
+| **Staff Employee** | `employee` | `admin123` | Employee Self-Service Portal (**John Doe**). Personal clock-in, punches, shift schedule. |
 
 ---
 

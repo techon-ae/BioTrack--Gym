@@ -7,7 +7,6 @@ import { SettingsOverview } from "./SettingsOverview";
 import { DisplaySettings } from "./DisplaySettings";
 import { AttendanceLockCard } from "../../attendance/components/AttendanceLockCard";
 import { ApprovalStepsCard } from "../../requests/components/ApprovalStepsCard";
-import { PasswordPolicyCard } from "./PasswordPolicyCard";
 import { organizationApi } from "../../organization/services/organization.service";
 import { RolePermissionsView } from "./RolePermissionsView";
 import { useCustomRoles } from "../hooks/useCustomRoles";
@@ -191,7 +190,6 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
         <>
           <AttendanceLockCard />
           <ApprovalStepsCard />
-          <PasswordPolicyCard />
         </>
       )}
 

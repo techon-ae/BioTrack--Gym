@@ -1,848 +1,165 @@
-import React, { useEffect, useState, useMemo } from "react";
-import { BrandMark } from "@/components/BrandMark";
+import React, { useCallback, useState } from "react";
+import { useIsFetching, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, RefreshCw } from "lucide-react";
+import { Breadcrumb, Button, ConfirmDialog, PageHeader, toast } from "@biometric/ui";
+import { errorMessage } from "@/lib/error-message";
 import { useSuperAdminAuth } from "../context/SuperAdminAuthContext";
-import { superAdminApi, type CompanyItem } from "../services/super-admin.service";
+import { superAdminApi, superAdminKeys, type CompanyItem, type Plan } from "../services/super-admin.service";
+import { CompaniesView } from "../components/CompaniesView";
 import { CreateCompanyModal } from "../components/CreateCompanyModal";
-import { SuperAdminDevicesView } from "../components/SuperAdminDevicesView";
-import { SuperAdminPlansView } from "../components/SuperAdminPlansView";
 import { SuperAdminAuditView } from "../components/SuperAdminAuditView";
-import { SuperAdminSystemView } from "../components/SuperAdminSystemView";
-import { Button, Card, DataTable, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, FormDialog, FormSection, Input, toast, type ColumnDef } from "@biometric/ui";
-import {
-  Building2,
-  ShieldCheck,
-  Users,
-  AlertTriangle,
-  Search,
-  Plus,
-  RefreshCw,
-  LogOut,
-  Cpu,
-  Clock,
-  MoreVertical,
-  CheckCircle2,
-  XCircle,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Layers,
-  Radio,
-  Database,
-  Activity,
-  CreditCard,
-} from "lucide-react";
+import { SuperAdminDevicesView } from "../components/SuperAdminDevicesView";
+import { SuperAdminSidebar } from "../components/SuperAdminSidebar";
+import { PlanDialog } from "../components/subscriptions/PlanDialog";
+import { SubscriptionDialog } from "../components/subscriptions/SubscriptionDialog";
+import { SubscriptionsView } from "../components/subscriptions/SubscriptionsView";
+import { NAV_SECTIONS, PAGE_TEXT, type SuperAdminTab } from "../lib/pages";
 
-interface NavItem {
-  id: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  badge?: string;
-  count?: string;
-}
+const PAGE_ICON = new Map(NAV_SECTIONS.flatMap((s) => s.items.map((i) => [i.id, i.icon] as const)));
 
-interface NavSection {
-  category: string;
-  items: NavItem[];
-}
-
+/** The Super Admin console, in the same frame as the client app: menu on the grey page, content in one panel. */
 export const SuperAdminDashboardPage: React.FC = () => {
   const { admin, logout } = useSuperAdminAuth();
-  const [companies, setCompanies] = useState<CompanyItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [activeTab, setActiveTab] = useState<string>("companies");
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<SuperAdminTab>("companies");
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [suspending, setSuspending] = useState<CompanyItem | null>(null);
+  const companies = useQuery({ queryKey: superAdminKeys.companies, queryFn: superAdminApi.getCompanies });
+  const plans = useQuery({ queryKey: superAdminKeys.plans, queryFn: superAdminApi.getPlans });
+  const subscriptions = useQuery({ queryKey: superAdminKeys.subscriptions, queryFn: superAdminApi.getSubscriptions });
+  // null: closed. An empty company id: the person picks the company in the dialog.
+  const [subscribing, setSubscribing] = useState<{ companyId: string } | null>(null);
+  // null: closed. "new": add a plan.
+  const [planOpen, setPlanOpen] = useState<Plan | "new" | null>(null);
+  const subscribe = useCallback((company: CompanyItem) => setSubscribing({ companyId: company.id }), []);
+  const isFetching = useIsFetching({ queryKey: superAdminKeys.all }) > 0;
+  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey: superAdminKeys.all }), [queryClient]);
 
-  // Radix Dialog Modals state
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isReleaseDeviceModalOpen, setIsReleaseDeviceModalOpen] = useState(false);
-  const [releaseSerialInput, setReleaseSerialInput] = useState("");
-  const [isReleasing, setIsReleasing] = useState(false);
-
-  const loadCompanies = async () => {
-    setIsLoading(true);
-    try {
-      const res = await superAdminApi.getCompanies();
-      setCompanies(res.companies || []);
-    } catch (err: any) {
-      toast.error("Failed to load companies: " + (err.message || "Network error"));
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadCompanies();
-  }, []);
-
-  const handleSuspend = async (companyId: string) => {
-    if (
-      !confirm(
-        "Are you sure you want to suspend this company? All active employee sessions will be terminated immediately."
-      )
-    ) {
-      return;
-    }
-    try {
-      const res = await superAdminApi.suspendCompany(companyId);
+  const suspend = useMutation({
+    mutationFn: (company: CompanyItem) => superAdminApi.suspendCompany(company.id),
+    onSuccess: (res) => {
       toast.warning(res.message);
-      loadCompanies();
-    } catch (err: any) {
-      toast.error(err.message || "Failed to suspend company");
-    }
-  };
-
-  const handleReactivate = async (companyId: string) => {
-    try {
-      const res = await superAdminApi.reactivateCompany(companyId);
+      setSuspending(null);
+      void refresh();
+    },
+    onError: (err) => toast.error(errorMessage(err, "Could not suspend the company.")),
+  });
+  const { mutate: reactivate } = useMutation({
+    mutationFn: (company: CompanyItem) => superAdminApi.reactivateCompany(company.id),
+    onSuccess: (res) => {
       toast.success(res.message);
-      loadCompanies();
-    } catch (err: any) {
-      toast.error(err.message || "Failed to reactivate company");
-    }
-  };
-
-  const handleReleaseDeviceSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!releaseSerialInput.trim()) return;
-
-    setIsReleasing(true);
-    try {
-      const res = await superAdminApi.releaseDeviceSerial(releaseSerialInput.trim());
-      toast.success(res.message);
-      setIsReleaseDeviceModalOpen(false);
-      setReleaseSerialInput("");
-      loadCompanies();
-    } catch (err: any) {
-      toast.error(err.message || "Failed to release device serial");
-    } finally {
-      setIsReleasing(false);
-    }
-  };
-
-  const filteredCompanies = useMemo(() => {
-    return companies.filter(
-      (c) =>
-        c.name.toLowerCase().includes(search.toLowerCase()) ||
-        c.slug.toLowerCase().includes(search.toLowerCase())
-    );
-  }, [companies, search]);
-
-  const activeCount = companies.filter((c) => c.status === "ACTIVE").length;
-  const suspendedCount = companies.filter((c) => c.status === "SUSPENDED").length;
-  const totalEmployees = companies.reduce(
-    (acc, c) => acc + (c.usage?.employees || 0),
-    0
-  );
-  const totalDevices = companies.reduce(
-    (acc, c) => acc + (c.usage?.devices || 0),
-    0
-  );
-
-  // TanStack Table Column Definitions
-  const columns = useMemo<ColumnDef<CompanyItem>[]>(
-    () => [
-      {
-        accessorKey: "name",
-        header: "Company & Corporate ID",
-        cell: ({ row }) => {
-          const c = row.original;
-          return (
-            <div>
-              <div className="flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-blue-400 shrink-0" />
-                <span className="font-semibold text-white text-sm">{c.name}</span>
-              </div>
-              <span className="font-mono text-[11px] text-blue-300 bg-blue-950/70 px-2 py-0.5 rounded border border-blue-800/60 inline-block mt-1">
-                ID: {c.slug}
-              </span>
-            </div>
-          );
-        },
-      },
-      {
-        accessorKey: "status",
-        header: "Status",
-        cell: ({ row }) => {
-          const status = row.original.status;
-          return (
-            <span
-              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                status === "ACTIVE"
-                  ? "bg-emerald-950 text-emerald-400 border border-emerald-800/60"
-                  : status === "SUSPENDED"
-                  ? "bg-amber-950 text-amber-400 border border-amber-800/60"
-                  : "bg-slate-800 text-slate-400 border border-slate-700"
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full mr-1.5 ${
-                  status === "ACTIVE"
-                    ? "bg-emerald-400"
-                    : status === "SUSPENDED"
-                    ? "bg-amber-400"
-                    : "bg-slate-400"
-                }`}
-              ></span>
-              {status}
-            </span>
-          );
-        },
-      },
-      {
-        accessorKey: "timezone",
-        header: "Timezone",
-        cell: ({ row }) => (
-          <div className="flex items-center gap-1.5 text-slate-300 text-xs">
-            <Clock className="w-3.5 h-3.5 text-slate-500" />
-            <span>{row.original.timezone}</span>
-          </div>
-        ),
-      },
-      {
-        accessorKey: "planCode",
-        header: "Subscription Plan",
-        cell: ({ row }) => (
-          <span className="text-xs font-semibold text-slate-200 bg-slate-800 px-2 py-1 rounded border border-slate-700">
-            {row.original.planCode || "PRO"}
-          </span>
-        ),
-      },
-      {
-        id: "usage",
-        header: "Resource Usage",
-        cell: ({ row }) => {
-          const c = row.original;
-          return (
-            <div className="space-y-1 text-xs">
-              <div className="flex items-center gap-1.5 text-slate-200 font-medium">
-                <Users className="w-3.5 h-3.5 text-blue-400" />
-                <span>
-                  {c.usage?.employees || 0}
-                  {c.maxEmployees ? ` / ${c.maxEmployees}` : " (unlimited)"}
-                </span>
-              </div>
-              <div className="flex items-center gap-3 text-[11px] text-slate-400">
-                <span className="flex items-center gap-1">
-                  <Cpu className="w-3 h-3 text-slate-500" />
-                  {c.usage?.devices || 0}
-                  {c.maxDevices ? ` / ${c.maxDevices}` : ""}
-                </span>
-                <span>•</span>
-                <span className="flex items-center gap-1">
-                  <Building2 className="w-3 h-3 text-slate-500" />
-                  {c.usage?.branches || 0} branches
-                </span>
-              </div>
-            </div>
-          );
-        },
-      },
-      {
-        id: "actions",
-        header: () => <span className="text-right block">Actions</span>,
-        cell: ({ row }) => {
-          const c = row.original;
-          return (
-            <div className="text-right">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="dark"
-                    size="sm"
-                    className="h-8 w-8 p-0 border-slate-800 hover:bg-slate-800 text-slate-300"
-                  >
-                    <MoreVertical className="w-4 h-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent dark sideOffset={6} align="end">
-                  {c.status === "ACTIVE" ? (
-                    <DropdownMenuItem
-                      dark
-                      onClick={() => handleSuspend(c.id)}
-                      className="text-amber-400 hover:text-amber-300"
-                    >
-                      <XCircle className="w-3.5 h-3.5 mr-2" />
-                      Suspend Company
-                    </DropdownMenuItem>
-                  ) : (
-                    <DropdownMenuItem
-                      dark
-                      onClick={() => handleReactivate(c.id)}
-                      className="text-emerald-400 hover:text-emerald-300"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5 mr-2" />
-                      Reactivate Company
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem
-                    dark
-                    onClick={() => {
-                      setIsReleaseDeviceModalOpen(true);
-                    }}
-                    className="text-slate-300"
-                  >
-                    <Cpu className="w-3.5 h-3.5 mr-2" />
-                    Release Device Serial
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          );
-        },
-      },
-    ],
-    []
-  );
-
-  const navSections: NavSection[] = [
-    {
-      category: "CORE TENANCY",
-      items: [
-        {
-          id: "companies",
-          label: "Client Companies",
-          icon: Building2,
-          count: `${companies.length}`,
-        },
-        {
-          id: "plans",
-          label: "Subscription Plans",
-          icon: CreditCard,
-          badge: "3 Plans",
-        },
-      ],
+      void refresh();
     },
-    {
-      category: "HARDWARE FLEET",
-      items: [
-        {
-          id: "devices",
-          label: "Global Terminals",
-          icon: Cpu,
-          count: `${totalDevices} Online`,
-        },
-        {
-          id: "releases",
-          label: "License Allocation",
-          icon: Layers,
-        },
-      ],
-    },
-    {
-      category: "PLATFORM SECURITY",
-      items: [
-        {
-          id: "audit",
-          label: "Master Audit Logs",
-          icon: ShieldCheck,
-          badge: "Live",
-        },
-        {
-          id: "database",
-          label: "PostgreSQL RLS",
-          icon: Database,
-        },
-      ],
-    },
-    {
-      category: "ROOT ADMIN",
-      items: [
-        {
-          id: "admins",
-          label: "Root Administrators",
-          icon: Users,
-          count: "1",
-        },
-        {
-          id: "system",
-          label: "System Telemetry",
-          icon: Activity,
-        },
-      ],
-    },
-  ];
+    onError: (err) => toast.error(errorMessage(err, "Could not reactivate the company.")),
+  });
+
+  const page = PAGE_TEXT[activeTab];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
-      {/* ========================================================= */}
-      {/* SUPER ADMIN TOP HEADER                                    */}
-      {/* ========================================================= */}
-      <header className="bg-slate-900 border-b border-slate-800 sticky top-0 z-30 shadow-sm">
-        <div className="px-4 sm:px-6 lg:px-8 flex justify-between items-center h-16 gap-4">
-          {/* Logo & Console Title */}
-          <div className="flex items-center gap-3 shrink-0">
-            <button
-              onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-              className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors focus:outline-none"
-              title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
-            >
-              {isSidebarCollapsed ? (
-                <ChevronRight className="w-5 h-5 text-slate-300" />
-              ) : (
-                <ChevronLeft className="w-5 h-5 text-slate-300" />
-              )}
-            </button>
+    <div className="flex h-dvh overflow-hidden bg-page bg-gradient-to-br from-[#e6e9ee] via-[#dfe3e8] to-[#d8dde4] font-sans">
+      <SuperAdminSidebar
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        counts={{ companies: companies.data?.length }}
+        admin={admin}
+        onLogout={logout}
+      />
 
-            <BrandMark className="h-10 w-10" />
-
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-base text-white tracking-tight">
-                  Super Admin <span className="text-blue-400">Master Console</span>
-                </span>
-                <span className="bg-blue-950 text-blue-300 border border-blue-800/80 text-[10px] font-mono px-2 py-0.5 rounded">
-                  root-v3.2
-                </span>
-              </div>
-              <p className="text-[11px] text-slate-400 uppercase tracking-wider font-mono flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                System Control Room • Multi-Tenant Core
-              </p>
-            </div>
-          </div>
-
-          {/* Center Hardware / DB Health Indicator */}
-          <div className="hidden lg:flex items-center gap-3 bg-slate-950/80 px-3.5 py-1.5 rounded-lg border border-slate-800">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span className="text-xs font-mono text-slate-300 flex items-center gap-1.5">
-              <Radio className="w-3.5 h-3.5 text-emerald-400" />
-              Push Port 4370 TCP Active
-            </span>
-            <span className="text-slate-700">|</span>
-            <span className="text-xs font-mono text-slate-400">
-              PostgreSQL Row-Level Security Enforced
-            </span>
-          </div>
-
-          {/* Right Tools: Refresh, Device Release Trigger, Radix Dropdown Profile */}
-          <div className="flex items-center gap-3 shrink-0">
-            <Button
-              variant="dark"
-              size="sm"
-              onClick={loadCompanies}
-              disabled={isLoading}
-              className="text-xs flex items-center gap-1.5"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
+      <div className="min-w-0 flex-1 p-3 lg:p-4">
+        <div className="flex h-full flex-col overflow-hidden rounded-[32px] border border-white/70 bg-panel shadow-float">
+          <header className="flex h-16 shrink-0 items-center gap-3 px-6 lg:px-8">
+            <Breadcrumb items={[{ label: "Super Admin" }, { label: page.title }]} onHome={() => setActiveTab("companies")} className="flex-1" />
+            <Button variant="outline" onClick={() => void refresh()} disabled={isFetching} className="gap-1.5">
+              <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
               Refresh
             </Button>
-
-            <Button
-              variant="dark"
-              size="sm"
-              onClick={() => setIsReleaseDeviceModalOpen(true)}
-              className="text-xs text-blue-400 border-slate-800 hover:bg-slate-800 flex items-center gap-1.5 hidden sm:flex"
-            >
-              <Cpu className="w-3.5 h-3.5" />
-              Release Device
-            </Button>
-
-            <div className="h-6 w-px bg-slate-800"></div>
-
-            {/* Super Admin Radix Dropdown Menu */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2.5 p-1.5 rounded-lg hover:bg-slate-800 transition-colors text-left focus:outline-none">
-                  <div className="w-8 h-8 rounded-full bg-blue-600/30 border border-blue-500/40 text-blue-300 font-bold flex items-center justify-center text-xs">
-                    {(admin?.name || "SA").substring(0, 2).toUpperCase()}
-                  </div>
-                  <div className="text-right text-xs hidden sm:block">
-                    <p className="font-semibold text-slate-200 leading-tight">
-                      {admin?.name || "Super Admin"}
-                    </p>
-                    <p className="text-[10px] text-blue-400 font-mono uppercase tracking-wider">
-                      Master Root
-                    </p>
-                  </div>
-                  <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent dark align="end" className="w-56 p-2">
-                <DropdownMenuLabel className="text-slate-400 text-xs">
-                  Root Master Session
-                </DropdownMenuLabel>
-                <div className="px-2 py-1 text-xs text-slate-300">
-                  <p className="font-semibold text-white">{admin?.name}</p>
-                  <p className="text-[11px] text-slate-400 font-mono truncate">
-                    {admin?.email}
-                  </p>
-                  <p className="text-[10px] text-emerald-400 font-mono mt-1 flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                    Multi-Tenant Core Online
-                  </p>
-                </div>
-                <DropdownMenuSeparator className="bg-slate-800" />
-                <DropdownMenuItem
-                  dark
-                  onClick={logout}
-                  className="text-rose-400 hover:text-rose-300 cursor-pointer text-xs"
-                >
-                  <LogOut className="w-3.5 h-3.5 mr-2" />
-                  Sign Out of Console
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-      </header>
-
-      {/* ========================================================= */}
-      {/* MAIN CONTAINER: SIDEBAR + RIGHT CONTENT                   */}
-      {/* ========================================================= */}
-      <div className="flex-1 flex overflow-hidden">
-        {/* ========================================================= */}
-        {/* LEFT SIDEBAR NAVIGATION (SUPER ADMIN CONTROL ROOM THEME)  */}
-        {/* ========================================================= */}
-        <aside
-          className={`${
-            isSidebarCollapsed ? "w-20" : "w-68"
-          } bg-slate-900 border-r border-slate-800 flex flex-col shrink-0 transition-all duration-200 ease-in-out`}
-        >
-          {/* Top Control Room Card */}
-          {!isSidebarCollapsed ? (
-            <div className="p-3 mx-3 mt-3 bg-slate-950/70 border border-slate-800/80 rounded-xl">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Multi-Tenant Control
-                </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-400 bg-emerald-950/60 px-1.5 py-0.2 rounded-full border border-emerald-800/60">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                  Active
-                </span>
-              </div>
-              <p className="font-bold text-white text-xs truncate mt-1">
-                PostgreSQL RLS Engine
-              </p>
-              <p className="text-[11px] text-blue-400 font-mono mt-0.5">
-                Drizzle Pool • 16-Core Live
-              </p>
-            </div>
-          ) : (
-            <div className="py-3 flex justify-center border-b border-slate-800">
-              <div
-                className="w-10 h-10 rounded-xl bg-blue-950 border border-blue-800 text-blue-400 flex items-center justify-center font-bold text-xs"
-                title="Super Admin Master Control"
-              >
-                ROOT
-              </div>
-            </div>
-          )}
-
-          {/* Navigation Items List */}
-          <nav className="flex-1 overflow-y-auto p-3 space-y-4 text-xs">
-            {navSections.map((sec, idx) => (
-              <div key={idx} className="space-y-1">
-                {!isSidebarCollapsed ? (
-                  <p className="px-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                    {sec.category}
-                  </p>
-                ) : (
-                  <div className="my-2 border-t border-slate-800 mx-2" />
-                )}
-
-                {sec.items.map((item) => {
-                  const isActive = activeTab === item.id;
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.id}
-                      onClick={() => setActiveTab(item.id)}
-                      title={isSidebarCollapsed ? item.label : undefined}
-                      className={`w-full flex items-center ${
-                        isSidebarCollapsed ? "justify-center px-2" : "justify-between px-3"
-                      } py-2 rounded-lg font-medium transition-all duration-150 ${
-                        isActive
-                          ? "bg-blue-600 text-white shadow-xs font-semibold"
-                          : "text-slate-400 hover:text-white hover:bg-slate-800/80"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <Icon
-                          className={`w-4 h-4 shrink-0 ${
-                            isActive ? "text-white" : "text-slate-400"
-                          }`}
-                        />
-                        {!isSidebarCollapsed && (
-                          <span className="truncate text-xs">{item.label}</span>
-                        )}
-                      </div>
-
-                      {!isSidebarCollapsed && item.badge && (
-                        <span
-                          className={`text-[10px] px-1.5 py-0.2 rounded font-bold ${
-                            isActive
-                              ? "bg-blue-500 text-white"
-                              : "bg-blue-950 text-blue-300 border border-blue-800/60"
-                          }`}
-                        >
-                          {item.badge}
-                        </span>
-                      )}
-
-                      {!isSidebarCollapsed && item.count && (
-                        <span
-                          className={`text-[10px] px-1.5 py-0.2 rounded font-medium ${
-                            isActive
-                              ? "bg-blue-700 text-white"
-                              : "bg-slate-800 text-slate-400 border border-slate-700"
-                          }`}
-                        >
-                          {item.count}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
-
-          {/* Sidebar Footer */}
-          <div className="p-3 border-t border-slate-800 bg-slate-950/60 text-[11px] text-slate-400 flex items-center justify-between">
-            {!isSidebarCollapsed ? (
+            {activeTab === "subscriptions" && (
               <>
-                <div>
-                  <span className="text-slate-200 block font-semibold">Super Admin v3.2</span>
-                  <span className="text-[10px] text-slate-400 font-mono">Multi-Tenant Root</span>
-                </div>
-                <button
-                  onClick={() => setIsSidebarCollapsed(true)}
-                  className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
-                  title="Collapse Sidebar"
+                <Button variant="outline" onClick={() => setPlanOpen("new")} className="gap-1.5">
+                  <Plus className="h-3.5 w-3.5" />
+                  New plan
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => setSubscribing({ companyId: "" })}
+                  disabled={!plans.data?.some((p) => p.isActive)}
+                  title={plans.data?.some((p) => p.isActive) ? undefined : "Create a plan first"}
+                  className="gap-1.5"
                 >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
+                  <Plus className="h-3.5 w-3.5" />
+                  New subscription
+                </Button>
               </>
-            ) : (
-              <button
-                onClick={() => setIsSidebarCollapsed(false)}
-                className="w-full flex justify-center py-1 text-slate-400 hover:text-white transition-colors"
-                title="Expand Sidebar"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
             )}
-          </div>
-        </aside>
-
-        {/* ========================================================= */}
-        {/* RIGHT MAIN BODY CONTENT AREA                              */}
-        {/* ========================================================= */}
-        <main className="flex-1 overflow-y-auto p-6 lg:p-8 space-y-6">
-          {/* Header Row */}
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-            <div>
-              <h1 className="text-2xl font-bold text-white tracking-tight">
-                {activeTab === "devices"
-                  ? "Global Terminal Fleet & Push Listener"
-                  : activeTab === "plans"
-                  ? "Multi-Tenant Subscription Plans & Limits"
-                  : activeTab === "audit"
-                  ? "Master System Security & Tenant Audit Trail"
-                  : activeTab === "system"
-                  ? "Platform Health & Infrastructure Telemetry"
-                  : "Client Organizations Management"}
-              </h1>
-              <p className="text-sm text-slate-400 mt-0.5">
-                {activeTab === "devices"
-                  ? "Inspect hardware listeners, serial allocations, and Port 4370 TCP streaming."
-                  : activeTab === "plans"
-                  ? "Configure tier pricing, maximum employee quotas, and multi-branch allocations."
-                  : activeTab === "audit"
-                  ? "PostgreSQL row-level isolation verification, administrative logins, and suspension logs."
-                  : activeTab === "system"
-                  ? "Real-time Node.js cluster performance, memory utilization, and Drizzle pool statistics."
-                  : "Provision, monitor, and enforce multi-tenant lifecycle rules across all customer companies."}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <Button
-                variant="dark"
-                size="sm"
-                onClick={() => setIsReleaseDeviceModalOpen(true)}
-                className="text-xs text-blue-300 border-slate-800 hover:bg-slate-800 flex items-center gap-1.5"
-              >
-                <Cpu className="w-3.5 h-3.5" />
-                Release Device Serial
+            {activeTab === "companies" && (
+              <Button variant="primary" onClick={() => setIsCreateOpen(true)} className="gap-1.5">
+                <Plus className="h-3.5 w-3.5" />
+                Add company
               </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setIsModalOpen(true)}
-                className="text-xs bg-blue-600 hover:bg-blue-500 shadow-xs flex items-center gap-1.5"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Provision New Company
-              </Button>
-            </div>
-          </div>
+            )}
+          </header>
 
-          {/* ========================================================= */}
-          {/* VIEW: CLIENT COMPANIES (MAIN TAB)                         */}
-          {/* ========================================================= */}
-          {activeTab === "companies" && (
-            <>
-              {/* 4 Hero Stats Metrics */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <Card variant="dark" className="border-slate-800 p-5">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">
-                        Total Client Companies
-                      </span>
-                      <span className="text-3xl font-bold text-white">{companies.length}</span>
-                    </div>
-                    <div className="w-10 h-10 rounded-lg bg-slate-800 text-blue-400 flex items-center justify-center">
-                      <Building2 className="w-5 h-5" />
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-400 mt-3 flex items-center gap-1">
-                    <span className="text-blue-400 font-semibold">{companies.length} Tenants</span> • PostgreSQL RLS Isolated
-                  </p>
-                </Card>
+          <main className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 pb-8 pt-2 lg:px-8">
+            <PageHeader title={page.title} description={page.description} icon={PAGE_ICON.get(activeTab)} />
 
-                <Card variant="dark" className="border-slate-800 p-5">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">
-                        Active Companies
-                      </span>
-                      <span className="text-3xl font-bold text-emerald-400">{activeCount}</span>
-                    </div>
-                    <div className="w-10 h-10 rounded-lg bg-emerald-950/50 text-emerald-400 flex items-center justify-center">
-                      <ShieldCheck className="w-5 h-5" />
-                    </div>
-                  </div>
-                  <p className="text-xs text-emerald-400/80 mt-3">Live & Active Tenants</p>
-                </Card>
-
-                <Card variant="dark" className="border-slate-800 p-5">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">
-                        Suspended Companies
-                      </span>
-                      <span className="text-3xl font-bold text-amber-400">{suspendedCount}</span>
-                    </div>
-                    <div className="w-10 h-10 rounded-lg bg-amber-950/50 text-amber-400 flex items-center justify-center">
-                      <AlertTriangle className="w-5 h-5" />
-                    </div>
-                  </div>
-                  <p className="text-xs text-amber-400/80 mt-3">Sessions auto-revoked via RLS</p>
-                </Card>
-
-                <Card variant="dark" className="border-slate-800 p-5">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1">
-                        Total Employees Tracked
-                      </span>
-                      <span className="text-3xl font-bold text-blue-400">{totalEmployees}</span>
-                    </div>
-                    <div className="w-10 h-10 rounded-lg bg-blue-950/50 text-blue-400 flex items-center justify-center">
-                      <Users className="w-5 h-5" />
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-400 mt-3">Across all customer organizations</p>
-                </Card>
-              </div>
-
-              {/* Toolbar & Search */}
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-900/60 p-4 rounded-xl border border-slate-800">
-                <div className="w-full sm:w-96 relative">
-                  <Search className="w-4 h-4 text-slate-500 absolute left-3 top-3 pointer-events-none" />
-                  <input
-                    type="text"
-                    placeholder="Search by company name or Corporate ID..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="w-full pl-9 pr-3.5 py-2 bg-slate-950 border border-slate-700 rounded-lg text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="dark"
-                    size="sm"
-                    onClick={loadCompanies}
-                    className="text-xs flex items-center gap-1.5"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
-                    Refresh Grid
-                  </Button>
-                </div>
-              </div>
-
-              {/* TanStack Table Powered Companies Data Grid */}
-              <DataTable
-                dark
-                columns={columns}
-                data={filteredCompanies}
-                pageSize={8}
-                emptyMessage="No customer companies found. Click 'Provision New Company' to get started."
+            {activeTab === "subscriptions" ? (
+              <SubscriptionsView
+                plans={plans.data ?? []}
+                subscriptions={subscriptions.data ?? []}
+                isLoading={plans.isLoading || subscriptions.isLoading}
+                error={plans.error ?? subscriptions.error}
+                onEditPlan={setPlanOpen}
+                onChanged={refresh}
               />
-            </>
-          )}
-
-          {activeTab === "devices" && <SuperAdminDevicesView />}
-
-          {activeTab === "plans" && <SuperAdminPlansView />}
-
-          {activeTab === "audit" && <SuperAdminAuditView />}
-
-          {activeTab === "system" && <SuperAdminSystemView />}
-        </main>
+            ) : activeTab === "devices" ? (
+              <SuperAdminDevicesView />
+            ) : activeTab === "audit" ? (
+              <SuperAdminAuditView />
+            ) : companies.isError ? (
+              <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                {errorMessage(companies.error, "Could not load the companies.")}
+              </p>
+            ) : (
+              <CompaniesView
+                companies={companies.data ?? []}
+                isLoading={companies.isLoading}
+                onSuspend={setSuspending}
+                onReactivate={reactivate}
+                subscriptions={subscriptions.data ?? []}
+                onSubscribe={subscribe}
+              />
+            )}
+          </main>
+        </div>
       </div>
 
-      {/* ========================================================= */}
-      {/* RADIX UI DIALOG: PROVISION NEW COMPANY MODAL              */}
-      {/* ========================================================= */}
       <CreateCompanyModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
         onSuccess={() => {
-          toast.success("New company provisioned successfully with default rules & initial admin.");
-          loadCompanies();
+          toast.success("Company created with the default rules and its first administrator.");
+          void refresh();
         }}
       />
-
-      {/* ========================================================= */}
-      {/* RADIX UI DIALOG: RELEASE DEVICE SERIAL NUMBER             */}
-      {/* Replaces window.prompt with accessible Radix UI Dialog    */}
-      {/* ========================================================= */}
-      <FormDialog
-        dark
-        open={isReleaseDeviceModalOpen}
-        onOpenChange={setIsReleaseDeviceModalOpen}
-        size="sm"
-        title={
-          <span className="flex items-center gap-2">
-            <Cpu className="w-5 h-5 text-blue-400" />
-            Release Hardware Terminal Serial
-          </span>
-        }
-        description="Unbind a biometric hardware terminal from its current tenant so it can be reallocated to another branch or client organization."
-        onSubmit={handleReleaseDeviceSubmit}
-        submitLabel="Release Device"
-        loadingLabel="Releasing..."
-        isLoading={isReleasing}
-        submitDisabled={!releaseSerialInput.trim()}
-      >
-        <FormSection columns={1} dark>
-      <Input
-        dark
-        label="Device Serial Number"
-        placeholder="e.g. BIO-9921 or BIO-9924"
-        value={releaseSerialInput}
-        onChange={(e) => setReleaseSerialInput(e.target.value)}
-        required
-        className="font-mono"
+      <PlanDialog plan={planOpen} onClose={() => setPlanOpen(null)} onSaved={() => void refresh()} />
+      <SubscriptionDialog
+        request={subscribing}
+        companies={companies.data ?? []}
+        plans={plans.data ?? []}
+        subscriptions={subscriptions.data ?? []}
+        onClose={() => setSubscribing(null)}
+        onSaved={() => void refresh()}
       />
-
-        </FormSection>
-      </FormDialog>
+      <ConfirmDialog
+        open={suspending !== null}
+        onOpenChange={(open) => !open && setSuspending(null)}
+        title="Suspend this company?"
+        description={`Everyone at "${suspending?.name ?? ""}" is signed out at once and cannot sign in until you reactivate it.`}
+        confirmLabel="Suspend"
+        variant="danger"
+        isLoading={suspend.isPending}
+        onConfirm={() => suspending && suspend.mutate(suspending)}
+      />
     </div>
   );
 };

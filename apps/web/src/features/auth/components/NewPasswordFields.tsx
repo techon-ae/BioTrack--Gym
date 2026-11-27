@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Eye, EyeOff, Sparkles } from "lucide-react";
+import { Eye, EyeOff, Lock, Sparkles } from "lucide-react";
 import { Button, Input } from "@biometric/ui";
-import { PASSWORD_RULES, generatePassword, passwordProblem, type PasswordLevel } from "@biometric/shared";
+import { PASSWORD_HINT, generatePassword, passwordProblem } from "@biometric/shared";
+import { LoginField } from "./LoginField";
 
 export interface NewPassword {
   password: string;
@@ -11,42 +12,56 @@ export interface NewPassword {
 export const EMPTY_NEW_PASSWORD: NewPassword = { password: "", repeat: "" };
 
 /** Whether the two boxes can be sent: the rule is met and both are the same. */
-export const newPasswordReady = (value: NewPassword, level: PasswordLevel, username?: string) =>
-  passwordProblem(value.password, level, username) === null && value.password === value.repeat;
+export const newPasswordReady = (value: NewPassword) =>
+  passwordProblem(value.password) === null && value.password === value.repeat;
 
-/** "New password" and "type it again", with the company's rule, show/hide and a generator. */
+const Box: React.FC<{
+  id: string;
+  label: string;
+  type: string;
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+  hint?: string;
+  signIn: boolean;
+}> = ({ onChange, hint, signIn, ...props }) =>
+  signIn ? (
+    <LoginField {...props} hint={hint} icon={Lock} autoComplete="new-password" onChange={(e) => onChange(e.target.value)} required />
+  ) : (
+    <Input {...props} helperText={hint} autoComplete="new-password" onChange={(e) => onChange(e.target.value)} required />
+  );
+
+/** "New password" and "type it again", with the rule, show/hide and a generator. */
 export const NewPasswordFields: React.FC<{
   value: NewPassword;
   onChange: (value: NewPassword) => void;
-  level: PasswordLevel;
-  username?: string;
-}> = ({ value, onChange, level, username }) => {
+  /** The look of the signed-out pages. */
+  signIn?: boolean;
+}> = ({ value, onChange, signIn = false }) => {
   const [shown, setShown] = useState(false);
-  const problem = value.password ? passwordProblem(value.password, level, username) : null;
+  const problem = value.password ? passwordProblem(value.password) : null;
   const mismatch = value.repeat && value.repeat !== value.password ? "The two passwords are not the same." : undefined;
 
   return (
     <div className="space-y-3">
-      <Input
+      <Box
         id="new-password"
         label="New password"
         type={shown ? "text" : "password"}
-        autoComplete="new-password"
         value={value.password}
-        onChange={(e) => onChange({ ...value, password: e.target.value })}
+        onChange={(password) => onChange({ ...value, password })}
         error={problem ?? undefined}
-        helperText={PASSWORD_RULES[level].text}
-        required
+        hint={PASSWORD_HINT}
+        signIn={signIn}
       />
-      <Input
+      <Box
         id="repeat-password"
         label="Type the new password again"
         type={shown ? "text" : "password"}
-        autoComplete="new-password"
         value={value.repeat}
-        onChange={(e) => onChange({ ...value, repeat: e.target.value })}
+        onChange={(repeat) => onChange({ ...value, repeat })}
         error={mismatch}
-        required
+        signIn={signIn}
       />
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setShown((s) => !s)}>

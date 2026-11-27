@@ -413,7 +413,6 @@ async function runSeed() {
     console.log("\n=======================================================");
     console.log("🎉 ALL ROLES SEEDED SUCCESSFULLY WITH SIMPLE CREDENTIALS");
     console.log("=======================================================");
-    console.log("Corporate ID: mphasis-demo");
     console.log("Shared Password: admin123 (min 6 characters, easy to test)\n");
     console.log("1. Super Admin:    superadmin@mphasis.com / admin123 (URL: /super-admin)");
     console.log("2. Company Admin:  admin                  / admin123 (Full Master Superuser)");

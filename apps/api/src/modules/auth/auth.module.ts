@@ -9,6 +9,7 @@ import { getJwtSecret } from "../../common/config/jwt-secret";
 import { MailModule } from "../../common/mail/mail.module";
 import { PasswordController } from "./password.controller";
 import { PasswordService } from "./password.service";
+import { SignInService } from "./sign-in.service";
 
 @Module({
   imports: [
@@ -26,7 +27,7 @@ import { PasswordService } from "./password.service";
     }),
   ],
   controllers: [AuthController, PasswordController],
-  providers: [AuthService, JwtStrategy, PasswordService],
+  providers: [AuthService, JwtStrategy, PasswordService, SignInService],
   exports: [AuthService, PasswordService, JwtModule, PassportModule],
 })
 export class AuthModule {}

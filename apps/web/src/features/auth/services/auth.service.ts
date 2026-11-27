@@ -1,13 +1,16 @@
 import { apiClient } from "@/lib/api-client";
 import type {
   AuthUser,
+  CompanyChoice,
   LoginInput,
   HealthResponse,
 } from "@biometric/shared";
 
 export interface AuthApiResponse {
   message: string;
-  user: AuthUser;
+  /** Missing when a company has to be picked first. */
+  user?: AuthUser;
+  companies?: CompanyChoice[];
 }
 
 export const authApi = {

@@ -74,7 +74,6 @@ Do these in order. The full server guide is [docs/DEPLOYMENT.md](docs/DEPLOYMENT
 
 - [ ] **Test email.** Use "Forgot password" on the sign-in page. The account needs an email address.
 - [ ] **Test a scheduled report.** Reports > Scheduled reports > New schedule, then **...** and **Send now**.
-- [ ] **Choose the password strength** in Settings > Overview.
 - [ ] **Set a nightly backup** (cron) and keep a copy away from the server.
 
 ### Test with real machines

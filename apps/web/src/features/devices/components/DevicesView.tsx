@@ -2,10 +2,10 @@ import { useNow } from "@/lib/useNow";
 import React, { useMemo, useState } from "react";
 import { AlertCircle, Cpu, Edit3, KeyRound, Trash2 } from "lucide-react";
 import { DataTable, FilterBar, Popover, PopoverContent, PopoverTrigger, FilterSelect, RowMenu, SearchField, StatCard, StatusBadge, Wifi, type ColumnDef, type RowMenuItem, formatInstantDateTime } from "@biometric/ui";
+import { deviceStatus } from "@biometric/shared";
 import type { DeviceItem } from "../services/devices.service";
 
 // A device counts as online if it has been seen within this window.
-const ONLINE_WINDOW_MS = 100 * 1000;
 
 export function getConnectionStatus(
   lastSeenAt?: string | null,
@@ -16,13 +16,10 @@ export function getConnectionStatus(
   variant: "success" | "danger" | "neutral";
   dot: string;
 } {
-  if (liveOnline === true) return { label: "Online", variant: "success", dot: "bg-emerald-500 animate-pulse" };
-  if (!lastSeenAt) return { label: "Never connected", variant: "neutral", dot: "bg-slate-400" };
-  if (liveOnline === false) return { label: "Offline", variant: "danger", dot: "bg-rose-500" };
-  const age = Date.now() - new Date(lastSeenAt).getTime();
-  return age <= ONLINE_WINDOW_MS
-    ? { label: "Online", variant: "success", dot: "bg-emerald-500 animate-pulse" }
-    : { label: "Offline", variant: "danger", dot: "bg-rose-500" };
+  const status = deviceStatus(lastSeenAt, liveOnline);
+  if (status === "ONLINE") return { label: "Online", variant: "success", dot: "bg-emerald-500 animate-pulse" };
+  if (status === "NEVER") return { label: "Never connected", variant: "neutral", dot: "bg-slate-400" };
+  return { label: "Offline", variant: "danger", dot: "bg-rose-500" };
 }
 
 interface DevicesViewProps {
