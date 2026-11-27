@@ -55,7 +55,7 @@ type Tx = Parameters<Parameters<DatabaseService["db"]["transaction"]>[0]>[0];
 const userName = (
   column: typeof requests.created_by_user_id | typeof requests.decided_by_user_id | typeof requests.manager_approved_by_user_id | typeof request_histories.by_user_id
 ) =>
-  sql<string | null>`(select u.username from users u where u.id = ${column})`;
+  sql<string | null>`(select coalesce(u.email, u.username) from users u where u.id = ${column})`;
 
 /** Columns of one request row, joined with the employee, branch and department. */
 const COLUMNS = {

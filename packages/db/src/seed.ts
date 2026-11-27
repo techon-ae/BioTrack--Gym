@@ -415,11 +415,11 @@ async function runSeed() {
     console.log("=======================================================");
     console.log("Shared Password: admin123 (min 6 characters, easy to test)\n");
     console.log("1. Super Admin:    superadmin@mphasis.com / admin123 (URL: /super-admin)");
-    console.log("2. Company Admin:  admin                  / admin123 (Full Master Superuser)");
-    console.log("3. Branch Admin:   branchadmin            / admin123 (Scoped to Abu Dhabi Hub)");
-    console.log("4. HR Admin:       hradmin                / admin123 (Workforce & Policy Authority)");
-    console.log("5. Dept Manager:   manager                / admin123 (Direct Reports & Approvals)");
-    console.log("6. Staff Employee: employee               / admin123 (John Doe, PIN 1001)");
+    console.log("2. Company Admin:  admin@mphasis.com / admin123 (Full Master Superuser)");
+    console.log("3. Branch Admin:   branchadmin@mphasis.com / admin123 (Scoped to Abu Dhabi Hub)");
+    console.log("4. HR Admin:       hradmin@mphasis.com / admin123 (Workforce & Policy Authority)");
+    console.log("5. Dept Manager:   manager@mphasis.com / admin123 (Direct Reports & Approvals)");
+    console.log("6. Staff Employee: employee@mphasis.com / admin123 (John Doe, PIN 1001)");
     console.log("=======================================================\n");
 
     process.exit(0);

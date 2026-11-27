@@ -124,7 +124,7 @@ export class PasswordService {
         and(
           sql`${organizations.status} NOT IN ('SUSPENDED', 'CANCELLED')`,
           eq(users.is_active, true),
-          or(sql`lower(${users.username}) = ${identifier}`, sql`lower(${users.email}) = ${identifier}`)
+          sql`lower(${users.email}) = ${identifier}`
         )
       )
       .limit(10);
@@ -162,7 +162,7 @@ export class PasswordService {
       to: [user.email],
       subject: "Reset your BioTrack password",
       text: [
-        `Hello ${user.username},`,
+        "Hello,",
         `This is for your account at ${user.company}.`,
         "",
         `Open this link within ${LINK_MINUTES} minutes to choose a new password:`,
@@ -181,6 +181,7 @@ export class PasswordService {
         userId: users.id,
         organizationId: users.organization_id,
         username: users.username,
+        email: users.email,
       })
       .from(password_reset_tokens)
       .innerJoin(users, eq(password_reset_tokens.user_id, users.id))
@@ -201,7 +202,7 @@ export class PasswordService {
 
   async checkLink(token: string) {
     const link = await this.findLink(token);
-    return { username: link.username };
+    return { email: link.email ?? link.username };
   }
 
   async resetWithLink(token: string, password: string, ip?: string) {

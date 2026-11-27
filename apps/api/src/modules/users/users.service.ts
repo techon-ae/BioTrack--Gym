@@ -17,6 +17,7 @@ import {
   eq,
   and,
   desc,
+  sql,
 } from "@biometric/db";
 import {
   FULL_SCOPE,
@@ -39,7 +40,7 @@ import { employeeWhere } from "../../common/scope/scope-filter";
 import { UserAccessService, type CheckedAccess } from "./user-access.service";
 import { userWhere } from "./user-visibility";
 import { assertPasswordAllowed } from "../../common/utils/password-rule";
-import { claimUsername } from "../../common/utils/username";
+import { usernameFor } from "../../common/utils/internal-username";
 
 const sameFlags = (a: ActionFlags, b: ActionFlags) =>
   a.create === b.create && a.read === b.read && a.update === b.update && a.delete === b.delete;
@@ -161,8 +162,7 @@ export class UsersService {
       ...input,
       branchId: input.branchId || (access.kind === "BRANCHES" ? access.ids[0] : undefined),
     };
-    const normalizedUsername = dto.username.toLowerCase().trim();
-    const normalizedEmail = dto.email ? dto.email.toLowerCase().trim() : null;
+    const email = dto.email.toLowerCase().trim();
 
     if (dto.branchId && !canWriteBranches(actor, [dto.branchId])) {
       throw new ForbiddenException("You can only create accounts in branches within your access.");
@@ -213,22 +213,14 @@ export class UsersService {
       }
     }
 
-    // Safety Rule 4: Email uniqueness per organization if provided
-    if (normalizedEmail) {
-      const [existingEmail] = await this.databaseService.db
-        .select({ id: users.id })
-        .from(users)
-        .where(
-          and(
-            eq(users.organization_id, organizationId),
-            eq(users.email, normalizedEmail)
-          )
-        )
-        .limit(1);
-
-      if (existingEmail) {
-        throw new ConflictException(`Email "${normalizedEmail}" is already registered in this company.`);
-      }
+    // Safety Rule 3: one account per email in a company.
+    const [existingEmail] = await this.databaseService.db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.organization_id, organizationId), sql`lower(${users.email}) = ${email}`))
+      .limit(1);
+    if (existingEmail) {
+      throw new ConflictException(`Email "${email}" is already registered in this company.`);
     }
 
     assertPasswordAllowed(dto.password);
@@ -237,14 +229,12 @@ export class UsersService {
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
     const created = await this.databaseService.db.transaction(async (tx) => {
-      // Safety Rule 3: the username is free in every company.
-      await claimUsername(tx, this.databaseService.db, normalizedUsername);
       const [row] = await tx
         .insert(users)
         .values({
           organization_id: organizationId,
-          username: normalizedUsername,
-          email: normalizedEmail,
+          username: usernameFor(email),
+          email,
           password_hash: passwordHash,
           role: dto.role,
           custom_role_id: dto.customRoleId || null,
@@ -271,7 +261,7 @@ export class UsersService {
       entity: "users",
       entityId: created.id,
       details: {
-        username: created.username,
+        username: email,
         role: created.role,
         branchId: dto.branchId || null,
         employeeId: dto.employeeId || null,
@@ -280,7 +270,7 @@ export class UsersService {
     });
 
     return {
-      message: `User account "${created.username}" created successfully with role ${created.role}.`,
+      message: `User account "${email}" created successfully with role ${created.role}.`,
       user: created,
     };
   }
@@ -489,7 +479,7 @@ export class UsersService {
         ipAddress: audit_logs.ip_address,
         createdAt: audit_logs.created_at,
         userId: audit_logs.user_id,
-        username: users.username,
+        username: sql<string | null>`coalesce(${users.email}, ${users.username})`,
         userRole: users.role,
       })
       .from(audit_logs)

@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
   Shield,
-  Key,
   KeyRound,
   Users2,
   Building,
@@ -18,6 +17,8 @@ import type { UserAccountItem } from "../services/users.service";
 import { useCustomRoleMutations, useCustomRoles } from "../hooks/useCustomRoles";
 import { ChangeRoleDialog } from "./ChangeRoleDialog";
 import { ResetPasswordDialog } from "./ResetPasswordDialog";
+import { ChangeEmailDialog } from "./ChangeEmailDialog";
+import { accountName } from "../lib/account-name";
 import { useAuth } from "../../auth/hooks/useAuth";
 
 interface UsersViewProps {
@@ -39,6 +40,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
   const { changeUserRole } = useCustomRoleMutations();
   const [changing, setChanging] = useState<UserAccountItem | null>(null);
   const [resetting, setResetting] = useState<UserAccountItem | null>(null);
+  const [emailing, setEmailing] = useState<UserAccountItem | null>(null);
   const { user: me } = useAuth();
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
@@ -48,34 +50,20 @@ export const UsersView: React.FC<UsersViewProps> = ({
     () => (
       [
       {
-        accessorKey: "username",
-        header: "Portal Username",
+        id: "account",
+        header: "Account",
+        accessorFn: (u) => accountName(u),
         cell: ({ row }) => (
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-primary">
-              <Key className="w-4 h-4" />
+              <Mail className="h-4 w-4" />
             </div>
             <div>
-              <span className="block text-sm font-semibold text-ink">
-                {row.original.username}
-              </span>
-              <span className="text-[11px] text-ink-3">ID {row.original.id.slice(0, 8)}</span>
+              <span className="block text-sm font-semibold text-ink">{accountName(row.original)}</span>
+              {!row.original.email && <span className="text-[11px] text-amber-700">No email: signs in with this username</span>}
             </div>
           </div>
         ),
-      },
-      {
-        accessorKey: "email",
-        header: "Work Email",
-        cell: ({ row }) =>
-          row.original.email ? (
-            <div className="flex items-center gap-1.5 text-xs text-slate-700">
-              <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <span>{row.original.email}</span>
-            </div>
-          ) : (
-            <span className="text-xs text-slate-400 italic">No email registered</span>
-          ),
       },
       {
         accessorKey: "role",
@@ -177,6 +165,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
           // Your own password is changed from your menu, which asks for the current one.
           const items: RowMenuItem[] = [
             ...(canChangeRole ? [{ label: "Change role", icon: Shield, onSelect: () => setChanging(u) }] : []),
+            ...(canUpdate && (u.id !== me?.id || canChangeRole) ? [{ label: "Change email", icon: Mail, onSelect: () => setEmailing(u) }] : []),
             ...(canUpdate && u.id !== me?.id ? [{ label: "Reset password", icon: KeyRound, onSelect: () => setResetting(u) }] : []),
             ...(canUpdate
               ? [
@@ -188,7 +177,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
           ];
           return (
             <div className="flex justify-end">
-              <RowMenu label={`Actions for ${u.username}`} items={items} />
+              <RowMenu label={`Actions for ${accountName(u)}`} items={items} />
             </div>
           );
         },
@@ -228,7 +217,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
       </div>
 
       {/* Main Table */}
-      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search username, email, name..." />}>
+      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search email or name..." />}>
         <FilterSelect label="Role" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
           <option value="ALL">All roles</option>
           {Object.values(Role).map((r) => (
@@ -251,6 +240,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
       />
 
       <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} />
+      <ChangeEmailDialog user={emailing} onClose={() => setEmailing(null)} />
 
       <ChangeRoleDialog
         user={changing}

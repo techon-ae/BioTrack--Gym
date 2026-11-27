@@ -61,6 +61,7 @@ import { useOrganization } from "../../organization/hooks/useOrganization";
 import { useEmployees } from "../../employees/hooks/useEmployees";
 import { useUsers } from "../../users/hooks/useUsers";
 import { CreateUserModal } from "../../users/components/CreateUserModal";
+import { accountName } from "../../users/lib/account-name";
 
 
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
@@ -441,7 +442,7 @@ export const DashboardPage: React.FC = () => {
                     ) : (
                       <OverviewView
                         stats={stats}
-                        userName={user?.name || user?.username}
+                        userName={user?.name || accountName(user)}
                         devices={devices.devices}
                         onViewDevices={() => setActiveTab("devices")}
                         punches={livePunches}

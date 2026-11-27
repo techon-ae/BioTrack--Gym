@@ -5,6 +5,7 @@ import { StatusBadge, minutesText } from "../../attendance/components/parts";
 import { PUNCH_STATE_LABEL } from "../../requests/lib/format";
 import type { PunchItem } from "../../punches/services/punches.service";
 import { useEmployeeHome } from "../hooks/useEmployeeHome";
+import { accountName } from "../../users/lib/account-name";
 
 interface EmployeeDashboardViewProps {
   user: AuthUser | null;
@@ -24,7 +25,7 @@ const longDate = (iso: string) =>
  */
 export const EmployeeDashboardView: React.FC<EmployeeDashboardViewProps> = ({ user, onNavigateTab }) => {
   const home = useEmployeeHome(Boolean(user?.employeeId));
-  const name = user?.name || user?.username || "Employee";
+  const name = user?.name || accountName(user) || "Employee";
   const code = home.day?.employee.code ?? user?.employeeCode ?? null;
 
   if (!user?.employeeId) {

@@ -36,7 +36,7 @@ export const organizationApi = {
   getBranches() {
     return apiClient<BranchItem[]>("/organization/branches");
   },
-  createBranch(data: { name: string; username: string; password: string }) {
+  createBranch(data: { name: string; email: string; password: string }) {
     return apiClient<{ message: string; branch: BranchItem }>("/organization/branches", {
       method: "POST",
       body: JSON.stringify(data),

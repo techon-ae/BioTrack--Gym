@@ -96,16 +96,16 @@ docker compose up --build
 
 ## 🔑 Quick Access & Seed Credentials
 
-Sign in with the username or email below. All test accounts share the password `admin123`:
+Sign in with the email below. All test accounts share the password `admin123`:
 
-| Role | Username / Email | Password | What It Demonstrates |
+| Role | Email | Password | What It Demonstrates |
 | :--- | :--- | :--- | :--- |
 | **Super Admin** | `superadmin@mphasis.com` | `admin123` | Root master control room (`/super-admin`). Multi-tenant provisioning & device licenses. |
-| **Company Admin** | `admin` | `admin123` | Master Superuser. Full access to all 7 Areas, Settings Hub, and Role Permissions RBAC. |
-| **Branch Admin** | `branchadmin` | `admin123` | Scoped to **Abu Dhabi Hub**. Locked branch switcher; hardware and workforce management. |
-| **HR Admin** | `hradmin` | `admin123` | Workforce directory, shift rosters, policy rules. Hardware terminals hidden. |
-| **Dept Manager** | `manager` | `admin123` | Technology & Operations HOD. Department team staff, attendance, approvals. |
-| **Staff Employee** | `employee` | `admin123` | Employee Self-Service Portal (**John Doe**). Personal clock-in, punches, shift schedule. |
+| **Company Admin** | `admin@mphasis.com` | `admin123` | Master Superuser. Full access to all 7 Areas, Settings Hub, and Role Permissions RBAC. |
+| **Branch Admin** | `branchadmin@mphasis.com` | `admin123` | Scoped to **Abu Dhabi Hub**. Locked branch switcher; hardware and workforce management. |
+| **HR Admin** | `hradmin@mphasis.com` | `admin123` | Workforce directory, shift rosters, policy rules. Hardware terminals hidden. |
+| **Dept Manager** | `manager@mphasis.com` | `admin123` | Technology & Operations HOD. Department team staff, attendance, approvals. |
+| **Staff Employee** | `employee@mphasis.com` | `admin123` | Employee Self-Service Portal (**John Doe**). Personal clock-in, punches, shift schedule. |
 
 ---
 

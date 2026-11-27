@@ -1,13 +1,12 @@
-import { IsNotEmpty, IsOptional, IsString, MinLength, IsBoolean, IsUUID } from "class-validator";
+import { IsNotEmpty, IsOptional, IsString, MinLength, IsBoolean, IsUUID, IsEmail } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 export class LoginDto {
   @ApiProperty({
-    example: "admin",
-    description: "Username or work email address",
+    example: "admin@mphasis.com",
+    description: "The email address",
   })
-  @IsString()
-  @IsNotEmpty({ message: "Username or email is required" })
+  @IsEmail({}, { message: "Enter a valid email address" })
   identifier: string;
 
   @ApiProperty({

@@ -1,5 +1,5 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { audit_logs, employees, user_access_items, users, and, eq } from "@biometric/db";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { audit_logs, employees, password_reset_tokens, user_access_items, users, and, eq, sql } from "@biometric/db";
 import { Role, type ResolvedScope, type RolePermissionsConfig } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { assertPasswordAllowed } from "../../common/utils/password-rule";
@@ -26,13 +26,13 @@ export class UserPasswordService {
     return this.databaseService.db;
   }
 
-  async reset(organizationId: string, actor: UserResponseDto, scope: ResolvedScope, targetId: string, password: string) {
-    if (targetId === actor.id) throw new BadRequestException("To change your own password, use Change password in your menu.");
-
+  /** The account, if the person can see it and (unless Company Admin) it is not above them. */
+  private async findManageable(organizationId: string, actor: UserResponseDto, scope: ResolvedScope, targetId: string) {
     const [target] = await this.db
       .select({
         id: users.id,
         username: users.username,
+        email: users.email,
         role: users.role,
         customRoleId: users.custom_role_id,
         accessScope: users.access_scope,
@@ -44,8 +44,46 @@ export class UserPasswordService {
       .where(and(eq(users.id, targetId), eq(users.organization_id, organizationId), userWhere(scope)))
       .limit(1);
     if (!target) throw new NotFoundException("User account not found.");
-
     if (actor.role !== Role.COMPANY_ADMIN) await this.assertNotAbove(organizationId, actor, scope, target);
+    return target;
+  }
+
+  /** Changes the email an account signs in with. Reset links go there, so the same limits as a password reset. */
+  async setEmail(organizationId: string, actor: UserResponseDto, scope: ResolvedScope, targetId: string, input: string) {
+    if (targetId === actor.id && actor.role !== Role.COMPANY_ADMIN) {
+      throw new ForbiddenException("Ask a Company Administrator to change your email.");
+    }
+    const target = await this.findManageable(organizationId, actor, scope, targetId);
+    const email = input.trim().toLowerCase();
+    const [taken] = await this.db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.organization_id, organizationId), sql`lower(${users.email}) = ${email}`, sql`${users.id} <> ${targetId}`))
+      .limit(1);
+    if (taken) throw new ConflictException(`Email "${email}" is already registered in this company.`);
+
+    await this.db.transaction(async (tx) => {
+      await tx.update(users).set({ email, updated_at: new Date() }).where(eq(users.id, target.id));
+      // Links sent to the old address stop working.
+      await tx
+        .update(password_reset_tokens)
+        .set({ used_at: new Date() })
+        .where(and(eq(password_reset_tokens.user_id, target.id), sql`${password_reset_tokens.used_at} IS NULL`));
+      await tx.insert(audit_logs).values({
+        organization_id: organizationId,
+        user_id: actor.id,
+        action: "USER_EMAIL_CHANGED",
+        entity: "users",
+        entity_id: target.id,
+        details: { username: email, previousEmail: target.email ?? target.username },
+      });
+    });
+    return { message: `"${email}" is now the sign-in email of this account.` };
+  }
+
+  async reset(organizationId: string, actor: UserResponseDto, scope: ResolvedScope, targetId: string, password: string) {
+    if (targetId === actor.id) throw new BadRequestException("To change your own password, use Change password in your menu.");
+    const target = await this.findManageable(organizationId, actor, scope, targetId);
     assertPasswordAllowed(password);
 
     await this.db.transaction(async (tx) => {
@@ -59,7 +97,7 @@ export class UserPasswordService {
         details: { username: target.username, role: target.role },
       });
     });
-    return { message: `Password set for "${target.username}". They were signed out everywhere.` };
+    return { message: `Password set for "${target.email ?? target.username}". They were signed out everywhere.` };
   }
 
   /** Throws unless the target's rights and data access both fit inside the actor's. */

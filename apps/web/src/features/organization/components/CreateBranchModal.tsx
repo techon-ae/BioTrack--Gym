@@ -7,10 +7,10 @@ interface CreateBranchModalProps {
   onOpenChange: (open: boolean) => void;
   branchData: {
     name: string;
-    username: string;
+    email: string;
     password: string;
   };
-  onDataChange: (data: { name: string; username: string; password: string }) => void;
+  onDataChange: (data: { name: string; email: string; password: string }) => void;
   onSubmit: (e: React.FormEvent) => void;
   isLoading: boolean;
 }
@@ -40,12 +40,13 @@ export const CreateBranchModal: React.FC<CreateBranchModalProps> = ({ open, onOp
     </FormSection>
 
     <FormSection title="Branch Admin login" columns={1}>
-      <FormField label="Admin Username" htmlFor="branch-admin-username" required>
+      <FormField label="Admin Email" htmlFor="branch-admin-email" hint="They sign in with this address." required>
         <Input
-          id="branch-admin-username"
-          value={branchData.username}
-          onChange={(e) => onDataChange({ ...branchData, username: e.target.value })}
-          placeholder="e.g. branchadmin_dubai"
+          id="branch-admin-email"
+          type="email"
+          value={branchData.email}
+          onChange={(e) => onDataChange({ ...branchData, email: e.target.value })}
+          placeholder="e.g. dubai.admin@company.com"
           required
         />
       </FormField>

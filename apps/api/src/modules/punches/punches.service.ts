@@ -149,7 +149,7 @@ export class PunchesService {
           branchName: branches.name,
           // MANUAL punches only count while their request is APPROVED (a revoked one stays in the log).
           requestStatus: requests.status,
-          addedBy: users.username,
+          addedBy: sql<string | null>`coalesce(${users.email}, ${users.username})`,
           // WEB punches: where the phone was (lat, lng, accuracy, distance from the branch).
           location: sql<{ lat: number; lng: number; accuracyM: number; distanceM: number | null } | null>`case when ${punches.source} = 'WEB' then ${punches.raw_payload}->'location' end`,
         })

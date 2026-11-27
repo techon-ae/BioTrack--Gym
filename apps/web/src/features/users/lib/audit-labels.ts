@@ -67,6 +67,7 @@ const ACTION_LABELS: Record<string, string> = {
   PLAN_UPDATED: "Changed a subscription plan",
   SUBSCRIPTION_CREATED: "Gave a company a subscription",
   SUBSCRIPTION_CANCELLED: "Cancelled a subscription",
+  USER_EMAIL_CHANGED: "Changed an account's email",
   PROVISION_COMPANY: "Created a company",
   SUSPEND_COMPANY: "Suspended a company",
   REACTIVATE_COMPANY: "Reactivated a company",
@@ -113,7 +114,8 @@ export function isChange(action: string) {
 const FIELD_LABELS: Record<string, string> = {
   employeeCode: "Employee code",
   devicePin: "Device ID",
-  username: "Username",
+  username: "Account",
+  previousEmail: "Previous email",
   role: "Role",
   name: "Name",
   startDate: "From",

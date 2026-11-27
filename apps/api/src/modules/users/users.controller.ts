@@ -36,7 +36,7 @@ import { UserAccessService } from "./user-access.service";
 import { scopeOf } from "../../common/scope/scope-filter";
 import { Role, roleForAccessKind } from "@biometric/shared";
 import { UserPasswordService } from "./user-password.service";
-import { SetPasswordDto } from "../auth/dto/password.dto";
+import { SetEmailDto, SetPasswordDto } from "../auth/dto/password.dto";
 
 const idPipe = new ParseUUIDPipe({ exceptionFactory: () => new BadRequestException("Invalid id.") });
 
@@ -133,6 +133,13 @@ export class UsersController {
     @Body() dto: SetPasswordDto
   ) {
     return this.userPasswords.reset(this.getOrgId(user), user, scopeOf(user), userId, dto.newPassword);
+  }
+
+  @Patch(":id/email")
+  @RequirePermission(["users", "update"])
+  @ApiOperation({ summary: "Change the email an account signs in with" })
+  setEmail(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) userId: string, @Body() dto: SetEmailDto) {
+    return this.userPasswords.setEmail(this.getOrgId(user), user, scopeOf(user), userId, dto.email);
   }
 
   // ==========================================

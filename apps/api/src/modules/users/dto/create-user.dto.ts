@@ -9,7 +9,6 @@ import {
   IsEnum,
   IsBoolean,
   IsUUID,
-  Matches,
   ValidateNested,
 } from "class-validator";
 import { Type } from "class-transformer";
@@ -17,27 +16,10 @@ import { Role } from "@biometric/shared";
 import { AccessDto } from "./custom-role.dto";
 
 export class CreateUserDto {
-  @ApiProperty({
-    example: "john_branch_mgr",
-    description: "Unique username within the company",
-  })
-  @IsString()
-  @IsNotEmpty()
-  @MinLength(3)
-  @MaxLength(100)
-  @Matches(/^[a-zA-Z0-9_.-]+$/, {
-    message: "Username can only contain alphanumeric characters, underscores, dots, and hyphens",
-  })
-  username!: string;
-
-  @ApiPropertyOptional({
-    example: "john.manager@mphasis.com",
-    description: "Work email address",
-  })
-  @IsOptional()
-  @IsEmail()
+  @ApiProperty({ example: "john.manager@mphasis.com", description: "The email the person signs in with" })
+  @IsEmail({}, { message: "Enter a valid email address" })
   @MaxLength(200)
-  email?: string;
+  email!: string;
 
   @ApiProperty({
     example: "TempPass@123",

@@ -59,41 +59,17 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
       isLoading={isLoading}
     >
       <FormSection columns={1}>
-      {/* 1. Username */}
-      <div>
-        <label className="text-xs font-semibold text-slate-700 block mb-1">
-          Username *
-        </label>
-        <Input
-          value={userData.username}
-          onChange={(e) =>
-            onDataChange({
-              ...userData,
-              username: e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, ""),
-            })
-          }
-          placeholder="e.g. j_doe, branch_mgr_ad"
-          required
-          className="font-mono text-xs"
-        />
-        <p className="text-[11px] text-slate-400 mt-1">
-          Used to sign in alongside company code (<strong className="text-slate-600">mphasis-demo</strong>).
-        </p>
-      </div>
-
-      {/* 2. Email */}
-      <div>
-        <label className="text-xs font-semibold text-slate-700 block mb-1">
-          Work Email (Optional)
-        </label>
-        <Input
-          type="email"
-          value={userData.email || ""}
-          onChange={(e) => onDataChange({ ...userData, email: e.target.value })}
-          placeholder="e.g. john.doe@mphasis.com"
-          className="text-xs"
-        />
-      </div>
+      {/* 1. Email: what the person signs in with */}
+      <Input
+        id="create-user-email"
+        label="Email *"
+        type="email"
+        value={userData.email}
+        onChange={(e) => onDataChange({ ...userData, email: e.target.value })}
+        placeholder="e.g. john.doe@company.com"
+        helperText="The person signs in with this address."
+        required
+      />
 
       {/* 3. Password */}
       <div>

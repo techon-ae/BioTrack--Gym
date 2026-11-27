@@ -267,7 +267,7 @@ export class LeaveService {
         leaveType: leave_adjustments.leave_type,
         days: sql<number>`${leave_adjustments.days}::float`,
         reason: leave_adjustments.reason,
-        byName: sql<string | null>`(select u.username from users u where u.id = ${leave_adjustments.created_by_user_id})`,
+        byName: sql<string | null>`(select coalesce(u.email, u.username) from users u where u.id = ${leave_adjustments.created_by_user_id})`,
         createdAt: leave_adjustments.created_at,
       })
       .from(leave_adjustments)

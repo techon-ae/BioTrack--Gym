@@ -11,6 +11,7 @@ import {
 } from "../services/users.service";
 import type { BranchItem } from "../../organization/services/organization.service";
 import { useCustomRoles } from "./useCustomRoles";
+import { accountName } from "../lib/account-name";
 
 export const usersKeys = {
   all: ["users"] as const,
@@ -31,7 +32,6 @@ function rolesAssignableBy(actor: Role): Role[] {
 const emptyUserForm = (role: Role, branchId = ""): CreateUserInput => {
   const kind = defaultAccessKind(role);
   return {
-    username: "",
     email: "",
     password: "",
     role,
@@ -109,7 +109,7 @@ export function useUsers({
     if (q) {
       list = list.filter(
         (u) =>
-          u.username.toLowerCase().includes(q) ||
+          accountName(u).toLowerCase().includes(q) ||
           (u.email && u.email.toLowerCase().includes(q)) ||
           u.role.toLowerCase().includes(q) ||
           (u.branchName && u.branchName.toLowerCase().includes(q)) ||
@@ -150,8 +150,8 @@ export function useUsers({
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!form.username.trim() || !form.password) {
-      toast.error("Please provide both username and password.");
+    if (!/^\S+@\S+\.\S+$/.test(form.email.trim()) || !form.password) {
+      toast.error("Please enter an email address and a password.");
       return;
     }
     const access = form.access ?? { kind: defaultAccessKind(form.role), ids: [] };

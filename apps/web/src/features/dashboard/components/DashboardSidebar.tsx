@@ -55,6 +55,7 @@ import { ChangePasswordDialog } from "../../auth/components/ChangePasswordDialog
 import type { BranchItem } from "../../organization/services/organization.service";
 import { useIsNarrowScreen } from "../../../lib/useIsNarrowScreen";
 import { SidebarNavGroup } from "./SidebarNavGroup";
+import { accountName } from "../../users/lib/account-name";
 
 const SETTINGS_CATEGORY = "Settings";
 
@@ -410,7 +411,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     else setNavSectionOpen(label, false);
   };
 
-  const initials = (user?.username || "AD").slice(0, 2).toUpperCase();
+  const initials = (accountName(user) || "AD").slice(0, 2).toUpperCase();
   const builtInDisplay = {
     COMPANY_ADMIN: {
       label: "Company Admin",
@@ -624,13 +625,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               className={`flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-row-hover transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
                 isSidebarCollapsed ? "justify-center" : ""
               }`}
-              title={`${user?.username} (${roleDisplay.label})`}
+              title={`${accountName(user)} (${roleDisplay.label})`}
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white">{initials}</span>
               {!isSidebarCollapsed && (
                 <>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-medium leading-tight text-ink">{user?.username || "admin"}</span>
+                    <span className="block truncate text-[13px] font-medium leading-tight text-ink">{accountName(user)}</span>
                     <span className="block truncate text-[11px] leading-tight text-ink-3">{roleDisplay.label}</span>
                   </span>
                   <ChevronDown className="h-4 w-4 shrink-0 text-ink-3" />
@@ -640,9 +641,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" side="top" className="w-56 p-1.5">
             <div className="px-2 py-2">
-              <p className="text-sm font-semibold text-ink">{user?.username}</p>
-              {user?.email && <p className="truncate text-xs text-ink-2">{user.email}</p>}
-              <p className="mt-0.5 text-xs text-ink-3">{roleDisplay.label}</p>
+              <p className="truncate text-sm font-semibold text-ink">{accountName(user)}</p>
+                            <p className="mt-0.5 text-xs text-ink-3">{roleDisplay.label}</p>
             </div>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setPasswordOpen(true)} className="cursor-pointer font-medium">

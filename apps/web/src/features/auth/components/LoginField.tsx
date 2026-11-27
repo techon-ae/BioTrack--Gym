@@ -26,6 +26,8 @@ export const LoginField: React.FC<LoginFieldProps> = ({ id, label, icon: Icon, e
         aria-invalid={error ? true : undefined}
         className={[
           "h-12 rounded-full pl-14 shadow-card",
+          // Keep a browser-filled box white: its usual blue hides the icon's circle.
+          "autofill:shadow-[inset_0_0_0_1000px_#fff] autofill:[-webkit-text-fill-color:#111827]",
           error ? "border-rose-400" : "border-white focus:border-primary",
           trailing ? "pr-12" : "",
           className,

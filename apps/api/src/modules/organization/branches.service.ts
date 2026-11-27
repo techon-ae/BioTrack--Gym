@@ -20,7 +20,7 @@ import { DatabaseService } from "../../database/database.service";
 import { branchWhere } from "../../common/scope/scope-filter";
 import { CreateBranchDto, UpdateBranchLocationDto } from "./dto";
 import { assertPasswordAllowed } from "../../common/utils/password-rule";
-import { claimUsername } from "../../common/utils/username";
+import { usernameFor } from "../../common/utils/internal-username";
 
 @Injectable()
 export class BranchesService {
@@ -81,7 +81,15 @@ export class BranchesService {
         );
       }
 
-      await claimUsername(tx, this.databaseService.db, dto.username);
+      const email = dto.email.toLowerCase().trim();
+      const [existingEmail] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(and(eq(users.organization_id, organizationId), sql`lower(${users.email}) = ${email}`))
+        .limit(1);
+      if (existingEmail) {
+        throw new ConflictException(`Email "${email}" is already registered in this company.`);
+      }
 
       assertPasswordAllowed(dto.password);
 
@@ -103,7 +111,8 @@ export class BranchesService {
         .values({
           organization_id: organizationId,
           branch_id: newBranch.id,
-          username: dto.username.trim(),
+          username: usernameFor(email),
+          email,
           password_hash: hashedPassword,
           role: "BRANCH_ADMIN",
           is_active: true,
@@ -111,11 +120,11 @@ export class BranchesService {
         .returning();
 
       return {
-        message: `Branch "${newBranch.name}" created with Branch Admin "${newAdmin.username}".`,
+        message: `Branch "${newBranch.name}" created with Branch Admin "${email}".`,
         branch: newBranch,
         admin: {
           id: newAdmin.id,
-          username: newAdmin.username,
+          email,
           role: newAdmin.role,
         },
       };

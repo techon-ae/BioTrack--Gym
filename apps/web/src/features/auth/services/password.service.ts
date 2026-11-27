@@ -15,7 +15,7 @@ export const passwordApi = {
   requestLink: (identifier: string) =>
     apiClient<Message>("/auth/password-reset/request", { method: "POST", body: json({ identifier }) }),
   checkLink: (token: string) =>
-    apiClient<{ username: string }>("/auth/password-reset/check", { method: "POST", body: json({ token }) }),
+    apiClient<{ email: string }>("/auth/password-reset/check", { method: "POST", body: json({ token }) }),
   resetWithLink: (token: string, newPassword: string) =>
     apiClient<Message>("/auth/password-reset/confirm", { method: "POST", body: json({ token, newPassword }) }),
 };

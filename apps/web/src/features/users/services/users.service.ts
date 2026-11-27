@@ -30,8 +30,7 @@ export interface UserAccountItem {
 }
 
 export interface CreateUserInput {
-  username: string;
-  email?: string;
+  email: string;
   password: string;
   role: Role;
   branchId?: string;
@@ -61,6 +60,9 @@ const compact = <T extends object>(data: T) =>
   Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined && v !== "" && v !== null));
 
 export const usersApi = {
+  setEmail: (userId: string, email: string) =>
+    apiClient<{ message: string }>(`/users/${userId}/email`, { method: "PATCH", body: JSON.stringify({ email }) }),
+
   async getUsers(): Promise<UserAccountItem[]> {
     return apiClient<UserAccountItem[]>("/users");
   },

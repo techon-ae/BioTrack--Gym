@@ -43,7 +43,7 @@ export class RequestAttachmentsService {
         fileName: A.file_name,
         contentType: A.content_type,
         size: A.size,
-        uploadedByName: sql<string | null>`(select u.username from users u where u.id = ${A.uploaded_by_user_id})`,
+        uploadedByName: sql<string | null>`(select coalesce(u.email, u.username) from users u where u.id = ${A.uploaded_by_user_id})`,
         createdAt: A.created_at,
       })
       .from(A)

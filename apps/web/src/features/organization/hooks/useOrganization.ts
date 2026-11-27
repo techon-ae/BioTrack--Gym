@@ -16,7 +16,7 @@ export const organizationKeys = {
   designations: ["organization", "designations"] as const,
 };
 
-const EMPTY_BRANCH_FORM = { name: "", username: "", password: "" };
+const EMPTY_BRANCH_FORM = { name: "", email: "", password: "" };
 const EMPTY_DEPT_FORM = { name: "", branchId: "" };
 const EMPTY_DESIG_FORM = {
   name: "",
@@ -141,7 +141,7 @@ export function useOrganization({ selectedBranch, searchQuery, canRead }: UseOrg
   });
   const submitBranch = (e: FormEvent) => {
     e.preventDefault();
-    if (!branchForm.name.trim() || !branchForm.username.trim() || !branchForm.password) {
+    if (!branchForm.name.trim() || !branchForm.email.trim() || !branchForm.password) {
       toast.error("Please fill in all branch and administrator fields.");
       return;
     }

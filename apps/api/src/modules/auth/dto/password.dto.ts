@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, MaxLength } from "class-validator";
+import { IsEmail, IsNotEmpty, IsString, MaxLength } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 
 // The password rule itself is checked in the service (passwordProblem in @biometric/shared).
@@ -25,10 +25,16 @@ export class SetPasswordDto {
   newPassword: string;
 }
 
+export class SetEmailDto {
+  @ApiProperty({ example: "sarah@company.com" })
+  @IsEmail({}, { message: "Enter a valid email address" })
+  @MaxLength(200)
+  email: string;
+}
+
 export class ForgotPasswordDto {
-  @ApiProperty({ example: "sarah", description: "Username or email" })
-  @IsString()
-  @IsNotEmpty({ message: "Username or email is required" })
+  @ApiProperty({ example: "sarah@company.com", description: "The account's email" })
+  @IsEmail({}, { message: "Enter a valid email address" })
   @MaxLength(200)
   identifier: string;
 }

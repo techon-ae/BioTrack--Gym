@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { MailCheck, UserRound } from "lucide-react";
+import { Mail, MailCheck } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button, Skeleton } from "@biometric/ui";
+import { emailProblem } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import { AUTH_BUTTON, AuthHeading, AuthLayout } from "../components/AuthLayout";
 import { LoginField } from "../components/LoginField";
@@ -10,6 +11,7 @@ import { passwordApi } from "../services/password.service";
 /** Asks for a reset link by email, or says who can help when the server cannot send email. */
 export const ForgotPasswordPage: React.FC = () => {
   const [identifier, setIdentifier] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
   const availability = useQuery({ queryKey: ["password-reset", "available"], queryFn: passwordApi.availability });
   const request = useMutation({
     mutationFn: () => passwordApi.requestLink(identifier.trim()),
@@ -32,19 +34,28 @@ export const ForgotPasswordPage: React.FC = () => {
       ) : (
         <form
           className="space-y-4"
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            request.mutate();
+            const found = emailProblem(identifier);
+            setProblem(found);
+            if (!found) request.mutate();
           }}
         >
           <LoginField
             id="forgot-identifier"
-            label="Email or username"
-            icon={UserRound}
+            label="Email"
+            icon={Mail}
+            type="email"
             autoComplete="username"
-            placeholder="Enter your email or username"
+            placeholder="Enter your email"
             value={identifier}
-            onChange={(e) => setIdentifier(e.target.value)}
+            onChange={(e) => {
+              setIdentifier(e.target.value);
+              if (problem) setProblem(emailProblem(e.target.value));
+            }}
+            onBlur={() => identifier && setProblem(emailProblem(identifier))}
+            error={problem ?? undefined}
             required
           />
           {request.isError && (

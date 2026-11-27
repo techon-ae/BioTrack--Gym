@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { AlertCircle, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { Button } from "@biometric/ui";
+import { emailProblem } from "@biometric/shared";
 import { AUTH_BUTTON, AuthHeading, AuthLayout } from "../../auth/components/AuthLayout";
 import { LoginField } from "../../auth/components/LoginField";
 import { useSuperAdminAuth } from "../context/SuperAdminAuthContext";
@@ -13,6 +14,7 @@ export const SuperAdminLoginPage: React.FC = () => {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [problems, setProblems] = useState<{ email?: string | null; password?: string | null }>({});
   const navigate = useNavigate();
 
   if (!isLoading && isAuthenticated) {
@@ -22,6 +24,9 @@ export const SuperAdminLoginPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearError();
+    const found = { email: emailProblem(email), password: password ? null : "Password is required" };
+    setProblems(found);
+    if (found.email || found.password) return;
     setIsSubmitting(true);
     try {
       await login({ email, password });
@@ -36,7 +41,7 @@ export const SuperAdminLoginPage: React.FC = () => {
   return (
     <AuthLayout>
       <AuthHeading title="Super Admin" description="Manage companies and devices." />
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {error && (
           <div role="alert" className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
             <AlertCircle className="h-4 w-4 shrink-0 text-rose-500" aria-hidden="true" />
@@ -51,7 +56,12 @@ export const SuperAdminLoginPage: React.FC = () => {
           autoComplete="username"
           placeholder="Enter your email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            if (problems.email) setProblems((p) => ({ ...p, email: emailProblem(e.target.value) }));
+          }}
+          onBlur={() => email && setProblems((p) => ({ ...p, email: emailProblem(email) }))}
+          error={problems.email ?? undefined}
           required
         />
         <LoginField
@@ -62,7 +72,11 @@ export const SuperAdminLoginPage: React.FC = () => {
           autoComplete="current-password"
           placeholder="Enter your password"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={(e) => {
+            setPassword(e.target.value);
+            if (problems.password) setProblems((p) => ({ ...p, password: null }));
+          }}
+          error={problems.password ?? undefined}
           required
           trailing={
             <button

@@ -59,7 +59,7 @@ export class PasswordController {
   @Post("password-reset/request")
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 5, ttl: 60000 } })
-  @ApiOperation({ summary: "Email a reset link for an email or username; the answer never says whether the account exists" })
+  @ApiOperation({ summary: "Email a reset link; the answer never says whether the account exists" })
   request(@Body() dto: ForgotPasswordDto, @Req() req: Request) {
     return this.passwords.requestLink(dto.identifier, req.ip);
   }

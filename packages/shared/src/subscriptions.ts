@@ -57,3 +57,38 @@ export function periodEnd(startsOn: string, period: BillingPeriod): string {
   // A shorter month has no such day: its last day closes the period.
   return day > lastDay ? next : addDays(next, -1);
 }
+
+/** How many days before the end the two warnings go out. */
+export const EXPIRY_WARNING_DAYS = { early: 14, late: 3 } as const;
+
+export interface ExpiryItem extends SubscriptionDates {
+  /** Set once the company was suspended for this subscription, so a reactivation by hand is respected. */
+  expiryHandledAt?: string | Date | null;
+}
+
+/**
+ * What is due for one company today.
+ * - `warn`: the running subscription ends within 14 (or 3) days and nothing follows it.
+ * - `suspend`: nothing covers today and the subscription that ran last has ended. A cancelled one never
+ *   suspends: cancelling leaves the company signed in.
+ */
+export function expiryAction<T extends ExpiryItem>(
+  list: readonly T[],
+  today: string
+): { kind: "warn"; subscription: T; stage: "early" | "late"; daysLeft: number } | { kind: "suspend"; subscription: T } | null {
+  const live = list.filter((s) => !s.cancelledAt);
+  const covering = live.find((s) => s.startsOn <= today && today <= s.endsOn);
+  if (covering) {
+    const dayAfter = addDays(covering.endsOn, 1);
+    if (live.some((s) => s.startsOn <= dayAfter && s.endsOn > covering.endsOn)) return null;
+    const daysLeft = Math.round((Date.parse(covering.endsOn) - Date.parse(today)) / 86_400_000);
+    if (daysLeft > EXPIRY_WARNING_DAYS.early) return null;
+    return { kind: "warn", subscription: covering, stage: daysLeft <= EXPIRY_WARNING_DAYS.late ? "late" : "early", daysLeft };
+  }
+  const last = list
+    .filter((s) => s.startsOn <= today)
+    .slice()
+    .sort((a, b) => b.endsOn.localeCompare(a.endsOn) || Number(Boolean(a.cancelledAt)) - Number(Boolean(b.cancelledAt)))[0];
+  if (!last || last.cancelledAt || last.endsOn >= today || last.expiryHandledAt) return null;
+  return { kind: "suspend", subscription: last };
+}

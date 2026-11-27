@@ -11,6 +11,7 @@ import {
 import { employeesApi } from "../../employees/services/employees.service";
 import type { ChangeRoleInput, UserAccountItem } from "../services/users.service";
 import { AccessField } from "./AccessField";
+import { accountName } from "../lib/account-name";
 
 const BUILT_IN: { role: Role; label: string }[] = [
   { role: Role.COMPANY_ADMIN, label: "Company Admin (full control)" },
@@ -61,7 +62,7 @@ export const ChangeRoleDialog: React.FC<ChangeRoleDialogProps> = ({ user, custom
       open={user !== null}
       onOpenChange={(open) => !open && onClose()}
       size="md"
-      title={`Role and access of ${user?.username ?? ""}`}
+      title={`Role and access of ${accountName(user)}`}
       description="Changes apply from the account's next request; no new sign-in needed."
       onSubmit={(e) => {
         e.preventDefault();

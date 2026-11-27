@@ -30,7 +30,7 @@ import { DeviceLiveStatus } from "../device-sync/device-sync-signal";
 import { DatabaseService } from "../../database/database.service";
 import { SuperAdminLoginDto, CreateCompanyDto } from "./dto";
 import { passwordProblem } from "@biometric/shared";
-import { claimUsername } from "../../common/utils/username";
+import { usernameFor } from "../../common/utils/internal-username";
 
 @Injectable()
 export class SuperAdminService {
@@ -236,15 +236,13 @@ export class SuperAdminService {
       if (weak) throw new BadRequestException(weak);
       const hashedPassword = await bcrypt.hash(starterPassword, 10);
 
-      // Usernames are unique across companies, so it carries the company code. They can also use their email.
-      const username = `admin.${slug}`.slice(0, 100);
-      await claimUsername(tx, this.databaseService.db, username);
+      const email = dto.firstAdminEmail.toLowerCase().trim();
       const [adminUser] = await tx
         .insert(users)
         .values({
           organization_id: newOrg.id,
-          username,
-          email: dto.firstAdminEmail.toLowerCase().trim(),
+          username: usernameFor(email),
+          email,
           password_hash: hashedPassword,
           role: "COMPANY_ADMIN",
           is_active: true,
@@ -269,7 +267,6 @@ export class SuperAdminService {
       return {
         company: newOrg,
         initialAdmin: {
-          username: adminUser.username,
           email: adminUser.email,
           temporaryPassword: starterPassword,
         },
@@ -384,7 +381,7 @@ export class SuperAdminService {
         ipAddress: audit_logs.ip_address,
         createdAt: audit_logs.created_at,
         companyName: organizations.name,
-        username: users.username,
+        username: sql<string | null>`coalesce(${users.email}, ${users.username})`,
         superAdminName: superAdmins.name,
       })
       .from(audit_logs)

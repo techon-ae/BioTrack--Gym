@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, Eye, EyeOff, Lock, UserRound } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { Button } from "@biometric/ui";
-import { loginSchema, type CompanyChoice, type LoginInput } from "@biometric/shared";
+import { emailProblem, loginSchema, type CompanyChoice, type LoginInput } from "@biometric/shared";
 import { useAuth } from "../hooks/useAuth";
 import { AUTH_BUTTON } from "./AuthLayout";
 import { CompanyPicker } from "./CompanyPicker";
@@ -13,8 +13,7 @@ interface LoginFormProps {
 }
 
 /**
- * Signs in with an email or username and a password. When they fit accounts in several companies, the
- * person picks one.
+ * Signs in with email and password. When they fit accounts in several companies, the person picks one.
  */
 export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
   const { login, isLoading, error, clearError } = useAuth();
@@ -23,6 +22,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [companies, setCompanies] = useState<CompanyChoice[] | null>(null);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+
+  const setError = (field: "identifier" | "password", problem: string | null) =>
+    setValidationErrors((errors) => ({ ...errors, [field]: problem ?? "" }));
 
   const send = async (credentials: LoginInput) => {
     try {
@@ -43,7 +45,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
     if (!result.success) {
       const fieldErrors: Record<string, string> = {};
       for (const issue of result.error.issues) {
-        if (issue.path[0]) fieldErrors[issue.path[0] as string] = issue.message;
+        // The first problem of each box.
+        if (issue.path[0]) fieldErrors[issue.path[0] as string] ??= issue.message;
       }
       setValidationErrors(fieldErrors);
       return;
@@ -85,13 +88,19 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
 
       <LoginField
         id="login-identifier"
-        label="Email or username"
-        icon={UserRound}
-        type="text"
+        label="Email"
+        icon={Mail}
+        type="email"
         autoComplete="username"
-        placeholder="Enter your email or username"
+        placeholder="Enter your email"
         value={identifier}
-        onChange={(e) => setIdentifier(e.target.value)}
+        onChange={(e) => {
+          setIdentifier(e.target.value);
+          // A shown problem goes as soon as the text is fine again.
+          if (validationErrors.identifier) setError("identifier", emailProblem(e.target.value));
+        }}
+        // Checked on leaving the box, once something was typed.
+        onBlur={() => identifier && setError("identifier", emailProblem(identifier))}
         error={validationErrors.identifier}
         disabled={isLoading}
         required
@@ -105,7 +114,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
         autoComplete="current-password"
         placeholder="Enter your password"
         value={password}
-        onChange={(e) => setPassword(e.target.value)}
+        onChange={(e) => {
+          setPassword(e.target.value);
+          if (validationErrors.password) setError("password", null);
+        }}
         error={validationErrors.password}
         disabled={isLoading}
         required

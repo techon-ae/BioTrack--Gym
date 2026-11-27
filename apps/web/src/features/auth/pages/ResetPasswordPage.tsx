@@ -23,7 +23,7 @@ export const ResetPasswordPage: React.FC = () => {
 
   return (
     <AuthLayout backToSignIn>
-      <AuthHeading title="Choose a new password" description={link.data ? `For the account "${link.data.username}".` : "Reset your password."} />
+      <AuthHeading title="Choose a new password" description={link.data ? `For ${link.data.email}.` : "Reset your password."} />
       {save.data ? (
         <div className="space-y-4" role="status">
           <p className="flex items-start gap-3 text-sm text-ink-2">

@@ -180,7 +180,7 @@ export const superAdminApi = {
   async createCompany(data: CreateCompanyInput) {
     return apiClient<{
       company: any;
-      initialAdmin: { username: string; email: string; temporaryPassword: string };
+      initialAdmin: { email: string; temporaryPassword: string };
     }>("/super-admin/companies", {
       method: "POST",
       body: JSON.stringify(data),

@@ -33,7 +33,7 @@ const arg = (name, fallback) => {
 };
 const API = arg("api", "http://127.0.0.1:4000/api");
 const CORPORATE = arg("corporate", "mphasis-demo");
-const USER = arg("user", "admin");
+const USER = arg("user", "admin@mphasis.com");
 const PASSWORD = arg("password", "admin123");
 const DAYS = Number(arg("days", "21"));
 /** Days before the punch history that are recalculated too, so earlier demo runs leave no stale days. */

@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, MinLength, MaxLength } from "class-validator";
+import { IsEmail, IsNotEmpty, IsString, MinLength, MaxLength } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 
 export class CreateBranchDto {
@@ -9,12 +9,10 @@ export class CreateBranchDto {
   @MaxLength(150)
   name: string;
 
-  @ApiProperty({ example: "branchadmin_downtown", description: "Username for the new Branch Admin login" })
-  @IsString()
-  @IsNotEmpty({ message: "Branch Admin username is required" })
-  @MinLength(3)
-  @MaxLength(100)
-  username: string;
+  @ApiProperty({ example: "downtown.admin@company.com", description: "Email the new Branch Admin signs in with" })
+  @IsEmail({}, { message: "Enter a valid email address for the Branch Admin" })
+  @MaxLength(200)
+  email: string;
 
   @ApiProperty({ example: "Branch@12345", description: "Initial password for Branch Admin" })
   @IsString()
