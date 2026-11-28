@@ -14,6 +14,7 @@ import {
   organizations,
   punches,
   request_histories,
+  shifts,
   requests,
   and,
   asc,
@@ -28,6 +29,7 @@ import {
   LEAVE_TYPES,
   RequestType,
   approvalStep,
+  isWholeDayRequest,
   nextDay,
   requestWorkDates,
   storedToInput,
@@ -44,6 +46,9 @@ import { DatabaseService } from "../../database/database.service";
 import { RecalcQueueService } from "../attendance-queue/recalc-queue.service";
 import { assertDatesOpen } from "../attendance-queue/attendance-lock";
 import { LeaveLimitService } from "../leave/leave-limit.service";
+import { RequestNotifierService } from "./request-notifier.service";
+import { MailerService } from "../../common/mail/mailer.service";
+import { ShiftChangeService, type ShiftChange } from "./shift-change.service";
 import { assertCan, can, scopeCondition, scopeFor, type RequestActor } from "./request-access";
 import type { CreateOwnRequestDto, CreateRequestDto, ListRequestsQueryDto } from "./dto";
 
@@ -74,6 +79,8 @@ const COLUMNS = {
   startAt: requests.start_at,
   endAt: requests.end_at,
   leaveType: requests.leave_type,
+  shiftId: requests.shift_id,
+  shiftName: sql<string | null>`(select s.name from shifts s where s.id = ${requests.shift_id})`,
   reason: requests.reason,
   autoApproved: requests.auto_approved,
   createdAt: requests.created_at,
@@ -96,7 +103,10 @@ export class RequestsService {
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly recalc: RecalcQueueService,
-    private readonly leaveLimit: LeaveLimitService
+    private readonly leaveLimit: LeaveLimitService,
+    private readonly notifier: RequestNotifierService,
+    private readonly mailer: MailerService,
+    private readonly shiftChange: ShiftChangeService
   ) {}
 
   private get db() {
@@ -174,7 +184,7 @@ export class RequestsService {
 
   /** Pending requests per type in the person's scope (types they cannot read show 0). */
   async pendingCounts(actor: RequestActor): Promise<PendingCounts> {
-    const counts = { MANUAL_LOG: 0, LEAVE: 0, OVERTIME: 0, TRAINING: 0 } as PendingCounts;
+    const counts: PendingCounts = { MANUAL_LOG: 0, LEAVE: 0, OVERTIME: 0, TRAINING: 0, SHIFT_CHANGE: 0 };
     const types = TYPES.filter((t) => can(actor, t, "read"));
     if (types.length === 0) return counts;
     const scope = await scopeFor(this.db, actor);
@@ -276,6 +286,8 @@ export class RequestsService {
       }
     }
     const id = await this.insert(actor, { ...dto, employeeId: dto.employeeId }, autoApprove, false);
+    if (autoApprove) this.notifier.decided(actor.organizationId, id, actor.id);
+    else this.notifier.waiting(actor.organizationId, id, actor.id, "FIRST");
     return this.getOne(actor, id);
   }
 
@@ -283,6 +295,7 @@ export class RequestsService {
   async createOwn(actor: RequestActor, dto: CreateOwnRequestDto): Promise<RequestDetail> {
     const employeeId = this.ownEmployee(actor);
     const id = await this.insert(actor, { ...dto, employeeId }, false, true);
+    this.notifier.waiting(actor.organizationId, id, actor.id, "FIRST");
     return this.getOne(actor, id, true);
   }
 
@@ -309,6 +322,12 @@ export class RequestsService {
         limit = await this.leaveLimit.prepare(actor.organizationId, asked);
       }
     }
+    const change: ShiftChange | null =
+      input.type === "SHIFT_CHANGE"
+        ? { employeeId: employee.id, shiftId: input.shiftId!, startDate: input.startDate!, endDate: input.endDate! }
+        : null;
+    // Said at once rather than only when someone tries to approve it.
+    if (change) await this.shiftChange.check(actor.organizationId, change);
     const times = this.toColumns(input, employee.timezone);
     const now = new Date();
     try {
@@ -324,6 +343,7 @@ export class RequestsService {
             status: autoApprove ? "APPROVED" : "PENDING",
             ...times,
             leave_type: input.type === "LEAVE" ? (input.leaveType ?? null) : null,
+            shift_id: change?.shiftId ?? null,
             reason: input.reason?.trim() || null,
             auto_approved: autoApprove,
             created_by_user_id: actor.id,
@@ -340,8 +360,9 @@ export class RequestsService {
         ]);
         if (autoApprove) {
           await this.applyApproval(tx, actor.organizationId, { id: created.id, employeeId: employee.id, type: input.type, ...times });
+          if (change) await this.shiftChange.apply(tx, actor.organizationId, created.id, change, actor.id);
           await this.recalc.queueDays(tx, actor.organizationId, employee.id, requestWorkDates(input), {
-            spill: input.type !== "LEAVE",
+            spill: !isWholeDayRequest(input.type),
           });
         }
         await this.audit(tx, actor, autoApprove ? "REQUEST_AUTO_APPROVED" : "REQUEST_CREATED", created.id, {
@@ -375,7 +396,7 @@ export class RequestsService {
     if (input.type === "MANUAL_LOG") {
       return { punch_time: at(input.punchTime!), punch_state: input.punchState!, start_at: null, end_at: null };
     }
-    if (input.type === "LEAVE") {
+    if (isWholeDayRequest(input.type)) {
       return {
         start_at: at(`${input.startDate}T00:00`),
         end_at: at(`${nextDay(input.endDate!)}T00:00`),
@@ -413,6 +434,8 @@ export class RequestsService {
     }
     // Allowances and balances may have changed since the request was made, so approving checks again.
     const limit = decision === "APPROVED" ? await this.limitFor(actor.organizationId, row) : null;
+    const change = row.type === "SHIFT_CHANGE" ? this.changeOf(row) : null;
+    if (decision === "APPROVED" && change) await this.shiftChange.check(actor.organizationId, change);
     if (decision === "APPROVED") {
       const step = approvalStep({
         twoStep: (await this.settings(actor.organizationId)).twoStepApproval,
@@ -464,18 +487,37 @@ export class RequestsService {
             punch_time: row.punchTime,
             punch_state: row.punchState,
           });
+          if (change) await this.shiftChange.apply(tx, actor.organizationId, id, change, actor.id);
         }
+        if (decision === "REVOKED" && change) await this.shiftChange.undo(tx, actor.organizationId, id);
         // A revoked manual punch stays (punches are append-only) but stops counting:
         // the attendance engine only counts a MANUAL punch while its request is APPROVED.
         const local = storedToInput(row, row.timezone);
         await this.recalc.queueDays(tx, actor.organizationId, row.employeeId, requestWorkDates(local), {
-          spill: row.type !== "LEAVE",
+          spill: !isWholeDayRequest(row.type),
         });
       }
 
       await this.audit(tx, actor, `REQUEST_${decision}`, id, { type: row.type, employeeId: row.employeeId });
     });
+    this.notifier.decided(actor.organizationId, id, actor.id);
     return this.getOne(actor, id);
+  }
+
+  /** The shifts a shift change can ask for. */
+  shiftOptions(organizationId: string): Promise<{ id: string; name: string }[]> {
+    return this.db
+      .select({ id: shifts.id, name: shifts.name })
+      .from(shifts)
+      .where(eq(shifts.organization_id, organizationId))
+      .orderBy(asc(shifts.name));
+  }
+
+  /** What a stored shift change asks for. */
+  private changeOf(row: Awaited<ReturnType<RequestsService["findInScope"]>>): ShiftChange {
+    const { startDate, endDate } = storedToInput(row, row.timezone);
+    if (!row.shiftId || !startDate || !endDate) throw new BadRequestException("The shift asked for no longer exists. Reject this request.");
+    return { employeeId: row.employeeId, shiftId: row.shiftId, startDate, endDate };
   }
 
   /** The balance check for approving a stored request; null when it is not a limited leave. */
@@ -517,24 +559,28 @@ export class RequestsService {
       });
       await this.audit(tx, actor, "REQUEST_MANAGER_APPROVED", row.id, { type: row.type, employeeId: row.employeeId });
     });
+    this.notifier.waiting(actor.organizationId, row.id, actor.id, "FINAL");
     return this.getOne(actor, row.id);
   }
 
   /** The company's approval setting. */
   async settings(organizationId: string): Promise<ApprovalSettings> {
     const [org] = await this.db
-      .select({ twoStep: organizations.two_step_approval })
+      .select({ twoStep: organizations.two_step_approval, emails: organizations.request_emails })
       .from(organizations)
       .where(eq(organizations.id, organizationId));
-    return { twoStepApproval: org?.twoStep ?? false };
+    return { twoStepApproval: org?.twoStep ?? false, requestEmails: org?.emails ?? false, emailAvailable: this.mailer.isConfigured() };
   }
 
-  /** Turns two-step approval on or off (company admin only, checked by the controller). */
-  async saveSettings(actor: RequestActor, settings: ApprovalSettings): Promise<ApprovalSettings> {
+  /** Changes the request settings (company admin only, checked by the controller). */
+  async saveSettings(
+    actor: RequestActor,
+    settings: { twoStepApproval?: boolean; requestEmails?: boolean }
+  ): Promise<ApprovalSettings> {
     await this.db.transaction(async (tx) => {
       await tx
         .update(organizations)
-        .set({ two_step_approval: settings.twoStepApproval, updated_at: new Date() })
+        .set({ two_step_approval: settings.twoStepApproval, request_emails: settings.requestEmails, updated_at: new Date() })
         .where(eq(organizations.id, actor.organizationId));
       await this.audit(tx, actor, "APPROVAL_SETTINGS_CHANGED", actor.organizationId, { ...settings });
     });

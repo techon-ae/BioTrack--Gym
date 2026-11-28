@@ -103,6 +103,8 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
       };
     case "manual-logs":
       return { title: "Manual Log", description: "Missed punches added by hand. Approve or reject what is waiting." };
+    case "shift-change":
+      return { title: "Shift change", description: "Requests to work another shift for some days." };
     case "overtime":
       return { title: "Overtime", description: "Overtime requests. Approve or reject what is waiting." };
     case "training":
@@ -110,7 +112,7 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
     case "requests":
       return {
         title: "Requests",
-        description: "Missed punches, leave, overtime and training. Approve or reject what is waiting.",
+        description: "Missed punches, leave, overtime, training and shift changes. Approve or reject what is waiting.",
       };
     case "settings":
       return { title: "Settings", description: "Accounts, roles, attendance rules and company details in one place." };
@@ -120,12 +122,14 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
       return { title: "Roles and permissions", description: "Decide what each role can do. Add your own roles." };
     case "audit":
       return { title: "Activity log", description: "Who signed in, changed a role or approved a request, and when." };
+    case "company":
+      return { title: "Company", description: "Name, contact details and logo of your company." };
     case "display":
       return { title: "Display", description: "How times are shown to you: 12-hour or 24-hour." };
     case "my-requests":
       return {
         title: "My Requests",
-        description: "Ask for a missed punch, leave, overtime or training, and see what happened to it.",
+        description: "Ask for a missed punch, leave, overtime, training or a shift change, and see what happened to it.",
       };
     default:
       return ctx.employeePortal

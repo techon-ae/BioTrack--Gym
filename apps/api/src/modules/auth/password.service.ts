@@ -6,6 +6,7 @@ import { audit_logs, organizations, password_reset_tokens, sessions, users, and,
 import { DatabaseService } from "../../database/database.service";
 import { MailerService } from "../../common/mail/mailer.service";
 import { assertPasswordAllowed } from "../../common/utils/password-rule";
+import { applyNewPassword } from "../../common/utils/apply-password";
 import { hashToken } from "../../common/utils/extract-token";
 
 const LINK_MINUTES = 30;
@@ -35,30 +36,7 @@ export class PasswordService {
 
   /** Stores the new password, unlocks the account, ends its other sessions and cancels open reset links. */
   async apply(tx: Tx, userId: string, password: string, keepTokenHash?: string) {
-    await tx
-      .update(users)
-      .set({
-        password_hash: await bcrypt.hash(password, 10),
-        password_changed_at: new Date(),
-        failed_login_count: 0,
-        locked_until: null,
-        updated_at: new Date(),
-      })
-      .where(eq(users.id, userId));
-    await tx
-      .update(sessions)
-      .set({ revoked_at: new Date() })
-      .where(
-        and(
-          eq(sessions.user_id, userId),
-          sql`${sessions.revoked_at} IS NULL`,
-          keepTokenHash ? sql`${sessions.token_hash} <> ${keepTokenHash}` : undefined
-        )
-      );
-    await tx
-      .update(password_reset_tokens)
-      .set({ used_at: new Date() })
-      .where(and(eq(password_reset_tokens.user_id, userId), sql`${password_reset_tokens.used_at} IS NULL`));
+    await applyNewPassword(tx, userId, password, keepTokenHash);
   }
 
   async changeOwn(organizationId: string, userId: string, current: string, next: string, sessionToken: string) {

@@ -17,6 +17,7 @@ export const REQUEST_MODULE: Record<RequestType, ModuleKey> = {
   LEAVE: "leave_requests",
   OVERTIME: "overtime_requests",
   TRAINING: "training_requests",
+  SHIFT_CHANGE: "shift_change_requests",
 };
 
 export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
@@ -24,7 +25,11 @@ export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
   LEAVE: "Leave",
   OVERTIME: "Overtime",
   TRAINING: "Training",
+  SHIFT_CHANGE: "Shift change",
 };
+
+/** Asked for as whole days (a first and a last day), not as times. */
+export const isWholeDayRequest = (type: RequestType): boolean => type === "LEAVE" || type === "SHIFT_CHANGE";
 
 /** Punch states a manual log may record (UNKNOWN is for devices only). */
 /** Kinds of leave a leave request can be. */
@@ -62,6 +67,7 @@ export const MANUAL_PUNCH_STATES: PunchState[] = ["CHECK_IN", "CHECK_OUT", "BREA
 export const MAX_LEAVE_DAYS = 366;
 export const MAX_OVERTIME_HOURS = 24;
 export const MAX_TRAINING_DAYS = 31;
+export const MAX_SHIFT_CHANGE_DAYS = 62;
 export const MAX_REASON_LENGTH = 500;
 
 // ── Types ───────────────────────────────────────────────────────────
@@ -73,11 +79,13 @@ export interface RequestInput {
   /** Manual log: "YYYY-MM-DDTHH:mm" in the branch time zone. */
   punchTime?: string | null;
   punchState?: PunchState | null;
-  /** Leave: whole days, "YYYY-MM-DD", both included. */
+  /** Leave and shift change: whole days, "YYYY-MM-DD", both included. */
   startDate?: string | null;
   endDate?: string | null;
   /** Leave: which kind. */
   leaveType?: LeaveType | null;
+  /** Shift change: the shift asked for. */
+  shiftId?: string | null;
   /** Overtime and training: "YYYY-MM-DDTHH:mm" in the branch time zone. */
   startAt?: string | null;
   endAt?: string | null;
@@ -102,6 +110,9 @@ export interface RequestItem {
   endAt: string | null;
   /** Leave only: which kind (null for older requests). */
   leaveType: LeaveType | null;
+  /** Shift change only: the shift asked for (null when it has since been deleted). */
+  shiftId: string | null;
+  shiftName: string | null;
   reason: string | null;
   autoApproved: boolean;
   createdAt: string;
@@ -117,6 +128,10 @@ export interface RequestItem {
 export interface ApprovalSettings {
   /** Manager first, then HR. Off: one approval decides. */
   twoStepApproval: boolean;
+  /** Email approvers about waiting requests and the employee about the decision. */
+  requestEmails: boolean;
+  /** The server can send email (SMTP is set up). */
+  emailAvailable: boolean;
 }
 
 /**
@@ -205,14 +220,17 @@ export function validateRequest(input: RequestInput): string[] {
     return errors;
   }
 
-  if (input.type === "LEAVE") {
+  if (isWholeDayRequest(input.type)) {
     const { startDate, endDate } = input;
+    const leave = input.type === "LEAVE";
+    const longest = leave ? MAX_LEAVE_DAYS : MAX_SHIFT_CHANGE_DAYS;
+    if (!leave && !input.shiftId) errors.push("Choose the shift to work.");
     if (!startDate || !isRealDate(startDate) || !endDate || !isRealDate(endDate)) {
-      errors.push("Enter the first and last day of the leave.");
+      errors.push(`Enter the first and last day of the ${leave ? "leave" : "shift change"}.`);
     } else if (endDate < startDate) {
       errors.push("The last day cannot be before the first day.");
-    } else if (daysBetween(startDate, endDate) + 1 > MAX_LEAVE_DAYS) {
-      errors.push(`Leave can be at most ${MAX_LEAVE_DAYS} days.`);
+    } else if (daysBetween(startDate, endDate) + 1 > longest) {
+      errors.push(`${leave ? "Leave" : "A shift change"} can be at most ${longest} days.`);
     }
     return errors;
   }
@@ -247,7 +265,7 @@ export function dateRange(first: string, last: string): string[] {
  */
 export function requestWorkDates(input: RequestInput): string[] {
   if (input.type === "MANUAL_LOG") return input.punchTime ? [input.punchTime.slice(0, 10)] : [];
-  if (input.type === "LEAVE") {
+  if (isWholeDayRequest(input.type)) {
     return input.startDate && input.endDate ? dateRange(input.startDate, input.endDate) : [];
   }
   if (!input.startAt || !input.endAt) return [];
@@ -284,7 +302,7 @@ export function storedToInput(
 ): RequestInput {
   const local = (v: Date | string | null) => (v ? toLocalDateTime(v, timeZone) : null);
   if (r.type === "MANUAL_LOG") return { type: r.type, employeeId: r.employeeId, punchTime: local(r.punchTime), punchState: r.punchState };
-  if (r.type === "LEAVE") {
+  if (isWholeDayRequest(r.type)) {
     const end = local(r.endAt);
     const lastDay = end ? new Date(Date.parse(`${end.slice(0, 10)}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10) : null;
     return { type: r.type, employeeId: r.employeeId, startDate: local(r.startAt)?.slice(0, 10) ?? null, endDate: lastDay };

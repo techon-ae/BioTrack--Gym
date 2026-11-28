@@ -74,6 +74,25 @@ export const missingPunch = (ctx: ReportContext) =>
     sql`NOT ${D.provisional} AND ${D.first_in_at} IS NOT NULL AND ${D.last_out_at} IS NULL`
   );
 
+/**
+ * Every day with something to look at, with what it was in words. Absent, half day and a missing
+ * check-out count once the day is final; late and early out as soon as they are recorded.
+ */
+export const dailyExceptions = (ctx: ReportContext) => {
+  const problem = sql`concat_ws(', ',
+    CASE WHEN ${D.status} = 'ABSENT' AND NOT ${D.provisional} THEN 'Absent' END,
+    CASE WHEN ${D.status} = 'HALF_DAY' AND NOT ${D.provisional} THEN 'Half day' END,
+    CASE WHEN NOT ${D.provisional} AND ${D.first_in_at} IS NOT NULL AND ${D.last_out_at} IS NULL THEN 'No check-out' END,
+    CASE WHEN ${D.late_minutes} > 0 THEN 'Late in' END,
+    CASE WHEN ${D.early_leave_minutes} > 0 THEN 'Early out' END)`;
+  return dayReport(
+    ctx,
+    sql`${problem} AS "problem", ${firstIn}, ${lastOut}, ${D.late_minutes} AS "late",
+      ${D.early_leave_minutes} AS "early", ${REPORT_STATUS} AS "status"`,
+    sql`${problem} <> ''`
+  );
+};
+
 /** Final absences, plus today's people with no punch yet ("Not in yet"), so the list is useful in the morning. */
 export const dailyAbsent = (ctx: ReportContext) =>
   dayReport(ctx, sql`${REPORT_STATUS} AS "status"`, sql`${D.status} IN ('ABSENT', 'NOT_IN') AND NOT (${D.provisional} AND ${D.first_in_at} IS NOT NULL)`);

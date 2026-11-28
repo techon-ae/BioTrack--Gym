@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronDown, ChevronLeft, LogOut } from "lucide-react";
+import { ChevronDown, ChevronLeft, KeyRound, LogOut } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@biometric/ui";
 import { BrandLogo, BrandMark } from "@/components/BrandMark";
 import { useIsNarrowScreen } from "@/lib/useIsNarrowScreen";
@@ -12,10 +12,11 @@ interface SuperAdminSidebarProps {
   counts: Partial<Record<SuperAdminTab, number>>;
   admin: { name?: string; email?: string } | null;
   onLogout: () => void;
+  onChangePassword: () => void;
 }
 
 /** The console menu, drawn like the client app's: on the grey page, with the chosen item as a white pill. */
-export const SuperAdminSidebar: React.FC<SuperAdminSidebarProps> = ({ activeTab, onTabChange, counts, admin, onLogout }) => {
+export const SuperAdminSidebar: React.FC<SuperAdminSidebarProps> = ({ activeTab, onTabChange, counts, admin, onLogout, onChangePassword }) => {
   const [collapsedByUser, setCollapsed] = React.useState(false);
   const collapsed = useIsNarrowScreen() || collapsedByUser;
   const initials = (admin?.name || "SA").substring(0, 2).toUpperCase();
@@ -97,6 +98,10 @@ export const SuperAdminSidebar: React.FC<SuperAdminSidebarProps> = ({ activeTab,
               {admin?.email && <p className="truncate text-xs text-ink-2">{admin.email}</p>}
             </div>
             <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onChangePassword} className="cursor-pointer font-medium">
+              <KeyRound className="mr-2 h-4 w-4" />
+              Change password
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={onLogout} className="cursor-pointer font-medium text-bad">
               <LogOut className="mr-2 h-4 w-4" />
               Sign out

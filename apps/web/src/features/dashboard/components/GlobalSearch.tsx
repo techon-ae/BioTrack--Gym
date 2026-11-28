@@ -2,6 +2,8 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Cpu, FileText, Filter, Search, User, X, type LucideIcon } from "lucide-react";
 import { Popover, PopoverAnchor, PopoverContent } from "@biometric/ui";
+import { Role } from "@biometric/shared";
+import { useAuth } from "../../auth/hooks/useAuth";
 import type { CanFn } from "../../auth/lib/permissions";
 import { employeesApi } from "../../employees/services/employees.service";
 import type { DeviceItem } from "../../devices/services/devices.service";
@@ -44,6 +46,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
   const query = text.trim();
   const debounced = useDebouncedValue(query, 250);
   const canEmployees = can("employees", "read");
+  const isCompanyAdmin = useAuth().user?.role === Role.COMPANY_ADMIN;
 
   // Ctrl/Cmd + K focuses the search box.
   useEffect(() => {
@@ -70,7 +73,9 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
   const results = useMemo<Result[]>(() => {
     if (!query) return [];
     const q = query.toLowerCase();
-    const pages = SEARCH_PAGES.filter((p) => p.modules.length === 0 || p.modules.some((m) => can(m, "read")));
+    const pages = SEARCH_PAGES.filter(
+      (p) => (!p.companyAdminOnly || isCompanyAdmin) && (p.modules.length === 0 || p.modules.some((m) => can(m, "read")))
+    );
     const found: Result[] = matchPages(pages, query).map((p) => ({ key: `page:${p.to}`, group: "Pages", icon: FileText, title: p.title, to: p.to, filter: "" }));
     // Only the answer for the text now typed, never an older one.
     if (canEmployees && debounced === query) {
@@ -96,7 +101,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
       found.push({ key: "filter", group: "This page", icon: Filter, title: `Filter ${pageTitle} by "${query}"`, to: activeTab, filter: query });
     }
     return found;
-  }, [query, debounced, people.data, canEmployees, can, devices, activeTab, pageTitle]);
+  }, [query, debounced, people.data, canEmployees, isCompanyAdmin, can, devices, activeTab, pageTitle]);
 
   useEffect(() => setHighlighted(0), [query]);
   const index = Math.min(highlighted, Math.max(0, results.length - 1));

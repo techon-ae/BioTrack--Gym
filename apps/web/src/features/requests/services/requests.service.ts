@@ -47,11 +47,12 @@ export const requestsApi = {
   /** A plain link: the sign-in cookie goes with it and the browser saves the file. */
   attachmentUrl: (id: string, attachmentId: string, mine: boolean) => `${API_BASE_URL}${attachmentsPath(id, mine)}/${attachmentId}`,
   settings: () => apiClient<ApprovalSettings>("/requests/settings"),
-  saveSettings: (s: ApprovalSettings) => apiClient<ApprovalSettings>("/requests/settings", { method: "PUT", body: json(s) }),
+  saveSettings: (s: Partial<Pick<ApprovalSettings, "twoStepApproval" | "requestEmails">>) => apiClient<ApprovalSettings>("/requests/settings", { method: "PUT", body: json(s) }),
   list: (p: RequestListParams) => apiClient<RequestPage>(`/requests?${qs(p)}`),
   listMine: (p: RequestListParams) => apiClient<RequestPage>(`/requests/mine?${qs(p)}`),
   get: (id: string, mine: boolean) => apiClient<RequestDetail>(mine ? `/requests/mine/${id}` : `/requests/${id}`),
   pendingCounts: () => apiClient<PendingCounts>("/requests/pending-counts"),
+  shiftOptions: () => apiClient<{ id: string; name: string }[]>("/requests/shift-options"),
   employeeOptions: (search: string, limit?: number) =>
     apiClient<ComboboxOption[]>(
       `/requests/employee-options?search=${encodeURIComponent(search)}${limit ? `&limit=${limit}` : ""}`

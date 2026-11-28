@@ -145,7 +145,7 @@ export class SuperAdminService {
 
     // Who signs in to run each company, oldest account first.
     const admins = await this.databaseService.db
-      .select({ orgId: users.organization_id, email: users.email })
+      .select({ orgId: users.organization_id, id: users.id, email: users.email, username: users.username })
       .from(users)
       .where(and(eq(users.role, "COMPANY_ADMIN"), eq(users.is_active, true)))
       .orderBy(asc(users.created_at));
@@ -173,6 +173,7 @@ export class SuperAdminService {
           name: org.name,
           slug: org.slug,
           adminEmails: admins.flatMap((a) => (a.orgId === org.id && a.email ? [a.email] : [])),
+          admins: admins.filter((a) => a.orgId === org.id).map((a) => ({ id: a.id, email: a.email ?? a.username })),
           status: org.status,
           timezone: org.default_timezone,
           price: org.price === null ? null : Number(org.price),

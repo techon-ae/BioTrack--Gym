@@ -158,3 +158,15 @@ export interface AlertLogPage {
   page: number;
   pageSize: number;
 }
+
+/** The account's two-step sign-in. */
+export interface TwoStepStatus {
+  enabled: boolean;
+  recoveryCodesLeft: number;
+}
+
+/** What an authenticator app needs: the key itself, and the same as a QR code address. */
+export interface TwoStepSetup {
+  secret: string;
+  otpauthUrl: string;
+}

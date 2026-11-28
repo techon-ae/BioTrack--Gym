@@ -5,6 +5,7 @@ import { Card, Button, EmptyState, Tabs, TabsList, TabsTrigger, TabsCount } from
 import { UsersView } from "./UsersView";
 import { SettingsOverview } from "./SettingsOverview";
 import { DisplaySettings } from "./DisplaySettings";
+import { CompanyProfileView } from "../../organization/components/CompanyProfileView";
 import { organizationApi } from "../../organization/services/organization.service";
 import { RolePermissionsView } from "./RolePermissionsView";
 import { useCustomRoles } from "../hooks/useCustomRoles";
@@ -18,7 +19,8 @@ export type SettingsSubTab =
   | "users"
   | "permissions"
   | "audit"
-  | "display";
+  | "display"
+  | "company";
 
 interface SettingsHubViewProps {
   userRole?: Role | string;
@@ -74,6 +76,17 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
         desc: "Accounts, roles, attendance rules and company details in one place.",
       },
     ];
+
+    if (isMaster) {
+      list.push({
+        id: "company" as SettingsSubTab,
+        label: "Company profile",
+        shortLabel: "Company",
+        icon: Building2,
+        color: "text-blue-600 bg-blue-50 border-blue-100",
+        desc: "The company's name, contact details and logo.",
+      });
+    }
 
     if (canSeeUsers) {
       list.push({
@@ -172,6 +185,8 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
       )}
 
       {activeSubTab === "display" && <DisplaySettings />}
+
+      {activeSubTab === "company" && isMaster && <CompanyProfileView />}
 
       {/* 5. SUB-VIEW: USER ACCOUNTS */}
       {activeSubTab === "users" && canSeeUsers && (

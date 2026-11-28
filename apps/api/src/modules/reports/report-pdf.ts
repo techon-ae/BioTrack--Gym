@@ -22,6 +22,8 @@ export interface ReportPdfInput {
   rows: ReportRow[];
   truncated: boolean;
   generatedAt: string;
+  /** Whose report it is: printed at the top, with the logo when there is one. */
+  company?: { name: string; details: string; logo: Buffer | null };
 }
 
 /** Column widths from the longest text in each, squeezed or stretched to the page width. */
@@ -48,6 +50,20 @@ function isDayColumn(c: ReportColumn): boolean {
 
 const LETTER_COLOR: Record<string, string> = { P: "#059669", A: "#e11d48", HD: "#d97706", I: "#d97706", N: "#64748b", L: "#7c3aed", H: "#0284c7", W: "#94a3b8" };
 
+/** The logo in a white box at the start of the title band. False when there is none or it cannot be read. */
+function drawLogo(doc: InstanceType<typeof PDFDocument>, logo: Buffer | null): boolean {
+  if (!logo) return false;
+  try {
+    doc.roundedRect(MARGIN, 18, 44, 44, 6).fill("#ffffff");
+    doc.image(logo, MARGIN + 3, 21, { fit: [38, 38], align: "center", valign: "center" });
+    return true;
+  } catch {
+    // A damaged picture must not stop the report: the band is painted over and printed without it.
+    doc.rect(MARGIN, 18, 44, 44).fill(PRIMARY);
+    return false;
+  }
+}
+
 /**
  * A printable report: coloured title band, filter line, a table with a repeated header, striped
  * rows and right-aligned numbers, and a footer with page numbers. Landscape A4 so wide reports fit.
@@ -72,8 +88,14 @@ export function reportToPdf(input: ReportPdfInput): Promise<Buffer> {
 
   // Title band (first page only)
   doc.rect(0, 0, pageW, 78).fill(PRIMARY);
-  doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(20).text(input.title, MARGIN, 22, { width: inner * 0.7, lineBreak: false });
-  doc.font("Helvetica").fontSize(9).fillColor("#dbe7ff").text(input.description, MARGIN, 48, { width: inner * 0.75, height: 24, ellipsis: true });
+  const company = input.company;
+  const left = drawLogo(doc, company?.logo ?? null) ? MARGIN + 54 : MARGIN;
+  if (company) {
+    const heading = [company.name, company.details].filter(Boolean).join("  |  ");
+    doc.font("Helvetica-Bold").fontSize(8).fillColor("#dbe7ff").text(heading, left, 10, { width: inner * 0.75, height: 10, ellipsis: true });
+  }
+  doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(20).text(input.title, left, 24, { width: inner * 0.65, lineBreak: false });
+  doc.font("Helvetica").fontSize(9).fillColor("#dbe7ff").text(input.description, left, 50, { width: inner * 0.7, height: 24, ellipsis: true });
   doc.font("Helvetica-Bold").fontSize(10).fillColor("#ffffff").text(input.period, MARGIN, 24, { width: inner, align: "right", lineBreak: false });
   doc.font("Helvetica").fontSize(8).fillColor("#dbe7ff").text(`${rows.length} ${rows.length === 1 ? "row" : "rows"}`, MARGIN, 40, { width: inner, align: "right", lineBreak: false });
 
@@ -134,6 +156,8 @@ export function reportToPdf(input: ReportPdfInput): Promise<Buffer> {
   const range = doc.bufferedPageRange();
   for (let i = range.start; i < range.start + range.count; i++) {
     doc.switchToPage(i);
+    // The footer sits in the bottom margin; with a margin there, writing it would start a new page.
+    doc.page.margins.bottom = 0;
     doc.font("Helvetica").fontSize(7.5).fillColor(MUTED);
     doc.text(`${input.title}  |  Generated ${input.generatedAt}`, MARGIN, pageH - MARGIN + 4, { width: inner / 2, align: "left", lineBreak: false });
     doc.text(`Page ${i - range.start + 1} of ${range.count}`, MARGIN + inner / 2, pageH - MARGIN + 4, { width: inner / 2, align: "right", lineBreak: false });

@@ -18,6 +18,8 @@ export interface CompanyItem {
   slug: string;
   /** Active company administrators, the first one added first. */
   adminEmails: string[];
+  /** The same accounts with their ids, for resetting a password. */
+  admins: { id: string; email: string }[];
   status: "TRIAL" | "ACTIVE" | "SUSPENDED" | "CANCELLED";
   timezone: string;
   maxBranches: number | null;
@@ -127,6 +129,17 @@ export const superAdminApi = {
     }>("/super-admin/companies", {
       method: "POST",
       body: JSON.stringify(data),
+    });
+  },
+
+  changePassword(currentPassword: string, newPassword: string) {
+    return apiClient<{ message: string }>("/super-admin/me/password", { method: "PATCH", body: JSON.stringify({ currentPassword, newPassword }) });
+  },
+
+  resetAdminPassword(companyId: string, userId: string, newPassword: string, turnOffTwoStep: boolean) {
+    return apiClient<{ message: string }>(`/super-admin/companies/${companyId}/admins/${userId}/password`, {
+      method: "POST",
+      body: JSON.stringify({ newPassword, turnOffTwoStep }),
     });
   },
 

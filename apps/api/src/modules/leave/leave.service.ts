@@ -4,6 +4,7 @@ import {
   branches,
   daily_attendances,
   departments,
+  employee_group_members,
   employees,
   leave_adjustments,
   leave_policies,
@@ -18,6 +19,7 @@ import {
 import {
   LEAVE_TYPES,
   balanceFor,
+  dateRange,
   localDateOf,
   leaveTypeNameProblem,
   toHalfDays,
@@ -35,17 +37,25 @@ import {
 import { DatabaseService } from "../../database/database.service";
 import { assertCompanyWide, employeeWhere } from "../../common/scope/scope-filter";
 import type { CreateLeaveAdjustmentDto, LeaveBalanceQueryDto, LeavePolicyItemDto } from "./dto";
+import { PreviewService } from "../shifts/preview.service";
 
 const DEFAULT_PAGE_SIZE = 25;
-type Usage = { adjusted: number; taken: number; pending: number };
+type Usage = { adjusted: number; taken: number; booked: number; pending: number };
+const NO_USAGE: Usage = { adjusted: 0, taken: 0, booked: 0, pending: 0 };
+/** The dates behind one person's use of one leave type. */
+type Dates = { taken: Set<string>; approved: Set<string>; pending: Set<string> };
 
 /**
  * Leave allowances (one number of days per leave type and year, given on 1 January, a share of it
- * for joiners and leavers), HR adjustments, and each person's balance: allowance + adjustments - taken.
+ * for joiners and leavers), HR adjustments, and each person's balance: allowance + adjustments - taken,
+ * with the coming approved and waiting days shown beside it.
  */
 @Injectable()
 export class LeaveService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly preview: PreviewService
+  ) {}
 
   private get db() {
     return this.databaseService.db;
@@ -184,6 +194,7 @@ export class LeaveService {
         code: employees.employee_code,
         joinDate: employees.join_date,
         endDate: employees.end_date,
+        departmentId: employees.department_id,
         branchName: branches.name,
         departmentName: departments.name,
         total: sql<number>`count(*) OVER ()::int`,
@@ -197,7 +208,7 @@ export class LeaveService {
       .offset((page - 1) * pageSize);
 
     const policies = await this.policies(organizationId);
-    const usage = await this.usage(organizationId, year, people.map((p) => p.id));
+    const usage = await this.usage(organizationId, year, people);
     const items: LeaveBalanceRow[] = people.map((p) => ({
       employeeId: p.id,
       employeeName: p.name,
@@ -214,11 +225,11 @@ export class LeaveService {
     if (!employeeId) throw new NotFoundException("Your account is not linked to an employee.");
     const y = year ?? (await this.thisYear(organizationId));
     const [person] = await this.db
-      .select({ id: employees.id, joinDate: employees.join_date, endDate: employees.end_date })
+      .select({ id: employees.id, joinDate: employees.join_date, endDate: employees.end_date, departmentId: employees.department_id })
       .from(employees)
       .where(and(eq(employees.organization_id, organizationId), eq(employees.id, employeeId)));
     if (!person) throw new NotFoundException("Employee not found.");
-    const usage = await this.usage(organizationId, y, [person.id]);
+    const usage = await this.usage(organizationId, y, [person]);
     return { year: y, balances: this.rowBalances(await this.policies(organizationId), y, person, usage.get(person.id)) };
   }
 
@@ -304,28 +315,44 @@ export class LeaveService {
     const byType = new Map(policies.map((p) => [p.leaveType, p]));
     return [...tracked].map((leaveType) => ({
       leaveType,
-      ...balanceFor(byType.get(leaveType), year, person, usage?.get(leaveType) ?? { adjusted: 0, taken: 0, pending: 0 }),
+      ...balanceFor(byType.get(leaveType), year, person, usage?.get(leaveType) ?? NO_USAGE),
     }));
   }
 
-  /** Days taken (saved LEAVE days), pending (calendar days of waiting requests) and adjusted, per person and type. */
-  private async usage(organizationId: string, year: number, ids: string[]): Promise<Map<string, Map<LeaveType, Usage>>> {
+  /**
+   * Per person and type: days taken (saved LEAVE days), booked (approved working days not taken yet),
+   * pending (working days still waiting) and adjusted. Booked and pending use the same days the leave
+   * limit counts, each date once.
+   */
+  private async usage(
+    organizationId: string,
+    year: number,
+    people: { id: string; departmentId: string | null }[]
+  ): Promise<Map<string, Map<LeaveType, Usage>>> {
     const result = new Map<string, Map<LeaveType, Usage>>();
+    const ids = people.map((p) => p.id);
     if (ids.length === 0) return result;
-    const add = (employeeId: string, type: string | null, key: keyof Usage, value: number) => {
-      if (!type) return;
+    const usageOf = (employeeId: string, type: string): Usage => {
       let byType = result.get(employeeId);
       if (!byType) result.set(employeeId, (byType = new Map()));
-      const u = byType.get(type) ?? { adjusted: 0, taken: 0, pending: 0 };
-      u[key] = toHalfDays(u[key] + value);
-      byType.set(type, u);
+      let u = byType.get(type);
+      if (!u) byType.set(type, (u = { ...NO_USAGE }));
+      return u;
     };
-    const yearStart = sql`make_date(${year}, 1, 1)`;
-    const nextYear = sql`make_date(${year + 1}, 1, 1)`;
+    const dates = new Map<string, Map<string, Dates>>();
+    const datesOf = (employeeId: string, type: string): Dates => {
+      let byType = dates.get(employeeId);
+      if (!byType) dates.set(employeeId, (byType = new Map()));
+      let d = byType.get(type);
+      if (!d) byType.set(type, (d = { taken: new Set(), approved: new Set(), pending: new Set() }));
+      return d;
+    };
+    const first = `${year}-01-01`;
+    const last = `${year}-12-31`;
 
-    const [taken, pending, adjusted] = await Promise.all([
+    const [taken, asked, adjusted, groups] = await Promise.all([
       this.db
-        .select({ employeeId: daily_attendances.employee_id, type: requests.leave_type, days: sql<number>`count(*)::int` })
+        .select({ employeeId: daily_attendances.employee_id, type: requests.leave_type, date: sql<string>`${daily_attendances.work_date}::text` })
         .from(daily_attendances)
         .innerJoin(requests, eq(requests.id, daily_attendances.leave_request_id))
         .where(
@@ -333,17 +360,16 @@ export class LeaveService {
             eq(daily_attendances.organization_id, organizationId),
             inArray(daily_attendances.employee_id, ids),
             eq(daily_attendances.status, "LEAVE"),
-            sql`${daily_attendances.work_date} >= ${yearStart} AND ${daily_attendances.work_date} < ${nextYear}`
+            sql`${daily_attendances.work_date} BETWEEN ${first} AND ${last}`
           )
-        )
-        .groupBy(daily_attendances.employee_id, requests.leave_type),
+        ),
       this.db
         .select({
           employeeId: requests.employee_id,
           type: requests.leave_type,
-          days: sql<number>`sum(greatest(0,
-            least(((${requests.end_at} AT TIME ZONE ${branches.timezone})::date), ${nextYear}) -
-            greatest(((${requests.start_at} AT TIME ZONE ${branches.timezone})::date), ${yearStart})))::int`,
+          status: requests.status,
+          from: sql<string>`((${requests.start_at} AT TIME ZONE ${branches.timezone})::date)::text`,
+          to: sql<string>`((${requests.end_at} AT TIME ZONE ${branches.timezone})::date - 1)::text`,
         })
         .from(requests)
         .innerJoin(employees, eq(employees.id, requests.employee_id))
@@ -353,19 +379,45 @@ export class LeaveService {
             eq(requests.organization_id, organizationId),
             inArray(requests.employee_id, ids),
             eq(requests.type, "LEAVE"),
-            eq(requests.status, "PENDING")
+            inArray(requests.status, ["APPROVED", "PENDING"])
           )
-        )
-        .groupBy(requests.employee_id, requests.leave_type),
+        ),
       this.db
         .select({ employeeId: leave_adjustments.employee_id, type: leave_adjustments.leave_type, days: sql<number>`sum(${leave_adjustments.days})::float` })
         .from(leave_adjustments)
         .where(and(eq(leave_adjustments.organization_id, organizationId), inArray(leave_adjustments.employee_id, ids), eq(leave_adjustments.year, year)))
         .groupBy(leave_adjustments.employee_id, leave_adjustments.leave_type),
+      this.db
+        .select({ employeeId: employee_group_members.employee_id, groupId: employee_group_members.employee_group_id })
+        .from(employee_group_members)
+        .where(and(eq(employee_group_members.organization_id, organizationId), inArray(employee_group_members.employee_id, ids))),
     ]);
-    for (const r of taken) add(r.employeeId, r.type, "taken", Number(r.days));
-    for (const r of pending) add(r.employeeId, r.type, "pending", Number(r.days));
-    for (const r of adjusted) add(r.employeeId, r.type, "adjusted", Number(r.days));
+
+    for (const r of adjusted) if (r.type) usageOf(r.employeeId, r.type).adjusted = toHalfDays(Number(r.days));
+    for (const r of taken) if (r.type) datesOf(r.employeeId, r.type).taken.add(r.date);
+    for (const r of asked) {
+      if (!r.type || r.to < first || r.from > last) continue;
+      const bucket = datesOf(r.employeeId, r.type)[r.status === "APPROVED" ? "approved" : "pending"];
+      for (const date of dateRange(r.from < first ? first : r.from, r.to > last ? last : r.to)) bucket.add(date);
+    }
+
+    // Weekends and holidays never use leave, and they differ per person.
+    const calendar = dates.size ? await this.preview.dayCalendar(organizationId, dateRange(first, last)) : null;
+    for (const person of people) {
+      const byType = dates.get(person.id);
+      if (!byType || !calendar) continue;
+      const context = { employeeId: person.id, departmentId: person.departmentId, groupIds: groups.filter((g) => g.employeeId === person.id).map((g) => g.groupId) };
+      const working = new Set(calendar.daysFor(context).filter((d) => d.dayType === "WORKING").map((d) => d.date));
+      for (const [type, d] of byType) {
+        const booked = [...d.approved].filter((date) => working.has(date) && !d.taken.has(date));
+        const pending = [...d.pending].filter((date) => working.has(date) && !d.taken.has(date) && !d.approved.has(date));
+        if (d.taken.size + booked.length + pending.length === 0) continue;
+        const u = usageOf(person.id, type);
+        u.taken = d.taken.size;
+        u.booked = booked.length;
+        u.pending = pending.length;
+      }
+    }
     return result;
   }
 

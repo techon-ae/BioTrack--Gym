@@ -26,10 +26,14 @@ export interface LeaveBalance {
   adjusted: number;
   /** Saved LEAVE days of this type in the year. */
   taken: number;
-  /** Calendar days of pending leave requests of this type inside the year. */
+  /** Working days of approved leave not taken yet. */
+  booked: number;
+  /** Working days of leave requests still waiting for approval. */
   pending: number;
   /** entitled + adjusted - taken. Null when the type has no allowance. */
   remaining: number | null;
+  /** What can still be asked for: remaining - booked - pending, never below 0. Null without an allowance. */
+  available: number | null;
 }
 
 export interface LeaveBalanceRow {
@@ -85,15 +89,18 @@ export function balanceFor(
   policy: LeavePolicy | undefined,
   year: number,
   employee: { joinDate: string | null; endDate: string | null },
-  used: { adjusted: number; taken: number; pending: number }
+  used: { adjusted: number; taken: number; booked: number; pending: number }
 ): Omit<LeaveBalance, "leaveType"> {
   const entitled = policy?.daysPerYear == null ? null : entitlement(policy.daysPerYear, year, employee.joinDate, employee.endDate);
+  const remaining = entitled === null ? null : toHalfDays(entitled + used.adjusted - used.taken);
   return {
     entitled,
     adjusted: used.adjusted,
     taken: used.taken,
+    booked: used.booked,
     pending: used.pending,
-    remaining: entitled === null ? null : toHalfDays(entitled + used.adjusted - used.taken),
+    remaining,
+    available: remaining === null ? null : Math.max(0, toHalfDays(remaining - used.booked - used.pending)),
   };
 }
 

@@ -11,6 +11,8 @@ export interface AuthApiResponse {
   /** Missing when a company has to be picked first. */
   user?: AuthUser;
   companies?: CompanyChoice[];
+  /** The account has two-step sign-in: send this with the code. */
+  twoStep?: { ticket: string };
 }
 
 export const authApi = {
@@ -18,6 +20,13 @@ export const authApi = {
     return apiClient<AuthApiResponse>("/auth/login", {
       method: "POST",
       body: JSON.stringify(credentials),
+    });
+  },
+
+  async loginTwoStep(ticket: string, code: string, rememberMe = false): Promise<AuthApiResponse> {
+    return apiClient<AuthApiResponse>("/auth/login/two-step", {
+      method: "POST",
+      body: JSON.stringify({ ticket, code, rememberMe }),
     });
   },
 

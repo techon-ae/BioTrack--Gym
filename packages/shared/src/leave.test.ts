@@ -22,14 +22,20 @@ test("entitlement: full year upfront, a joiner gets their share to the half day"
 
 test("balance: allowance plus adjustment minus taken; no allowance means no limit", () => {
   const employee = { joinDate: null, endDate: null };
-  assert.deepEqual(balanceFor({ leaveType: "ANNUAL", daysPerYear: 30 }, 2026, employee, { adjusted: 2, taken: 10, pending: 3 }), {
+  assert.deepEqual(balanceFor({ leaveType: "ANNUAL", daysPerYear: 30 }, 2026, employee, { adjusted: 2, taken: 10, booked: 4, pending: 3 }), {
     entitled: 30,
     adjusted: 2,
     taken: 10,
+    booked: 4,
     pending: 3,
     remaining: 22,
+    available: 15,
   });
-  assert.equal(balanceFor(undefined, 2026, employee, { adjusted: 0, taken: 4, pending: 0 }).remaining, null);
+  // More booked than is left shows as nothing available, not a negative number.
+  assert.equal(balanceFor({ leaveType: "ANNUAL", daysPerYear: 2 }, 2026, employee, { adjusted: 0, taken: 1, booked: 3, pending: 0 }).available, 0);
+  const unlimited = balanceFor(undefined, 2026, employee, { adjusted: 0, taken: 4, booked: 1, pending: 0 });
+  assert.equal(unlimited.remaining, null);
+  assert.equal(unlimited.available, null);
 });
 
 test("tracked types and input checks", () => {

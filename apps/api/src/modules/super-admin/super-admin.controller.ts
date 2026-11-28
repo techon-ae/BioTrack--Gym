@@ -10,6 +10,7 @@ import {
   HttpStatus,
   Req,
   Put,
+  Patch,
   ParseUUIDPipe,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
@@ -20,6 +21,8 @@ import { SuperAdminLoginDto, CreateCompanyDto, CompanySettingsDto } from "./dto"
 import { SuperAdminAuthGuard } from "./guards/super-admin-auth.guard";
 import { extractToken } from "../../common/utils/extract-token";
 import { ReleaseSerialDto } from "./dto/release-serial.dto";
+import { CompanyAdminPasswordDto, SuperAdminChangePasswordDto } from "./dto/password.dto";
+import { SuperAdminPasswordService } from "./super-admin-password.service";
 
 /** Request after SuperAdminJwtStrategy has attached the authenticated admin. */
 type SuperAdminRequest = ExpressRequest & { user: { id: string } };
@@ -33,6 +36,7 @@ export class SuperAdminController {
   constructor(
     private readonly superAdminService: SuperAdminService,
     private readonly configService: ConfigService,
+    private readonly passwords: SuperAdminPasswordService,
   ) {
     this.isProduction = this.configService.get<string>("NODE_ENV") === "production";
   }
@@ -46,6 +50,16 @@ export class SuperAdminController {
   ) {
     const { token, admin } = await this.superAdminService.login(dto);
 
+    this.setCookie(res, token);
+
+    return {
+      message: "Super Admin authentication successful",
+      admin,
+      token,
+    };
+  }
+
+  private setCookie(res: Response, token: string) {
     res.cookie(this.cookieName, token, {
       httpOnly: true,
       secure: this.isProduction,
@@ -53,12 +67,36 @@ export class SuperAdminController {
       maxAge: 7 * 24 * 60 * 60 * 1000,
       path: "/",
     });
+  }
 
-    return {
-      message: "Super Admin authentication successful",
-      admin,
-      token,
-    };
+  @Patch("me/password")
+  @UseGuards(SuperAdminAuthGuard)
+  @ApiBearerAuth()
+  @ApiCookieAuth()
+  @ApiOperation({ summary: "Change the Super Admin's own password; other sign-ins stop working" })
+  async changePassword(
+    @Body() dto: SuperAdminChangePasswordDto,
+    @Req() req: SuperAdminRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    // The new token keeps this browser signed in.
+    this.setCookie(res, await this.passwords.changeOwn(req.user.id, dto.currentPassword, dto.newPassword));
+    return { message: "Password changed. Other devices were signed out." };
+  }
+
+  @Post("companies/:id/admins/:userId/password")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(SuperAdminAuthGuard)
+  @ApiBearerAuth()
+  @ApiCookieAuth()
+  @ApiOperation({ summary: "Set a new password for a company admin who is locked out" })
+  resetCompanyAdmin(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("userId", ParseUUIDPipe) userId: string,
+    @Body() dto: CompanyAdminPasswordDto,
+    @Req() req: SuperAdminRequest,
+  ) {
+    return this.passwords.resetCompanyAdmin(req.user.id, id, userId, dto.newPassword, dto.turnOffTwoStep);
   }
 
   @Post("logout")

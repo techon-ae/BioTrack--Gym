@@ -12,7 +12,7 @@ import { toActor } from "./request-access";
 
 const idPipe = new ParseUUIDPipe({ exceptionFactory: () => new BadRequestException("Invalid id.") });
 const anyRequest = (...actions: CrudAction[]): PermissionKey[] =>
-  (["manual_logs", "leave_requests", "overtime_requests", "training_requests"] as const).flatMap((m) =>
+  (["manual_logs", "leave_requests", "overtime_requests", "training_requests", "shift_change_requests"] as const).flatMap((m) =>
     actions.map((a) => [m, a] as PermissionKey)
   );
 const upload = () => UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1 } }));

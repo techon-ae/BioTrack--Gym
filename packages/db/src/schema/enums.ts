@@ -155,6 +155,7 @@ export const requestTypeEnum = pgEnum("request_type", [
   "LEAVE",
   "OVERTIME",
   "TRAINING",
+  "SHIFT_CHANGE",
 ]);
 
 // 19. RequestStatus

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, Building2, CheckCircle2, Clock, Cpu, Pencil, ShieldCheck, Users, XCircle } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, Clock, Cpu, KeyRound, Pencil, ShieldCheck, Users, XCircle } from "lucide-react";
 import { DataTable, FilterBar, RowMenu, SearchField, StatCard, StatusBadge, formatDate, type ColumnDef } from "@biometric/ui";
 import { VALIDITY_STATUS_LABEL, validityStatus, type ValidityStatus } from "@biometric/shared";
 import { localToday } from "@/lib/local-date";
@@ -17,10 +17,11 @@ interface CompaniesViewProps {
   onEdit: (company: CompanyItem) => void;
   onSuspend: (company: CompanyItem) => void;
   onReactivate: (company: CompanyItem) => void;
+  onResetPassword: (company: CompanyItem) => void;
 }
 
 /** The company list: totals on top, then every company with what it uses and until when. */
-export const CompaniesView: React.FC<CompaniesViewProps> = ({ companies, isLoading, onEdit, onSuspend, onReactivate }) => {
+export const CompaniesView: React.FC<CompaniesViewProps> = ({ companies, isLoading, onEdit, onSuspend, onReactivate, onResetPassword }) => {
   const [search, setSearch] = useState("");
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -132,6 +133,7 @@ export const CompaniesView: React.FC<CompaniesViewProps> = ({ companies, isLoadi
                 label={`Actions for ${c.name}`}
                 items={[
                   { label: "Edit company", icon: Pencil, onSelect: () => onEdit(c) },
+                  ...(c.admins.length ? [{ label: "Reset admin password", icon: KeyRound, onSelect: () => onResetPassword(c) }] : []),
                   c.status === "ACTIVE"
                     ? { label: "Suspend company", icon: XCircle, tone: "danger", separated: true, onSelect: () => onSuspend(c) }
                     : { label: "Reactivate company", icon: CheckCircle2, separated: true, onSelect: () => onReactivate(c) },
@@ -142,7 +144,7 @@ export const CompaniesView: React.FC<CompaniesViewProps> = ({ companies, isLoadi
         },
       },
     ],
-    [onEdit, onSuspend, onReactivate]
+    [onEdit, onSuspend, onReactivate, onResetPassword]
   );
 
   return (

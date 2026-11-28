@@ -8,11 +8,11 @@ import {
   uniqueIndex,
   primaryKey,
   check,
-  customType,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { employeeStatusEnum } from "./enums";
 import { organizations, branches, departments, designations } from "./organizations";
+import { bytea } from "./columns";
 
 // 7. Employee (`employees`)
 export const employees = pgTable(
@@ -64,10 +64,6 @@ export const employees = pgTable(
     check("employees_device_privilege_chk", sql`${table.device_privilege} IN ('USER', 'ADMIN')`),
   ]
 );
-
-const bytea = customType<{ data: Buffer; driverData: Buffer }>({
-  dataType: () => "bytea",
-});
 
 // 7b. EmployeePhoto (`employee_photos`): at most one small image per employee. Kept out of
 // `employees` so lists never carry image bytes.

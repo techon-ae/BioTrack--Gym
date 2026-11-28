@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Combobox, FormDialog, FormField, FormSection, Input, MultiDropdown, Select, Switch, DatePicker } from "@biometric/ui";
 import {
+  isWholeDayRequest,
   leaveTypeLabel,
   MANUAL_PUNCH_STATES,
   REQUEST_TYPE_LABEL,
@@ -9,7 +10,7 @@ import {
   type PunchState,
   type RequestType,
 } from "@biometric/shared";
-import { useRequestEmployeeSearch } from "../hooks/useRequests";
+import { useRequestEmployeeSearch, useShiftOptions } from "../hooks/useRequests";
 import { useLeaveTypes } from "../../leave/hooks/useLeave";
 import type { RequestPayload } from "../services/requests.service";
 import { PUNCH_STATE_LABEL } from "../lib/format";
@@ -27,6 +28,7 @@ const emptyForm = () => ({
   startDate: today(),
   endDate: today(),
   leaveType: "" as LeaveType | "",
+  shiftId: "",
   startAt: "",
   endAt: "",
   reason: "",
@@ -38,6 +40,7 @@ const INTRO: Record<RequestType, string> = {
   LEAVE: "Whole days off. Choose the first and the last day.",
   OVERTIME: "Extra time worked outside the shift.",
   TRAINING: "Time spent on a course or training.",
+  SHIFT_CHANGE: "Work another shift for some days. Once approved it replaces the usual shift on those days only.",
 };
 
 /** Values to start the form with, e.g. the person and time from the day check. */
@@ -83,6 +86,7 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
   const leaveTypes = useLeaveTypes();
   // Several people: load everyone in reach (the dropdown filters them as you type).
   const employees = useRequestEmployeeSearch(open && !mine, multi ? 1000 : undefined);
+  const shiftOptions = useShiftOptions(open && type === "SHIFT_CHANGE");
   const set = (patch: Partial<ReturnType<typeof emptyForm>>) => setForm((f) => ({ ...f, ...patch }));
 
   useEffect(() => {
@@ -103,7 +107,9 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
       ? { punchTime: form.punchTime, punchState: form.punchState }
       : type === "LEAVE"
         ? { startDate: form.startDate, endDate: form.endDate, leaveType: form.leaveType || null }
-        : { startAt: form.startAt, endAt: form.endAt }),
+        : type === "SHIFT_CHANGE"
+          ? { startDate: form.startDate, endDate: form.endDate, shiftId: form.shiftId || null }
+          : { startAt: form.startAt, endAt: form.endAt }),
     ...(mine ? {} : { autoApprove: form.autoApprove }),
   };
   // Own requests are always for the signed-in employee, so the employee check is skipped.
@@ -200,8 +206,23 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
         </div>
       )}
 
-      {type === "LEAVE" && (
+      {isWholeDayRequest(type) && (
         <div className="grid gap-4 sm:grid-cols-2">
+          {type === "SHIFT_CHANGE" && (
+            <div className="sm:col-span-2">
+              <FormField label="Shift to work" htmlFor="req-shift" required>
+                <Select id="req-shift" value={form.shiftId} onChange={(e) => set({ shiftId: e.target.value })}>
+                  <option value="">Choose a shift...</option>
+                  {shiftOptions.data?.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            </div>
+          )}
+          {type === "LEAVE" && (
           <div className="sm:col-span-2">
             <FormField label="Leave type" htmlFor="req-leave-type" required>
               <Select id="req-leave-type" value={form.leaveType} onChange={(e) => set({ leaveType: e.target.value as LeaveType })}>
@@ -214,9 +235,11 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
               </Select>
             </FormField>
           </div>
+          )}
           <FormField label="First day" htmlFor="req-start-date" required>
             <DatePicker
               id="req-start-date"
+              min={type === "SHIFT_CHANGE" ? today() : undefined}
               value={form.startDate}
               onChange={(v) => {
                 const startDate = v;

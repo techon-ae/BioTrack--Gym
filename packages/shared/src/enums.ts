@@ -163,6 +163,7 @@ export const RequestType = {
   LEAVE: "LEAVE",
   OVERTIME: "OVERTIME",
   TRAINING: "TRAINING",
+  SHIFT_CHANGE: "SHIFT_CHANGE",
 } as const;
 export type RequestType = (typeof RequestType)[keyof typeof RequestType];
 

@@ -121,7 +121,7 @@ export class LeaveLimitService {
               eq(leave_adjustments.year, year)
             )
           );
-        const { entitled } = balanceFor({ leaveType: asked.leaveType, daysPerYear: Number(policy.days) }, year, person, { adjusted: 0, taken: 0, pending: 0 });
+        const { entitled } = balanceFor({ leaveType: asked.leaveType, daysPerYear: Number(policy.days) }, year, person, { adjusted: 0, taken: 0, booked: 0, pending: 0 });
         const short = leaveShortfall({
           allowance: (entitled ?? 0) + Number(adjusted?.days ?? 0),
           booked,

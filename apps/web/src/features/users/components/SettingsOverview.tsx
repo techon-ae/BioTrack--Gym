@@ -1,8 +1,9 @@
 import React from "react";
-import { Building2, CalendarDays, Clock, Shield, ShieldCheck, Sliders, Users } from "lucide-react";
+import { Briefcase, Building2, CalendarDays, Clock, Shield, ShieldCheck, Sliders, Users } from "lucide-react";
 import { SettingRow, SettingsPanel } from "@/components/SettingRow";
 import { AttendanceLockSetting } from "../../attendance/components/AttendanceLockSetting";
 import { ApprovalStepsSetting } from "../../requests/components/ApprovalStepsSetting";
+import { RequestEmailsSetting } from "../../requests/components/RequestEmailsSetting";
 
 interface SettingsOverviewProps {
   /** Company admin: also the settings changed right on this page. */
@@ -15,7 +16,7 @@ interface SettingsOverviewProps {
   accounts: { total: number; active: number };
   roleCount: number;
   branchCount: number | null;
-  onOpenTab: (tab: "users" | "permissions" | "audit" | "display") => void;
+  onOpenTab: (tab: "users" | "permissions" | "audit" | "display" | "company") => void;
   onOpenPage: (tab: string) => void;
 }
 
@@ -62,6 +63,14 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = (props) => {
         )}
 
         <SettingsPanel title="General">
+          {isCompanyAdmin && (
+            <SettingRow
+              icon={Briefcase}
+              title="Company profile"
+              description="Name, address, contact details and logo."
+              onOpen={() => onOpenTab("company")}
+            />
+          )}
           {canSeeBranches && (
             <SettingRow
               icon={Building2}
@@ -97,6 +106,7 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = (props) => {
             <>
               <AttendanceLockSetting />
               <ApprovalStepsSetting />
+              <RequestEmailsSetting />
             </>
           )}
         </SettingsPanel>

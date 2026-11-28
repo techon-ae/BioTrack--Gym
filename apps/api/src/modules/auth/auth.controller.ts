@@ -20,8 +20,9 @@ import {
 } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import type { Response, Request } from "express";
-import { AuthService } from "./auth.service";
+import { AuthService, type AuthResult } from "./auth.service";
 import { LoginDto, UpdatePreferencesDto, UserResponseDto, AuthResponseDto } from "./dto";
+import { TwoStepLoginDto } from "./dto/two-step.dto";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { extractToken } from "../../common/utils/extract-token";
@@ -68,8 +69,27 @@ export class AuthController {
       userAgent,
     });
     if ("companies" in result) return { message: "Choose your company", companies: result.companies };
-    const { accessToken, user, rememberMe } = result;
+    if ("twoStep" in result) return { message: "Enter the code from your authenticator app", twoStep: result.twoStep };
+    return this.signedIn(res, result);
+  }
 
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Post("login/two-step")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Second sign-in step: the code from the authenticator app" })
+  async loginTwoStep(
+    @Body() dto: TwoStepLoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponseDto> {
+    const result = await this.authService.completeTwoStep(dto, {
+      ip: req.ip || req.socket.remoteAddress,
+      userAgent: req.headers["user-agent"],
+    });
+    return this.signedIn(res, result);
+  }
+
+  private signedIn(res: Response, { accessToken, user, rememberMe }: AuthResult): AuthResponseDto {
     const maxAgeMs = (rememberMe ? 30 : 7) * 24 * 60 * 60 * 1000;
 
     res.cookie(this.cookieName, accessToken, {

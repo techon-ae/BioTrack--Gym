@@ -10,6 +10,8 @@ import { CompanyDialog } from "../components/CompanyDialog";
 import { SuperAdminAuditView } from "../components/SuperAdminAuditView";
 import { SuperAdminDevicesView } from "../components/SuperAdminDevicesView";
 import { SuperAdminSidebar } from "../components/SuperAdminSidebar";
+import { ResetAdminPasswordDialog } from "../components/ResetAdminPasswordDialog";
+import { SuperAdminPasswordDialog } from "../components/SuperAdminPasswordDialog";
 import { PAGE_TEXT, type SuperAdminTab } from "../lib/pages";
 
 
@@ -22,6 +24,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
   const companies = useQuery({ queryKey: superAdminKeys.companies, queryFn: superAdminApi.getCompanies });
   // null: closed. "new": add a company; a company: edit it.
   const [editing, setEditing] = useState<CompanyItem | "new" | null>(null);
+  const [resetting, setResetting] = useState<CompanyItem | null>(null);
+  const [changingPassword, setChangingPassword] = useState(false);
   const isFetching = useIsFetching({ queryKey: superAdminKeys.all }) > 0;
   const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey: superAdminKeys.all }), [queryClient]);
 
@@ -53,6 +57,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
         counts={{ companies: companies.data?.length }}
         admin={admin}
         onLogout={logout}
+        onChangePassword={() => setChangingPassword(true)}
       />
 
       <div className="min-w-0 flex-1 p-3 lg:p-4">
@@ -89,12 +94,15 @@ export const SuperAdminDashboardPage: React.FC = () => {
                 onSuspend={setSuspending}
                 onReactivate={reactivate}
                 onEdit={setEditing}
+                onResetPassword={setResetting}
               />
             )}
           </main>
         </div>
       </div>
 
+      <ResetAdminPasswordDialog company={resetting} onClose={() => setResetting(null)} />
+      <SuperAdminPasswordDialog open={changingPassword} onOpenChange={setChangingPassword} />
       <CompanyDialog company={editing} onClose={() => setEditing(null)} onSaved={() => void refresh()} />
       <ConfirmDialog
         open={suspending !== null}

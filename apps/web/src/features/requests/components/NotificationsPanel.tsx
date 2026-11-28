@@ -8,7 +8,7 @@ import { describeWhen, formatStamp } from "../lib/format";
 const PAGE_SIZE = 50;
 
 /** The page that lists each request type in full. */
-const TYPE_PAGE: Record<RequestType, string> = { MANUAL_LOG: "manual-logs", LEAVE: "leave", OVERTIME: "overtime", TRAINING: "training" };
+const TYPE_PAGE: Record<RequestType, string> = { MANUAL_LOG: "manual-logs", LEAVE: "leave", OVERTIME: "overtime", TRAINING: "training", SHIFT_CHANGE: "shift-change" };
 
 /** "casual leave", "manual log": what the person asked for, as read in a sentence. */
 const asked = (r: RequestItem) => (r.type === "LEAVE" && r.leaveType ? leaveTypeLabel(r.leaveType) : REQUEST_TYPE_LABEL[r.type]).toLowerCase();

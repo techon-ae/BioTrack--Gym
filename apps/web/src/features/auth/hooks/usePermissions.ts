@@ -24,8 +24,8 @@ const TAB_MODULE: Record<string, ModuleKey> = {
   reports: "reports",
 };
 
-/** The four request kinds; the Requests page opens when any one of them can be read. */
-export const REQUEST_MODULES = ["manual_logs", "leave_requests", "overtime_requests", "training_requests"] as const;
+/** The five request kinds; the Requests page opens when any one of them can be read. */
+export const REQUEST_MODULES = ["manual_logs", "leave_requests", "overtime_requests", "training_requests", "shift_change_requests"] as const;
 
 /** The Shifts page holds four modules (breaks, time tables, shifts, assignments); any one opens it. */
 export const SHIFT_PAGE_MODULES = ["break_policies", "timetables", "shifts", "shift_assignments"] as const;

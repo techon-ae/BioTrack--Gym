@@ -5,8 +5,10 @@ import {
   reportDefinition,
   reportToCsv,
   type ResolvedScope,
+  companyAddressLine,
 } from "@biometric/shared";
 import { ReportsService } from "./reports.service";
+import { CompanyProfileService } from "../organization/company-profile.service";
 import { reportToPdf } from "./report-pdf";
 import { reportToXlsx } from "./report-xlsx";
 import type { ReportQueryDto } from "./dto";
@@ -38,7 +40,17 @@ const day = (iso: string) =>
 /** A report as a file, for a download and for a scheduled delivery. */
 @Injectable()
 export class ReportFileService {
-  constructor(private readonly reports: ReportsService) {}
+  constructor(
+    private readonly reports: ReportsService,
+    private readonly profiles: CompanyProfileService
+  ) {}
+
+  /** Name, contact details and logo printed on a PDF. */
+  private async companyHeader(organizationId: string) {
+    const [profile, logo] = await Promise.all([this.profiles.get(organizationId), this.profiles.logo(organizationId)]);
+    const details = [companyAddressLine(profile), profile.phone, profile.email, profile.website].filter(Boolean).join("  |  ");
+    return { name: profile.name, details, logo: logo?.data ?? null };
+  }
 
   async render(
     organizationId: string,
@@ -69,6 +81,7 @@ export class ReportFileService {
           rows: full.rows,
           truncated: full.truncated,
           generatedAt: new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }) + " UTC",
+          company: await this.companyHeader(organizationId),
         })
       );
     } else if (format === "xlsx") {

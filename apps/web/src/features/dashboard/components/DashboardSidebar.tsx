@@ -52,6 +52,7 @@ import {
   type BranchedMenuItem,
 } from "@biometric/ui";
 import { ChangePasswordDialog } from "../../auth/components/ChangePasswordDialog";
+import { TwoStepDialog } from "../../auth/components/TwoStepDialog";
 import type { BranchItem } from "../../organization/services/organization.service";
 import { useIsNarrowScreen } from "../../../lib/useIsNarrowScreen";
 import { SidebarNavGroup } from "./SidebarNavGroup";
@@ -129,6 +130,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   onLogout,
 }) => {
   const [passwordOpen, setPasswordOpen] = React.useState(false);
+  const [twoStepOpen, setTwoStepOpen] = React.useState(false);
   // On a phone the full menu would leave no room for the page, so it is always the icon rail.
   const isNarrow = useIsNarrowScreen();
   const isSidebarCollapsed = collapsedByUser || isNarrow;
@@ -148,7 +150,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     activeTab === "users" ||
     activeTab === "permissions" ||
     activeTab === "audit" ||
-    activeTab === "display";
+    activeTab === "display" ||
+    activeTab === "company";
 
   // Dynamic Navigation Sections strictly scoped to User Role & Active Feature Toggles
   const allNavSections = useMemo((): NavSection[] => {
@@ -289,6 +292,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     }
     if (can("training_requests", "read")) {
       approvalItems.push({ id: "training", label: "Training", icon: FileText, count: waiting("TRAINING") });
+    }
+    if (can("shift_change_requests", "read")) {
+      approvalItems.push({ id: "shift-change", label: "Shift change", icon: Clock, count: waiting("SHIFT_CHANGE") });
     }
     // Anyone linked to an employee record can ask for their own.
     if (user?.employeeId) {
@@ -649,6 +655,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <KeyRound className="mr-2 h-4 w-4" />
               Change password
             </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setTwoStepOpen(true)} className="cursor-pointer font-medium">
+              <ShieldCheck className="mr-2 h-4 w-4" />
+              Two-step sign-in
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={onLogout} className="cursor-pointer font-medium text-bad">
               <LogOut className="mr-2 h-4 w-4" />
               Sign out
@@ -656,6 +666,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           </DropdownMenuContent>
         </DropdownMenu>
         <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
+        <TwoStepDialog open={twoStepOpen} onOpenChange={setTwoStepOpen} />
       </div>
     </aside>
   );

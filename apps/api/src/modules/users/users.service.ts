@@ -58,6 +58,7 @@ export interface UserListItem {
   /** Whose data the account sees, with names. */
   access: AccessSummary;
   isActive: boolean;
+  twoStepEnabled: boolean;
   branchId: string | null;
   branchName: string | null;
   employeeId: string | null;
@@ -92,6 +93,7 @@ export class UsersService {
         customRoleName: custom_roles.name,
         accessScope: users.access_scope,
         isActive: users.is_active,
+        twoStepAt: users.totp_enabled_at,
         branchId: users.branch_id,
         branchName: branches.name,
         employeeId: users.employee_id,
@@ -133,6 +135,7 @@ export class UsersService {
       customRoleId: r.customRoleId,
       customRoleName: r.customRoleName ?? null,
       isActive: r.isActive,
+      twoStepEnabled: Boolean(r.twoStepAt),
       branchId: r.branchId,
       branchName: r.branchName || null,
       employeeId: r.employeeId,

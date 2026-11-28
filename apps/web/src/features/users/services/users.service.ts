@@ -20,6 +20,7 @@ export interface UserAccountItem {
   /** Whose data the account sees, with names. */
   access: AccessSummary;
   isActive: boolean;
+  twoStepEnabled: boolean;
   branchId: string | null;
   branchName: string | null;
   employeeId: string | null;
@@ -60,6 +61,10 @@ const compact = <T extends object>(data: T) =>
   Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined && v !== "" && v !== null));
 
 export const usersApi = {
+  disableTwoStep(userId: string) {
+    return apiClient<{ message: string }>(`/users/${userId}/two-step/disable`, { method: "POST" });
+  },
+
   setEmail: (userId: string, email: string) =>
     apiClient<{ message: string }>(`/users/${userId}/email`, { method: "PATCH", body: JSON.stringify({ email }) }),
 

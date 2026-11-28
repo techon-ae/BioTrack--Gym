@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from "react";
-import { Shield, KeyRound, UserCheck, UserX, Clock, Mail } from "lucide-react";
+import { Shield, ShieldOff, KeyRound, UserCheck, UserX, Clock, Mail } from "lucide-react";
 import { DataTable, FilterBar, FilterSelect, SearchField, type ColumnDef, StatusBadge, formatInstantDateTime, RowMenu, type RowMenuItem } from "@biometric/ui";
 import { ACCESS_SCOPE_LABEL, Role, describeAccess } from "@biometric/shared";
 import type { UserAccountItem } from "../services/users.service";
 import { useCustomRoleMutations, useCustomRoles } from "../hooks/useCustomRoles";
 import { ChangeRoleDialog } from "./ChangeRoleDialog";
 import { ResetPasswordDialog } from "./ResetPasswordDialog";
+import { DisableTwoStepDialog } from "./DisableTwoStepDialog";
 import { ChangeEmailDialog } from "./ChangeEmailDialog";
 import { accountName } from "../lib/account-name";
 import { ROLE_META } from "./role-permissions/role-meta";
@@ -31,6 +32,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
   const [changing, setChanging] = useState<UserAccountItem | null>(null);
   const [resetting, setResetting] = useState<UserAccountItem | null>(null);
   const [emailing, setEmailing] = useState<UserAccountItem | null>(null);
+  const [unlocking, setUnlocking] = useState<UserAccountItem | null>(null);
   const { user: me } = useAuth();
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
@@ -113,6 +115,9 @@ export const UsersView: React.FC<UsersViewProps> = ({
             ...(canChangeRole ? [{ label: "Change role", icon: Shield, onSelect: () => setChanging(u) }] : []),
             ...(canUpdate && (u.id !== me?.id || canChangeRole) ? [{ label: "Change email", icon: Mail, onSelect: () => setEmailing(u) }] : []),
             ...(canUpdate && u.id !== me?.id ? [{ label: "Reset password", icon: KeyRound, onSelect: () => setResetting(u) }] : []),
+            ...(canUpdate && u.id !== me?.id && u.twoStepEnabled
+              ? [{ label: "Turn off two-step sign-in", icon: ShieldOff, onSelect: () => setUnlocking(u) }]
+              : []),
             ...(canUpdate
               ? [
                   u.isActive
@@ -168,6 +173,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
       />
 
       <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} />
+      <DisableTwoStepDialog user={unlocking} onClose={() => setUnlocking(null)} />
       <ChangeEmailDialog user={emailing} onClose={() => setEmailing(null)} />
 
       <ChangeRoleDialog

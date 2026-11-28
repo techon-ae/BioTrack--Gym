@@ -61,16 +61,7 @@ Do these in order. The full server guide is [docs/DEPLOYMENT.md](docs/DEPLOYMENT
 - [ ] **Change every demo password** that is still `admin123`. This password is written in the project files, so anyone who sees the code knows it.
   - Your own: initials at the bottom of the sidebar, then **Change password**.
   - Other accounts: **Settings > Accounts**, then **...** and **Reset password**. Switch off accounts you do not use.
-- [ ] **Change the Super Admin password.** The app has no screen for this yet. Run on the server:
-
-  ```bash
-  read -s -p "New super admin password: " NEWPW; echo
-  HASH=$(docker exec -e P="$NEWPW" -w /app/apps/api biometric-api node -e "console.log(require('bcryptjs').hashSync(process.env.P,10))")
-  echo "UPDATE super_admins SET password_hash = :'h' WHERE email = 'superadmin@mphasis.com';" | docker exec -i biometric-postgres psql -U postgres -d biometric -v h="$HASH"
-  unset NEWPW HASH
-  ```
-
-  The answer must be `UPDATE 1`. Use a long password.
+- [ ] **Change the Super Admin password.** Sign in at `/super-admin/login`, open your name at the bottom of the menu, then **Change password**.
 
 - [ ] **Test email.** Use "Forgot password" on the sign-in page. The account needs an email address.
 - [ ] **Test a scheduled report.** Reports > Scheduled reports > New schedule, then **...** and **Send now**.
@@ -92,20 +83,18 @@ These were not tried on real hardware, or were changed after the last test.
 
 ### Basic
 
-- [ ] Super Admin password change screen.
 - [ ] Database backup from the app.
 - [ ] Custom employee fields, certificates and documents.
 
 ### Attendance
 
-- [ ] Shift change request with approval.
 - [ ] Time off instead of overtime.
 - [ ] Approval flows with more than two steps.
 - [ ] Leave groups (different allowances for different people).
 - [ ] Custom pay codes.
 - [ ] Work codes (a code picked on the terminal when punching).
 - [ ] Custom report templates.
-- [ ] Reports: break times, punches against schedule, all exceptions in one list.
+- [ ] Reports: break times, punches against schedule.
 
 ### Devices and people
 

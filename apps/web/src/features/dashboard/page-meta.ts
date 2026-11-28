@@ -56,11 +56,14 @@ export const PAGE_META: Record<string, PageMeta> = {
   "manual-logs": { section: "Approvals", icon: FileText },
   overtime: { section: "Approvals", icon: Timer },
   training: { section: "Approvals", icon: FileText },
+  "shift-change": { section: "Approvals", icon: Clock },
   "my-requests": { section: "Approvals", icon: Timer },
   settings: { section: "Settings", icon: Settings },
   users: { section: "Settings", icon: UserCog },
   permissions: { section: "Settings", icon: ShieldCheck },
   audit: { section: "Settings", icon: History },
+  display: { section: "Settings", icon: Clock },
+  company: { section: "Settings", icon: Building2 },
   profile: { section: "Settings", icon: Building2 },
 };
 

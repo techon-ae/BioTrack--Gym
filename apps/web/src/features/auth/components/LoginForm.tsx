@@ -7,6 +7,7 @@ import { useAuth } from "../hooks/useAuth";
 import { AUTH_BUTTON, AuthError } from "./AuthLayout";
 import { CompanyPicker } from "./CompanyPicker";
 import { LoginField } from "./LoginField";
+import { TwoStepCodeForm } from "./TwoStepCodeForm";
 
 interface LoginFormProps {
   onSuccess?: () => void;
@@ -16,7 +17,8 @@ interface LoginFormProps {
  * Signs in with email and password. When they fit accounts in several companies, the person picks one.
  */
 export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
-  const { login, isSigningIn, error, clearError } = useAuth();
+  const { login, verifyCode, isSigningIn, error, clearError } = useAuth();
+  const [ticket, setTicket] = useState<string | null>(null);
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -28,9 +30,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
 
   const send = async (credentials: LoginInput) => {
     try {
-      const choices = await login(credentials);
-      if (choices) setCompanies(choices);
-      else onSuccess?.();
+      const next = await login(credentials);
+      if (!next) onSuccess?.();
+      else if ("ticket" in next) setTicket(next.ticket);
+      else setCompanies(next.companies);
     } catch {
       // Shown from the context.
     }
@@ -53,6 +56,30 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
     }
     await send(result.data);
   };
+
+  if (ticket) {
+    return (
+      <>
+        <AuthError message={error} />
+        <TwoStepCodeForm
+          disabled={isSigningIn}
+          onSubmit={(code) => {
+            clearError();
+            verifyCode(ticket, code).then(
+              () => onSuccess?.(),
+              () => undefined // Shown from the context.
+            );
+          }}
+          onBack={() => {
+            clearError();
+            setTicket(null);
+            setCompanies(null);
+            setPassword("");
+          }}
+        />
+      </>
+    );
+  }
 
   if (companies) {
     return (

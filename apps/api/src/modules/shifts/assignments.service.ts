@@ -330,6 +330,28 @@ export class AssignmentsService {
     };
   }
 
+  /** For a shift change request: the shift exists and the person has no temporary shift on those days. */
+  async assertTemporaryFree(
+    organizationId: string,
+    change: { employeeId: string; shiftId: string; startDate: string; endDate: string }
+  ): Promise<void> {
+    const allShifts = await this.shiftsService.listShifts(organizationId);
+    const shift = allShifts.find((s) => s.id === change.shiftId);
+    if (!shift) throw new BadRequestException("Selected shift does not exist.");
+    const names = await this.targetNames(organizationId, [{ type: "EMPLOYEE", id: change.employeeId }]);
+    await this.assertNoTargetClash({
+      organizationId,
+      shift,
+      allShifts,
+      targetType: "EMPLOYEE",
+      targetIds: [change.employeeId],
+      startDate: change.startDate,
+      endDate: change.endDate,
+      names: new Map([[change.employeeId, names.get(`EMPLOYEE:${change.employeeId}`) ?? "This employee"]]),
+      temporary: true,
+    });
+  }
+
   /**
    * One target cannot have two shifts that can fall on the same days in overlapping dates, and a
    * member of two groups cannot end up with two clashing group shifts. Temporary shifts are

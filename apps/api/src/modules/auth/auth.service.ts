@@ -12,6 +12,7 @@ import {
   audit_logs,
   rolePermissions,
   custom_roles,
+  employees,
   eq,
   and,
   sql,
@@ -22,6 +23,7 @@ import {
   Role,
   type RolePermissionsConfig,
   type CompanyChoice,
+  employmentEnded,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { hashToken } from "../../common/utils/extract-token";
@@ -29,6 +31,12 @@ import { resolveCustomRoleModules, resolveRoleModules } from "../../common/permi
 import { resolveScope } from "../../common/scope/resolve-scope";
 import { LoginDto, UserResponseDto } from "./dto";
 import { SignInService } from "./sign-in.service";
+import { TwoStepService } from "./two-step.service";
+import type { TwoStepLoginDto } from "./dto/two-step.dto";
+import { countFailedAttempt } from "./failed-attempts";
+
+/** Marks the short ticket between the password and the code, so it can never be taken for anything else. */
+const TWO_STEP_PURPOSE = "two-step";
 
 export interface AuthResult {
   accessToken: string;
@@ -44,6 +52,7 @@ export class AuthService {
     private readonly databaseService: DatabaseService,
     private readonly jwtService: JwtService,
     private readonly signIn: SignInService,
+    private readonly twoStep: TwoStepService,
   ) {}
 
   /**
@@ -53,17 +62,60 @@ export class AuthService {
   async login(
     dto: LoginDto,
     meta?: { ip?: string; userAgent?: string },
-  ): Promise<AuthResult | { companies: CompanyChoice[] }> {
+  ): Promise<AuthResult | { companies: CompanyChoice[] } | { twoStep: { ticket: string } }> {
     const found = await this.signIn.resolve(dto.identifier.toLowerCase().trim(), dto.password, dto.companyId);
     if ("companies" in found) return found;
-    return this.openSession(found.account.user, found.account.org, dto, meta);
+    const { user, org } = found.account;
+    // The password is right, but nothing opens until the code is: the ticket only says who passed step one.
+    if (user.totp_enabled_at) {
+      return { twoStep: { ticket: this.jwtService.sign({ sub: user.id, purpose: TWO_STEP_PURPOSE }, { expiresIn: "5m" }) } };
+    }
+    return this.openSession(user, org, dto, meta);
+  }
+
+  /** Step two: the code from the authenticator app (or a recovery code) opens the session. */
+  async completeTwoStep(dto: TwoStepLoginDto, meta?: { ip?: string; userAgent?: string }): Promise<AuthResult> {
+    let userId: string | null = null;
+    try {
+      const payload = this.jwtService.verify<{ sub?: string; purpose?: string }>(dto.ticket);
+      if (payload.purpose === TWO_STEP_PURPOSE) userId = payload.sub ?? null;
+    } catch {
+      userId = null;
+    }
+    const again = () => new UnauthorizedException("That took too long. Sign in with your password again.");
+    if (!userId) throw again();
+    const [account] = await this.databaseService.db
+      .select({ user: users, org: organizations, employment: employees.status, endDate: employees.end_date })
+      .from(users)
+      .innerJoin(organizations, eq(users.organization_id, organizations.id))
+      .leftJoin(employees, eq(users.employee_id, employees.id))
+      .where(eq(users.id, userId));
+    if (!account) throw again();
+    const { user, org } = account;
+    if (user.locked_until && user.locked_until > new Date()) {
+      throw new UnauthorizedException("Too many wrong tries. The account is locked for 15 minutes.");
+    }
+    // Things may have changed since the password step.
+    if (
+      !user.is_active ||
+      org.status === "SUSPENDED" ||
+      org.status === "CANCELLED" ||
+      employmentEnded(account.employment, account.endDate, org.default_timezone)
+    ) {
+      throw again();
+    }
+    if (!(await this.twoStep.accept(user, dto.code))) {
+      await countFailedAttempt(this.databaseService.db, [user.id]);
+      throw new UnauthorizedException("That code is not right. After 5 wrong tries the account is locked for 15 minutes.");
+    }
+    return this.openSession(user, org, dto, meta);
   }
 
   /** Records the sign-in and returns the session token of an account whose password was just checked. */
   private async openSession(
     foundUser: User,
     org: Organization,
-    dto: LoginDto,
+    dto: Pick<LoginDto, "rememberMe">,
     meta?: { ip?: string; userAgent?: string },
   ): Promise<AuthResult> {
     const orgId = org.id;

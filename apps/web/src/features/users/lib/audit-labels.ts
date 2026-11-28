@@ -57,7 +57,14 @@ const ACTION_LABELS: Record<string, string> = {
   PASSWORD_RESET_REQUESTED: "Asked for a password reset link",
   PASSWORD_RESET: "Reset their password by email",
   USER_PASSWORD_RESET: "Reset an account's password",
+  TWO_STEP_ENABLED: "Turned on two-step sign-in",
+  TWO_STEP_DISABLED: "Turned off two-step sign-in",
+  TWO_STEP_RECOVERY_CODE_USED: "Signed in with a recovery code",
+  USER_TWO_STEP_DISABLED: "Turned off an account's two-step sign-in",
   EMPLOYEES_IMPORTED: "Imported employees from Excel",
+  COMPANY_PROFILE_UPDATED: "Changed the company profile",
+  COMPANY_LOGO_CHANGED: "Changed the company logo",
+  COMPANY_LOGO_REMOVED: "Removed the company logo",
   REPORT_SCHEDULE_CREATED: "Scheduled a report",
   REPORT_SCHEDULE_UPDATED: "Changed a scheduled report",
   REPORT_SCHEDULE_DELETED: "Deleted a scheduled report",
@@ -69,6 +76,8 @@ const ACTION_LABELS: Record<string, string> = {
   COMPANY_RENEWED: "End date extended: company reactivated",
   PROVISION_COMPANY: "Created a company",
   SUSPEND_COMPANY: "Suspended a company",
+  SUPER_ADMIN_PASSWORD_CHANGED: "Super Admin changed their password",
+  COMPANY_ADMIN_PASSWORD_RESET: "Super Admin reset a company admin's password",
   REACTIVATE_COMPANY: "Reactivated a company",
 };
 

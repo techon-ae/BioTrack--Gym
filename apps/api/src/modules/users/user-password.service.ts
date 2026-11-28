@@ -3,6 +3,7 @@ import { audit_logs, employees, password_reset_tokens, users, and, eq, sql } fro
 import { Role, type ResolvedScope, type RolePermissionsConfig } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { assertPasswordAllowed } from "../../common/utils/password-rule";
+import { clearTwoStep } from "../../common/utils/clear-two-step";
 import { AuthService } from "../auth/auth.service";
 import { PasswordService } from "../auth/password.service";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
@@ -98,6 +99,24 @@ export class UserPasswordService {
       });
     });
     return { message: `Password set for "${target.email ?? target.username}". They were signed out everywhere.` };
+  }
+
+  /** For someone who lost their phone and recovery codes. The same limits as a password reset. */
+  async disableTwoStep(organizationId: string, actor: UserResponseDto, scope: ResolvedScope, targetId: string) {
+    if (targetId === actor.id) throw new BadRequestException("Turn your own off from your menu, with your password.");
+    const target = await this.findManageable(organizationId, actor, scope, targetId);
+    await this.db.transaction(async (tx) => {
+      await clearTwoStep(tx, target.id);
+      await tx.insert(audit_logs).values({
+        organization_id: organizationId,
+        user_id: actor.id,
+        action: "USER_TWO_STEP_DISABLED",
+        entity: "users",
+        entity_id: target.id,
+        details: { username: target.username, role: target.role },
+      });
+    });
+    return { message: `Two-step sign-in is off for "${target.email ?? target.username}".` };
   }
 
   /** Throws unless the target's rights and data access both fit inside the actor's. */

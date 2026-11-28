@@ -118,6 +118,14 @@ export class UsersController {
   // ==========================================
   // SET A NEW PASSWORD
   // ==========================================
+  @Post(":id/two-step/disable")
+  @RequirePermission(["users", "update"])
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Turn off another account's two-step sign-in (same limits as a password reset)" })
+  disableTwoStep(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) userId: string) {
+    return this.userPasswords.disableTwoStep(this.getOrgId(user), user, scopeOf(user), userId);
+  }
+
   @Post(":id/password")
   @RequirePermission(["users", "update"])
   @HttpCode(HttpStatus.OK)

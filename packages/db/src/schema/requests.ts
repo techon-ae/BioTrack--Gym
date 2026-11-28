@@ -8,7 +8,6 @@ import {
   index,
   check,
   integer,
-  customType,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import {
@@ -18,7 +17,9 @@ import {
   requestActionEnum,
 } from "./enums";
 import { organizations } from "./organizations";
+import { bytea } from "./columns";
 import { employees } from "./employees";
+import { schedule_assignments, shifts } from "./schedules";
 import { users } from "./auth";
 
 // 31. Request (`requests`)
@@ -42,6 +43,9 @@ export const requests = pgTable(
     punch_state: punchStateEnum("punch_state"),
     // Leave only: SICK, CASUAL, ANNUAL ... (LEAVE_TYPES in @biometric/shared). Null for older requests.
     leave_type: varchar("leave_type", { length: 20 }),
+    // Shift change only: the shift asked for, and the temporary assignment its approval made.
+    shift_id: uuid("shift_id").references(() => shifts.id, { onDelete: "set null" }),
+    assignment_id: uuid("assignment_id").references(() => schedule_assignments.id, { onDelete: "set null" }),
     reason: text("reason"),
     auto_approved: boolean("auto_approved").default(false).notNull(),
     created_by_user_id: uuid("created_by_user_id").references(() => users.id, {
@@ -102,8 +106,6 @@ export const request_histories = pgTable(
   },
   (table) => [index("request_histories_request_idx").on(table.request_id, table.created_at)]
 );
-
-const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 // Files on a request (PDF, JPEG, PNG). Kept apart so request lists never carry file bytes.
 export const request_attachments = pgTable(

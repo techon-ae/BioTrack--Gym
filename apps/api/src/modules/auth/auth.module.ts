@@ -10,6 +10,8 @@ import { MailModule } from "../../common/mail/mail.module";
 import { PasswordController } from "./password.controller";
 import { PasswordService } from "./password.service";
 import { SignInService } from "./sign-in.service";
+import { TwoStepController } from "./two-step.controller";
+import { TwoStepService } from "./two-step.service";
 
 @Module({
   imports: [
@@ -26,8 +28,8 @@ import { SignInService } from "./sign-in.service";
       }),
     }),
   ],
-  controllers: [AuthController, PasswordController],
-  providers: [AuthService, JwtStrategy, PasswordService, SignInService],
+  controllers: [AuthController, PasswordController, TwoStepController],
+  providers: [AuthService, JwtStrategy, PasswordService, SignInService, TwoStepService],
   exports: [AuthService, PasswordService, JwtModule, PassportModule],
 })
 export class AuthModule {}

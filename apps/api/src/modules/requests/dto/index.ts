@@ -3,7 +3,7 @@ import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, Max
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { MANUAL_PUNCH_STATES, MAX_LEAVE_TYPE_LENGTH, MAX_REASON_LENGTH, type PunchState, type RequestType } from "@biometric/shared";
 
-const TYPES = ["MANUAL_LOG", "LEAVE", "OVERTIME", "TRAINING"] as const;
+const TYPES = ["MANUAL_LOG", "LEAVE", "OVERTIME", "TRAINING", "SHIFT_CHANGE"] as const;
 const STATUSES = ["PENDING", "APPROVED", "REJECTED", "REVOKED", "ALL"] as const;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -59,6 +59,11 @@ export class CreateOwnRequestDto {
   @IsString()
   @MaxLength(MAX_REASON_LENGTH)
   reason?: string;
+
+  @ApiPropertyOptional({ description: "Shift change: the shift asked for" })
+  @IsOptional()
+  @IsUUID("4", { message: "Choose a valid shift" })
+  shiftId?: string;
 }
 
 /** A request added for someone by a manager or admin. */
@@ -81,10 +86,17 @@ export class DecisionDto {
   note?: string;
 }
 
+/** Only the settings sent are changed. */
 export class ApprovalSettingsDto {
-  @ApiProperty({ description: "Manager first, then HR. Off: one approval decides." })
+  @ApiPropertyOptional({ description: "Manager first, then HR. Off: one approval decides." })
+  @IsOptional()
   @IsBoolean()
-  twoStepApproval: boolean;
+  twoStepApproval?: boolean;
+
+  @ApiPropertyOptional({ description: "Email approvers and employees about requests" })
+  @IsOptional()
+  @IsBoolean()
+  requestEmails?: boolean;
 }
 
 export class ListRequestsQueryDto {

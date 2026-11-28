@@ -113,3 +113,7 @@ export function useRequestMutations(mine: boolean) {
 
   return { create, createMany, decide };
 }
+
+/** The shifts a shift change can ask for. */
+export const useShiftOptions = (enabled: boolean) =>
+  useQuery({ queryKey: ["requests", "shift-options"], queryFn: requestsApi.shiftOptions, enabled });

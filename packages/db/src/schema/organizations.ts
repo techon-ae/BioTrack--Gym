@@ -19,6 +19,7 @@ import { sql } from "drizzle-orm";
 import { organizationStatusEnum } from "./enums";
 import { superAdmins } from "./auth";
 import { employees } from "./employees";
+import { bytea } from "./columns";
 
 // 1. Organization (`organizations`)
 export const organizations = pgTable("organizations", {
@@ -27,6 +28,13 @@ export const organizations = pgTable("organizations", {
   slug: varchar("slug", { length: 63 }).notNull().unique(),
   status: organizationStatusEnum("status").default("TRIAL").notNull(),
   default_timezone: varchar("default_timezone", { length: 64 }).notNull(),
+  // Company profile, edited by the company admin: shown on reports and emails.
+  address: varchar("address", { length: 300 }),
+  city: varchar("city", { length: 100 }),
+  country: varchar("country", { length: 100 }),
+  phone: varchar("phone", { length: 30 }),
+  contact_email: varchar("contact_email", { length: 200 }),
+  website: varchar("website", { length: 200 }),
   plan_code: varchar("plan_code", { length: 50 }),
   max_branches: integer("max_branches"),
   max_employees: integer("max_employees"),
@@ -52,11 +60,23 @@ export const organizations = pgTable("organizations", {
   attendance_lock_day: smallint("attendance_lock_day"),
   // Requests need the manager's approval first, then HR's (BioTime-style workflow). Off: one approval.
   two_step_approval: boolean("two_step_approval").default(false).notNull(),
+  // Email approvers about waiting requests and the employee about the decision (needs SMTP on the server).
+  request_emails: boolean("request_emails").default(true).notNull(),
   created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [
   check("organizations_lock_day_chk", sql`${table.attendance_lock_day} IS NULL OR ${table.attendance_lock_day} BETWEEN 1 AND 28`),
 ]);
+
+// 1b. OrganizationLogo (`organization_logos`): one PNG or JPEG per company, kept apart so company rows stay small.
+export const organization_logos = pgTable("organization_logos", {
+  organization_id: uuid("organization_id")
+    .primaryKey()
+    .references((): AnyPgColumn => organizations.id, { onDelete: "cascade" }),
+  content_type: varchar("content_type", { length: 20 }).notNull(),
+  data: bytea("data").notNull(),
+  updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
 
 // 2. Branch (`branches`)
 export const branches = pgTable(

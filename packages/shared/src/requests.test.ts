@@ -100,3 +100,17 @@ test("approvalStep: one step, or the manager first and HR after", () => {
   assert.deepEqual(approvalStep({ ...base, actorRole: "COMPANY_ADMIN" }), { step: "FINAL" });
   assert.ok("refused" in approvalStep({ ...base, actorRole: "COMPANY_ADMIN", actorId: "u-m", managerApprovedBy: "u-m" }));
 });
+
+test("shift change: a shift, whole days, at most 62 of them", () => {
+  const base = { type: "SHIFT_CHANGE" as const, employeeId: "e1", shiftId: "s1", startDate: "2026-12-01", endDate: "2026-12-03" };
+  assert.deepEqual(validateRequest(base), []);
+  assert.match(validateRequest({ ...base, shiftId: null }).join(" "), /Choose the shift/);
+  assert.match(validateRequest({ ...base, endDate: "2026-11-30" }).join(" "), /before the first day/);
+  assert.match(validateRequest({ ...base, endDate: "2027-03-01" }).join(" "), /at most 62 days/);
+  assert.deepEqual(requestWorkDates(base), ["2026-12-01", "2026-12-02", "2026-12-03"]);
+  const stored = storedToInput(
+    { type: "SHIFT_CHANGE", employeeId: "e1", punchTime: null, punchState: null, startAt: "2026-11-30T20:00:00Z", endAt: "2026-12-03T20:00:00Z" },
+    "Asia/Dubai"
+  );
+  assert.deepEqual([stored.startDate, stored.endDate], ["2026-12-01", "2026-12-03"]);
+});

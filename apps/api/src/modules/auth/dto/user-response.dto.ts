@@ -58,4 +58,8 @@ export class AuthResponseDto {
   /** Set instead of `user` when the email and password fit more than one company: sign in again with one. */
   @ApiProperty({ required: false })
   companies?: { companyId: string; name: string }[];
+
+  /** Set instead of `user` when the account has two-step sign-in: send this ticket with the code. */
+  @ApiProperty({ required: false })
+  twoStep?: { ticket: string };
 }

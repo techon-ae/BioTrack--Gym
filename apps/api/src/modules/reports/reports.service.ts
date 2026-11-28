@@ -42,6 +42,7 @@ const QUERIES: Partial<Record<ReportKind, Builder>> = {
   daily_worked_hours: day.dailyWorkedHours,
   daily_overtime: day.dailyOvertime,
   daily_leave: day.dailyLeave,
+  daily_exceptions: day.dailyExceptions,
   daily_late_in: day.dailyLateIn,
   daily_early_out: day.dailyEarlyOut,
   daily_absent: day.dailyAbsent,

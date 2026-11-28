@@ -29,7 +29,7 @@ const idPipe = new ParseUUIDPipe({ exceptionFactory: () => new BadRequestExcepti
 
 /** Any of the four request modules with this action. The exact type is checked in the service. */
 const anyRequest = (action: CrudAction): PermissionKey[] =>
-  (["manual_logs", "leave_requests", "overtime_requests", "training_requests"] as const).map(
+  (["manual_logs", "leave_requests", "overtime_requests", "training_requests", "shift_change_requests"] as const).map(
     (m) => [m, action] as PermissionKey
   );
 
@@ -42,6 +42,12 @@ export class RequestsController {
   constructor(private readonly requestsService: RequestsService) {}
 
   // ── The signed-in employee's own requests (no module right needed) ──
+
+  @Get("shift-options")
+  @ApiOperation({ summary: "The shifts a shift change can ask for (anyone signed in)" })
+  shiftOptions(@CurrentUser() user: UserResponseDto): Promise<{ id: string; name: string }[]> {
+    return this.requestsService.shiftOptions(toActor(user).organizationId);
+  }
 
   @Get("mine")
   @ApiOperation({ summary: "My own requests (paged; status defaults to PENDING, ALL for every status)" })
@@ -74,7 +80,7 @@ export class RequestsController {
   @RequireRoles(Role.COMPANY_ADMIN)
   @ApiOperation({ summary: "Turn two-step approval (manager, then HR) on or off (company admin)" })
   saveSettings(@CurrentUser() user: UserResponseDto, @Body() dto: ApprovalSettingsDto) {
-    return this.requestsService.saveSettings(toActor(user), { twoStepApproval: dto.twoStepApproval });
+    return this.requestsService.saveSettings(toActor(user), { twoStepApproval: dto.twoStepApproval, requestEmails: dto.requestEmails });
   }
 
   @Get("pending-counts")

@@ -8,6 +8,7 @@ export interface SearchPage {
   keywords: string;
   /** Needs read on one of these. Empty: open to everyone with the search box. */
   modules: ModuleKey[];
+  companyAdminOnly?: boolean;
 }
 
 /** Every page the top-bar search can open. */
@@ -21,6 +22,7 @@ export const SEARCH_PAGES: SearchPage[] = [
   { to: "manual-logs", title: "Manual Log", keywords: "missed punch correction", modules: ["manual_logs"] },
   { to: "overtime", title: "Overtime requests", keywords: "ot extra hours", modules: ["overtime_requests"] },
   { to: "training", title: "Training", keywords: "course requests", modules: ["training_requests"] },
+  { to: "shift-change", title: "Shift change requests", keywords: "swap roster temporary", modules: ["shift_change_requests"] },
   { to: "employees", title: "Employees", keywords: "staff people workforce register user id", modules: ["employees"] },
   { to: "groups", title: "Employee Groups", keywords: "team", modules: ["employee_groups"] },
   { to: "devices", title: "Devices", keywords: "machine terminal zkteco timmy biometric", modules: ["devices"] },
@@ -37,6 +39,7 @@ export const SEARCH_PAGES: SearchPage[] = [
   { to: "alerts", title: "Alerts", keywords: "email warning late absence", modules: ["policy_rules"] },
   { to: "users", title: "Accounts", keywords: "login password user access settings", modules: ["users"] },
   { to: "audit", title: "Activity log", keywords: "audit history", modules: ["audit_logs"] },
+  { to: "company", title: "Company profile", keywords: "name address logo phone email website", modules: [], companyAdminOnly: true },
   { to: "display", title: "Display settings", keywords: "time format 12 24 hour", modules: [] },
 ];
 

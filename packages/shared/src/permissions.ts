@@ -257,6 +257,19 @@ export const PERMISSION_MODULES = [
     },
   },
   {
+    key: "shift_change_requests",
+    label: "Shift Change Requests",
+    description: "Asking to work another shift for some days, and its approval.",
+    area: "Requests",
+    enforced: true,
+    hints: {
+      read: "See shift change requests",
+      create: "Ask a shift change for staff",
+      update: "Approve or reject shift changes",
+      delete: "Revoke an approved shift change",
+    },
+  },
+  {
     key: "reports",
     label: "Reports & Export",
     description: "Attendance reports and CSV export (opens in Excel).",
@@ -390,12 +403,13 @@ const STRUCTURE_READ: Overrides = {
   designations: readOnly(),
 };
 
-/** The four request kinds (Approvals): see, add for staff, approve or reject, revoke. */
+/** The five request kinds (Approvals): see, add for staff, approve or reject, revoke. */
 const ALL_REQUESTS: Overrides = {
   manual_logs: fullAccess(),
   leave_requests: fullAccess(),
   overtime_requests: fullAccess(),
   training_requests: fullAccess(),
+  shift_change_requests: fullAccess(),
 };
 
 /** Defaults keep today's access: what each role could already see or do. */
@@ -494,6 +508,7 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
     leave_requests: pick(flags.canApproveRequests, fullAccess()),
     overtime_requests: pick(flags.canApproveRequests, fullAccess()),
     training_requests: pick(flags.canApproveRequests, fullAccess()),
+    shift_change_requests: pick(flags.canApproveRequests, fullAccess()),
     reports: pick(flags.canExportReports, readOnly()),
     users: manager ? defaults.users : noAccess(),
     policy_rules: manager ? defaults.policy_rules : noAccess(),

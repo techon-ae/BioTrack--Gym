@@ -9,9 +9,9 @@ const PAGE_SIZE = 25;
 const THIS_YEAR = new Date().getFullYear();
 const YEARS = [THIS_YEAR + 1, THIS_YEAR, THIS_YEAR - 1, THIS_YEAR - 2];
 
-/** "12 of 30 left", or the days taken when the type has no allowance. */
+/** "12 of 30 available", or the days taken when the type has no allowance. */
 export const balanceText = (b: LeaveBalance): string =>
-  b.remaining === null ? `${b.taken} taken` : `${b.remaining} of ${(b.entitled ?? 0) + b.adjusted} left`;
+  b.available === null ? `${b.taken} taken` : `${b.available} of ${(b.entitled ?? 0) + b.adjusted} available`;
 
 /** Every person's leave balance for a year; HR sets the allowances and adjusts one person. */
 export const LeaveBalancesView: React.FC<{ canEdit: boolean }> = ({ canEdit }) => {
@@ -58,10 +58,11 @@ export const LeaveBalancesView: React.FC<{ canEdit: boolean }> = ({ canEdit }) =
               {row.original.balances.map((b) => (
                 <span
                   key={b.leaveType}
-                  title={`Allowance ${b.entitled ?? "none"}, adjusted ${b.adjusted}, taken ${b.taken}, waiting for approval ${b.pending}`}
+                  title={`Allowance ${b.entitled ?? "none"}, adjusted ${b.adjusted}, taken ${b.taken}, booked ${b.booked}, waiting for approval ${b.pending}`}
                   className={`rounded-lg px-2 py-0.5 text-xs ${b.remaining !== null && b.remaining < 0 ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-ink-2"}`}
                 >
                   {leaveTypeLabel(b.leaveType)}: {balanceText(b)}
+                  {b.booked > 0 ? `, ${b.booked} booked` : ""}
                   {b.pending > 0 ? `, ${b.pending} waiting` : ""}
                 </span>
               ))}

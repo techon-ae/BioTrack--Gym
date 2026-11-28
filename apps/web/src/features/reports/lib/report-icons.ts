@@ -1,6 +1,7 @@
 import type React from "react";
 import {
   AlarmClock,
+  AlertTriangle,
   ArrowLeftRight,
   Building2,
   CalendarCheck,
@@ -45,6 +46,7 @@ export const REPORT_ICON: Record<ReportKind, ReportIcon> = {
   daily_worked_hours: Timer,
   daily_overtime: Hourglass,
   daily_leave: Plane,
+  daily_exceptions: AlertTriangle,
   daily_late_in: AlarmClock,
   daily_early_out: LogOut,
   daily_absent: UserX,

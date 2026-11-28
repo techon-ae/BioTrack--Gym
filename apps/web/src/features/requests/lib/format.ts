@@ -1,4 +1,4 @@
-import { leaveTypeLabel, daysBetween, storedToInput, type PunchState, type RequestItem } from "@biometric/shared";
+import { isWholeDayRequest, leaveTypeLabel, daysBetween, storedToInput, type PunchState, type RequestItem } from "@biometric/shared";
 import { formatInstantDateTime } from "@biometric/ui";
 
 export const PUNCH_STATE_LABEL: Record<PunchState, string> = {
@@ -40,11 +40,12 @@ export function describeWhen(r: RequestItem): { main: string; sub: string } {
       sub: PUNCH_STATE_LABEL[r.punchState ?? "UNKNOWN"],
     };
   }
-  if (r.type === "LEAVE" && local.startDate && local.endDate) {
+  if (isWholeDayRequest(r.type) && local.startDate && local.endDate) {
     const days = daysBetween(local.startDate, local.endDate) + 1;
+    const kind = r.type === "SHIFT_CHANGE" ? (r.shiftName ?? "Deleted shift") : r.leaveType ? leaveTypeLabel(r.leaveType) : null;
     return {
       main: days === 1 ? formatDate(local.startDate) : `${formatDate(local.startDate)} to ${formatDate(local.endDate)}`,
-      sub: `${r.leaveType ? `${leaveTypeLabel(r.leaveType)}, ` : ""}${days} ${days === 1 ? "day" : "days"}`,
+      sub: `${kind ? `${kind}, ` : ""}${days} ${days === 1 ? "day" : "days"}`,
     };
   }
   if (local.startAt && local.endAt) {

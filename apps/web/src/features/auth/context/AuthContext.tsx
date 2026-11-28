@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { authApi } from "../services/auth.service";
+import { authApi, type AuthApiResponse } from "../services/auth.service";
 import { ApiError } from "@/lib/api-client";
 import type { AuthUser, CompanyChoice, LoginInput } from "@biometric/shared";
 import { setTimeFormat } from "@biometric/ui";
@@ -15,11 +15,15 @@ interface AuthContextType {
   /** A sign-in is on its way. */
   isSigningIn: boolean;
   error: string | null;
-  /** Resolves to a list of companies when one has to be picked, else null (signed in). */
-  login: (credentials: LoginInput) => Promise<CompanyChoice[] | null>;
+  /** Resolves to what is still needed (a company to pick, or a code), or null when signed in. */
+  login: (credentials: LoginInput) => Promise<NextSignInStep | null>;
+  /** The second step of an account with two-step sign-in. */
+  verifyCode: (ticket: string, code: string) => Promise<void>;
   logout: () => Promise<void>;
   clearError: () => void;
 }
+
+export type NextSignInStep = { companies: CompanyChoice[] } | { ticket: string };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -85,21 +89,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   }, [signedIn]);
 
-  const login = async (credentials: LoginInput) => {
+  /** Runs one sign-in request: signs in when it returns the user, else says what is still needed. */
+  const signIn = async (request: () => Promise<AuthApiResponse>): Promise<NextSignInStep | null> => {
     setIsSigningIn(true);
     setError(null);
     try {
-      const response = await authApi.login(credentials);
-      if (!response.user) return response.companies ?? null;
+      const response = await request();
+      if (response.twoStep) return { ticket: response.twoStep.ticket };
+      if (!response.user) return response.companies ? { companies: response.companies } : null;
       setUser(response.user);
       return null;
-    } catch (err: any) {
-      const msg = err.message || "Failed to log in";
-      setError(msg);
+    } catch (err) {
+      setError(err instanceof Error && err.message ? err.message : "Failed to log in");
       throw err;
     } finally {
       setIsSigningIn(false);
     }
+  };
+
+  const login = (credentials: LoginInput) => signIn(() => authApi.login(credentials));
+  const verifyCode = async (ticket: string, code: string) => {
+    await signIn(() => authApi.loginTwoStep(ticket, code));
   };
 
   const logout = async () => {
@@ -126,6 +136,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         isSigningIn,
         error,
         login,
+        verifyCode,
         logout,
         clearError,
       }}

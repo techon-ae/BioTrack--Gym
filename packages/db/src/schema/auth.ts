@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   check,
   type AnyPgColumn,
+  text,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { roleEnum, accessScopeEnum } from "./enums";
@@ -68,6 +69,12 @@ export const users = pgTable(
     failed_login_count: integer("failed_login_count").default(0).notNull(),
     locked_until: timestamp("locked_until", { withTimezone: true }),
     password_changed_at: timestamp("password_changed_at", { withTimezone: true }),
+    // Two-step sign-in: the authenticator secret (encrypted; on only once `totp_enabled_at` is set), the
+    // newest time step used (a code never works twice) and the hashes of unused recovery codes.
+    totp_secret: text("totp_secret"),
+    totp_enabled_at: timestamp("totp_enabled_at", { withTimezone: true }),
+    totp_last_step: integer("totp_last_step"),
+    totp_recovery_hashes: jsonb("totp_recovery_hashes").$type<string[]>(),
     last_login_at: timestamp("last_login_at", { withTimezone: true }),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

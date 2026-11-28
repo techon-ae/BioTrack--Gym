@@ -69,7 +69,7 @@ import { accountName } from "../../users/lib/account-name";
 const PAGE_IDS = new Set([
   "dashboard", "workbench", "punches", "branches", "departments", "designations", "employees", "groups",
   "devices", "shifts", "daily", "my-attendance", "leave", "holidays", "rules", "alerts", "reports",
-  "requests", "manual-logs", "overtime", "training", "my-requests", "settings", "users", "permissions", "audit", "display",
+  "requests", "manual-logs", "overtime", "training", "shift-change", "my-requests", "settings", "users", "permissions", "audit", "display", "company",
 ]);
 
 export const DashboardPage: React.FC = () => {
@@ -91,7 +91,8 @@ export const DashboardPage: React.FC = () => {
     activeTab === "users" ||
     activeTab === "permissions" ||
     activeTab === "audit" ||
-    activeTab === "display";
+    activeTab === "display" ||
+    activeTab === "company";
 
   // Global UI Store
   const {
@@ -584,6 +585,7 @@ export const DashboardPage: React.FC = () => {
                   {activeTab === "manual-logs" && !employeePortal && can("manual_logs", "read") && <RequestTypeView can={can} type={RequestType.MANUAL_LOG} />}
                   {activeTab === "overtime" && !employeePortal && can("overtime_requests", "read") && <RequestTypeView can={can} type={RequestType.OVERTIME} />}
                   {activeTab === "training" && !employeePortal && can("training_requests", "read") && <RequestTypeView can={can} type={RequestType.TRAINING} />}
+                  {activeTab === "shift-change" && !employeePortal && can("shift_change_requests", "read") && <RequestTypeView can={can} type={RequestType.SHIFT_CHANGE} />}
 
                   {(activeTab === "requests" || activeTab === "my-requests") && (
                     <RequestsView key={activeTab} can={can} mine={activeTab === "my-requests"} />
@@ -594,7 +596,8 @@ export const DashboardPage: React.FC = () => {
                     activeTab === "users" ||
                     activeTab === "permissions" ||
                     activeTab === "audit" ||
-                    activeTab === "display") && (
+                    activeTab === "display" ||
+                    activeTab === "company") && (
                     <SettingsHubView
                       userRole={role}
                       can={can}
