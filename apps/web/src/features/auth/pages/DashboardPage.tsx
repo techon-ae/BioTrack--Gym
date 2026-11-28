@@ -436,7 +436,11 @@ export const DashboardPage: React.FC = () => {
                   <EmptyState
                     icon={Lock}
                     title={`You don't have access to ${page.title}`}
-                    description="Your role does not include this page. Ask your company admin if you need it."
+                    description={
+                      (activeTab === "my-requests" || activeTab === "my-attendance") && !user?.employeeId
+                        ? "This page shows your own records, and your login is not linked to an employee record."
+                        : "Your role does not include this page. Ask your company admin if you need it."
+                    }
                     action={
                       <Button variant="outline" size="sm" onClick={() => handleTabChange("dashboard")} className="text-xs">
                         Go to dashboard
