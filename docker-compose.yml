@@ -76,6 +76,7 @@ services:
       # AI assistant (Google Gemini). Empty key = no assistant.
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GEMINI_FALLBACK_MODEL: ${GEMINI_FALLBACK_MODEL:-}
       ASSISTANT_DAILY_LIMIT: ${ASSISTANT_DAILY_LIMIT:-}
       # Encrypts saved FTP/SFTP passwords (empty = derived from JWT_SECRET).
       SECRETS_KEY: ${SECRETS_KEY:-}

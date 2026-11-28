@@ -5,6 +5,7 @@ import { ConfigService } from "@nestjs/config";
 // header, never in the address, and nothing here is stored.
 
 const DEFAULT_MODEL = "gemini-4-hydrogen";
+const DEFAULT_FALLBACK_MODEL = "gemini-3.5-flash-lite";
 const DEFAULT_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const TIMEOUT_MS = 45_000;
 
@@ -28,6 +29,9 @@ export interface Content {
   parts: Part[];
 }
 
+/** The model was overloaded or rate limited: another model may still answer. */
+export class ModelBusyError extends ServiceUnavailableException {}
+
 interface GenerateResponse {
   candidates?: { content?: Content; finishReason?: string }[];
   promptFeedback?: { blockReason?: string };
@@ -47,11 +51,17 @@ export class GeminiClient {
     return this.key() !== null;
   }
 
+  /** The models to try, best first. GEMINI_FALLBACK_MODEL="none" turns the second one off. */
+  models(): string[] {
+    const main = this.config.get<string>("GEMINI_MODEL")?.trim() || DEFAULT_MODEL;
+    const spare = this.config.get<string>("GEMINI_FALLBACK_MODEL")?.trim() || DEFAULT_FALLBACK_MODEL;
+    return spare === "none" || spare === main ? [main] : [main, spare];
+  }
+
   /** The model's next message, or null when it declined to answer. */
-  async generate(system: string, contents: Content[], functions: FunctionDeclaration[]): Promise<Content | null> {
+  async generate(model: string, system: string, contents: Content[], functions: FunctionDeclaration[]): Promise<Content | null> {
     const key = this.key();
     if (!key) throw new ServiceUnavailableException("The assistant is not set up on this server.");
-    const model = this.config.get<string>("GEMINI_MODEL")?.trim() || DEFAULT_MODEL;
     const base = this.config.get<string>("GEMINI_API_BASE")?.trim().replace(/\/+$/, "") || DEFAULT_BASE;
 
     let response: Response;
@@ -75,6 +85,9 @@ export class GeminiClient {
       // The reason is for the server's log; people only learn whether trying again can help.
       const detail = (await response.text().catch(() => "")).slice(0, 500);
       this.log.warn(`Gemini answered ${response.status} for model ${model}: ${detail}`);
+      if (response.status === 429 || response.status === 503) {
+        throw new ModelBusyError(response.status === 429 ? "The assistant is busy. Try again in a minute." : "The assistant could not answer. Try again in a moment.");
+      }
       throw new ServiceUnavailableException(
         response.status === 429
           ? "The assistant is busy. Try again in a minute."

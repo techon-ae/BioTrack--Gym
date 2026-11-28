@@ -5,7 +5,7 @@ import { localDateOf, weekdayOf, type AssistantAnswer, type AssistantStatus, typ
 import { DatabaseService } from "../../database/database.service";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { AssistantToolsService } from "./assistant-tools.service";
-import { GeminiClient, type Content } from "./gemini.client";
+import { GeminiClient, ModelBusyError, type Content } from "./gemini.client";
 import { buildSystemPrompt } from "./system-prompt";
 
 /** Most times the model may look something up before it has to answer. */
@@ -66,8 +66,19 @@ export class AssistantService {
       { role: "user", parts: [{ text: question }] },
     ];
 
+    // One model answers the whole question: lookups and their signatures are not moved between models.
+    const models = this.gemini.models();
+    let model = models[0];
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      const reply = await this.gemini.generate(system, contents, functions);
+      let reply: Content | null;
+      try {
+        reply = await this.gemini.generate(model, system, contents, functions);
+      } catch (err) {
+        const spare = models[models.indexOf(model) + 1];
+        if (!(err instanceof ModelBusyError) || round > 0 || !spare) throw err;
+        model = spare;
+        reply = await this.gemini.generate(model, system, contents, functions);
+      }
       if (!reply) break;
       const calls = reply.parts.flatMap((p) => (p.functionCall ? [p.functionCall] : []));
       if (calls.length === 0) {

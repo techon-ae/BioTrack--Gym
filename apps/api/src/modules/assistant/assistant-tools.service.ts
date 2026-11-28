@@ -120,8 +120,28 @@ export class AssistantToolsService {
   ) {
     const orgOf = (user: UserResponseDto) => user.organizationId!;
     const days = async (user: UserResponseDto, scope: ResolvedScope | null, query: Record<string, unknown>) => {
-      const page = await attendance.list(orgOf(user), scope, { pageSize: MAX_ROWS, ...query } as unknown as ListAttendanceQueryDto);
-      return { daysByStatus: page.summary, totals: page.totals, matchingDays: page.total, rows: page.items.map(day) };
+      const list = (q: Record<string, unknown>, pageSize: number) =>
+        attendance.list(orgOf(user), scope, { ...q, pageSize } as unknown as ListAttendanceQueryDto);
+      const filtered = Boolean(query.status || query.late);
+      const [page, all] = await Promise.all([
+        list(query, MAX_ROWS),
+        filtered ? list({ ...query, status: undefined, late: undefined }, 1) : null,
+      ]);
+      const overview = all ?? page;
+      return {
+        matchingDays: page.total,
+        rowsShown: page.items.length,
+        rows: page.items.map(day),
+        // Every saved day in the range, whatever the filter, so an empty result can be explained.
+        allDaysInRange: {
+          total: Object.values(overview.summary).reduce((sum, n) => sum + (n ?? 0), 0),
+          byStatus: overview.summary,
+          lateDays: overview.totals.lateDays,
+        },
+        note:
+          "matchingDays is the exact count for the filter. allDaysInRange counts every saved day for the same people and dates. " +
+          "If allDaysInRange.total is 0, nothing is saved for those dates (too far ahead, before anyone joined, or not worked out yet).",
+      };
     };
 
     this.tools = [
@@ -164,13 +184,19 @@ export class AssistantToolsService {
         declaration: {
           name: "attendance",
           description:
-            "Daily attendance of the people the user may see: counts per status, totals, and up to 50 day rows. Use filters to answer questions like who was late or absent.",
+            "Saved daily attendance (one row per employee per day) of the people the user may see, with up to 50 rows. " +
+            "Who was late: lateOnly true. Who was absent: status ABSENT. On leave: LEAVE. Who came in: PRESENT (also check HALF_DAY and INCOMPLETE). " +
+            "Always returns allDaysInRange, the status counts of every day in the range, to explain an empty result (for example a holiday or weekend).",
           parameters: {
             type: "object",
             properties: {
               ...rangeParams,
-              status: { type: "string", enum: [...DAY_STATUSES] },
-              lateOnly: { type: "boolean", description: "Only days someone came late" },
+              status: {
+                type: "string",
+                enum: [...DAY_STATUSES],
+                description: "PRESENT, ABSENT, HALF_DAY, LEAVE, HOLIDAY, WEEKEND or INCOMPLETE (one punch, missing check-out)",
+              },
+              lateOnly: { type: "boolean", description: "Only days the person arrived after the allowed time" },
               search: { type: "string", description: "Part of an employee name or code" },
             },
             required: ["from", "to"],
