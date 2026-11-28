@@ -122,6 +122,8 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
       return { title: "Roles and permissions", description: "Decide what each role can do. Add your own roles." };
     case "audit":
       return { title: "Activity log", description: "Who signed in, changed a role or approved a request, and when." };
+    case "profile":
+      return { title: "My profile", description: "Your password and two-step sign-in." };
     case "company":
       return { title: "Company", description: "Name, contact details and logo of your company." };
     case "display":

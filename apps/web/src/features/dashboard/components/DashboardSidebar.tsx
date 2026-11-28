@@ -29,7 +29,7 @@ import {
   Globe,
   Building,
   LogOut,
-  KeyRound,
+  CircleUser,
   Workflow,
 } from "lucide-react";
 import { Role, type AuthUser } from "@biometric/shared";
@@ -51,8 +51,6 @@ import {
   DropdownMenuTrigger,
   type BranchedMenuItem,
 } from "@biometric/ui";
-import { ChangePasswordDialog } from "../../auth/components/ChangePasswordDialog";
-import { TwoStepDialog } from "../../auth/components/TwoStepDialog";
 import type { BranchItem } from "../../organization/services/organization.service";
 import { useIsNarrowScreen } from "../../../lib/useIsNarrowScreen";
 import { SidebarNavGroup } from "./SidebarNavGroup";
@@ -129,8 +127,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   onSelectBranch,
   onLogout,
 }) => {
-  const [passwordOpen, setPasswordOpen] = React.useState(false);
-  const [twoStepOpen, setTwoStepOpen] = React.useState(false);
   // On a phone the full menu would leave no room for the page, so it is always the icon rail.
   const isNarrow = useIsNarrowScreen();
   const isSidebarCollapsed = collapsedByUser || isNarrow;
@@ -651,13 +647,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                             <p className="mt-0.5 text-xs text-ink-3">{roleDisplay.label}</p>
             </div>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => setPasswordOpen(true)} className="cursor-pointer font-medium">
-              <KeyRound className="mr-2 h-4 w-4" />
-              Change password
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setTwoStepOpen(true)} className="cursor-pointer font-medium">
-              <ShieldCheck className="mr-2 h-4 w-4" />
-              Two-step sign-in
+            <DropdownMenuItem onClick={() => onTabChange("profile")} className="cursor-pointer font-medium">
+              <CircleUser className="mr-2 h-4 w-4" />
+              My profile
             </DropdownMenuItem>
             <DropdownMenuItem onClick={onLogout} className="cursor-pointer font-medium text-bad">
               <LogOut className="mr-2 h-4 w-4" />
@@ -665,8 +657,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <ChangePasswordDialog open={passwordOpen} onOpenChange={setPasswordOpen} />
-        <TwoStepDialog open={twoStepOpen} onOpenChange={setTwoStepOpen} />
       </div>
     </aside>
   );

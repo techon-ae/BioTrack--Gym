@@ -38,6 +38,7 @@ import { DeleteEmployeeModal } from "../../employees/components/DeleteEmployeeMo
 import { TerminateEmployeeModal } from "../../employees/components/TerminateEmployeeModal";
 import { CreateGroupModal } from "../../employees/components/CreateGroupModal";
 import { SettingsHubView, type SettingsSubTab } from "../../users/components/SettingsHubView";
+import { ProfileView } from "../components/ProfileView";
 import { ShiftsView } from "../../shifts/components/ShiftsView";
 import { WorkbenchView } from "../../dashboard/components/WorkbenchView";
 import { MyShiftsView } from "../../shifts/components/MyShiftsView";
@@ -69,7 +70,7 @@ import { accountName } from "../../users/lib/account-name";
 const PAGE_IDS = new Set([
   "dashboard", "workbench", "punches", "branches", "departments", "designations", "employees", "groups",
   "devices", "shifts", "daily", "my-attendance", "leave", "holidays", "rules", "alerts", "reports",
-  "requests", "manual-logs", "overtime", "training", "shift-change", "my-requests", "settings", "users", "permissions", "audit", "display", "company",
+  "requests", "manual-logs", "overtime", "training", "shift-change", "my-requests", "settings", "users", "permissions", "audit", "display", "company", "profile",
 ]);
 
 export const DashboardPage: React.FC = () => {
@@ -615,6 +616,8 @@ export const DashboardPage: React.FC = () => {
                   )}
 
                   {activeTab === "shifts" && employeePortal && <MyShiftsView />}
+
+                  {activeTab === "profile" && user && <ProfileView user={user} />}
                 </>
               )}
           </main>

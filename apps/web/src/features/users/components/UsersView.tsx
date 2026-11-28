@@ -110,7 +110,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
         enableSorting: false,
         cell: ({ row }) => {
           const u = row.original;
-          // Your own password is changed from your menu, which asks for the current one.
+          // Your own password is changed on your profile page, which asks for the current one.
           const items: RowMenuItem[] = [
             ...(canChangeRole ? [{ label: "Change role", icon: Shield, onSelect: () => setChanging(u) }] : []),
             ...(canUpdate && (u.id !== me?.id || canChangeRole) ? [{ label: "Change email", icon: Mail, onSelect: () => setEmailing(u) }] : []),

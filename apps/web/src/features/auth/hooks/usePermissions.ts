@@ -36,7 +36,7 @@ export const canReadAny = (can: CanFn, modules: readonly ModuleKey[]) => modules
  * The employee portal: the only pages a plain Employee login can open, whatever module
  * rights say. Everything is about their own records.
  */
-export const EMPLOYEE_PORTAL_TABS = new Set(["dashboard", "punches", "daily", "shifts", "my-requests"]);
+export const EMPLOYEE_PORTAL_TABS = new Set(["dashboard", "punches", "daily", "shifts", "my-requests", "profile"]);
 
 /** A plain Employee login (a custom role stored as EMPLOYEE gets its own permissions instead). */
 export const isEmployeePortal = (user: AuthUser | null) => user?.role === Role.EMPLOYEE && !user?.customRoleId;

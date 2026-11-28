@@ -64,7 +64,7 @@ export const PAGE_META: Record<string, PageMeta> = {
   audit: { section: "Settings", icon: History },
   display: { section: "Settings", icon: Clock },
   company: { section: "Settings", icon: Building2 },
-  profile: { section: "Settings", icon: Building2 },
+  profile: { section: "Account", icon: UserCog },
 };
 
 export const FALLBACK_META: PageMeta = { section: "Overview", icon: LayoutDashboard };

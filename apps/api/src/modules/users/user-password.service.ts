@@ -83,7 +83,7 @@ export class UserPasswordService {
   }
 
   async reset(organizationId: string, actor: UserResponseDto, scope: ResolvedScope, targetId: string, password: string) {
-    if (targetId === actor.id) throw new BadRequestException("To change your own password, use Change password in your menu.");
+    if (targetId === actor.id) throw new BadRequestException("To change your own password, use Change password on your profile page.");
     const target = await this.findManageable(organizationId, actor, scope, targetId);
     assertPasswordAllowed(password);
 
@@ -103,7 +103,7 @@ export class UserPasswordService {
 
   /** For someone who lost their phone and recovery codes. The same limits as a password reset. */
   async disableTwoStep(organizationId: string, actor: UserResponseDto, scope: ResolvedScope, targetId: string) {
-    if (targetId === actor.id) throw new BadRequestException("Turn your own off from your menu, with your password.");
+    if (targetId === actor.id) throw new BadRequestException("Turn your own off on your profile page, with your password.");
     const target = await this.findManageable(organizationId, actor, scope, targetId);
     await this.db.transaction(async (tx) => {
       await clearTwoStep(tx, target.id);
