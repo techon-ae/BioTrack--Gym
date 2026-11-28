@@ -167,6 +167,8 @@ export const schedule_assignments = pgTable(
     }),
     start_date: date("start_date").notNull(),
     end_date: date("end_date"),
+    /** A temporary shift wins over the usual one on its dates; it always has an end date. */
+    is_temporary: boolean("is_temporary").default(false).notNull(),
     created_by_user_id: uuid("created_by_user_id").references(() => users.id, {
       onDelete: "set null",
     }),
@@ -182,6 +184,10 @@ export const schedule_assignments = pgTable(
         (${table.target_type} = 'GROUP' AND ${table.employee_group_id} IS NOT NULL AND ${table.department_id} IS NULL AND ${table.employee_id} IS NULL) OR
         (${table.target_type} = 'EMPLOYEE' AND ${table.employee_id} IS NOT NULL AND ${table.department_id} IS NULL AND ${table.employee_group_id} IS NULL)
       )`
+    ),
+    check(
+      "schedule_assignments_temporary_chk",
+      sql`NOT ${table.is_temporary} OR ${table.end_date} IS NOT NULL`
     ),
     check(
       "schedule_assignments_dates_chk",

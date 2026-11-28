@@ -93,7 +93,10 @@ export const AssignmentsSection: React.FC<Props> = ({ shifts, rights, next, setu
       cell: (r) => (
         <div className="min-w-0 space-y-1">
           <span className="block truncate text-sm text-slate-800">{r.targetName}</span>
-          <Badge variant={TARGET_BADGE[r.targetType]}>{TARGET_LABEL[r.targetType]}</Badge>
+          <span className="flex flex-wrap gap-1">
+            <Badge variant={TARGET_BADGE[r.targetType]}>{TARGET_LABEL[r.targetType]}</Badge>
+            {r.temporary && <Badge variant="warning">Temporary</Badge>}
+          </span>
         </div>
       ),
     },

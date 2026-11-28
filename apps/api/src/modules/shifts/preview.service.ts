@@ -490,6 +490,7 @@ export class PreviewService {
         targetId: (r.department_id ?? r.employee_group_id ?? r.employee_id) as string,
         startDate: r.start_date,
         endDate: r.end_date,
+        temporary: r.is_temporary,
       };
       const list = byTarget.get(rule.targetId);
       if (list) list.push(rule);

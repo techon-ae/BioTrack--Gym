@@ -165,6 +165,7 @@ export class RosterService {
       targetId: (r.department_id ?? r.employee_group_id ?? r.employee_id) as string,
       startDate: r.start_date,
       endDate: r.end_date,
+      temporary: r.is_temporary,
     }));
     const applies = (a: AssignmentRule, d: string) => {
       const s = shiftById.get(a.shiftId);

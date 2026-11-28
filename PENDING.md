@@ -99,7 +99,6 @@ These were not tried on real hardware, or were changed after the last test.
 ### Attendance
 
 - [ ] Shift change request with approval.
-- [ ] A screen for a temporary shift (one day or a short period).
 - [ ] Time off instead of overtime.
 - [ ] Approval flows with more than two steps.
 - [ ] Leave groups (different allowances for different people).

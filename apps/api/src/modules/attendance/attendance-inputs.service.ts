@@ -230,6 +230,7 @@ export class AttendanceInputsService {
         targetId: (r.department_id ?? r.employee_group_id ?? r.employee_id) as string,
         startDate: r.start_date,
         endDate: r.end_date,
+        temporary: r.is_temporary,
       })),
       roster: new Map(rosterRows.map((r) => [`${r.employee_id}|${r.work_date}`, r])),
     };

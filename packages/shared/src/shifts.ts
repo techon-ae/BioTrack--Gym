@@ -89,6 +89,8 @@ export interface AssignmentRule {
   targetId: string;
   startDate: string; // YYYY-MM-DD
   endDate: string | null;
+  /** Wins over every usual assignment on its dates. */
+  temporary?: boolean;
 }
 
 export interface EmployeeContext {
@@ -291,6 +293,9 @@ const TARGET_PRIORITY: Record<AssignmentTargetType, number> = {
   DEPARTMENT: 1,
 };
 
+/** Higher wins: any temporary assignment is above every usual one. */
+const rankOf = (a: AssignmentRule) => TARGET_PRIORITY[a.targetType] + (a.temporary ? 10 : 0);
+
 export function assignmentActiveOn(a: AssignmentRule, date: string): boolean {
   return a.startDate <= date && (a.endDate === null || date <= a.endDate);
 }
@@ -316,8 +321,9 @@ function targets(a: AssignmentRule, ctx: EmployeeContext): boolean {
  *  - only assignments that target the employee (directly, via a group or department),
  *  - that are active on the date,
  *  - whose shift actually applies on that date (`appliesOn`),
- * then the most specific wins: employee over group over department; ties go to the
- * most recently started assignment.
+ * then a temporary assignment beats a usual one; between two of the same kind the most
+ * specific wins: employee over group over department; ties go to the most recently
+ * started assignment. On a day the temporary shift has no hours, the usual one stays.
  */
 export function resolveAssignment<T extends AssignmentRule>(
   assignments: T[],
@@ -332,8 +338,8 @@ export function resolveAssignment<T extends AssignmentRule>(
       best = a;
       continue;
     }
-    const pa = TARGET_PRIORITY[a.targetType];
-    const pb = TARGET_PRIORITY[best.targetType];
+    const pa = rankOf(a);
+    const pb = rankOf(best);
     if (pa > pb || (pa === pb && (a.startDate > best.startDate || (a.startDate === best.startDate && a.id > best.id)))) {
       best = a;
     }
@@ -356,7 +362,7 @@ export function findCompetingAssignments<T extends AssignmentRule>(
   return assignments.filter(
     (a) =>
       a.id !== winner.id &&
-      a.targetType === winner.targetType &&
+      rankOf(a) === rankOf(winner) &&
       a.shiftId !== winner.shiftId &&
       targets(a, ctx) &&
       assignmentActiveOn(a, date) &&

@@ -115,6 +115,7 @@ export interface AssignmentItem {
   targetName: string;
   startDate: string;
   endDate: string | null;
+  temporary: boolean;
 }
 export interface AssignmentPayload {
   shiftId: string;
@@ -122,6 +123,7 @@ export interface AssignmentPayload {
   targetIds: string[];
   startDate: string;
   endDate?: string | null;
+  temporary?: boolean;
 }
 export interface AssignmentTargets {
   departments: { id: string; name: string }[];

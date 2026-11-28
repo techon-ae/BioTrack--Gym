@@ -307,6 +307,11 @@ export class CreateAssignmentDto {
   @IsOptional()
   @Matches(DATE_RE, { message: DATE_MSG })
   endDate?: string | null;
+
+  @ApiPropertyOptional({ description: "Temporary shift: wins over the usual one on these dates. Needs endDate." })
+  @IsOptional()
+  @IsBoolean()
+  temporary?: boolean;
 }
 
 /** 1-based page and page size for list endpoints. */

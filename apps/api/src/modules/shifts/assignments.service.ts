@@ -151,6 +151,7 @@ export class AssignmentsService {
         targetName,
         startDate: schedule_assignments.start_date,
         endDate: schedule_assignments.end_date,
+        temporary: schedule_assignments.is_temporary,
       })
       .from(schedule_assignments)
       .innerJoin(shifts, eq(shifts.id, schedule_assignments.shift_id))
@@ -250,6 +251,8 @@ export class AssignmentsService {
     branchScope: string[] | null
   ) {
     const endDate = dto.endDate || null;
+    const temporary = dto.temporary ?? false;
+    if (temporary && !endDate) throw new BadRequestException("A temporary shift needs a last day.");
     if (!isRealDate(dto.startDate) || (endDate && !isRealDate(endDate))) {
       throw new BadRequestException("Enter valid dates.");
     }
@@ -279,6 +282,7 @@ export class AssignmentsService {
       startDate: dto.startDate,
       endDate,
       names,
+      temporary,
     });
 
     try {
@@ -292,6 +296,7 @@ export class AssignmentsService {
           employee_id: dto.targetType === "EMPLOYEE" ? id : null,
           start_date: dto.startDate,
           end_date: endDate,
+          is_temporary: temporary,
           created_by_user_id: userId,
         }))
       );
@@ -317,17 +322,19 @@ export class AssignmentsService {
         targets: dto.targetIds.map((id) => ({ id, name: names.get(id) ?? "" })),
         startDate: dto.startDate,
         endDate,
+        temporary,
       },
     });
     return {
-      message: `Shift "${shift.name}" assigned to ${n} ${dto.targetType.toLowerCase()}${n === 1 ? "" : "s"}.`,
+      message: `${temporary ? "Temporary shift" : "Shift"} "${shift.name}" assigned to ${n} ${dto.targetType.toLowerCase()}${n === 1 ? "" : "s"}.`,
     };
   }
 
   /**
    * One target cannot have two shifts that can fall on the same days in overlapping dates, and a
-   * member of two groups cannot end up with two clashing group shifts. Shared by assigning,
-   * changing and extending, so the rule is identical everywhere.
+   * member of two groups cannot end up with two clashing group shifts. Temporary shifts are
+   * compared only with each other, since they are meant to sit on top of the usual ones. Shared
+   * by assigning, changing and extending, so the rule is identical everywhere.
    */
   private async assertNoTargetClash(args: {
     organizationId: string;
@@ -338,6 +345,7 @@ export class AssignmentsService {
     startDate: string;
     endDate: string | null;
     names: Map<string, string>;
+    temporary: boolean;
     excludeAssignmentId?: string;
   }) {
     const { organizationId, shift, allShifts, targetType, targetIds, startDate, endDate, names } = args;
@@ -354,6 +362,7 @@ export class AssignmentsService {
         and(
           eq(schedule_assignments.organization_id, organizationId),
           eq(schedule_assignments.target_type, targetType),
+          eq(schedule_assignments.is_temporary, args.temporary),
           inArray(column, targetIds)
         )
       );
@@ -382,6 +391,7 @@ export class AssignmentsService {
         rule: ruleOf(shift),
         shiftId: shift.id,
         allShifts,
+        temporary: args.temporary,
       });
       if (clash) throw new ConflictException(clash);
     }
@@ -438,6 +448,7 @@ export class AssignmentsService {
           `To stop it from today, set its end date to ${yesterday}.`
       );
     }
+    if (row.is_temporary && !endDate) throw new BadRequestException("A temporary shift needs a last day.");
     if (endDate === row.end_date) return { message: "The end date is unchanged.", id };
 
     // Extending (or reopening) adds days, so those days must not clash with the target's other shifts.
@@ -457,6 +468,7 @@ export class AssignmentsService {
           startDate: addDays(row.end_date as string, 1),
           endDate,
           names: new Map([[targetId, names.get(`${row.target_type}:${targetId}`) ?? ""]]),
+          temporary: row.is_temporary,
           excludeAssignmentId: row.id,
         });
       }
@@ -527,6 +539,7 @@ export class AssignmentsService {
       startDate: dto.effectiveDate,
       endDate: old.end_date,
       names,
+      temporary: old.is_temporary,
       excludeAssignmentId: old.id,
     });
 
@@ -545,6 +558,7 @@ export class AssignmentsService {
         employee_id: old.employee_id,
         start_date: dto.effectiveDate,
         end_date: old.end_date,
+        is_temporary: old.is_temporary,
         created_by_user_id: userId,
       });
     });
@@ -621,8 +635,9 @@ export class AssignmentsService {
     rule: ShiftRule;
     shiftId: string;
     allShifts: ShiftRow[];
+    temporary: boolean;
   }): Promise<string | null> {
-    const { organizationId, groupIds, startDate, endDate, rule, shiftId, allShifts } = args;
+    const { organizationId, groupIds, startDate, endDate, rule, shiftId, allShifts, temporary } = args;
     const shiftById = new Map(allShifts.map((s) => [s.id, s]));
 
     const overlapping = await this.db
@@ -632,6 +647,7 @@ export class AssignmentsService {
         and(
           eq(schedule_assignments.organization_id, organizationId),
           eq(schedule_assignments.target_type, "GROUP"),
+          eq(schedule_assignments.is_temporary, temporary),
           sql`(${schedule_assignments.end_date} IS NULL OR ${schedule_assignments.end_date} >= ${startDate})`,
           endDate ? sql`${schedule_assignments.start_date} <= ${endDate}` : undefined
         )
@@ -741,6 +757,7 @@ export class AssignmentsService {
         if (
           other &&
           o.target_type === m.target_type &&
+          o.is_temporary === m.is_temporary &&
           this.targetIdOf(o) === this.targetIdOf(m) &&
           dateRangesOverlap(m.start_date, m.end_date, o.start_date, o.end_date) &&
           shiftsCollide(next, ruleOf(other))
@@ -767,6 +784,7 @@ export class AssignmentsService {
         rule: next,
         shiftId,
         allShifts,
+        temporary: m.is_temporary,
       });
       if (clash) throw new ConflictException(`Cannot change this shift. ${clash}`);
     }
@@ -900,6 +918,7 @@ export class AssignmentsService {
       targetId: this.targetIdOf(r),
       startDate: r.start_date,
       endDate: r.end_date,
+      temporary: r.is_temporary,
     }));
 
     const ctx = { employeeId, departmentId: emp.departmentId, groupIds };

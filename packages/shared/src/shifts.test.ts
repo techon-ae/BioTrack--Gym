@@ -102,6 +102,25 @@ test("resolveAssignment: employee beats group beats department", () => {
   assert.equal(resolveAssignment(list, ctx, "2026-12-10")?.shiftId, "emp");
 });
 
+test("resolveAssignment: a temporary shift wins on its dates, then the usual one returns", () => {
+  const ctx = { employeeId: "e1", departmentId: "d1", groupIds: [] };
+  const usual = A({ id: "a1", targetType: "EMPLOYEE", targetId: "e1", shiftId: "usual" });
+  const own = A({ id: "a2", targetType: "EMPLOYEE", targetId: "e1", shiftId: "swap", startDate: "2026-12-10", endDate: "2026-12-11", temporary: true });
+  const on = (date: string) => resolveAssignment([usual, own], ctx, date)?.shiftId;
+  assert.equal(on("2026-12-09"), "usual");
+  assert.equal(on("2026-12-10"), "swap");
+  assert.equal(on("2026-12-11"), "swap");
+  assert.equal(on("2026-12-12"), "usual");
+  // Temporary for the whole department still beats someone's own usual shift; their own temporary beats that.
+  const dept = A({ id: "a3", targetType: "DEPARTMENT", targetId: "d1", shiftId: "ramadan", startDate: "2026-12-01", endDate: "2026-12-31", temporary: true });
+  assert.equal(resolveAssignment([usual, dept], ctx, "2026-12-09")?.shiftId, "ramadan");
+  assert.equal(resolveAssignment([usual, dept, own], ctx, "2026-12-10")?.shiftId, "swap");
+  // A day the temporary shift does not apply on keeps the usual one.
+  assert.equal(resolveAssignment([usual, own], ctx, "2026-12-10", (a) => a.id !== "a2")?.shiftId, "usual");
+  // A temporary and a usual assignment never count as competing.
+  assert.deepEqual(findCompetingAssignments([usual, own], ctx, "2026-12-10", own), []);
+});
+
 test("resolveAssignment: respects dates, other employees and weekly applicability", () => {
   const ctx = { employeeId: "e1", departmentId: "d1", groupIds: [] };
   const shifts: Record<string, ShiftRule> = {

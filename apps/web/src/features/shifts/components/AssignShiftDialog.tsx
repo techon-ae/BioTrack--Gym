@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { errorMessage } from "@/lib/error-message";
-import { FormDialog, FormField, FormSection, Select, toast, ToggleGroup, ToggleGroupItem, DatePicker } from "@biometric/ui";
+import { FormDialog, FormField, FormSection, Select, Switch, toast, ToggleGroup, ToggleGroupItem, DatePicker } from "@biometric/ui";
 import { shiftsApi, type AssignTarget, type EmployeeOption, type ShiftItem } from "../services/shifts.service";
 import { useAssignmentTargets } from "../hooks/useAssignments";
 import { EmployeeMultiPicker } from "./EmployeePicker";
@@ -18,7 +18,8 @@ const today = localToday;
 
 /**
  * Give a shift to departments, groups or employees from a date. A more specific choice wins:
- * an employee assignment beats a group one, and a group one beats a department one.
+ * an employee assignment beats a group one, and a group one beats a department one. A temporary
+ * one sits on top of all of these for its dates.
  */
 export const AssignShiftDialog: React.FC<{
   open: boolean;
@@ -33,6 +34,7 @@ export const AssignShiftDialog: React.FC<{
   const [employees, setEmployees] = useState<EmployeeOption[]>([]);
   const [startDate, setStartDate] = useState(today());
   const [endDate, setEndDate] = useState("");
+  const [temporary, setTemporary] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
 
@@ -44,6 +46,7 @@ export const AssignShiftDialog: React.FC<{
     setEmployees([]);
     setStartDate(today());
     setEndDate("");
+    setTemporary(false);
     setShowErrors(false);
   }, [open]);
 
@@ -53,7 +56,12 @@ export const AssignShiftDialog: React.FC<{
   const errors = {
     shift: !shiftId ? "Choose a shift." : undefined,
     who: ids.length === 0 ? `Choose at least one of the ${target.plural}.` : undefined,
-    end: endDate && endDate < startDate ? "The last day cannot be before the first day." : undefined,
+    end:
+      endDate && endDate < startDate
+        ? "The last day cannot be before the first day."
+        : temporary && !endDate
+          ? "Choose the last day of the temporary shift."
+          : undefined,
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -64,7 +72,7 @@ export const AssignShiftDialog: React.FC<{
     }
     setSaving(true);
     try {
-      const res = await shiftsApi.createAssignment({ shiftId, targetType, targetIds: ids, startDate, endDate: endDate || null });
+      const res = await shiftsApi.createAssignment({ shiftId, targetType, targetIds: ids, startDate, endDate: endDate || null, temporary });
       toast.success(res.message);
       onOpenChange(false);
       onDone();
@@ -138,11 +146,27 @@ export const AssignShiftDialog: React.FC<{
         </div>
       </FormField>
 
+      <div className="flex items-start justify-between gap-4">
+        <label htmlFor="assign-temporary" className="min-w-0">
+          <span className="block text-sm font-semibold text-ink">Temporary shift</span>
+          <span className="block text-xs text-ink-2">
+            Replaces the usual shift on these dates only. On days this shift has no hours, the usual one stays.
+          </span>
+        </label>
+        <Switch id="assign-temporary" checked={temporary} onCheckedChange={setTemporary} />
+      </div>
+
       <div className="grid grid-cols-2 gap-3">
         <FormField label="First day" htmlFor="assign-start" required hint="Today or later. Finished days are locked.">
           <DatePicker id="assign-start" value={startDate} min={today()} onChange={(v) => setStartDate(v)} required />
         </FormField>
-        <FormField label="Last day" htmlFor="assign-end" hint="Leave empty to keep it going." error={showErrors ? errors.end : undefined}>
+        <FormField
+          label="Last day"
+          htmlFor="assign-end"
+          required={temporary}
+          hint={temporary ? "The same as the first day for one day." : "Leave empty to keep it going."}
+          error={showErrors ? errors.end : undefined}
+        >
           <DatePicker id="assign-end" value={endDate} min={startDate} onChange={(v) => setEndDate(v)} />
         </FormField>
       </div>
