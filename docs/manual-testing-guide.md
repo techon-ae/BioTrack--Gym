@@ -118,9 +118,9 @@ because it is only for checking, and says "Ready to check" once there are assign
 
 ### Rules & Holidays (as `admin`)
 
-1. Open **Rules & Holidays**. The Global rule set has the holiday "Demo company holiday".
-2. Open "Support team rules". It has a 10 minute late grace, and the same holiday.
-   - Holidays are not copied from Global. A department rule set needs its own holidays.
+1. Open **Holidays**. "Demo company holiday" applies to Everyone.
+2. Open **Rules**, then "Support team rules". It has a 10 minute late grace.
+   - A holiday for Everyone also reaches departments that have their own rules.
 3. Sign in as `branchadmin`.
    - Expect: you can read the rules, but there are no edit buttons.
 
@@ -134,7 +134,7 @@ because it is only for checking, and says "Ready to check" once there are assign
 3. Click a row (for example Arjun Nair). The day check opens.
    - Expect: the timeline, the punches, and the steps that explain the result.
 4. Holiday check: filter to the "Demo company holiday" date.
-   - Expect: everyone is Holiday, including Customer Support (because their rule set has the holiday too).
+   - Expect: everyone is Holiday, including Customer Support.
 5. Sign in as `manager`.
    - Expect: only Technology & Operations people.
    - Expect: their own days are under **My Attendance**.

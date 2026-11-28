@@ -175,8 +175,8 @@ export class RosterService {
     for (const e of emps) {
       const groupIds = groupsByEmployee.get(e.id) ?? [];
       const ctx = { employeeId: e.id, departmentId: e.departmentId, groupIds };
-      // Each person's weekends and holidays come from their own rule set.
-      for (const day of calendar.daysFor(calendar.ruleSetFor(ctx))) {
+      // Weekends come from the person's own rule set, holidays from those that name them.
+      for (const day of calendar.daysFor(ctx)) {
         if ((e.joinDate && day.date < e.joinDate) || (e.endDate && day.date > e.endDate)) continue;
         const match = resolveAssignment(rules, ctx, day.date, applies);
         const shift = match ? shiftById.get(match.shiftId) : undefined;

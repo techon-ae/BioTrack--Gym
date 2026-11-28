@@ -10,7 +10,6 @@ import {
   rule_sets,
   rule_set_departments,
   rule_set_employees,
-  holidays,
   departments,
   branches,
   employee_groups,
@@ -162,7 +161,7 @@ export class RulesService {
     if (rows.length === 0) return [];
 
     const ids = rows.map((r) => r.id);
-    const [deptRows, people, holidayCounts] = await Promise.all([
+    const [deptRows, people] = await Promise.all([
       this.db
         .select({
           ruleSetId: rule_set_departments.rule_set_id,
@@ -182,14 +181,8 @@ export class RulesService {
         )
         .orderBy(asc(departments.name)),
       this.peopleOf(organizationId, ids),
-      this.db
-        .select({ ruleSetId: holidays.rule_set_id, count: sql<number>`count(*)::int` })
-        .from(holidays)
-        .where(and(eq(holidays.organization_id, organizationId), inArray(holidays.rule_set_id, ids)))
-        .groupBy(holidays.rule_set_id),
     ]);
 
-    const countById = new Map(holidayCounts.map((h) => [h.ruleSetId, h.count]));
     return rows.map((r) => ({
       ...r,
       createdAt: r.createdAt.toISOString(),
@@ -197,13 +190,12 @@ export class RulesService {
         .filter((d) => d.ruleSetId === r.id)
         .map(({ id, name, branchId, branchName }) => ({ id, name, branchId, branchName })),
       employees: people.get(r.id) ?? [],
-      holidayCount: countById.get(r.id) ?? 0,
     }));
   }
 
   async getOne(organizationId: string, id: string): Promise<RuleSetDetail> {
     const row = await this.findOwned(organizationId, id);
-    const [groupRows, deptRows, people, holidayRows] = await Promise.all([
+    const [groupRows, deptRows, people] = await Promise.all([
       row.employee_group_id
         ? this.db
             .select({ name: employee_groups.name })
@@ -225,16 +217,6 @@ export class RulesService {
           )
         ),
       this.peopleOf(organizationId, [id]),
-      this.db
-        .select({
-          id: holidays.id,
-          name: holidays.name,
-          startDate: holidays.start_date,
-          endDate: holidays.end_date,
-        })
-        .from(holidays)
-        .where(and(eq(holidays.rule_set_id, id), eq(holidays.organization_id, organizationId)))
-        .orderBy(asc(holidays.start_date), asc(holidays.name)),
     ]);
 
     return {
@@ -246,7 +228,6 @@ export class RulesService {
       employeeGroupName: groupRows[0]?.name ?? null,
       departmentIds: deptRows.map((d) => d.id),
       employees: people.get(id) ?? [],
-      holidays: holidayRows,
       createdAt: row.created_at.toISOString(),
       updatedAt: row.updated_at.toISOString(),
       ...toSettings(row),
@@ -316,7 +297,7 @@ export class RulesService {
   }
 
   /** People for the personal rules picker (not terminated), with the personal rule set already holding each. */
-  async personOptions(organizationId: string, scope: ResolvedScope, search?: string): Promise<RulePersonOption[]> {
+  async personOptions(organizationId: string, scope: ResolvedScope, search?: string, limit = PERSON_OPTIONS_LIMIT): Promise<RulePersonOption[]> {
     const pattern = likePattern(search);
     const rows = await this.db
       .select({
@@ -343,7 +324,7 @@ export class RulesService {
         )
       )
       .orderBy(asc(employees.first_name), asc(employees.employee_code))
-      .limit(PERSON_OPTIONS_LIMIT);
+      .limit(limit);
     return rows.map((r) => ({
       id: r.id,
       name: fullName(r.first, r.last),
@@ -592,7 +573,7 @@ export class RulesService {
   }
 
   /**
-   * Delete a department, group or personal rule set, with its holidays and its list of people.
+   * Delete a department, group or personal rule set with its list of people.
    * The people it covered go back to the next rule set, and their recent days are recalculated.
    * Days already saved keep their result (they just no longer point at the rule set).
    */

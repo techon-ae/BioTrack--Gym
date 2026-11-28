@@ -1,6 +1,7 @@
 import { apiClient } from "@/lib/api-client";
 import type {
   GroupOverlapsResult,
+  HolidayAppliesTo,
   HolidayItem,
   HolidayListItem,
   RulePersonOption,
@@ -22,7 +23,11 @@ export type CreateRuleSetPayload = RuleSetPayload & {
   employeeGroupId?: string;
 };
 
-export type HolidayPayload = Pick<HolidayItem, "name" | "startDate" | "endDate">;
+export type HolidayPayload = Pick<HolidayItem, "name" | "startDate" | "endDate"> & {
+  appliesTo: HolidayAppliesTo;
+  /** Department, group or employee ids; empty for everyone. */
+  targetIds: string[];
+};
 
 type Msg = { message: string };
 const json = (data: unknown) => JSON.stringify(data);
@@ -33,18 +38,16 @@ export const rulesApi = {
   get: (id: string) => apiClient<RuleSetDetail>(`/rules/${id}`),
   targets: () => apiClient<RuleTargets>("/rules/targets"),
   groupOverlaps: () => apiClient<GroupOverlapsResult>("/rules/group-overlaps"),
-  personOptions: (search: string) =>
-    apiClient<RulePersonOption[]>(`/rules/employee-options?search=${encodeURIComponent(search)}`),
+  personOptions: (search: string, limit?: number) =>
+    apiClient<RulePersonOption[]>(`/rules/employee-options?search=${encodeURIComponent(search)}${limit ? `&limit=${limit}` : ""}`),
   create: (d: CreateRuleSetPayload) => apiClient<RuleSetDetail>("/rules", { method: "POST", body: json(d) }),
   update: (id: string, d: RuleSetPayload) =>
     apiClient<RuleSetDetail>(`/rules/${id}`, { method: "PATCH", body: json(d) }),
   remove: (id: string) => apiClient<Msg & { id: string }>(`/rules/${id}`, { method: "DELETE" }),
   setActive: (id: string, isActive: boolean) =>
     apiClient<Msg & { isActive: boolean }>(`/rules/${id}/active`, { method: "PATCH", body: json({ isActive }) }),
-  addHoliday: (ruleSetId: string, d: HolidayPayload) =>
-    apiClient<HolidayItem>(`/rules/${ruleSetId}/holidays`, { method: "POST", body: json(d) }),
-  updateHoliday: (ruleSetId: string, holidayId: string, d: HolidayPayload) =>
-    apiClient<HolidayItem>(`/rules/${ruleSetId}/holidays/${holidayId}`, { method: "PATCH", body: json(d) }),
-  removeHoliday: (ruleSetId: string, holidayId: string) =>
-    apiClient<Msg>(`/rules/${ruleSetId}/holidays/${holidayId}`, { method: "DELETE" }),
+  addHoliday: (d: HolidayPayload) => apiClient<HolidayItem>("/rules/holidays", { method: "POST", body: json(d) }),
+  updateHoliday: (holidayId: string, d: HolidayPayload) =>
+    apiClient<HolidayItem>(`/rules/holidays/${holidayId}`, { method: "PATCH", body: json(d) }),
+  removeHoliday: (holidayId: string) => apiClient<Msg>(`/rules/holidays/${holidayId}`, { method: "DELETE" }),
 };

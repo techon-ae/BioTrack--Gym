@@ -78,7 +78,7 @@ export class RulesController {
     summary: "People for the personal rules picker (max 20), with the personal rule set already holding each",
   })
   employeeOptions(@CurrentUser() user: UserResponseDto, @Query() query: RulePersonOptionsQueryDto) {
-    return this.rulesService.personOptions(this.orgId(user), scopeOf(user), query.search);
+    return this.rulesService.personOptions(this.orgId(user), scopeOf(user), query.search, query.limit);
   }
 
   @Get("group-overlaps")
@@ -93,14 +93,14 @@ export class RulesController {
 
   @Get("holidays")
   @RequirePermission(["policy_rules", "read"])
-  @ApiOperation({ summary: "Every holiday of the company, with the rule set (who gets it)" })
+  @ApiOperation({ summary: "Every holiday of the company, with who gets it" })
   allHolidays(@CurrentUser() user: UserResponseDto) {
     return this.holidaysService.listAll(this.orgId(user));
   }
 
   @Get(":id")
   @RequirePermission(["policy_rules", "read"])
-  @ApiOperation({ summary: "One rule set with its settings, departments and holidays" })
+  @ApiOperation({ summary: "One rule set with its settings and departments" })
   getOne(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
     return this.rulesService.getOne(this.orgId(user), id);
   }
@@ -151,34 +151,25 @@ export class RulesController {
     return this.rulesService.setActive(this.orgId(user), this.actor(user), id, dto.isActive);
   }
 
-  @Post(":id/holidays")
+  @Post("holidays")
   @RequirePermission(["policy_rules", "update"])
   @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: "Add a holiday (name and date range) to a rule set" })
-  addHoliday(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string, @Body() dto: HolidayDto) {
-    return this.holidaysService.create(this.orgId(user), this.actor(user), id, dto);
+  @ApiOperation({ summary: "Add a holiday for everyone, or for chosen departments, groups or people" })
+  addHoliday(@CurrentUser() user: UserResponseDto, @Body() dto: HolidayDto) {
+    return this.holidaysService.create(this.orgId(user), this.actor(user), dto);
   }
 
-  @Patch(":id/holidays/:holidayId")
+  @Patch("holidays/:holidayId")
   @RequirePermission(["policy_rules", "update"])
-  @ApiOperation({ summary: "Change a holiday's name or dates" })
-  updateHoliday(
-    @CurrentUser() user: UserResponseDto,
-    @Param("id", idPipe) id: string,
-    @Param("holidayId", idPipe) holidayId: string,
-    @Body() dto: HolidayDto
-  ) {
-    return this.holidaysService.update(this.orgId(user), this.actor(user), id, holidayId, dto);
+  @ApiOperation({ summary: "Change a holiday's name, dates or who gets it" })
+  updateHoliday(@CurrentUser() user: UserResponseDto, @Param("holidayId", idPipe) holidayId: string, @Body() dto: HolidayDto) {
+    return this.holidaysService.update(this.orgId(user), this.actor(user), holidayId, dto);
   }
 
-  @Delete(":id/holidays/:holidayId")
+  @Delete("holidays/:holidayId")
   @RequirePermission(["policy_rules", "update"])
-  @ApiOperation({ summary: "Remove a holiday from a rule set" })
-  removeHoliday(
-    @CurrentUser() user: UserResponseDto,
-    @Param("id", idPipe) id: string,
-    @Param("holidayId", idPipe) holidayId: string
-  ) {
-    return this.holidaysService.remove(this.orgId(user), this.actor(user), id, holidayId);
+  @ApiOperation({ summary: "Remove a holiday" })
+  removeHoliday(@CurrentUser() user: UserResponseDto, @Param("holidayId", idPipe) holidayId: string) {
+    return this.holidaysService.remove(this.orgId(user), this.actor(user), holidayId);
   }
 }

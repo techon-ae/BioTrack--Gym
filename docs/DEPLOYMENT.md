@@ -98,6 +98,8 @@ CI itself (`.github/workflows/ci.yml`): `pnpm typecheck`, `pnpm lint`, `pnpm bui
 - Turn on HTTP/2 for the site (`http2 on;` inside the HTTPS `server` block of `/etc/nginx/sites-available/biotec`, or `listen 443 ssl http2;` on nginx older than 1.25.1; then `sudo nginx -t && sudo systemctl reload nginx`). Without it a browser allows six connections to the site, shared by all tabs, and the live updates of several visible windows can use them all up.
 - The API description at `/api/docs` is off in production. Set `API_DOCS=true` in `~/biometric/.env` only while you need it.
 
+- The first deploy after 2026-11-28 changes how holidays are stored (each now lists who it is for). `db:push` moves the old ones by itself; take a backup first. Holidays that were on the Global rules now apply to everyone, including people with department, group or personal rules, and the last 62 days they touch are worked out again.
+
 ## 8. Not done / open items
 
 - Alert emails need `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` in `~/biometric/.env`; without them alerts are logged as failed.

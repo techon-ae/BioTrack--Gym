@@ -8,7 +8,6 @@ import {
   rule_sets,
   rule_set_departments,
   rule_set_employees,
-  holidays,
   roster_days,
   organizations,
   eq,
@@ -18,7 +17,25 @@ import {
   inArray,
   sql,
 } from "@biometric/db";
-import { anchorShift, addDays, dayTypeFor, findCompetingAssignments, localDateOf, resolveAssignment, resolveRuleSet, shiftAppliesOn, weekdayOf, type AssignmentRule, type AssignmentTargetType, type DayType, type EmployeeContext, type ResolvedScope, hoursOn } from "@biometric/shared";
+import {
+  anchorShift,
+  addDays,
+  dayTypeFor,
+  findCompetingAssignments,
+  localDateOf,
+  resolveAssignment,
+  resolveRuleSet,
+  shiftAppliesOn,
+  weekdayOf,
+  type AssignmentRule,
+  type AssignmentTargetType,
+  type DayType,
+  type EmployeeContext,
+  type ResolvedScope,
+  hoursOn,
+  holidaysFor,
+} from "@biometric/shared";
+import { loadHolidays } from "../rules/holiday-book";
 import { DatabaseService } from "../../database/database.service";
 import { employeeWhere } from "../../common/scope/scope-filter";
 import { ShiftsService } from "./shifts.service";
@@ -162,7 +179,7 @@ export class PreviewService {
    * the range, so each employee's own rule set can be resolved without more queries.
    */
   private async ruleBook(organizationId: string, from: string, to: string) {
-    const [sets, links, personLinks, holidayRows] = await Promise.all([
+    const [sets, links, personLinks, holidays] = await Promise.all([
       this.db
         .select({
           id: rule_sets.id,
@@ -184,21 +201,7 @@ export class PreviewService {
         .select({ ruleSetId: rule_set_employees.rule_set_id, employeeId: rule_set_employees.employee_id })
         .from(rule_set_employees)
         .where(eq(rule_set_employees.organization_id, organizationId)),
-      this.db
-        .select({
-          ruleSetId: holidays.rule_set_id,
-          name: holidays.name,
-          startDate: holidays.start_date,
-          endDate: holidays.end_date,
-        })
-        .from(holidays)
-        .where(
-          and(
-            eq(holidays.organization_id, organizationId),
-            sql`${holidays.start_date} <= ${to}`,
-            sql`${holidays.end_date} >= ${from}`
-          )
-        ),
+      loadHolidays(this.db, organizationId, from, to),
     ]);
 
     const ruleSets = sets.map((s) => ({
@@ -207,41 +210,36 @@ export class PreviewService {
       departmentIds: links.filter((l) => l.ruleSetId === s.id).map((l) => l.departmentId),
       employeeIds: personLinks.filter((l) => l.ruleSetId === s.id).map((l) => l.employeeId),
     }));
-    const holidaysByRuleSet = new Map<string, typeof holidayRows>();
-    for (const h of holidayRows) {
-      holidaysByRuleSet.set(h.ruleSetId, [...(holidaysByRuleSet.get(h.ruleSetId) ?? []), h]);
-    }
-    return { ruleSets, holidaysByRuleSet };
+    return { ruleSets, holidays };
   }
 
   /**
-   * Weekend / holiday type of every date for each person, from that person's own rule set
-   * (personal, then group, then department, then Global; holidays are not inherited). Used by the preview
-   * and when finished days are locked, so both agree.
+   * Weekend / holiday type of every date for each person: weekends from their own rule set (personal,
+   * then group, then department, then Global) and the holidays that are theirs. Used by the preview and
+   * when finished days are locked, so both agree.
    */
   async dayCalendar(organizationId: string, dates: string[]) {
     const book = await this.ruleBook(organizationId, dates[0], dates[dates.length - 1]);
     type RuleSet = (typeof book.ruleSets)[number];
-    // Day types depend only on the rule set, so work them out once per rule set.
+    const ruleSetFor = (ctx: EmployeeContext): RuleSet | null => resolveRuleSet(book.ruleSets, ctx);
+    // People with the same weekends and the same holidays share one calendar.
     const cache = new Map<string, CalendarDay[]>();
-    const daysFor = (ruleSet: RuleSet | null): CalendarDay[] => {
-      const key = ruleSet?.id ?? "";
+    const daysFor = (ctx: EmployeeContext): CalendarDay[] => {
+      const ruleSet = ruleSetFor(ctx);
+      const theirs = holidaysFor(book.holidays, ctx);
+      const key = `${ruleSet?.id ?? ""}|${theirs.map((h) => h.id).join(",")}`;
       let days = cache.get(key);
       if (!days) {
-        const ruleHolidays = ruleSet ? (book.holidaysByRuleSet.get(ruleSet.id) ?? []) : [];
         days = dates.map((date) => ({
           date,
           weekday: weekdayOf(date),
-          ...dayTypeFor(ruleSet?.weekendDays ?? [], ruleHolidays, date),
+          ...dayTypeFor(ruleSet?.weekendDays ?? [], theirs, date),
         }));
         cache.set(key, days);
       }
       return days;
     };
-    return {
-      ruleSetFor: (ctx: EmployeeContext): RuleSet | null => resolveRuleSet(book.ruleSets, ctx),
-      daysFor,
-    };
+    return { ruleSetFor, daysFor };
   }
 
   /**
@@ -509,7 +507,7 @@ export class PreviewService {
       const ruleSet = calendar.ruleSetFor(ctx);
       const days: PreviewRowDay[] = [];
       const cells: (PreviewCell | null)[] = [];
-      for (const d of calendar.daysFor(ruleSet)) {
+      for (const d of calendar.daysFor(ctx)) {
         const employed = (!e.joinDate || d.date >= e.joinDate) && (!e.endDate || d.date <= e.endDate);
         const rec = recorded.get(`${e.id}|${d.date}`);
         // A locked day keeps the day type it was recorded with.

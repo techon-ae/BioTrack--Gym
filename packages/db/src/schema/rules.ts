@@ -211,7 +211,7 @@ export const rule_set_employees = pgTable(
   ]
 );
 
-// 27. Holiday (`holidays`)
+// 27. Holiday (`holidays`): days off, with their own list of who gets them (not part of a rule set).
 export const holidays = pgTable(
   "holidays",
   {
@@ -219,9 +219,8 @@ export const holidays = pgTable(
     organization_id: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
-    rule_set_id: uuid("rule_set_id")
-      .notNull()
-      .references(() => rule_sets.id, { onDelete: "cascade" }),
+    // ALL, or only the departments, groups or people listed in holiday_targets.
+    applies_to: varchar("applies_to", { length: 12 }).default("ALL").notNull(),
     name: varchar("name", { length: 150 }).notNull(),
     start_date: date("start_date").notNull(),
     end_date: date("end_date").notNull(),
@@ -229,8 +228,36 @@ export const holidays = pgTable(
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    index("holidays_rule_set_start_idx").on(table.rule_set_id, table.start_date),
+    index("holidays_org_start_idx").on(table.organization_id, table.start_date),
     check("holidays_dates_chk", sql`${table.end_date} >= ${table.start_date}`),
+    check("holidays_applies_to_chk", sql`${table.applies_to} IN ('ALL', 'DEPARTMENTS', 'GROUPS', 'EMPLOYEES')`),
+  ]
+);
+
+// 27b. HolidayTarget (`holiday_targets`): one department, group or person a holiday applies to.
+export const holiday_targets = pgTable(
+  "holiday_targets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    holiday_id: uuid("holiday_id")
+      .notNull()
+      .references(() => holidays.id, { onDelete: "cascade" }),
+    department_id: uuid("department_id").references(() => departments.id, { onDelete: "cascade" }),
+    employee_group_id: uuid("employee_group_id").references(() => employee_groups.id, { onDelete: "cascade" }),
+    employee_id: uuid("employee_id").references(() => employees.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("holiday_targets_department_idx").on(table.holiday_id, table.department_id),
+    uniqueIndex("holiday_targets_group_idx").on(table.holiday_id, table.employee_group_id),
+    uniqueIndex("holiday_targets_employee_idx").on(table.holiday_id, table.employee_id),
+    index("holiday_targets_org_idx").on(table.organization_id),
+    check(
+      "holiday_targets_one_chk",
+      sql`num_nonnulls(${table.department_id}, ${table.employee_group_id}, ${table.employee_id}) = 1`
+    ),
   ]
 );
 

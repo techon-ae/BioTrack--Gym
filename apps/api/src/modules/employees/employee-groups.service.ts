@@ -228,7 +228,7 @@ export class EmployeeGroupsService {
         .limit(1);
       if (anyRuleSet) throw new ForbiddenException("This group has a rule set. Only accounts that see the whole company can delete it.");
     }
-    // Deleting a group also deletes its rule set and that rule set's holidays, so an
+    // Deleting a group also deletes its rule set (holidays lose the group from their list), so an
     // active rule set must be switched off on the Rules page first.
     const [activeRuleSet] = await this.databaseService.db
       .select({ name: rule_sets.name })

@@ -8,6 +8,7 @@ import {
   stepRuleSentence,
   type ResolvableRuleSet,
   type RuleSetSettings,
+  holidaysFor,
 } from "./rules.ts";
 
 const rs = (over: Partial<ResolvableRuleSet> & { id: string }): ResolvableRuleSet => ({
@@ -134,3 +135,19 @@ test("stepRuleSentence: describes every combination", () => {
   assert.match(stepRuleSentence(null, null), /No rule/);
   assert.match(stepRuleSentence(150, 120), /must be lower/);
 });
+
+test("a holiday reaches everyone, or only the departments, groups or people it names", () => {
+  const person = { employeeId: "e1", departmentId: "d1", groupIds: ["g1", "g2"] };
+  const of = (appliesTo: "ALL" | "DEPARTMENTS" | "GROUPS" | "EMPLOYEES", targetIds: string[]) =>
+    holidaysFor([{ appliesTo, targetIds }], person).length;
+  assert.equal(of("ALL", []), 1);
+  assert.equal(of("DEPARTMENTS", ["d1"]), 1);
+  assert.equal(of("DEPARTMENTS", ["d2"]), 0);
+  assert.equal(of("GROUPS", ["g2"]), 1);
+  assert.equal(of("GROUPS", ["g9"]), 0);
+  assert.equal(of("EMPLOYEES", ["e1"]), 1);
+  assert.equal(of("EMPLOYEES", ["e2"]), 0);
+  // A holiday whose last department or group was removed reaches nobody.
+  assert.equal(of("GROUPS", []), 0);
+});
+

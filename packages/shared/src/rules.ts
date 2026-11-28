@@ -1,7 +1,7 @@
 /**
  * Rules and holidays (pure functions, no database, no framework).
  *
- * A rule set is one complete rule book: holidays, weekends, overtime, late and
+ * A rule set is one complete rule book: weekends, overtime, late and
  * early rules, missing check-out and alert limits. A company has exactly one
  * GLOBAL rule set, plus optional DEPARTMENT, GROUP and EMPLOYEE (personal) rule sets.
  *
@@ -75,12 +75,33 @@ export interface HolidayItem {
   endDate: string; // YYYY-MM-DD, inclusive
 }
 
-/** A holiday with the rule set it belongs to (who gets it), for the company-wide holiday list. */
+/** Who a holiday is for. */
+export const HOLIDAY_APPLIES_TO = ["ALL", "DEPARTMENTS", "GROUPS", "EMPLOYEES"] as const;
+export type HolidayAppliesTo = (typeof HOLIDAY_APPLIES_TO)[number];
+
+/** A holiday and its list of departments, groups or people (empty for ALL). */
+export interface HolidayRule extends Pick<HolidayItem, "name" | "startDate" | "endDate"> {
+  appliesTo: HolidayAppliesTo;
+  targetIds: readonly string[];
+}
+
+/** A holiday as the company-wide list shows it. */
 export interface HolidayListItem extends HolidayItem {
-  ruleSetId: string;
-  ruleSetName: string;
-  scope: RuleScope;
-  ruleSetActive: boolean;
+  appliesTo: HolidayAppliesTo;
+  targets: { id: string; name: string }[];
+}
+
+/** The holidays that are this person's: everyone's, plus those naming their department, a group of theirs or them. */
+export function holidaysFor<T extends Pick<HolidayRule, "appliesTo" | "targetIds">>(
+  holidays: readonly T[],
+  person: { employeeId?: string | null; departmentId?: string | null; groupIds?: readonly string[] | null }
+): T[] {
+  return holidays.filter((h) => {
+    if (h.appliesTo === "ALL") return true;
+    if (h.appliesTo === "DEPARTMENTS") return Boolean(person.departmentId) && h.targetIds.includes(person.departmentId!);
+    if (h.appliesTo === "GROUPS") return (person.groupIds ?? []).some((id) => h.targetIds.includes(id));
+    return Boolean(person.employeeId) && h.targetIds.includes(person.employeeId!);
+  });
 }
 
 export interface RuleSetSummary {
@@ -93,7 +114,6 @@ export interface RuleSetSummary {
   departments: { id: string; name: string; branchId: string; branchName: string | null }[];
   /** EMPLOYEE (personal) rule sets: the people it covers. */
   employees: RuleSetPerson[];
-  holidayCount: number;
   createdAt: string;
 }
 
@@ -124,7 +144,6 @@ export interface RuleSetDetail extends RuleSetSettings {
   departmentIds: string[];
   /** EMPLOYEE (personal) rule sets: the people it covers. */
   employees: RuleSetPerson[];
-  holidays: HolidayItem[];
   createdAt: string;
   updatedAt: string;
 }
@@ -235,9 +254,9 @@ export function resolveRuleSet<T extends ResolvableRuleSet>(
 export type DayType = "WORKING" | "WEEKEND" | "HOLIDAY";
 
 /**
- * Working day, weekend or holiday under one rule set. Only that rule set's own
- * holidays count (holidays are not inherited from Global). A holiday that falls
- * on a weekend is reported as a holiday.
+ * Working day, weekend or holiday for one person: the weekend days of their rule set,
+ * and the holidays that are theirs (see holidaysFor). A holiday that falls on a
+ * weekend is reported as a holiday.
  */
 export function dayTypeFor(
   weekendDays: readonly number[],

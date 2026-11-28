@@ -23,7 +23,7 @@ const SETTING_KEYS: (keyof RuleSetSettings)[] = [
   "alertFrequency", "alertWeekday", "alertMonthDay", "webPunch",
 ];
 
-/** Only the settings of a rule set (no ids, names or holidays), e.g. to copy Global into a new one. */
+/** Only the settings of a rule set (no ids or names), e.g. to copy Global into a new one. */
 export function pickSettings(source: RuleSetSettings): RuleSetSettings {
   return Object.fromEntries(SETTING_KEYS.map((k) => [k, source[k]])) as unknown as RuleSetSettings;
 }
@@ -48,11 +48,7 @@ const keyOf = (d: RuleSetDraft) =>
     employees: [...d.employees].sort((a, b) => a.id.localeCompare(b.id)),
   });
 
-/**
- * Unsaved edits for one rule set. The draft resets when the saved settings change,
- * but not when only its holidays change (they save on their own), so adding a
- * holiday never throws away other edits.
- */
+/** Unsaved edits for one rule set. The draft resets when the saved settings change. */
 export function useRuleSetDraft(detail: RuleSetDetail) {
   const base = useMemo(() => toDraft(detail), [detail]);
   const baseKey = keyOf(base);

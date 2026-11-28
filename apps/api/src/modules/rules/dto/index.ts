@@ -18,7 +18,7 @@ import {
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { ArrayMinSize, IsNumber, ValidateNested } from "class-validator";
-import { MAX_OT_RATE, MAX_OT_ROUND_UNIT, MAX_RULE_MINUTES, OT_ROUND_MODES, WEEKEND_COLORS } from "@biometric/shared";
+import { MAX_OT_RATE, MAX_OT_ROUND_UNIT, MAX_RULE_MINUTES, OT_ROUND_MODES, WEEKEND_COLORS, HOLIDAY_APPLIES_TO, type HolidayAppliesTo } from "@biometric/shared";
 import { Trimmed } from "../../../common/decorators/field.decorator";
 
 /** One kind of overtime split into levels: level 1 to `level1UpTo` minutes, level 2 to `level2UpTo`, then level 3. */
@@ -351,6 +351,14 @@ export class RulePersonOptionsQueryDto {
   @IsString()
   @MaxLength(100)
   search?: string;
+
+  @ApiPropertyOptional({ description: "How many to return (default 20, at most 300)" })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(300)
+  limit?: number;
 }
 
 export class HolidayDto {
@@ -370,4 +378,15 @@ export class HolidayDto {
   @Matches(DATE_RE, { message: DATE_MSG })
   @IsISO8601({ strict: true }, { message: "End date is not a real date" })
   endDate: string;
+
+  @ApiProperty({ enum: HOLIDAY_APPLIES_TO, example: "ALL" })
+  @IsIn(HOLIDAY_APPLIES_TO, { message: "Say who the holiday is for: everyone, departments, groups or employees" })
+  appliesTo: HolidayAppliesTo;
+
+  @ApiPropertyOptional({ type: [String], description: "Department, group or employee ids; needed unless it is for everyone" })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(2000)
+  @IsUUID("4", { each: true, message: "Every chosen item must be a valid id" })
+  targetIds?: string[];
 }

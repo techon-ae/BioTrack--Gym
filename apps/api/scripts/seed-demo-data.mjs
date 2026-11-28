@@ -283,11 +283,12 @@ async function main() {
   const globalFull = await api("GET", `/rules/${global.id}`);
   let holidayDate = addDays(today, -9);
   while ([0, 6].includes(weekday(holidayDate))) holidayDate = addDays(holidayDate, -1);
-  if (!globalFull.holidays.some((h) => h.name === "Demo company holiday")) {
-    await api("POST", `/rules/${global.id}/holidays`, { name: "Demo company holiday", startDate: holidayDate, endDate: holidayDate });
+  const holidayList = await api("GET", "/rules/holidays");
+  if (!holidayList.some((h) => h.name === "Demo company holiday")) {
+    await api("POST", "/rules/holidays", { name: "Demo company holiday", startDate: holidayDate, endDate: holidayDate, appliesTo: "ALL" });
     log(`  + holiday Demo company holiday on ${holidayDate}`);
   }
-  await ensureSupportRules(ruleSets, globalFull, deptOf("Customer Support"), holidayDate);
+  await ensureSupportRules(ruleSets, globalFull, deptOf("Customer Support"));
 
   // Machines: one demo gate per branch (new secret each run, only for these demo machines)
   let devices = await api("GET", "/devices");
@@ -316,7 +317,7 @@ async function main() {
   }
 
   // Punches for the last DAYS days
-  const holidays = new Set([holidayDate, ...globalFull.holidays.flatMap((h) => (h.startDate === h.endDate ? [h.startDate] : []))]);
+  const holidays = new Set([holidayDate, ...holidayList.flatMap((h) => (h.appliesTo === "ALL" && h.startDate === h.endDate ? [h.startDate] : []))]);
   const weekend = new Set(globalFull.weekendDays);
   let total = 0;
   for (const [branchName, gate] of Object.entries(gates)) {
@@ -426,16 +427,13 @@ async function seedRequests(today, empOf) {
   await req({ employeeId: empOf("DM-006").id, type: "LEAVE", startDate: addDays(nextMonday, 7), endDate: addDays(nextMonday, 7), reason: "Personal work" }, "leave (pending, to reject)");
 }
 
-/**
- * Customer Support gets its own rule set with a 10 minute grace. Holidays are not inherited
- * from the Global rule set, so the demo holiday is added to it as well.
- */
-async function ensureSupportRules(ruleSets, globalFull, support, holidayDate) {
+/** Customer Support gets its own rule set with a 10 minute grace. */
+async function ensureSupportRules(ruleSets, globalFull, support) {
   let supportRules = byName(ruleSets, "Support team rules");
   if (!supportRules) {
     if (ruleSets.some((r) => r.departments?.some((d) => d.id === support.id))) return; // already has one
-    const { id, name, scope, isActive, employeeGroupId, employeeGroupName, departmentIds, holidays, createdAt, updatedAt, ...settings } = globalFull;
-    void [id, name, scope, isActive, employeeGroupId, employeeGroupName, departmentIds, holidays, createdAt, updatedAt];
+    const { id, name, scope, isActive, employeeGroupId, employeeGroupName, departmentIds, createdAt, updatedAt, ...settings } = globalFull;
+    void [id, name, scope, isActive, employeeGroupId, employeeGroupName, departmentIds, createdAt, updatedAt];
     try {
       await api("POST", "/rules", {
         ...settings,
@@ -451,11 +449,6 @@ async function ensureSupportRules(ruleSets, globalFull, support, holidayDate) {
       return;
     }
     supportRules = byName(await api("GET", "/rules"), "Support team rules");
-  }
-  const full = await api("GET", `/rules/${supportRules.id}`);
-  if (!full.holidays.some((h) => h.name === "Demo company holiday")) {
-    await api("POST", `/rules/${supportRules.id}/holidays`, { name: "Demo company holiday", startDate: holidayDate, endDate: holidayDate });
-    log("  + holiday Demo company holiday added to Support team rules (holidays are not inherited)");
   }
 }
 

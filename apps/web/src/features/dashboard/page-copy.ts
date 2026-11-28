@@ -84,7 +84,7 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
     case "holidays":
       return {
         title: "Holidays",
-        description: "Days off for everyone. Holidays count as holidays in attendance, not as absent days.",
+        description: "Days off for everyone, or for chosen departments, groups or employees. They count as holidays in attendance, not as absent days.",
       };
     case "rules":
       return {

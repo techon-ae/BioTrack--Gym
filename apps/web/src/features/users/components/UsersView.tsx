@@ -1,17 +1,6 @@
 import React, { useMemo, useState } from "react";
-import {
-  Shield,
-  KeyRound,
-  Users2,
-  Building,
-  UserCheck,
-  UserX,
-  Clock,
-  ShieldCheck,
-  Mail,
-  User,
-} from "lucide-react";
-import { DataTable, FilterBar, FilterSelect, SearchField, type ColumnDef, StatCard, StatusBadge, formatInstantDateTime, RowMenu, type RowMenuItem } from "@biometric/ui";
+import { Shield, KeyRound, UserCheck, UserX, Clock, Mail } from "lucide-react";
+import { DataTable, FilterBar, FilterSelect, SearchField, type ColumnDef, StatusBadge, formatInstantDateTime, RowMenu, type RowMenuItem } from "@biometric/ui";
 import { ACCESS_SCOPE_LABEL, Role, describeAccess } from "@biometric/shared";
 import type { UserAccountItem } from "../services/users.service";
 import { useCustomRoleMutations, useCustomRoles } from "../hooks/useCustomRoles";
@@ -19,6 +8,7 @@ import { ChangeRoleDialog } from "./ChangeRoleDialog";
 import { ResetPasswordDialog } from "./ResetPasswordDialog";
 import { ChangeEmailDialog } from "./ChangeEmailDialog";
 import { accountName } from "../lib/account-name";
+import { ROLE_META } from "./role-permissions/role-meta";
 import { useAuth } from "../../auth/hooks/useAuth";
 
 interface UsersViewProps {
@@ -68,55 +58,11 @@ export const UsersView: React.FC<UsersViewProps> = ({
       {
         accessorKey: "role",
         header: "Role & Permission Level",
-        cell: ({ row }) => {
-          const role = row.original.role;
-          if (row.original.customRoleName) {
-            return (
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded">
-                <Shield className="w-3 h-3 text-indigo-600" />
-                {row.original.customRoleName}
-              </span>
-            );
-          }
-          switch (role) {
-            case Role.COMPANY_ADMIN:
-              return (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-700 bg-purple-50 border border-purple-200/80 px-2 py-0.5 rounded">
-                  <ShieldCheck className="w-3 h-3 text-purple-600" />
-                  COMPANY ADMIN (MASTER)
-                </span>
-              );
-            case Role.HR_ADMIN:
-              return (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded">
-                  <Users2 className="w-3 h-3 text-blue-600" />
-                  HR ADMIN
-                </span>
-              );
-            case Role.BRANCH_ADMIN:
-              return (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded">
-                  <Building className="w-3 h-3 text-emerald-600" />
-                  BRANCH ADMIN
-                </span>
-              );
-            case Role.MANAGER:
-              return (
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded">
-                  <Shield className="w-3 h-3 text-amber-600" />
-                  DEPARTMENT MANAGER
-                </span>
-              );
-            case Role.EMPLOYEE:
-            default:
-              return (
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">
-                  <User className="w-3 h-3 text-slate-500" />
-                  EMPLOYEE PORTAL
-                </span>
-              );
-          }
-        },
+        cell: ({ row }) => (
+          <span className="text-xs font-medium text-ink">
+            {row.original.customRoleName ?? ROLE_META.find((r) => r.id === row.original.role)?.label ?? row.original.role}
+          </span>
+        ),
       },
       {
         id: "access",
@@ -197,26 +143,8 @@ export const UsersView: React.FC<UsersViewProps> = ({
     );
   }, [users, search, roleFilter, statusFilter]);
 
-  const activeCount = users.filter((u) => u.isActive).length;
-  const adminCount = users.filter(
-    (u) => u.role === Role.COMPANY_ADMIN || u.role === Role.BRANCH_ADMIN
-  ).length;
-
   return (
     <div className="space-y-6">
-      {/* Top Summary Metrics */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard label="Accounts" value={users.length} hint="People who can sign in" icon={Users2} />
-        <StatCard
-          label="Active logins"
-          value={activeCount}
-          hint={users.length - activeCount > 0 ? `${users.length - activeCount} switched off` : "Everyone is active"}
-          icon={UserCheck}
-        />
-        <StatCard label="Administrators" value={adminCount} hint="Company and branch admins" icon={ShieldCheck} />
-      </div>
-
-      {/* Main Table */}
       <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search email or name..." />}>
         <FilterSelect label="Role" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
           <option value="ALL">All roles</option>

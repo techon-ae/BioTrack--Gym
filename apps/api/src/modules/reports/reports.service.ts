@@ -223,7 +223,7 @@ export class ReportsService {
 
   /**
    * Leave balance "Days waiting": pending leave cut to the dates, counting only the person's working
-   * days (their own rule set's weekends and holidays), the same days that become LEAVE once approved.
+   * days (their rule set's weekends and their holidays), the same days that become LEAVE once approved.
    */
   private async leaveWaiting(ctx: ReportContext, raw: Record<string, unknown>[]): Promise<void> {
     const ids = raw.map((r) => String(r._id));
@@ -260,12 +260,12 @@ export class ReportsService {
     for (const p of pending) {
       const row = byRow.get(p.employeeId);
       if (!row) continue;
-      const ruleSet = calendar.ruleSetFor({
+      const days = calendar.daysFor({
         employeeId: p.employeeId,
-        departmentId: (row._dept as string | null) ?? null,
+        departmentId: (row._dept as string | null) ?? "",
         groupIds: memberships.filter((m) => m.employeeId === p.employeeId).map((m) => m.groupId),
       });
-      const working = new Set(calendar.daysFor(ruleSet).filter((d) => d.dayType === "WORKING").map((d) => d.date));
+      const working = new Set(days.filter((d) => d.dayType === "WORKING").map((d) => d.date));
       row.waiting = Number(row.waiting ?? 0) + workingDaysIn(p.start, p.end, ctx.from, ctx.to, (date) => working.has(date));
     }
   }

@@ -5,8 +5,6 @@ import { Card, Button, EmptyState, Tabs, TabsList, TabsTrigger, TabsCount } from
 import { UsersView } from "./UsersView";
 import { SettingsOverview } from "./SettingsOverview";
 import { DisplaySettings } from "./DisplaySettings";
-import { AttendanceLockCard } from "../../attendance/components/AttendanceLockCard";
-import { ApprovalStepsCard } from "../../requests/components/ApprovalStepsCard";
 import { organizationApi } from "../../organization/services/organization.service";
 import { RolePermissionsView } from "./RolePermissionsView";
 import { useCustomRoles } from "../hooks/useCustomRoles";
@@ -158,25 +156,19 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
 
       {activeSubTab === "overview" && (
         <SettingsOverview
+          isCompanyAdmin={isMaster}
           canSeeUsers={canSeeUsers}
           canSeeRoles={isMaster}
           canSeeAudit={canSeeAudit}
           canSeeRules={canSeeRules}
-          canSeeWorkspace={canSeeWorkspace}
+          canSeeBranches={canSeeWorkspace}
           accounts={{ total: users.length, active: users.filter((u) => u.isActive).length }}
-          roleCount={5}
-          customRoleCount={customRoles.data?.length ?? 0}
+          // Five built-in roles plus the company's own.
+          roleCount={5 + (customRoles.data?.length ?? 0)}
           branchCount={branches.data ? branches.data.length : null}
           onOpenTab={onSubTabChange}
           onOpenPage={onOpenPage}
         />
-      )}
-
-      {activeSubTab === "overview" && isMaster && (
-        <>
-          <AttendanceLockCard />
-          <ApprovalStepsCard />
-        </>
       )}
 
       {activeSubTab === "display" && <DisplaySettings />}

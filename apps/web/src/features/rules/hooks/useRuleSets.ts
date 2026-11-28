@@ -35,11 +35,22 @@ export function personalRulesPeople(ruleSetId: string | null): PersonSource {
   };
 }
 
+/** Where the holiday dialog searches for people. */
+export const holidayPeople: PersonSource = {
+  key: "holiday-people",
+  search: async (q, limit) =>
+    (await rulesApi.personOptions(q, limit)).map((p) => ({
+      id: p.id,
+      name: p.code ? `${p.name} (${p.code})` : p.name,
+      hint: p.branchName ?? undefined,
+    })),
+};
+
 export function useRuleSetList(scope: RuleScope) {
   return useQuery({ queryKey: rulesKeys.list(scope), queryFn: () => rulesApi.list(scope) });
 }
 
-/** Every holiday of the company with the rule set it belongs to. */
+/** Every holiday of the company with who gets it. */
 export function useAllHolidays() {
   return useQuery({ queryKey: ["rules", "holidays"], queryFn: rulesApi.holidays });
 }
@@ -115,38 +126,31 @@ export function useRuleSetMutations() {
     onError: onError("Could not delete the rule set."),
   });
 
-  /** Holidays save at once. Only the holiday list of the open rule set changes. */
-  const refreshHolidays = (ruleSetId: string) => {
-    queryClient.invalidateQueries({ queryKey: rulesKeys.detail(ruleSetId) });
-    queryClient.invalidateQueries({ queryKey: ["rules", "list"] });
-    queryClient.invalidateQueries({ queryKey: ["rules", "holidays"] });
-  };
+  /** Holidays save at once. */
+  const refreshHolidays = () => queryClient.invalidateQueries({ queryKey: ["rules", "holidays"] });
 
   const addHoliday = useMutation({
-    mutationFn: ({ ruleSetId, payload }: { ruleSetId: string; payload: HolidayPayload }) =>
-      rulesApi.addHoliday(ruleSetId, payload),
-    onSuccess: (h, { ruleSetId }) => {
-      refreshHolidays(ruleSetId);
+    mutationFn: (payload: HolidayPayload) => rulesApi.addHoliday(payload),
+    onSuccess: (h) => {
+      refreshHolidays();
       toast.success(`${h.name} added.`);
     },
     onError: onError("Could not add the holiday."),
   });
 
   const updateHoliday = useMutation({
-    mutationFn: ({ ruleSetId, holidayId, payload }: { ruleSetId: string; holidayId: string; payload: HolidayPayload }) =>
-      rulesApi.updateHoliday(ruleSetId, holidayId, payload),
-    onSuccess: (h, { ruleSetId }) => {
-      refreshHolidays(ruleSetId);
+    mutationFn: ({ holidayId, payload }: { holidayId: string; payload: HolidayPayload }) => rulesApi.updateHoliday(holidayId, payload),
+    onSuccess: (h) => {
+      refreshHolidays();
       toast.success(`${h.name} saved.`);
     },
     onError: onError("Could not save the holiday."),
   });
 
   const removeHoliday = useMutation({
-    mutationFn: ({ ruleSetId, holidayId }: { ruleSetId: string; holidayId: string }) =>
-      rulesApi.removeHoliday(ruleSetId, holidayId),
-    onSuccess: (res, { ruleSetId }) => {
-      refreshHolidays(ruleSetId);
+    mutationFn: (holidayId: string) => rulesApi.removeHoliday(holidayId),
+    onSuccess: (res) => {
+      refreshHolidays();
       toast.success(res.message);
     },
     onError: onError("Could not remove the holiday."),

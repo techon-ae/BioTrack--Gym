@@ -3,7 +3,6 @@ import {
   branches,
   employee_group_members,
   employees,
-  holidays,
   organizations,
   punches,
   requests,
@@ -19,7 +18,26 @@ import {
   type RosterDay,
   type RuleSet,
 } from "@biometric/db";
-import { anchorShift, addDays, dayTypeFor, localDateOf, lockedBefore, resolveAssignment, resolveRuleSet, shiftAppliesOn, zonedTimeToUtc, type AssignmentRule, type AttendanceInput, type ResolvableRuleSet, type ShiftDay, type ShiftRule, hoursOn } from "@biometric/shared";
+import {
+  anchorShift,
+  addDays,
+  dayTypeFor,
+  localDateOf,
+  lockedBefore,
+  resolveAssignment,
+  resolveRuleSet,
+  shiftAppliesOn,
+  zonedTimeToUtc,
+  type AssignmentRule,
+  type AttendanceInput,
+  type ResolvableRuleSet,
+  type ShiftDay,
+  type ShiftRule,
+  hoursOn,
+  holidaysFor,
+  type HolidayRule,
+} from "@biometric/shared";
+import { loadHolidays } from "../rules/holiday-book";
 import { DatabaseService } from "../../database/database.service";
 import { ShiftsService } from "../shifts/shifts.service";
 import { toSettings } from "../rules/rules.mapper";
@@ -49,7 +67,7 @@ export interface OrgSnapshot {
   employees: Map<string, SnapshotEmployee>;
   branchTimeZone: Map<string, string>;
   ruleSets: SnapshotRuleSet[];
-  holidaysByRuleSet: Map<string, { name: string; startDate: string; endDate: string }[]>;
+  holidays: HolidayRule[];
   shifts: Map<string, { name: string; rule: ShiftRule; dayFor: (date: string, anchor: string) => Omit<ShiftDay, "shiftId" | "shiftName"> }>;
   assignments: AssignmentRule[];
   roster: Map<string, RosterDay>;
@@ -85,7 +103,7 @@ export class AttendanceInputsService {
     const hi = addDays(to, 1);
     const ids = employeeIds.length ? employeeIds : ["00000000-0000-0000-0000-000000000000"];
 
-    const [org, branchRows, emps, members, setRows, links, personLinks, holidayRows, assignmentRows, rosterRows, shiftList, tables] =
+    const [org, branchRows, emps, members, setRows, links, personLinks, holidayBook, assignmentRows, rosterRows, shiftList, tables] =
       await Promise.all([
         this.db
           .select({ tz: organizations.default_timezone, lockDay: organizations.attendance_lock_day })
@@ -123,17 +141,7 @@ export class AttendanceInputsService {
           .where(
             and(eq(rule_set_employees.organization_id, organizationId), inArray(rule_set_employees.employee_id, ids))
           ),
-        this.db
-          .select({
-            ruleSetId: holidays.rule_set_id,
-            name: holidays.name,
-            startDate: holidays.start_date,
-            endDate: holidays.end_date,
-          })
-          .from(holidays)
-          .where(
-            and(eq(holidays.organization_id, organizationId), sql`${holidays.start_date} <= ${hi}`, sql`${holidays.end_date} >= ${lo}`)
-          ),
+        loadHolidays(this.db, organizationId, lo, hi),
         this.db
           .select()
           .from(schedule_assignments)
@@ -162,9 +170,6 @@ export class AttendanceInputsService {
     const groupsOf = new Map<string, string[]>();
     for (const m of members) groupsOf.set(m.employeeId, [...(groupsOf.get(m.employeeId) ?? []), m.groupId]);
 
-    const holidaysByRuleSet = new Map<string, { name: string; startDate: string; endDate: string }[]>();
-    for (const h of holidayRows) holidaysByRuleSet.set(h.ruleSetId, [...(holidaysByRuleSet.get(h.ruleSetId) ?? []), h]);
-
     const breaksOf = new Map(tables.map((t) => [t.id, t.breaks.map((b) => ({ startTime: b.startTime, endTime: b.endTime }))]));
 
     return {
@@ -184,7 +189,7 @@ export class AttendanceInputsService {
         createdAt: row.created_at.toISOString(),
         row,
       })),
-      holidaysByRuleSet,
+      holidays: holidayBook,
       shifts: new Map(
         shiftList.map((s) => [
           s.id,
@@ -288,7 +293,7 @@ export class AttendanceInputsService {
     const settings = ruleSet ? toSettings(ruleSet.row) : null;
     const { dayType, holidayName } = dayTypeFor(
       settings?.weekendDays ?? [],
-      ruleSet ? (snap.holidaysByRuleSet.get(ruleSet.id) ?? []) : [],
+      holidaysFor(snap.holidays, { employeeId: emp.id, departmentId, groupIds }),
       workDate
     );
 

@@ -1,7 +1,21 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { holidays, rule_sets, audit_logs, eq, and, asc } from "@biometric/db";
-import { validateHoliday, type HolidayItem, type HolidayListItem } from "@biometric/shared";
+import {
+  holidays,
+  holiday_targets,
+  organizations,
+  departments,
+  employee_groups,
+  employees,
+  audit_logs,
+  eq,
+  and,
+  asc,
+  inArray,
+  sql,
+} from "@biometric/db";
+import { validateHoliday, type HolidayAppliesTo, type HolidayItem, type HolidayListItem } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { RecalcQueueService, type DbOrTx, type RecalcTarget } from "../attendance-queue/recalc-queue.service";
 import { RulesService, type RulesActor } from "./rules.service";
 import type { HolidayDto } from "./dto";
 
@@ -10,137 +24,201 @@ const HOLIDAY_COLUMNS = {
   name: holidays.name,
   startDate: holidays.start_date,
   endDate: holidays.end_date,
+  appliesTo: holidays.applies_to,
 };
 
-/** Holidays belong to one rule set each; they are never inherited by other rule sets. */
+/** Who a holiday is for, and the ids when it is not everyone. */
+interface Audience {
+  appliesTo: HolidayAppliesTo;
+  ids: string[];
+}
+
+/** The column of `holiday_targets` each kind of list fills. */
+const TARGET_FIELD = { DEPARTMENTS: "department_id", GROUPS: "employee_group_id", EMPLOYEES: "employee_id" } as const;
+
+/** Company holidays. Each says for itself who gets the day off: everyone, departments, groups or people. */
 @Injectable()
 export class HolidaysService {
   constructor(
     private readonly databaseService: DatabaseService,
-    private readonly rulesService: RulesService
+    private readonly rulesService: RulesService,
+    private readonly recalc: RecalcQueueService
   ) {}
 
   private get db() {
     return this.databaseService.db;
   }
 
-  /** Every holiday of the company with the rule set it belongs to, oldest first. */
+  /** Every holiday of the company with who it is for, oldest first. */
   async listAll(organizationId: string): Promise<HolidayListItem[]> {
-    const rows = await this.db
-      .select({
-        ...HOLIDAY_COLUMNS,
-        ruleSetId: rule_sets.id,
-        ruleSetName: rule_sets.name,
-        scope: rule_sets.scope,
-        ruleSetActive: rule_sets.is_active,
-      })
-      .from(holidays)
-      .innerJoin(rule_sets, eq(rule_sets.id, holidays.rule_set_id))
-      .where(eq(holidays.organization_id, organizationId))
-      .orderBy(asc(holidays.start_date), asc(holidays.name));
-    return rows as HolidayListItem[];
+    const [rows, targets] = await Promise.all([
+      this.db
+        .select(HOLIDAY_COLUMNS)
+        .from(holidays)
+        .where(eq(holidays.organization_id, organizationId))
+        .orderBy(asc(holidays.start_date), asc(holidays.name)),
+      this.db
+        .select({
+          holidayId: holiday_targets.holiday_id,
+          id: sql<string>`coalesce(${holiday_targets.department_id}, ${holiday_targets.employee_group_id}, ${holiday_targets.employee_id})`,
+          name: sql<string>`coalesce(${departments.name}, ${employee_groups.name}, concat_ws(' ', ${employees.first_name}, ${employees.last_name}))`,
+        })
+        .from(holiday_targets)
+        .leftJoin(departments, eq(departments.id, holiday_targets.department_id))
+        .leftJoin(employee_groups, eq(employee_groups.id, holiday_targets.employee_group_id))
+        .leftJoin(employees, eq(employees.id, holiday_targets.employee_id))
+        .where(eq(holiday_targets.organization_id, organizationId))
+        .orderBy(sql`2`),
+    ]);
+    return rows.map((h) => ({
+      ...h,
+      appliesTo: h.appliesTo as HolidayAppliesTo,
+      targets: targets.filter((t) => t.holidayId === h.id).map((t) => ({ id: t.id, name: t.name })),
+    }));
   }
 
-  async create(organizationId: string, actor: RulesActor, ruleSetId: string, dto: HolidayDto): Promise<HolidayItem> {
-    const { ruleSet, values } = await this.prepare(organizationId, actor, ruleSetId, dto);
+  async create(organizationId: string, actor: RulesActor, dto: HolidayDto): Promise<HolidayItem> {
+    const { values, audience } = await this.prepare(organizationId, actor, dto);
     return this.db.transaction(async (tx) => {
-      await this.assertNotThere(tx, ruleSetId, values);
+      await this.assertNotThere(tx, organizationId, values);
       const [created] = await tx
         .insert(holidays)
-        .values({ organization_id: organizationId, rule_set_id: ruleSetId, ...values })
+        .values({ organization_id: organizationId, applies_to: audience.appliesTo, ...values })
         .returning(HOLIDAY_COLUMNS);
-      await this.rulesService.queueCovered(tx, organizationId, ruleSet, { from: created.startDate, to: created.endDate });
-      await tx.insert(audit_logs).values(this.audit(organizationId, actor, "HOLIDAY_ADDED", ruleSetId, created));
+      await this.saveTargets(tx, organizationId, created.id, audience);
+      await this.queue(tx, organizationId, audience, created.startDate, created.endDate);
+      await tx.insert(audit_logs).values(this.audit(organizationId, actor, "HOLIDAY_ADDED", created, audience));
       return created;
     });
   }
 
-  async update(
-    organizationId: string,
-    actor: RulesActor,
-    ruleSetId: string,
-    holidayId: string,
-    dto: HolidayDto
-  ): Promise<HolidayItem> {
-    const { ruleSet, values } = await this.prepare(organizationId, actor, ruleSetId, dto);
+  async update(organizationId: string, actor: RulesActor, holidayId: string, dto: HolidayDto): Promise<HolidayItem> {
+    const { values, audience } = await this.prepare(organizationId, actor, dto);
     return this.db.transaction(async (tx) => {
-      await this.assertNotThere(tx, ruleSetId, values, holidayId);
-      const [before] = await tx.select(HOLIDAY_COLUMNS).from(holidays).where(this.owned(organizationId, ruleSetId, holidayId));
+      await this.assertNotThere(tx, organizationId, values, holidayId);
+      const before = await this.find(tx, organizationId, holidayId);
       const [updated] = await tx
         .update(holidays)
-        .set({ ...values, updated_at: new Date() })
-        .where(this.owned(organizationId, ruleSetId, holidayId))
+        .set({ ...values, applies_to: audience.appliesTo, updated_at: new Date() })
+        .where(this.owned(organizationId, holidayId))
         .returning(HOLIDAY_COLUMNS);
-      if (!updated || !before) throw new NotFoundException("Holiday not found.");
-      // The days it covered before and the days it covers now both change.
+      await tx.delete(holiday_targets).where(eq(holiday_targets.holiday_id, holidayId));
+      await this.saveTargets(tx, organizationId, holidayId, audience);
+      // Who had it on the old days, and who has it on the new ones, may both change.
       const from = before.startDate < updated.startDate ? before.startDate : updated.startDate;
       const to = before.endDate > updated.endDate ? before.endDate : updated.endDate;
-      await this.rulesService.queueCovered(tx, organizationId, ruleSet, { from, to });
-      await tx.insert(audit_logs).values(this.audit(organizationId, actor, "HOLIDAY_UPDATED", ruleSetId, updated));
+      await this.queue(tx, organizationId, before.audience, from, to);
+      await this.queue(tx, organizationId, audience, from, to);
+      await tx.insert(audit_logs).values(this.audit(organizationId, actor, "HOLIDAY_UPDATED", updated, audience));
       return updated;
     });
   }
 
-  async remove(organizationId: string, actor: RulesActor, ruleSetId: string, holidayId: string) {
+  async remove(organizationId: string, actor: RulesActor, holidayId: string) {
     this.rulesService.assertCanWrite(actor);
-    const ruleSet = await this.rulesService.findOwned(organizationId, ruleSetId);
     return this.db.transaction(async (tx) => {
-      const [removed] = await tx
-        .delete(holidays)
-        .where(this.owned(organizationId, ruleSetId, holidayId))
-        .returning(HOLIDAY_COLUMNS);
-      if (!removed) throw new NotFoundException("Holiday not found.");
-      await this.rulesService.queueCovered(tx, organizationId, ruleSet, { from: removed.startDate, to: removed.endDate });
-      await tx.insert(audit_logs).values(this.audit(organizationId, actor, "HOLIDAY_REMOVED", ruleSetId, removed));
-      return { message: `${removed.name} removed.`, id: holidayId };
+      const before = await this.find(tx, organizationId, holidayId);
+      await tx.delete(holidays).where(this.owned(organizationId, holidayId));
+      await this.queue(tx, organizationId, before.audience, before.startDate, before.endDate);
+      await tx.insert(audit_logs).values(this.audit(organizationId, actor, "HOLIDAY_REMOVED", before, before.audience));
+      return { message: `${before.name} removed.`, id: holidayId };
     });
   }
 
+  private async find(tx: DbOrTx, organizationId: string, holidayId: string) {
+    const [holiday] = await tx.select(HOLIDAY_COLUMNS).from(holidays).where(this.owned(organizationId, holidayId));
+    if (!holiday) throw new NotFoundException("Holiday not found.");
+    const targets = await tx
+      .select({
+        id: sql<string>`coalesce(${holiday_targets.department_id}, ${holiday_targets.employee_group_id}, ${holiday_targets.employee_id})`,
+      })
+      .from(holiday_targets)
+      .where(eq(holiday_targets.holiday_id, holidayId));
+    const audience: Audience = { appliesTo: holiday.appliesTo as HolidayAppliesTo, ids: targets.map((t) => t.id) };
+    return { ...holiday, audience };
+  }
+
+  private async saveTargets(tx: DbOrTx, organizationId: string, holidayId: string, { appliesTo, ids }: Audience) {
+    if (appliesTo === "ALL") return;
+    await tx
+      .insert(holiday_targets)
+      .values(ids.map((id) => ({ organization_id: organizationId, holiday_id: holidayId, [TARGET_FIELD[appliesTo]]: id })));
+  }
+
+  /** Works out the covered people's days again. */
+  private async queue(tx: DbOrTx, organizationId: string, { appliesTo, ids }: Audience, from: string, to: string) {
+    const target: RecalcTarget =
+      appliesTo === "ALL"
+        ? { all: true }
+        : appliesTo === "DEPARTMENTS"
+          ? { departmentIds: ids }
+          : appliesTo === "GROUPS"
+            ? { groupIds: ids }
+            : { employeeIds: ids };
+    await this.recalc.queueRange(tx, organizationId, target, from, to);
+  }
+
   /**
-   * The same name on the same dates twice in one rule set is a mistake. The lock on the rule set makes
-   * two saves made at once wait for each other.
+   * The same name on the same dates twice is a mistake: add people to the first one instead. The lock on
+   * the company makes two saves made at once wait for each other.
    */
   private async assertNotThere(
-    tx: Pick<DatabaseService["db"], "select">,
-    ruleSetId: string,
+    tx: DbOrTx,
+    organizationId: string,
     values: { name: string; start_date: string; end_date: string },
     exceptId?: string
   ) {
-    await tx.select({ id: rule_sets.id }).from(rule_sets).where(eq(rule_sets.id, ruleSetId)).for("update");
+    await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.id, organizationId)).for("update");
     const sameDates = await tx
       .select({ id: holidays.id, name: holidays.name })
       .from(holidays)
-      .where(and(eq(holidays.rule_set_id, ruleSetId), eq(holidays.start_date, values.start_date), eq(holidays.end_date, values.end_date)));
+      .where(
+        and(
+          eq(holidays.organization_id, organizationId),
+          eq(holidays.start_date, values.start_date),
+          eq(holidays.end_date, values.end_date)
+        )
+      );
     if (sameDates.some((h) => h.id !== exceptId && h.name.toLowerCase() === values.name.toLowerCase())) {
-      throw new ConflictException(`"${values.name}" is already a holiday on these dates.`);
+      throw new ConflictException(`"${values.name}" is already a holiday on these dates. Edit it to change who gets it.`);
     }
   }
 
-  /** Role check, rule set ownership and the holiday's own rules, then the column values. */
-  private async prepare(organizationId: string, actor: RulesActor, ruleSetId: string, dto: HolidayDto) {
+  /** Role check, the holiday's own rules and who it is for. */
+  private async prepare(organizationId: string, actor: RulesActor, dto: HolidayDto) {
     this.rulesService.assertCanWrite(actor);
-    const ruleSet = await this.rulesService.findOwned(organizationId, ruleSetId);
     const errors = validateHoliday(dto);
     if (errors.length) throw new BadRequestException(errors);
-    return { ruleSet, values: { name: dto.name.trim(), start_date: dto.startDate, end_date: dto.endDate } };
+    const audience: Audience = { appliesTo: dto.appliesTo, ids: dto.appliesTo === "ALL" ? [] : [...new Set(dto.targetIds ?? [])] };
+    await this.assertTargets(organizationId, audience);
+    return { audience, values: { name: dto.name.trim(), start_date: dto.startDate, end_date: dto.endDate } };
   }
 
-  private owned(organizationId: string, ruleSetId: string, holidayId: string) {
-    return and(
-      eq(holidays.id, holidayId),
-      eq(holidays.rule_set_id, ruleSetId),
-      eq(holidays.organization_id, organizationId)
-    );
+  /** At least one choice, and every chosen department, group or person is this company's. */
+  private async assertTargets(organizationId: string, { appliesTo, ids }: Audience) {
+    if (appliesTo === "ALL") return;
+    const noun = appliesTo.toLowerCase();
+    if (ids.length === 0) throw new BadRequestException(`Choose at least one of the ${noun}.`);
+    const table = appliesTo === "DEPARTMENTS" ? departments : appliesTo === "GROUPS" ? employee_groups : employees;
+    const found = await this.db
+      .select({ id: table.id })
+      .from(table)
+      .where(and(eq(table.organization_id, organizationId), inArray(table.id, ids)));
+    if (found.length !== ids.length) throw new NotFoundException(`Some of the chosen ${noun} were not found.`);
   }
 
-  private audit(organizationId: string, actor: RulesActor, action: string, ruleSetId: string, h: HolidayItem) {
+  private owned(organizationId: string, holidayId: string) {
+    return and(eq(holidays.id, holidayId), eq(holidays.organization_id, organizationId));
+  }
+
+  private audit(organizationId: string, actor: RulesActor, action: string, h: Omit<HolidayItem, never>, audience: Audience) {
     return {
       organization_id: organizationId,
       user_id: actor.id,
       action,
       entity: "holidays",
       entity_id: h.id,
-      details: { ruleSetId, name: h.name, startDate: h.startDate, endDate: h.endDate },
+      details: { name: h.name, startDate: h.startDate, endDate: h.endDate, appliesTo: audience.appliesTo, count: audience.ids.length },
     };
   }
 }

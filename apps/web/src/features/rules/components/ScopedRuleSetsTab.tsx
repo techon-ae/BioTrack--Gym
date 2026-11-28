@@ -82,11 +82,6 @@ export const ScopedRuleSetsTab: React.FC<ScopedRuleSetsTabProps> = ({ scope, acc
         },
       },
       {
-        accessorKey: "holidayCount",
-        header: "Holidays",
-        cell: ({ row }) => <span className="tabular-nums text-ink-2">{row.original.holidayCount}</span>,
-      },
-      {
         accessorKey: "isActive",
         header: "Status",
         cell: ({ row }) => (
@@ -213,7 +208,7 @@ export const ScopedRuleSetsTab: React.FC<ScopedRuleSetsTabProps> = ({ scope, acc
         title="Delete rule set?"
         description={
           <>
-            <strong className="text-ink">{deleting?.name}</strong> and its holidays are deleted. The people it covered follow the next rule set, and their recent days are recalculated. Days
+            <strong className="text-ink">{deleting?.name}</strong> is deleted. The people it covered follow the next rule set, and their recent days are recalculated. Days
             already saved keep their result.
           </>
         }
