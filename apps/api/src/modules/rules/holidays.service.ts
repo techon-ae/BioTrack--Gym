@@ -13,7 +13,8 @@ import {
   inArray,
   sql,
 } from "@biometric/db";
-import { validateHoliday, type HolidayAppliesTo, type HolidayItem, type HolidayListItem } from "@biometric/shared";
+import { validateHoliday, type HolidayAppliesTo, type HolidayItem, type HolidayListItem, type ResolvedScope } from "@biometric/shared";
+import { employeeWhere } from "../../common/scope/scope-filter";
 import { DatabaseService } from "../../database/database.service";
 import { RecalcQueueService, type DbOrTx, type RecalcTarget } from "../attendance-queue/recalc-queue.service";
 import { RulesService, type RulesActor } from "./rules.service";
@@ -50,7 +51,9 @@ export class HolidaysService {
   }
 
   /** Every holiday of the company with who it is for, oldest first. */
-  async listAll(organizationId: string): Promise<HolidayListItem[]> {
+  async listAll(organizationId: string, access: ResolvedScope): Promise<HolidayListItem[]> {
+    // Only the people the viewer may see are named; a holiday for none of them is left out.
+    const people = employeeWhere(access);
     const [rows, targets] = await Promise.all([
       this.db
         .select(HOLIDAY_COLUMNS)
@@ -67,14 +70,20 @@ export class HolidaysService {
         .leftJoin(departments, eq(departments.id, holiday_targets.department_id))
         .leftJoin(employee_groups, eq(employee_groups.id, holiday_targets.employee_group_id))
         .leftJoin(employees, eq(employees.id, holiday_targets.employee_id))
-        .where(eq(holiday_targets.organization_id, organizationId))
+        .where(
+          and(
+            eq(holiday_targets.organization_id, organizationId),
+            people ? sql`(${holiday_targets.employee_id} IS NULL OR ${people})` : undefined
+          )
+        )
         .orderBy(sql`2`),
     ]);
-    return rows.map((h) => ({
+    const list = rows.map((h) => ({
       ...h,
       appliesTo: h.appliesTo as HolidayAppliesTo,
       targets: targets.filter((t) => t.holidayId === h.id).map((t) => ({ id: t.id, name: t.name })),
     }));
+    return people ? list.filter((h) => h.appliesTo !== "EMPLOYEES" || h.targets.length > 0) : list;
   }
 
   async create(organizationId: string, actor: RulesActor, dto: HolidayDto): Promise<HolidayItem> {

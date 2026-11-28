@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, HttpException, Injectable, NotFoundException } from "@nestjs/common";
 import {
   branches,
   departments,
@@ -14,6 +14,7 @@ import {
 import {
   ACCESS_KINDS_WITH_ITEMS,
   ACCESS_SCOPE_LABEL,
+  Role,
   canWriteBranches,
   defaultAccessKind,
   type AccessScopeInput,
@@ -58,6 +59,37 @@ export class UserAccessService {
   defaultFor(role: string, branchId?: string | null): AccessScopeInput {
     const kind = defaultAccessKind(role);
     return { kind, ids: kind === "BRANCHES" && branchId ? [branchId] : [] };
+  }
+
+  /** True when the data an account sees now fits inside the viewer's own access. */
+  async isWithin(
+    organizationId: string,
+    viewer: ResolvedScope,
+    account: { id: string; role: string; accessScope: AccessScopeKind | null; branchId: string | null; employeeId: string | null }
+  ): Promise<boolean> {
+    if (viewer.kind === "ALL") return true;
+    if (account.role === Role.COMPANY_ADMIN) return false;
+    const items = account.accessScope
+      ? await this.db
+          .select({
+            branchId: user_access_items.branch_id,
+            departmentId: user_access_items.department_id,
+            groupId: user_access_items.employee_group_id,
+          })
+          .from(user_access_items)
+          .where(and(eq(user_access_items.user_id, account.id), eq(user_access_items.organization_id, organizationId)))
+      : [];
+    const requested = account.accessScope
+      ? { kind: account.accessScope, ids: items.map((i) => (i.branchId ?? i.departmentId ?? i.groupId)!) }
+      : this.defaultFor(account.role, account.branchId);
+    try {
+      await this.check(organizationId, viewer, requested, account.employeeId);
+      return true;
+    } catch (err) {
+      // "Too wide", "not found" and "nothing chosen" all mean no; anything else is a real failure.
+      if (err instanceof HttpException) return false;
+      throw err;
+    }
   }
 
   /** Checks the requested access and returns it cleaned up, or throws a plain-English error. */

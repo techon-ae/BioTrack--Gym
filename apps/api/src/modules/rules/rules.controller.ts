@@ -62,7 +62,7 @@ export class RulesController {
   @RequirePermission(["policy_rules", "read"])
   @ApiOperation({ summary: "List rule sets, optionally by scope (GLOBAL, DEPARTMENT, GROUP or EMPLOYEE)" })
   list(@CurrentUser() user: UserResponseDto, @Query() query: ListRuleSetsQueryDto) {
-    return this.rulesService.list(this.orgId(user), query.scope);
+    return this.rulesService.list(this.orgId(user), query.scope, scopeOf(user));
   }
 
   @Get("targets")
@@ -88,21 +88,21 @@ export class RulesController {
     description: "Only the oldest of those rule sets applies to them.",
   })
   groupOverlaps(@CurrentUser() user: UserResponseDto) {
-    return this.rulesService.groupOverlaps(this.orgId(user));
+    return this.rulesService.groupOverlaps(this.orgId(user), scopeOf(user));
   }
 
   @Get("holidays")
   @RequirePermission(["policy_rules", "read"])
   @ApiOperation({ summary: "Every holiday of the company, with who gets it" })
   allHolidays(@CurrentUser() user: UserResponseDto) {
-    return this.holidaysService.listAll(this.orgId(user));
+    return this.holidaysService.listAll(this.orgId(user), scopeOf(user));
   }
 
   @Get(":id")
   @RequirePermission(["policy_rules", "read"])
   @ApiOperation({ summary: "One rule set with its settings and departments" })
   getOne(@CurrentUser() user: UserResponseDto, @Param("id", idPipe) id: string) {
-    return this.rulesService.getOne(this.orgId(user), id);
+    return this.rulesService.getOne(this.orgId(user), id, scopeOf(user));
   }
 
   @Post()

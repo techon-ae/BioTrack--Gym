@@ -1,4 +1,3 @@
-import type { ResolvedScope } from "@biometric/shared";
 import {
   BadRequestException,
   ConflictException,
@@ -32,6 +31,8 @@ import {
   type RuleSetPerson,
   type RuleSetSummary,
   type RuleTargets,
+  FULL_SCOPE,
+  type ResolvedScope,
 } from "@biometric/shared";
 import { employeeWhere } from "../../common/scope/scope-filter";
 import { DatabaseService } from "../../database/database.service";
@@ -75,6 +76,9 @@ function conflictMessage(constraint: string | undefined, name: string): string |
       return null;
   }
 }
+
+/** True when the viewer does not see every employee, so lists of people must be cut to theirs. */
+const hidesPeople = (access: ResolvedScope) => access.employees.by !== "ALL";
 
 @Injectable()
 export class RulesService {
@@ -141,7 +145,8 @@ export class RulesService {
     return row;
   }
 
-  async list(organizationId: string, scope?: RuleSet["scope"]): Promise<RuleSetSummary[]> {
+  /** Personal rule sets show only the people the viewer may see, and are left out when there is none. */
+  async list(organizationId: string, scope?: RuleSet["scope"], access: ResolvedScope = FULL_SCOPE): Promise<RuleSetSummary[]> {
     const rows = await this.db
       .select({
         id: rule_sets.id,
@@ -180,10 +185,11 @@ export class RulesService {
           )
         )
         .orderBy(asc(departments.name)),
-      this.peopleOf(organizationId, ids),
+      this.peopleOf(organizationId, ids, access),
     ]);
 
-    return rows.map((r) => ({
+    const shown = rows.filter((r) => r.scope !== "EMPLOYEE" || !hidesPeople(access) || people.has(r.id));
+    return shown.map((r) => ({
       ...r,
       createdAt: r.createdAt.toISOString(),
       departments: deptRows
@@ -193,7 +199,7 @@ export class RulesService {
     }));
   }
 
-  async getOne(organizationId: string, id: string): Promise<RuleSetDetail> {
+  async getOne(organizationId: string, id: string, access: ResolvedScope = FULL_SCOPE): Promise<RuleSetDetail> {
     const row = await this.findOwned(organizationId, id);
     const [groupRows, deptRows, people] = await Promise.all([
       row.employee_group_id
@@ -216,8 +222,9 @@ export class RulesService {
             eq(rule_set_departments.organization_id, organizationId)
           )
         ),
-      this.peopleOf(organizationId, [id]),
+      this.peopleOf(organizationId, [id], access),
     ]);
+    if (row.scope === "EMPLOYEE" && hidesPeople(access) && !people.has(id)) throw new NotFoundException("Rule set not found.");
 
     return {
       id: row.id,
@@ -270,8 +277,8 @@ export class RulesService {
     return { departments: deptRows, groups: groupRows };
   }
 
-  /** The people each of these personal rule sets covers, by name. */
-  private async peopleOf(organizationId: string, ruleSetIds: string[]): Promise<Map<string, RuleSetPerson[]>> {
+  /** The people each of these personal rule sets covers that the viewer may see, by name. */
+  private async peopleOf(organizationId: string, ruleSetIds: string[], access: ResolvedScope): Promise<Map<string, RuleSetPerson[]>> {
     const rows = await this.db
       .select({
         ruleSetId: rule_set_employees.rule_set_id,
@@ -285,7 +292,11 @@ export class RulesService {
       .innerJoin(employees, eq(employees.id, rule_set_employees.employee_id))
       .leftJoin(branches, eq(branches.id, employees.branch_id))
       .where(
-        and(eq(rule_set_employees.organization_id, organizationId), inArray(rule_set_employees.rule_set_id, ruleSetIds))
+        and(
+          eq(rule_set_employees.organization_id, organizationId),
+          inArray(rule_set_employees.rule_set_id, ruleSetIds),
+          employeeWhere(access)
+        )
       )
       .orderBy(asc(employees.first_name), asc(employees.employee_code));
     const byRuleSet = new Map<string, RuleSetPerson[]>();
@@ -339,7 +350,7 @@ export class RulesService {
    * Active employees covered by two or more active group rule sets. Only one can
    * apply (the oldest), so the admin is shown who is affected.
    */
-  async groupOverlaps(organizationId: string): Promise<GroupOverlapsResult> {
+  async groupOverlaps(organizationId: string, access: ResolvedScope): Promise<GroupOverlapsResult> {
     const rows = await this.db
       .select({
         employeeId: employees.id,
@@ -363,7 +374,8 @@ export class RulesService {
       .where(
         and(
           eq(employee_group_members.organization_id, organizationId),
-          eq(employees.status, "ACTIVE")
+          eq(employees.status, "ACTIVE"),
+          employeeWhere(access)
         )
       )
       .orderBy(asc(employees.first_name), asc(employees.id), asc(rule_sets.created_at), asc(rule_sets.id));

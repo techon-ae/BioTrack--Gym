@@ -20,6 +20,7 @@ import {
   and,
   desc,
   sql,
+  inArray,
 } from "@biometric/db";
 import {
   FULL_SCOPE,
@@ -478,7 +479,12 @@ export class UsersService {
     }
   }
 
-  async getAuditLogs(organizationId: string): Promise<AuditLogItem[]> {
+  /**
+   * The latest 200 events. Someone who does not see the whole company gets only what was done by
+   * themselves and by accounts whose data access fits inside theirs.
+   */
+  async getAuditLogs(organizationId: string, viewer: { id: string; scope: ResolvedScope }): Promise<AuditLogItem[]> {
+    const actors = viewer.scope.kind === "ALL" ? null : await this.actorsWithin(organizationId, viewer);
     const rows = await this.databaseService.db
       .select({
         id: audit_logs.id,
@@ -494,7 +500,7 @@ export class UsersService {
       })
       .from(audit_logs)
       .leftJoin(users, eq(audit_logs.user_id, users.id))
-      .where(eq(audit_logs.organization_id, organizationId))
+      .where(and(eq(audit_logs.organization_id, organizationId), actors ? inArray(audit_logs.user_id, actors) : undefined))
       .orderBy(desc(audit_logs.created_at))
       .limit(200);
 
@@ -510,6 +516,30 @@ export class UsersService {
       username: r.username ?? null,
       userRole: (r.userRole as Role) ?? null,
     }));
+  }
+
+  /** The viewer, and every account they can see whose own access is no wider than theirs. */
+  private async actorsWithin(organizationId: string, viewer: { id: string; scope: ResolvedScope }): Promise<string[]> {
+    const accounts = await this.databaseService.db
+      .select({
+        id: users.id,
+        role: users.role,
+        accessScope: users.access_scope,
+        branchId: users.branch_id,
+        employeeId: users.employee_id,
+      })
+      .from(users)
+      .leftJoin(employees, eq(users.employee_id, employees.id))
+      .where(
+        and(
+          eq(users.organization_id, organizationId),
+          userWhere(viewer.scope),
+          // Only accounts that have done something are worth checking.
+          sql`EXISTS (SELECT 1 FROM audit_logs a WHERE a.organization_id = ${organizationId}::uuid AND a.user_id = ${users.id})`
+        )
+      );
+    const within = await Promise.all(accounts.map((a) => this.userAccess.isWithin(organizationId, viewer.scope, a)));
+    return [viewer.id, ...accounts.filter((_, i) => within[i]).map((a) => a.id)];
   }
 }
 

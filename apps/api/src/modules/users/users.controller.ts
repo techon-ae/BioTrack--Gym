@@ -308,7 +308,7 @@ export class UsersController {
   @ApiResponse({ status: 200, description: "Company audit log records" })
   async getAuditLogs(@CurrentUser() user: UserResponseDto) {
     const orgId = this.getOrgId(user);
-    return this.usersService.getAuditLogs(orgId);
+    return this.usersService.getAuditLogs(orgId, { id: user.id, scope: scopeOf(user) });
   }
 }
 

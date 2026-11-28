@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { audit_logs, employees, password_reset_tokens, user_access_items, users, and, eq, sql } from "@biometric/db";
+import { audit_logs, employees, password_reset_tokens, users, and, eq, sql } from "@biometric/db";
 import { Role, type ResolvedScope, type RolePermissionsConfig } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { assertPasswordAllowed } from "../../common/utils/password-rule";
@@ -119,23 +119,7 @@ export class UserPasswordService {
       }
     }
 
-    if (scope.kind === "ALL") return;
-    const items = await this.db
-      .select({
-        branchId: user_access_items.branch_id,
-        departmentId: user_access_items.department_id,
-        groupId: user_access_items.employee_group_id,
-      })
-      .from(user_access_items)
-      .where(and(eq(user_access_items.user_id, target.id), eq(user_access_items.organization_id, organizationId)));
-    const requested = target.accessScope
-      ? { kind: target.accessScope, ids: items.map((i) => (i.branchId ?? i.departmentId ?? i.groupId)!) }
-      : this.userAccess.defaultFor(target.role, target.branchId);
-    try {
-      await this.userAccess.check(organizationId, scope, requested, target.employeeId);
-    } catch {
-      throw refuse();
-    }
+    if (!(await this.userAccess.isWithin(organizationId, scope, target))) throw refuse();
   }
 }
 
