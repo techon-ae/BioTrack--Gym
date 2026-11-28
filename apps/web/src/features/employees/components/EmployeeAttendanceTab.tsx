@@ -37,9 +37,9 @@ export const EmployeeAttendanceTab: React.FC<EmployeeAttendanceTabProps> = ({ em
     { ...range, employeeId, status, page: 1, pageSize: MONTH_ROWS },
     { enabled: true, busy: false }
   );
-  // While another person or month loads, the last answer is still held: do not show it as theirs.
-  const loading = query.isLoading || query.isPlaceholderData;
-  const data = loading ? undefined : query.data;
+  // Another person or month starts empty; the old answer stays only while the status filter changes.
+  const loading = query.isLoading;
+  const data = query.data;
   const explain = useCallback((r: AttendanceRecord) => setChecking({ employeeId: r.employeeId, date: r.workDate }), []);
 
   return (

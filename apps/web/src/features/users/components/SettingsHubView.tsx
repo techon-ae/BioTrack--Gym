@@ -1,7 +1,7 @@
 import React from "react";
 import { Users, Shield, ShieldCheck, Building2, LayoutGrid, Plus, Lock, Clock } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { Card, Button, EmptyState, PageHeader, Tabs, TabsList, TabsTrigger, TabsCount } from "@biometric/ui";
+import { Card, Button, EmptyState, Tabs, TabsList, TabsTrigger, TabsCount } from "@biometric/ui";
 import { UsersView } from "./UsersView";
 import { SettingsOverview } from "./SettingsOverview";
 import { DisplaySettings } from "./DisplaySettings";
@@ -130,30 +130,10 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={activeSection.label}
-        description={activeSection.desc}
-        icon={activeSection.icon}
-        actions={
-          <>
-            {activeSubTab !== "overview" && (
-              <Button variant="outline" size="sm" onClick={() => onSubTabChange("overview")} className="gap-1.5 text-xs">
-                <LayoutGrid className="h-3.5 w-3.5" />
-                All settings
-              </Button>
-            )}
-            {activeSubTab === "users" && can("users", "create") && (
-              <Button variant="primary" size="sm" onClick={onOpenCreateUser} className="gap-1.5 text-xs">
-                <Plus className="h-3.5 w-3.5" />
-                Add account
-              </Button>
-            )}
-          </>
-        }
-      />
+      <h1 className="sr-only">{activeSection.label}</h1>
 
       {/* Only the tab strip stays pinned while the page scrolls */}
-      <div className="sticky -top-2 z-20 -mx-6 bg-panel/90 px-6 py-2 backdrop-blur lg:-top-2 lg:-mx-8 lg:px-8">
+      <div className="sticky -top-2 z-20 -mx-6 flex flex-wrap items-center justify-between gap-3 bg-panel/90 px-6 py-2 backdrop-blur lg:-top-2 lg:-mx-8 lg:px-8">
         <Tabs value={activeSubTab} onValueChange={(v) => onSubTabChange(v as SettingsSubTab)}>
           <TabsList aria-label="Settings sections" className="h-auto max-w-full justify-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {sections.map((sec) => {
@@ -168,6 +148,12 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
             })}
           </TabsList>
         </Tabs>
+        {activeSubTab === "users" && can("users", "create") && (
+          <Button variant="primary" size="sm" onClick={onOpenCreateUser} className="gap-1.5 text-xs">
+            <Plus className="h-3.5 w-3.5" />
+            Add account
+          </Button>
+        )}
       </div>
 
       {activeSubTab === "overview" && (

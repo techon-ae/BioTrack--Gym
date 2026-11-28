@@ -47,7 +47,6 @@ export { FormField, type FormFieldProps } from "./components/form-field";
 export { Avatar, getInitials, type AvatarProps } from "./components/avatar";
 export { EmptyState, type EmptyStateProps } from "./components/empty-state";
 export { StatCard, type StatCardProps } from "./components/stat-card";
-export { PageHeader, type PageHeaderProps } from "./components/page-header";
 export {
   Combobox,
   type ComboboxProps,

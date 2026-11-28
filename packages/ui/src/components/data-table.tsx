@@ -15,6 +15,7 @@ import { cn } from "../utils";
 import { Pagination } from "./pagination";
 import { Skeleton } from "./skeleton";
 import { ColumnPicker, columnLabel } from "./column-picker";
+import { useFillHeight } from "./use-fill-height";
 
 const STORAGE_PREFIX = "biometric-table-columns:";
 
@@ -170,18 +171,27 @@ export function DataTable<TData, TValue>({
   // Offered when at least three columns have a name to show in the menu.
   const showPicker = columnPicker && table.getAllLeafColumns().filter((c) => c.getCanHide() && columnLabel(c.columnDef)).length >= 3;
   const visibleCount = table.getVisibleLeafColumns().length;
+  const cardRef = React.useRef<HTMLDivElement>(null);
+  const bodyRef = React.useRef<HTMLDivElement>(null);
+  const fillHeight = useFillHeight(cardRef, bodyRef);
 
   return (
     <div className={cn("space-y-5", className)}>
 
       {/* One card: header row stays at the top, rows scroll, pagination stays at the bottom. */}
       <div
+        ref={cardRef}
         className={cn(
           "flex flex-col rounded-3xl border overflow-hidden shadow-card",
           dark ? "border-slate-800 bg-slate-900" : "border-white bg-white"
         )}
       >
-        <div className="table-scroll overflow-auto px-3 max-h-[max(22rem,calc(100dvh-24rem))]">
+        <div
+          ref={bodyRef}
+          // On a page the height follows the space left on screen; elsewhere (a dialog) the class decides.
+          style={fillHeight ? { maxHeight: fillHeight } : undefined}
+          className="table-scroll overflow-auto px-3 max-h-[max(22rem,calc(100dvh-23rem))]"
+        >
           <table className="w-full text-left border-separate border-spacing-0 text-[13px]">
             <thead className={cn("sticky top-0 z-10", dark ? "bg-slate-900" : "bg-white")}>
               {table.getHeaderGroups().map((headerGroup) => (

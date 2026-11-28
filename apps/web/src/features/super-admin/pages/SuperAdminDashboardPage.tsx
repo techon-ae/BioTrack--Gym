@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from "react";
 import { useIsFetching, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, RefreshCw } from "lucide-react";
-import { Breadcrumb, Button, ConfirmDialog, PageHeader, toast } from "@biometric/ui";
+import { Breadcrumb, Button, ConfirmDialog, toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { useSuperAdminAuth } from "../context/SuperAdminAuthContext";
 import { superAdminApi, superAdminKeys, type CompanyItem } from "../services/super-admin.service";
@@ -10,9 +10,8 @@ import { CompanyDialog } from "../components/CompanyDialog";
 import { SuperAdminAuditView } from "../components/SuperAdminAuditView";
 import { SuperAdminDevicesView } from "../components/SuperAdminDevicesView";
 import { SuperAdminSidebar } from "../components/SuperAdminSidebar";
-import { NAV_SECTIONS, PAGE_TEXT, type SuperAdminTab } from "../lib/pages";
+import { PAGE_TEXT, type SuperAdminTab } from "../lib/pages";
 
-const PAGE_ICON = new Map(NAV_SECTIONS.flatMap((s) => s.items.map((i) => [i.id, i.icon] as const)));
 
 /** The Super Admin console, in the same frame as the client app: menu on the grey page, content in one panel. */
 export const SuperAdminDashboardPage: React.FC = () => {
@@ -72,8 +71,8 @@ export const SuperAdminDashboardPage: React.FC = () => {
             )}
           </header>
 
-          <main className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 pb-8 pt-2 lg:px-8">
-            <PageHeader title={page.title} description={page.description} icon={PAGE_ICON.get(activeTab)} />
+          <main data-fill-area className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 pb-8 pt-2 lg:px-8">
+            <h1 className="sr-only">{page.title}</h1>
 
             {activeTab === "devices" ? (
               <SuperAdminDevicesView />

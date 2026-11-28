@@ -1,5 +1,5 @@
 import React from "react";
-import { Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, Volume2, VolumeX } from "lucide-react";
 import { Breadcrumb, toast, type BreadcrumbItem } from "@biometric/ui";
 import { LiveClock } from "./LiveClock";
 import { GlobalSearch, type GlobalSearchProps } from "./GlobalSearch";
@@ -7,6 +7,8 @@ import { GlobalSearch, type GlobalSearchProps } from "./GlobalSearch";
 interface AppTopBarProps {
   crumbs: BreadcrumbItem[];
   onHome: () => void;
+  /** Shows a round back button before the breadcrumb (a page opened from a list). */
+  back?: { label: string; onClick: () => void };
   /** Company-wide search; left out for the employee portal. */
   search?: GlobalSearchProps;
   soundEnabled: boolean;
@@ -21,6 +23,7 @@ interface AppTopBarProps {
 export const AppTopBar: React.FC<AppTopBarProps> = ({
   crumbs,
   onHome,
+  back,
   search,
   soundEnabled,
   onToggleSound,
@@ -29,6 +32,17 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
 }) => {
   return (
     <header className="flex h-16 shrink-0 items-center gap-3 px-6 lg:px-8">
+      {back && (
+        <button
+          type="button"
+          onClick={back.onClick}
+          aria-label={back.label}
+          title={back.label}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-ink shadow-card transition-all hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+        >
+          <ArrowLeft className="h-[18px] w-[18px]" aria-hidden="true" />
+        </button>
+      )}
       <Breadcrumb items={crumbs} onHome={onHome} className="flex-1" />
 
       {search && <GlobalSearch {...search} />}

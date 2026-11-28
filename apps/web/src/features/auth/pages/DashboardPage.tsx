@@ -5,7 +5,7 @@ import { canReadAny, REQUEST_MODULES, usePermissions } from "../hooks/usePermiss
 import { authApi } from "../services/auth.service";
 import { useUiStore } from "../../../stores/useUiStore";
 import { REPORT_GROUPS, RequestType, Role, STRUCTURE_LIST_READERS, reportDefinition, type ReportKind } from "@biometric/shared";
-import { Button, Card, ConfirmDialog, EmptyState, PageHeader } from "@biometric/ui";
+import { Button, Card, ConfirmDialog, EmptyState } from "@biometric/ui";
 import { Plus, UserPlus, Building, Search, Lock } from "lucide-react";
 import { pageCopy } from "../../dashboard/page-copy";
 import { FilterChip } from "../../dashboard/components/FilterChip";
@@ -387,6 +387,7 @@ export const DashboardPage: React.FC = () => {
           <AppTopBar
             crumbs={crumbs}
             onHome={() => handleTabChange("dashboard")}
+            back={openedReport ? { label: "Back to reports", onClick: () => navigate(`/reports/${openedReport.group}`) } : undefined}
             search={employeePortal ? undefined : { can, activeTab, pageTitle: page.title, devices: devices.allDevices, onOpen: openFromSearch }}
             soundEnabled={soundEnabled}
             onToggleSound={toggleSound}
@@ -397,18 +398,14 @@ export const DashboardPage: React.FC = () => {
           />
           <ExpiryNotice />
 
-          <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain px-6 pb-6 pt-2 lg:px-8 lg:pb-8 lg:pt-2 space-y-5">
-              {/* No title block on the dashboard (its greeting says what it shows), the Workbench (its headings do)
-                  or an employee's side view (the person's name heads it). */}
+          <main data-fill-area className="flex-1 min-w-0 overflow-y-auto overscroll-contain px-6 pb-6 pt-2 lg:px-8 lg:pb-8 lg:pt-2 space-y-5">
+              {/* No visible title: the breadcrumb names the page. The dashboard (its greeting), the Workbench (its
+                  headings) and an employee's side view (the person's name) head themselves. */}
               {!isSettingsTab && activeTab !== "dashboard" && activeTab !== "workbench" && !openEmployeeId && (
-                <PageHeader
-                  icon={meta.icon}
-                  title={page.title}
-                  description={page.description}
-                  onBack={openedReport ? () => navigate(`/reports/${openedReport.group}`) : undefined}
-                  backLabel={openedReport ? "Back to reports" : undefined}
-                  badges={
-                    <>
+                <>
+                  <h1 className="sr-only">{page.title}</h1>
+                  {(selectedBranch !== "ALL" || searchQuery.trim()) && (
+                    <div className="flex flex-wrap items-center gap-2">
                       {selectedBranch !== "ALL" && (
                         <FilterChip
                           icon={Building}
@@ -425,9 +422,9 @@ export const DashboardPage: React.FC = () => {
                           onClear={() => setSearchQuery("")}
                         />
                       )}
-                    </>
-                  }
-                />
+                    </div>
+                  )}
+                </>
               )}
 
               {/* VIEW ROUTING */}

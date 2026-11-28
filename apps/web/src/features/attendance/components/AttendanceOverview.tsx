@@ -1,5 +1,5 @@
 import React from "react";
-import { CalendarClock, Card, Loader2, cn } from "@biometric/ui";
+import { CalendarClock, Card, Loader2, Skeleton, cn } from "@biometric/ui";
 import { DAY_STATUS_LABEL, type AttendancePage, type AttendanceQueueStatus, type DayStatus } from "@biometric/shared";
 import { STATUS_ORDER, STATUS_STYLE, minutesText } from "./parts";
 
@@ -56,7 +56,38 @@ export const AttendanceOverview: React.FC<AttendanceOverviewProps> = (props) => 
     </p>
   );
 
-  if (!loading && total === 0 && !selected) {
+  // The same shape as the loaded card, so nothing jumps and nothing is claimed before it is known.
+  if (loading) {
+    return (
+      <Card className="p-4 sm:px-5" aria-busy="true">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-8">
+          <div className="flex shrink-0 items-center gap-4 lg:w-72">
+            <Skeleton className="h-9 w-16" />
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <h2 className="text-xs font-medium text-slate-500">{title}</h2>
+                <LiveBadge live={live} />
+              </div>
+              <Skeleton className="my-0.5 h-4 w-36" />
+              <Skeleton className="h-3 w-20" />
+            </div>
+          </div>
+          <div className="min-w-0 flex-1 space-y-3">
+            <Skeleton className="h-2 w-full rounded-full" />
+            <div className="flex gap-1.5">
+              <Skeleton className="h-[26px] w-16 rounded-full" />
+              <Skeleton className="h-[26px] w-28 rounded-full" />
+            </div>
+            <span className="sr-only" role="status">
+              Loading attendance
+            </span>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
+  if (total === 0 && !selected) {
     return (
       <Card className="border border-slate-200 bg-white px-5 py-6">
         <div className="flex items-start gap-4">
@@ -85,7 +116,7 @@ export const AttendanceOverview: React.FC<AttendanceOverviewProps> = (props) => 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-8">
         <div className="flex shrink-0 items-center gap-4 lg:w-72">
           <p className="text-4xl font-semibold leading-none tracking-tight text-slate-900 tabular-nums">
-            {loading ? <span className="text-slate-300">...</span> : working > 0 ? `${percent(attended, working)}%` : "-"}
+            {working > 0 ? `${percent(attended, working)}%` : "-"}
           </p>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">

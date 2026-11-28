@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
-import type { DayCheck } from "@biometric/shared";
+import type { AttendancePage, DayCheck } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import { attendanceApi, type AttendanceFilters, type RecalculatePayload } from "../services/attendance.service";
 import { useLiveStatus } from "./useAttendanceLive";
@@ -18,6 +18,21 @@ export const attendanceKeys = {
 /** Polling is only the backup: once a minute while the live stream is connected. */
 const BACKUP_POLL_MS = 60_000;
 
+/** The filters that decide which days an answer is about. Page, order and status only narrow the rows. */
+const DAY_FILTERS = ["from", "to", "employeeId", "branchId", "departmentId", "attention", "late", "search"] as const;
+
+/**
+ * Keeps the old answer on screen while a new page, order or status loads. When the days themselves
+ * change it is dropped, so one date's numbers never show under another date.
+ */
+const whileSameDays =
+  <T>(filters: object) =>
+  (previous: T | undefined, previousQuery?: { queryKey: readonly unknown[] }): T | undefined => {
+    const before = previousQuery?.queryKey[2] as Record<string, unknown> | undefined;
+    const now = filters as Record<string, unknown>;
+    return before && DAY_FILTERS.every((key) => (before[key] ?? null) === (now[key] ?? null)) ? previous : undefined;
+  };
+
 /** Saved days for the filters. Live updates refresh it; without them it polls faster while days are being worked out. */
 export function useAttendanceList(filters: AttendanceFilters, opts: { enabled: boolean; busy: boolean }) {
   const live = useLiveStatus();
@@ -25,7 +40,7 @@ export function useAttendanceList(filters: AttendanceFilters, opts: { enabled: b
     queryKey: attendanceKeys.list(filters),
     queryFn: () => attendanceApi.list(filters),
     enabled: opts.enabled,
-    placeholderData: keepPreviousData,
+    placeholderData: whileSameDays<AttendancePage>(filters),
     refetchInterval: live ? BACKUP_POLL_MS : opts.busy ? 5_000 : 60_000,
   });
 }
@@ -35,7 +50,7 @@ export function useMyAttendance(filters: Pick<AttendanceFilters, "from" | "to" |
   return useQuery({
     queryKey: attendanceKeys.mine(filters),
     queryFn: () => attendanceApi.mine(filters),
-    placeholderData: keepPreviousData,
+    placeholderData: whileSameDays<AttendancePage>(filters),
     refetchInterval: 60_000,
   });
 }

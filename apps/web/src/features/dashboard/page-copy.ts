@@ -112,6 +112,16 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
         title: "Requests",
         description: "Missed punches, leave, overtime and training. Approve or reject what is waiting.",
       };
+    case "settings":
+      return { title: "Settings", description: "Accounts, roles, attendance rules and company details in one place." };
+    case "users":
+      return { title: "Accounts", description: "Create logins, give roles and choose whose data each person can see." };
+    case "permissions":
+      return { title: "Roles and permissions", description: "Decide what each role can do. Add your own roles." };
+    case "audit":
+      return { title: "Activity log", description: "Who signed in, changed a role or approved a request, and when." };
+    case "display":
+      return { title: "Display", description: "How times are shown to you: 12-hour or 24-hour." };
     case "my-requests":
       return {
         title: "My Requests",

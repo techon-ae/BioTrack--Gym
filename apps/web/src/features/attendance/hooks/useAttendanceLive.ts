@@ -19,9 +19,10 @@ const DEBOUNCE_MS = 1_000;
 const OFFLINE_GRACE_MS = 10_000;
 
 // --- "Is the page live?" shared by every attendance hook ---------------------------------
-let liveNow = false;
+// undefined: not known yet (connecting, or closed because the tab is hidden).
+let liveNow: boolean | undefined;
 const listeners = new Set<() => void>();
-function setLive(next: boolean) {
+function setLive(next: boolean | undefined) {
   if (next === liveNow) return;
   liveNow = next;
   listeners.forEach((l) => l());
@@ -31,9 +32,9 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
-/** True while a live stream is connected (then polling can be slow). */
-export function useLiveStatus(): boolean {
-  return useSyncExternalStore(subscribe, () => liveNow, () => false);
+/** True while a live stream is connected (then polling can be slow), false once it has failed. */
+export function useLiveStatus(): boolean | undefined {
+  return useSyncExternalStore(subscribe, () => liveNow, () => undefined);
 }
 
 // --- Which cached queries a message touches ----------------------------------------------
@@ -66,7 +67,7 @@ function refresh(client: QueryClient, days: Day[], queue: boolean, everything: b
  * Keeps one live stream open while the attendance page is shown (closed while the tab is hidden).
  * `mode` "team" uses /attendance/stream (needs daily_attendance read), "self" the employee portal's own stream.
  */
-export function useAttendanceLive(mode: "team" | "self", enabled = true): boolean {
+export function useAttendanceLive(mode: "team" | "self", enabled = true): boolean | undefined {
   const client = useQueryClient();
   const live = useLiveStatus();
 
@@ -88,10 +89,14 @@ export function useAttendanceLive(mode: "team" | "self", enabled = true): boolea
       if (!flushTimer) flushTimer = setTimeout(flush, DEBOUNCE_MS);
     };
 
+    const settle = () => {
+      clearTimeout(offlineTimer);
+      offlineTimer = undefined;
+    };
+
     const close = openLiveStream(url, {
       onOpen: (again) => {
-        clearTimeout(offlineTimer);
-        offlineTimer = undefined;
+        settle();
         setLive(true);
         // Back after a gap: anything that changed meanwhile was missed, so refetch once.
         // (The first connection follows the page's own first fetch, so it needs none.)
@@ -103,7 +108,10 @@ export function useAttendanceLive(mode: "team" | "self", enabled = true): boolea
       onError: () => {
         if (!offlineTimer) offlineTimer = setTimeout(() => setLive(false), OFFLINE_GRACE_MS);
       },
-      onPause: () => setLive(false),
+      onPause: () => {
+        settle();
+        setLive(undefined);
+      },
       events: {
         change: (data) => {
           try {
@@ -120,10 +128,10 @@ export function useAttendanceLive(mode: "team" | "self", enabled = true): boolea
     });
 
     return () => {
-      clearTimeout(offlineTimer);
+      settle();
       clearTimeout(flushTimer);
       close();
-      setLive(false);
+      setLive(undefined);
     };
   }, [client, mode, enabled]);
 

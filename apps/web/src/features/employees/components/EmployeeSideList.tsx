@@ -20,7 +20,7 @@ export const EmployeeSideList: React.FC<EmployeeSideListProps> = (props) => {
   const pages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <Card className="sticky top-0 hidden max-h-[calc(100dvh-7rem)] flex-col overflow-hidden border border-slate-200 bg-white p-0 lg:flex">
+    <Card className="sticky top-0 hidden max-h-[calc(100dvh-9rem)] flex-col overflow-hidden border border-slate-200 bg-white p-0 lg:flex">
       <div className="space-y-2 border-b border-line p-3">
         <div className="flex items-center justify-between px-1">
           <h2 className="text-sm font-semibold text-ink">Employees</h2>
