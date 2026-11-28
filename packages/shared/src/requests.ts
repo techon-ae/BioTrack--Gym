@@ -232,7 +232,8 @@ export function validateRequest(input: RequestInput): string[] {
 
 // ── Days a request touches ──────────────────────────────────────────
 
-function dateRange(first: string, last: string): string[] {
+/** Every date from `first` to `last`, both included. */
+export function dateRange(first: string, last: string): string[] {
   const out: string[] = [];
   for (let t = Date.parse(`${first}T00:00:00Z`); t <= Date.parse(`${last}T00:00:00Z`); t += 86_400_000) {
     out.push(new Date(t).toISOString().slice(0, 10));

@@ -97,6 +97,24 @@ export function balanceFor(
   };
 }
 
+/**
+ * Whether the days for a leave are there, within one year: null when they are, else how many are
+ * left and how many are asked for. Only dates in `working` (the year's working days) use leave,
+ * and a date counted once is never counted again.
+ */
+export function leaveShortfall(input: {
+  allowance: number;
+  /** Dates already used or held by other requests. */
+  booked: Iterable<string>;
+  asked: Iterable<string>;
+  working: ReadonlySet<string>;
+}): { available: number; needed: number } | null {
+  const used = new Set([...input.booked].filter((d) => input.working.has(d)));
+  const needed = new Set([...input.asked].filter((d) => input.working.has(d) && !used.has(d))).size;
+  const available = Math.max(0, toHalfDays(input.allowance - used.size));
+  return needed > available ? { available, needed } : null;
+}
+
 /** The leave types that have an allowance, in the order given. */
 export function trackedTypes(policies: readonly LeavePolicy[]): LeaveType[] {
   return policies.filter((p) => p.daysPerYear !== null).map((p) => p.leaveType);

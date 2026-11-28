@@ -140,7 +140,6 @@ A mobile app is not planned.
 
 - Web clock-in: the server part exists, but its screens were removed, so it is off.
 - Broadcast messages: the server part exists, with no screens.
-- Leave balances are shown but not enforced.
 
 ### Operation
 

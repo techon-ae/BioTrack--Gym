@@ -43,6 +43,7 @@ import {
 import { DatabaseService } from "../../database/database.service";
 import { RecalcQueueService } from "../attendance-queue/recalc-queue.service";
 import { assertDatesOpen } from "../attendance-queue/attendance-lock";
+import { LeaveLimitService } from "../leave/leave-limit.service";
 import { assertCan, can, scopeCondition, scopeFor, type RequestActor } from "./request-access";
 import type { CreateOwnRequestDto, CreateRequestDto, ListRequestsQueryDto } from "./dto";
 
@@ -94,7 +95,8 @@ const pgCode = (err: unknown) => {
 export class RequestsService {
   constructor(
     private readonly databaseService: DatabaseService,
-    private readonly recalc: RecalcQueueService
+    private readonly recalc: RecalcQueueService,
+    private readonly leaveLimit: LeaveLimitService
   ) {}
 
   private get db() {
@@ -299,10 +301,20 @@ export class RequestsService {
 
     await assertDatesOpen(this.db, actor.organizationId, requestWorkDates(input));
     if (input.type === "LEAVE" && input.leaveType) await this.assertLeaveType(actor.organizationId, input.leaveType);
+    let limit = null;
+    if (input.type === "LEAVE") {
+      await this.leaveLimit.assertKindChosen(actor.organizationId, input.leaveType);
+      if (input.leaveType) {
+        const asked = { employeeId: employee.id, leaveType: input.leaveType, startDate: input.startDate!, endDate: input.endDate! };
+        limit = await this.leaveLimit.prepare(actor.organizationId, asked);
+      }
+    }
     const times = this.toColumns(input, employee.timezone);
     const now = new Date();
     try {
       return await this.db.transaction(async (tx) => {
+        // Adding it already approved is an approval; a waiting one also counts what others are waiting for.
+        await limit?.(tx, { countPending: !autoApprove });
         const [created] = await tx
           .insert(requests)
           .values({
@@ -399,6 +411,8 @@ export class RequestsService {
     if (actor.employeeId && actor.employeeId === row.employeeId) {
       throw new ForbiddenException("You cannot decide your own request.");
     }
+    // Allowances and balances may have changed since the request was made, so approving checks again.
+    const limit = decision === "APPROVED" ? await this.limitFor(actor.organizationId, row) : null;
     if (decision === "APPROVED") {
       const step = approvalStep({
         twoStep: (await this.settings(actor.organizationId)).twoStepApproval,
@@ -407,7 +421,10 @@ export class RequestsService {
         managerApprovedBy: row.managerApprovedById,
       });
       if ("refused" in step) throw new ForbiddenException(step.refused);
-      if (step.step === "MANAGER") return this.managerApprove(actor, row, note);
+      if (step.step === "MANAGER") {
+        await limit?.(this.db, { countPending: false });
+        return this.managerApprove(actor, row, note);
+      }
     }
     const from: RequestStatus = decision === "REVOKED" ? "APPROVED" : "PENDING";
     // Approving or revoking changes attendance, so it cannot touch a locked period. Rejecting changes nothing.
@@ -426,6 +443,9 @@ export class RequestsService {
             : "This request was already decided by someone else."
         );
       }
+
+      // After the status change, so "already decided" is reported first; a refusal undoes it.
+      await limit?.(tx, { countPending: false });
 
       await tx.insert(request_histories).values({
         organization_id: actor.organizationId,
@@ -456,6 +476,20 @@ export class RequestsService {
       await this.audit(tx, actor, `REQUEST_${decision}`, id, { type: row.type, employeeId: row.employeeId });
     });
     return this.getOne(actor, id);
+  }
+
+  /** The balance check for approving a stored request; null when it is not a limited leave. */
+  private limitFor(organizationId: string, row: Awaited<ReturnType<RequestsService["findInScope"]>>) {
+    if (row.type !== "LEAVE" || !row.leaveType) return null;
+    const { startDate, endDate } = storedToInput(row, row.timezone);
+    if (!startDate || !endDate) return null;
+    return this.leaveLimit.prepare(organizationId, {
+      employeeId: row.employeeId,
+      leaveType: row.leaveType,
+      startDate,
+      endDate,
+      excludeRequestId: row.id,
+    });
   }
 
   /** Two-step approval, first step: the manager agrees. The request stays PENDING for HR; attendance does not change yet. */

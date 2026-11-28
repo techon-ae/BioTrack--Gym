@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { balanceFor, employedDaysInYear, entitlement, trackedTypes, validateAdjustment, validateAllowance } from "./leave.ts";
+import { balanceFor, employedDaysInYear, entitlement, leaveShortfall, trackedTypes, validateAdjustment, validateAllowance } from "./leave.ts";
 import { leaveTypeLabel, leaveTypeNameProblem } from "./requests.ts";
 
 test("employed days: whole year, joined mid-year, left mid-year, outside the year", () => {
@@ -40,6 +40,22 @@ test("tracked types and input checks", () => {
   assert.ok(validateAllowance(-1));
   assert.equal(validateAdjustment(-1.5), null);
   assert.ok(validateAdjustment(0));
+});
+
+test("leaveShortfall: only working days count, each once", () => {
+  // Monday 7 to Friday 11 December are working days; 12 and 13 are the weekend.
+  const working = new Set(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"]);
+  const ask = (allowance: number, booked: string[], asked: string[]) => leaveShortfall({ allowance, booked, asked, working });
+  assert.equal(ask(2, [], ["2026-12-07", "2026-12-08"]), null);
+  assert.deepEqual(ask(1, [], ["2026-12-07", "2026-12-08"]), { available: 1, needed: 2 });
+  // A weekend uses nothing, even with nothing left.
+  assert.equal(ask(0, [], ["2026-12-12", "2026-12-13"]), null);
+  assert.deepEqual(ask(2, ["2026-12-07"], ["2026-12-09", "2026-12-10"]), { available: 1, needed: 2 });
+  assert.equal(ask(1, ["2026-12-07"], ["2026-12-07"]), null);
+  // Half days: one and a half left is not enough for two.
+  assert.deepEqual(ask(1.5, [], ["2026-12-07", "2026-12-08"]), { available: 1.5, needed: 2 });
+  // Already over (days were taken away afterwards): shown as nothing left.
+  assert.deepEqual(ask(0, ["2026-12-07"], ["2026-12-08"]), { available: 0, needed: 1 });
 });
 
 test("company leave types: label and name checks", () => {
