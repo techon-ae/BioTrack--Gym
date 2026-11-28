@@ -29,6 +29,8 @@ export interface CompanyItem {
   currency: string;
   /** The last day the company may use the app; null: no end. */
   validUntil: string | null;
+  /** Whether the company has the AI assistant. */
+  assistantEnabled: boolean;
   usage: CompanyUsage;
   suspendedAt?: string | null;
   /** Suspended automatically because the end date passed. */
@@ -46,6 +48,7 @@ export interface CompanySettings {
   price: number | null;
   currency: string;
   validUntil: string | null;
+  assistantEnabled: boolean;
 }
 
 export interface CreateCompanyInput extends CompanySettings {

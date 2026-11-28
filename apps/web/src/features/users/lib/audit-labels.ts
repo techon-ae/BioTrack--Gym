@@ -128,6 +128,7 @@ const FIELD_LABELS: Record<string, string> = {
   name: "Name",
   startDate: "From",
   endDate: "To",
+  aiAssistant: "AI assistant",
 };
 
 export function detailRows(details: AuditLogItem["details"]): { label: string; value: string }[] {

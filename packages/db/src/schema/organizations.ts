@@ -62,6 +62,8 @@ export const organizations = pgTable("organizations", {
   two_step_approval: boolean("two_step_approval").default(false).notNull(),
   // Email approvers about waiting requests and the employee about the decision (needs SMTP on the server).
   request_emails: boolean("request_emails").default(true).notNull(),
+  // The company admin allowed the AI assistant, which sends the data it needs to Google Gemini.
+  assistant_enabled: boolean("assistant_enabled").default(false).notNull(),
   created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [

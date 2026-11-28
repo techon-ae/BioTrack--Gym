@@ -53,6 +53,7 @@ import { RequestsView } from "../../requests/components/RequestsView";
 import { RequestTypeView } from "../../requests/components/RequestTypeView";
 import { usePendingCounts } from "../../requests/hooks/useRequests";
 import { NotificationsButton } from "../../requests/components/NotificationsButton";
+import { AssistantWidget } from "../../assistant/components/AssistantWidget";
 import { DevicesView } from "../../devices/components/DevicesView";
 import { DeviceFormModal } from "../../devices/components/DeviceFormModal";
 import { DeviceSecretModal } from "../../devices/components/DeviceSecretModal";
@@ -647,6 +648,8 @@ export const DashboardPage: React.FC = () => {
       <DeviceSecretModal {...devices.secretModal} />
 
       <CreateUserModal {...users.createModal} />
+
+      <AssistantWidget can={can} hasOwnRecords={Boolean(user?.employeeId)} />
     </div>
   );
 };

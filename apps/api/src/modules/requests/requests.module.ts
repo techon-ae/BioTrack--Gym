@@ -16,5 +16,6 @@ import { RequestAttachmentsService } from "./request-attachments.service";
   imports: [DatabaseModule, RecalcQueueModule, LeaveModule, ShiftsModule, AuthModule, MailModule],
   controllers: [RequestsController, RequestAttachmentsController],
   providers: [RequestsService, RequestAttachmentsService, RequestNotifierService, ShiftChangeService],
+  exports: [RequestsService],
 })
 export class RequestsModule {}

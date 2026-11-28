@@ -91,6 +91,7 @@ async function bootstrap() {
     .addTag("Super Admin Console", "Master company provisioning, tenant lifecycle, and global system administration")
     .addTag("Device Push (ZKTeco)", "Endpoints called by ZKTeco terminals in push mode: handshake, command polling and result reports")
     .addTag("Health", "System and database health telemetry")
+    .addTag("AI Assistant", "Read-only chat about the data the signed-in person may see (Google Gemini)")
     .addCookieAuth("access_token", {
       type: "apiKey",
       in: "cookie",

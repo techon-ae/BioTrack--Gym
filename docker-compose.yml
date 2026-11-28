@@ -73,6 +73,10 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       # The address people open the app at; reset links point there. Empty = no reset by email.
       APP_URL: ${APP_URL:-}
+      # AI assistant (Google Gemini). Empty key = no assistant.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      ASSISTANT_DAILY_LIMIT: ${ASSISTANT_DAILY_LIMIT:-}
       # Encrypts saved FTP/SFTP passwords (empty = derived from JWT_SECRET).
       SECRETS_KEY: ${SECRETS_KEY:-}
       # Seconds between checks of company end dates (warnings and suspension); 0 = off.

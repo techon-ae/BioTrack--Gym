@@ -170,6 +170,10 @@ Test (should answer `101 Switching Protocols`):
 
 For each client: register the terminal in the app (serial number exactly as printed, type Timmy, "Device sends punches to server"), then on the terminal set Server Req = Yes, Use domainNm = Yes, DomainNm = `device.biotec.techon.ae`, SerPortNo = `80`. Tenancy is by the unique serial number. The listener refuses unknown serials, drops connections that do not say who they are within 20 s, and bans an address after 10 refused attempts (details in `docs/device-integration.md`, section 9).
 
+## AI assistant (optional)
+
+Add `GEMINI_API_KEY=...` to the server `.env` and recreate the `api` container. Create the key in Google AI Studio in a project with billing switched on: Google's terms (aistudio.google.com/docs/terms) say that on the unpaid plan submitted content may be used to improve its products and read by reviewers, and that personal data must not be sent there. The Super Admin then switches the assistant on for each company that should have it (Companies > Add or Edit company). `GEMINI_MODEL` and `ASSISTANT_DAILY_LIMIT` are optional.
+
 ## Email, password reset and scheduled reports
 
 Add these to the server `.env`, then recreate the `api` container.

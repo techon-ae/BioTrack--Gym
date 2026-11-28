@@ -12,6 +12,7 @@ export * from "./attendance.js";
 export * from "./pins.js";
 export * from "./employment.js";
 export * from "./company-profile.js";
+export * from "./assistant.js";
 export * from "./geo.js";
 export * from "./reports.js";
 export * from "./leave.js";

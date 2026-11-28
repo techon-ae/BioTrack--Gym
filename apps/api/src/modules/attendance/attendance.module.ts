@@ -18,5 +18,6 @@ import { AttendanceQueueConsumer } from "./attendance-queue.consumer";
   imports: [DatabaseModule, RecalcQueueModule, ShiftsModule, AttendanceLiveModule],
   controllers: [AttendanceController],
   providers: [AttendanceFiltersService, AttendanceService, AttendanceEngineService, AttendanceInputsService, AttendanceQueueConsumer],
+  exports: [AttendanceService],
 })
 export class AttendanceModule {}

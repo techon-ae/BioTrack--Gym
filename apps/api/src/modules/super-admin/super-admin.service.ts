@@ -182,6 +182,7 @@ export class SuperAdminService {
           maxBranches: org.max_branches,
           maxEmployees: org.max_employees,
           maxDevices: org.max_devices,
+          assistantEnabled: org.assistant_enabled,
           usage: {
             branches: branchCount.length,
             employees: employeeCount.length,
@@ -208,8 +209,8 @@ export class SuperAdminService {
     }
   }
 
-  /** The time zone, name, limits, price and end date as columns, after checking them. */
-  private settings(dto: CompanySettingsDto, before?: { timeZone: string; validUntil: string | null }) {
+  /** The company settings as columns, after checking them. */
+  private settings(dto: CompanySettingsDto, before?: { timeZone: string; validUntil: string | null; assistantEnabled: boolean }) {
     const timeZone = dto.defaultTimezone || before?.timeZone || "Asia/Dubai";
     try {
       new Intl.DateTimeFormat("en", { timeZone });
@@ -237,13 +238,18 @@ export class SuperAdminService {
       price: dto.price === undefined || dto.price === null ? null : dto.price.toFixed(2),
       currency: dto.currency || "AED",
       valid_until: validUntil,
+      assistant_enabled: dto.assistantEnabled ?? before?.assistantEnabled ?? false,
     };
   }
 
   async updateCompany(companyId: string, dto: CompanySettingsDto, adminId: string) {
     const [org] = await this.databaseService.db.select().from(organizations).where(eq(organizations.id, companyId)).limit(1);
     if (!org) throw new NotFoundException("Company not found");
-    const values = this.settings(dto, { timeZone: org.default_timezone, validUntil: org.valid_until });
+    const values = this.settings(dto, {
+      timeZone: org.default_timezone,
+      validUntil: org.valid_until,
+      assistantEnabled: org.assistant_enabled,
+    });
 
     await this.databaseService.db.transaction(async (tx) => {
       await tx.update(organizations).set({ ...values, updated_at: new Date() }).where(eq(organizations.id, companyId));
@@ -261,6 +267,7 @@ export class SuperAdminService {
           maxDevices: values.max_devices,
           price: values.price,
           currency: values.currency,
+          aiAssistant: values.assistant_enabled ? "On" : "Off",
         },
       });
     });

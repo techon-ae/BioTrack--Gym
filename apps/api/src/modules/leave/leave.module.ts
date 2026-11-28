@@ -9,6 +9,6 @@ import { LeaveLimitService } from "./leave-limit.service";
   imports: [DatabaseModule, ShiftsModule],
   controllers: [LeaveController],
   providers: [LeaveService, LeaveLimitService],
-  exports: [LeaveLimitService],
+  exports: [LeaveLimitService, LeaveService],
 })
 export class LeaveModule {}

@@ -113,7 +113,7 @@ These were not tried on real hardware, or were changed after the last test.
 - [ ] Temperature screening.
 - [ ] WhatsApp and SMS messages.
 - [ ] More languages.
-- [ ] AI assistant and attendance insights.
+- [ ] AI attendance insights (the chat assistant is built; it only answers questions).
 
 A mobile app is not planned.
 
