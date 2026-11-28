@@ -94,6 +94,8 @@ interface Link {
   listSeen?: Set<string>;
   /** PINs of the `deleteuser` commands sent and not answered yet, oldest first (answers come in order). */
   removalsAsked?: string[];
+  /** PINs the terminal refused to delete on this connection. */
+  removalsRefused?: Set<string>;
   /** PINs that have a face on the terminal (credential 50 in its user list). */
   faces?: Set<string>;
   /** Face photos asked for from the terminal in this session (so each is asked once). */
@@ -152,6 +154,8 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
   /** Terminals that talk in plain web requests: when last heard, and the timer that marks them offline. */
   private readonly httpSeen = new Map<string, { timer: NodeJS.Timeout; touchedAt: number }>();
 
+  private removalTimer?: NodeJS.Timeout;
+
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly punchEvents: PunchEventsService,
@@ -172,9 +176,17 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     this.server = startMiniWsServer(port, (socket) => this.accept(socket), "0.0.0.0", (body, address) => this.handleHttp(body, address));
     this.server.on("error", (err) => this.log.error(`Device WebSocket server could not start on port ${port}: ${err.message}`));
     this.log.log(`Device WebSocket server listening on port ${port}`);
+    // An employment ends at midnight without anyone changing anything, so connected terminals are checked on a timer too.
+    const seconds = Number(process.env.DEVICE_USER_SYNC_SECONDS ?? 60);
+    if (!Number.isFinite(seconds) || seconds <= 0) return;
+    this.removalTimer = setInterval(() => {
+      for (const link of this.links.values()) if (link.listRead) void this.queueRemovals(link);
+    }, seconds * 1000);
+    this.removalTimer.unref();
   }
 
   onModuleDestroy() {
+    clearInterval(this.removalTimer);
     for (const link of this.links.values()) this.drop(link);
     this.server?.close();
   }
@@ -638,32 +650,44 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Sends `deleteuser` (backupnum 13 = the whole user) for people deleted in the app who are still on this terminal. Only PINs
-   * recorded in device_removals are ever removed, one command each; a PIN that an employee owns again is not touched.
+   * Sends `deleteuser` (backupnum 13 = the whole user) for people who are still on this terminal but were deleted in the
+   * app or whose employment has ended. Nobody else is ever removed, one command each.
    */
   private async queueRemovals(link: Link) {
     try {
-      const open = await this.openRemovalPins(link.dev.organizationId, link.dev.branchId);
-      if (open.size === 0) return;
-      const owners = await runWithTenant(link.dev.organizationId, () =>
-        this.db.select({ pin: employees.device_pin }).from(employees).where(eq(employees.organization_id, link.dev.organizationId))
-      );
-      const owned = new Set(owners.map((r) => r.pin));
-      link.removalsAsked ??= [];
-      for (const pin of open) {
-        if (owned.has(pin) || !link.known.has(pin)) {
-          // Someone has this ID again, or the person is not on the terminal (any more): nothing to remove.
-          await this.finishRemoval(link.dev.organizationId, link.dev.branchId, pin);
-          continue;
-        }
-        if (link.removalsAsked.includes(pin)) continue;
-        link.removalsAsked.push(pin);
-        link.socket.send(JSON.stringify({ cmd: "deleteuser", enrollid: Number(pin), backupnum: 13 }));
-        this.log.warn(`Removing User ID ${pin} from terminal ${link.serial}: the employee was deleted in the app`);
-      }
+      await this.removeDeleted(link);
+      const leavers = await runWithTenant(link.dev.organizationId, () => this.sync.leaverPins(link.dev.organizationId));
+      for (const pin of leavers) if (link.known.has(pin)) this.askRemoval(link, pin, "their employment has ended");
     } catch (err) {
-      this.log.warn(`Could not remove deleted people from ${link.serial}: ${errorText(err)}`);
+      this.log.warn(`Could not remove people from ${link.serial}: ${errorText(err)}`);
     }
+  }
+
+  /** People recorded in device_removals. A PIN that an employee owns again is not touched. */
+  private async removeDeleted(link: Link) {
+    const open = await this.openRemovalPins(link.dev.organizationId, link.dev.branchId);
+    if (open.size === 0) return;
+    const owners = await runWithTenant(link.dev.organizationId, () =>
+      this.db.select({ pin: employees.device_pin }).from(employees).where(eq(employees.organization_id, link.dev.organizationId))
+    );
+    const owned = new Set(owners.map((r) => r.pin));
+    for (const pin of open) {
+      if (owned.has(pin) || !link.known.has(pin)) {
+        // Someone has this ID again, or the person is not on the terminal (any more): nothing to remove.
+        await this.finishRemoval(link.dev.organizationId, link.dev.branchId, pin);
+        continue;
+      }
+      this.askRemoval(link, pin, "the employee was deleted in the app");
+    }
+  }
+
+  private askRemoval(link: Link, pin: string, why: string) {
+    link.removalsAsked ??= [];
+    // Timmy terminals number people, so an ID with letters cannot be on one. A refused one waits for the next connection.
+    if (!/^[0-9]+$/.test(pin) || link.removalsAsked.includes(pin) || link.removalsRefused?.has(pin)) return;
+    link.removalsAsked.push(pin);
+    link.socket.send(JSON.stringify({ cmd: "deleteuser", enrollid: Number(pin), backupnum: 13 }));
+    this.log.warn(`Removing User ID ${pin} from terminal ${link.serial}: ${why}`);
   }
 
   /** The terminal's answer to `deleteuser` (in the order the commands were sent). */
@@ -671,6 +695,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     const pin = link.removalsAsked?.shift();
     if (!pin) return;
     if (msg.result === false) {
+      (link.removalsRefused ??= new Set()).add(pin);
       this.log.warn(`Terminal ${link.serial} refused to remove User ID ${pin}; it is tried again on the next connection`);
       return;
     }
@@ -894,7 +919,9 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
 
   private pushOrganization(organizationId: string) {
     for (const link of this.links.values()) {
-      if (link.dev.organizationId === organizationId && link.listRead) void this.pushMissing(link);
+      if (link.dev.organizationId !== organizationId || !link.listRead) continue;
+      void this.queueRemovals(link);
+      void this.pushMissing(link);
     }
   }
 

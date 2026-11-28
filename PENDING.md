@@ -85,6 +85,7 @@ These were not tried on real hardware, or were changed after the last test.
 - [ ] ZKTeco pull (port 4370): punches are downloaded.
 - [ ] Timmy: punches, employee sync, online and offline status.
 - [ ] Delete a device, then add it again with the same serial number.
+- [ ] End a test employee's employment with a past date: they must disappear from the ZKTeco pull and Timmy terminals, and their punches must stay in the app.
 - [ ] User ID with letters: first switch on the alphanumeric User ID setting on the ZKTeco terminal. The app does not switch it on.
 
 ## Part 2. Features not built yet

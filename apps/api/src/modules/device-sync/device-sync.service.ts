@@ -1,7 +1,7 @@
 import { HttpException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { and, branches, departments, devices, employees, eq, inArray, organizations, runWithTenant, sql, errorText } from "@biometric/db";
 import { readTimmyUsers, readZkUsers, removeZkUsers, syncZkClock, writeZkUsers, type ZkDeviceUser } from "@biometric/punch-core";
-import { deviceName, pinDeviceProblem, pinProblem } from "@biometric/shared";
+import { deviceName, endedPins, pinDeviceProblem, pinProblem } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { EmployeesService } from "../employees/employees.service";
 import { DeviceSyncSignal } from "./device-sync-signal";
@@ -41,8 +41,9 @@ export function splitDeviceName(name: string, pin: string): { firstName: string;
 /**
  * Keeps terminals that the server reads (PULL mode) and the employee list in step, both ways:
  *  - people on a terminal that have no employee yet become employees (department "Unassigned");
- *  - active employees of the terminal's branch that are not on it are added to it.
- * It never deletes or overwrites anything on a terminal, and never removes an employee.
+ *  - active employees of the terminal's branch that are not on it are added to it;
+ *  - people whose employment has ended are taken off a ZKTeco terminal after their last working day.
+ * Nobody else is removed from a terminal, and an employee record is never removed.
  *
  * It runs on a timer (DEVICE_USER_SYNC_SECONDS, default 60, 0 = timer off) and right after an
  * employee is added or changed. Running it twice, or from several API copies, is harmless:
@@ -178,6 +179,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     this.reported.delete(`device:${device.id}`);
 
     await this.importMissingEmployees(device, onDevice);
+    await this.removeLeavers(device, onDevice);
 
     const wanted = await this.employeesFor(device, new Set(onDevice.map((u) => u.pin)));
     if (wanted.length === 0) return;
@@ -185,6 +187,40 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     if (result.added.length > 0) this.log.log(`Added ${result.added.length} employee(s) to ${device.ip}: ${result.added.join(", ")}`);
     if (result.updated.length > 0) this.log.log(`Updated ${result.updated.length} employee(s) on ${device.ip}: ${result.updated.join(", ")}`);
     for (const f of result.failed) this.reportOnce(`write:${device.id}:${f.pin}`, `Could not add User ID ${f.pin} to ${device.ip}: ${f.reason}`);
+  }
+
+  /**
+   * User IDs of people whose last working day is over (and that nobody else holds). A terminal of
+   * any branch must drop them: the person may have been transferred or enrolled there by hand.
+   */
+  async leaverPins(organizationId: string): Promise<Set<string>> {
+    const rows = await this.db
+      .select({ pin: employees.device_pin, status: employees.status, endDate: employees.end_date, timeZone: branches.timezone })
+      .from(employees)
+      .innerJoin(branches, eq(employees.branch_id, branches.id))
+      .where(
+        and(
+          eq(employees.organization_id, organizationId),
+          // Only IDs a leaver held, with everyone else who holds the same ID now.
+          sql`${employees.device_pin} IN (SELECT device_pin FROM employees WHERE organization_id = ${organizationId}::uuid AND status = 'TERMINATED')`
+        )
+      );
+    return endedPins(rows);
+  }
+
+  /** Takes people who have left off a ZKTeco terminal, with their fingerprints and faces. Punches stay in the app. */
+  private async removeLeavers(device: SyncDevice, onDevice: ZkDeviceUser[]) {
+    const leavers = await this.leaverPins(device.organizationId);
+    const pins = onDevice.map((u) => u.pin).filter((pin) => leavers.has(pin));
+    if (pins.length === 0) return;
+    try {
+      const result = await removeZkUsers({ ip: device.ip, port: device.port }, pins);
+      if (result.removed.length > 0) this.log.warn(`Removed from ${device.ip} because employment ended: ${result.removed.join(", ")}`);
+      this.reported.delete(`leaver:${device.id}`);
+    } catch (err) {
+      // The next sync tries again; adding the others must not wait for it.
+      this.reportOnce(`leaver:${device.id}`, `Could not remove people who have left from ${device.ip}: ${errorText(err)}`);
+    }
   }
 
   /** A terminal that lost power falls back to the year 2000; every punch would then get a useless date. */

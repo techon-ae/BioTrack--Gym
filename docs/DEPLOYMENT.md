@@ -102,6 +102,7 @@ CI itself (`.github/workflows/ci.yml`): `pnpm typecheck`, `pnpm lint`, `pnpm bui
 
 ## 8. Not done / open items
 
+- The first deploy with leaver removal (2026-11-28) takes everyone whose employment already ended off the ZKTeco pull and Timmy terminals at the next sync, with their fingerprints and faces. The app has no copy, so check the end dates first.
 - Alert emails need `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` in `~/biometric/.env`; without them alerts are logged as failed.
 - ZKTeco machines: the VPS cannot reach machines on a private office network. ZKTeco pull (worker connects out to port 4370) needs a VPN or a forwarded port.
 - Timmy terminals (see section 9): set up for clients, but the protocol has no secret or TLS, so add a per-device office IP allow-list for clients that need it.

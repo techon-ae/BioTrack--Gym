@@ -21,13 +21,14 @@ import {
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { RequirePermission, RequireReadOfAny } from "../../common/decorators/access.decorator";
-import { STRUCTURE_LIST_READERS } from "@biometric/shared";
+import { Role, STRUCTURE_LIST_READERS } from "@biometric/shared";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { assertBranchesWritable, assertCompanyWide, scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { BranchesService } from "./branches.service";
 import { DepartmentsService } from "./departments.service";
 import { DesignationsService } from "./designations.service";
+import { CustomRolesService } from "../users/custom-roles.service";
 import {
   CreateBranchDto,
   CreateDepartmentDto,
@@ -48,6 +49,7 @@ export class OrganizationController {
     private readonly branchesService: BranchesService,
     private readonly departmentsService: DepartmentsService,
     private readonly designationsService: DesignationsService,
+    private readonly customRolesService: CustomRolesService,
   ) {}
 
   private getOrgId(user: UserResponseDto): string {
@@ -83,7 +85,15 @@ export class OrganizationController {
     @Body() dto: CreateBranchDto
   ) {
     assertCompanyWide(scopeOf(user), "create new branches");
-    return this.branchesService.createBranch(this.getOrgId(user), dto);
+    const orgId = this.getOrgId(user);
+    // The new branch comes with a Branch Admin login, so it follows the rule for giving that role.
+    await this.customRolesService.assertWithinOwnRights(
+      orgId,
+      { role: Role.BRANCH_ADMIN },
+      { role: user.role, modules: user.permissions?.modules },
+      "A new branch comes with a Branch Admin login, which has rights you do not have"
+    );
+    return this.branchesService.createBranch(orgId, dto);
   }
 
   @RequireReadOfAny(STRUCTURE_LIST_READERS.branches)

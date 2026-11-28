@@ -100,7 +100,8 @@ export class CustomRolesService {
   async assertWithinOwnRights(
     organizationId: string,
     wanted: { role: Role; customRoleId?: string | null },
-    giver: { role: string; modules: Partial<ModulePermissions> | undefined }
+    giver: { role: string; modules: Partial<ModulePermissions> | undefined },
+    refusal = "This role has rights you do not have, so you cannot give it"
   ): Promise<void> {
     if (giver.role === Role.COMPANY_ADMIN) return;
     const rights = wanted.customRoleId
@@ -109,7 +110,7 @@ export class CustomRolesService {
     const missing = this.rightsBeyond(rights, giver.modules);
     if (missing.length > 0) {
       throw new ForbiddenException(
-        `This role has rights you do not have, so you cannot give it: ${missing.slice(0, 5).join(", ")}${
+        `${refusal}: ${missing.slice(0, 5).join(", ")}${
           missing.length > 5 ? ` and ${missing.length - 5} more` : ""
         }. Ask a Company Admin.`
       );

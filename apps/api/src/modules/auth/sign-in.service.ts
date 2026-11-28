@@ -3,7 +3,8 @@ import * as bcrypt from "bcryptjs";
 import { employees, organizations, users, and, eq, sql, type Organization, type User } from "@biometric/db";
 import type { CompanyChoice } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
-import { EMPLOYMENT_ENDED_MESSAGE, employmentEnded } from "../../common/utils/employment";
+import { employmentEnded } from "@biometric/shared";
+import { EMPLOYMENT_ENDED_MESSAGE } from "../../common/utils/employment";
 import { countFailedAttempt } from "./failed-attempts";
 
 /** The most accounts one name or email address is checked against. */

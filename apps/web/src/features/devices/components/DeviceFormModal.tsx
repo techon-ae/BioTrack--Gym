@@ -119,7 +119,7 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
             )}
             <p>
               Enter the serial number above exactly as printed on the terminal. Only registered terminals are accepted. People and punches
-              sync by themselves, and nothing is ever deleted on the terminal except people you delete in the app.
+              sync by themselves. A person is removed from the terminal only when you delete them in the app, or after their last working day.
             </p>
           </div>
         )}

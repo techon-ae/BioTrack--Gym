@@ -10,7 +10,8 @@ import { resolveScope } from "../../../common/scope/resolve-scope";
 import { DatabaseService } from "../../../database/database.service";
 import { getJwtSecret } from "../../../common/config/jwt-secret";
 import { extractToken, hashToken } from "../../../common/utils/extract-token";
-import { EMPLOYMENT_ENDED_MESSAGE, employmentEnded } from "../../../common/utils/employment";
+import { employmentEnded } from "@biometric/shared";
+import { EMPLOYMENT_ENDED_MESSAGE } from "../../../common/utils/employment";
 import { AuthService } from "../auth.service";
 import { UserResponseDto } from "../dto";
 

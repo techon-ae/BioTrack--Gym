@@ -10,7 +10,7 @@ import { AuthModule } from "../auth/auth.module";
   imports: [AuthModule],
   controllers: [UsersController],
   providers: [UsersService, CustomRolesService, UserAccessService, UserPasswordService],
-  exports: [UsersService],
+  exports: [UsersService, CustomRolesService],
 })
 export class UsersModule {}
 
