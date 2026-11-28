@@ -1,6 +1,6 @@
 import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from "@nestjs/common";
 import { from, mergeMap, type Observable } from "rxjs";
-import { runWithTenant } from "@biometric/db";
+import { runWithTenant, errorText } from "@biometric/db";
 import { addDays } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { RecalcQueueService } from "../attendance-queue/recalc-queue.service";
@@ -44,7 +44,7 @@ export class RosterLockInterceptor implements NestInterceptor {
       );
     } catch (err) {
       // The change itself is saved; the nightly sweep will still pick these days up.
-      this.logger.warn(`Could not queue today's attendance after a shift change: ${(err as Error).message}`);
+      this.logger.warn(`Could not queue today's attendance after a shift change: ${errorText(err)}`);
     }
   }
 }

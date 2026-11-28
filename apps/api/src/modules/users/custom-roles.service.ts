@@ -93,27 +93,20 @@ export class CustomRolesService {
   }
 
   /**
-   * Giving a custom role to a new account: every right in it must be one the giver holds
-   * (a Company Admin holds all). Otherwise anyone who can add accounts could make a login with
-   * more rights than their own and sign in with it, the same way data access may never widen.
+   * The role of a new account, built-in or custom: every right in it must be one the giver holds (a
+   * Company Admin holds all). Otherwise anyone who can add accounts could make a login with more rights
+   * than their own and sign in with it, the same way data access may never widen.
    */
   async assertWithinOwnRights(
     organizationId: string,
-    id: string,
+    wanted: { role: Role; customRoleId?: string | null },
     giver: { role: string; modules: Partial<ModulePermissions> | undefined }
   ): Promise<void> {
     if (giver.role === Role.COMPANY_ADMIN) return;
-    const [row] = await this.db
-      .select({ permissions: custom_roles.permissions })
-      .from(custom_roles)
-      .where(and(eq(custom_roles.id, id), eq(custom_roles.organization_id, organizationId)));
-    if (!row) throw new NotFoundException("Selected role does not belong to this company.");
-    const wanted = resolveCustomRoleModules(row.permissions as Record<string, Record<string, boolean>> | null);
-    const missing = PERMISSION_MODULES.flatMap((m) =>
-      CRUD_ACTIONS.filter((a) => hasPermission(wanted, m.key, a) && !hasPermission(giver.modules, m.key, a)).map(
-        (a) => `${m.label} (${a})`
-      )
-    );
+    const rights = wanted.customRoleId
+      ? await this.customRoleModules(organizationId, wanted.customRoleId)
+      : await this.builtInModules(organizationId, wanted.role);
+    const missing = this.rightsBeyond(rights, giver.modules);
     if (missing.length > 0) {
       throw new ForbiddenException(
         `This role has rights you do not have, so you cannot give it: ${missing.slice(0, 5).join(", ")}${
@@ -121,6 +114,47 @@ export class CustomRolesService {
         }. Ask a Company Admin.`
       );
     }
+  }
+
+  /** The built-in roles this person may give a new account (the same rule as above, for the form). */
+  async givableBuiltInRoles(
+    organizationId: string,
+    giver: { role: string; modules: Partial<ModulePermissions> | undefined }
+  ): Promise<Role[]> {
+    if (giver.role === Role.COMPANY_ADMIN) return Object.values(Role);
+    // Nor may a Branch Admin make another Branch Admin.
+    const others = Object.values(Role).filter(
+      (role) => role !== Role.COMPANY_ADMIN && !(role === Role.BRANCH_ADMIN && giver.role === Role.BRANCH_ADMIN)
+    );
+    const beyond = await Promise.all(
+      others.map(async (role) => this.rightsBeyond(await this.builtInModules(organizationId, role), giver.modules))
+    );
+    return others.filter((_, i) => beyond[i].length === 0);
+  }
+
+  /** The rights in `wanted` that `held` lacks, as "Shifts (create)". */
+  private rightsBeyond(wanted: Partial<ModulePermissions>, held: Partial<ModulePermissions> | undefined): string[] {
+    return PERMISSION_MODULES.flatMap((m) =>
+      CRUD_ACTIONS.filter((a) => hasPermission(wanted, m.key, a) && !hasPermission(held, m.key, a)).map((a) => `${m.label} (${a})`)
+    );
+  }
+
+  private async customRoleModules(organizationId: string, id: string) {
+    const [row] = await this.db
+      .select({ permissions: custom_roles.permissions })
+      .from(custom_roles)
+      .where(and(eq(custom_roles.id, id), eq(custom_roles.organization_id, organizationId)));
+    if (!row) throw new NotFoundException("Selected role does not belong to this company.");
+    return resolveCustomRoleModules(row.permissions as Record<string, Record<string, boolean>> | null);
+  }
+
+  private async builtInModules(organizationId: string, role: Role) {
+    const [row] = await this.db
+      .select()
+      .from(rolePermissions)
+      .where(and(eq(rolePermissions.organization_id, organizationId), eq(rolePermissions.role, role)))
+      .limit(1);
+    return resolveRoleModules(role, row);
   }
 
   /** Name must be free among custom roles (case-insensitive). Built-in names are kept for the built-ins. */

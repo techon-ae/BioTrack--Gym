@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { attendance_sweeps, runWithTenant, sql } from "@biometric/db";
+import { attendance_sweeps, runWithTenant, sql, errorText } from "@biometric/db";
 import { addDays, localDateOf } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { RecalcQueueService } from "../attendance-queue/recalc-queue.service";
@@ -109,7 +109,7 @@ export class AttendanceQueueConsumer implements OnModuleInit, OnModuleDestroy {
       }
       if (done > 0) this.logger.log(`Worked out ${done} attendance day(s)`);
     } catch (err) {
-      this.logger.error(`Attendance tick failed: ${(err as Error).message}`);
+      this.logger.error(`Attendance tick failed: ${errorText(err)}`);
     } finally {
       this.running = false;
     }
@@ -170,7 +170,7 @@ export class AttendanceQueueConsumer implements OnModuleInit, OnModuleDestroy {
         await this.db.execute(sql`UPDATE attendance_recalc_queue SET lease_until = NULL WHERE id = ${item.id}`);
       }
     } catch (err) {
-      const message = (err as Error).message?.slice(0, 500) ?? "Unknown error";
+      const message = errorText(err).slice(0, 500);
       this.logger.warn(`Day ${item.work_date} of employee ${item.employee_id} failed: ${message}`);
       // Try again later, waiting longer after each failure (2, 4, 8 ... up to 60 minutes).
       await this.db.execute(sql`
@@ -206,7 +206,7 @@ export class AttendanceQueueConsumer implements OnModuleInit, OnModuleDestroy {
           this.todayQueued.set(org.id, today);
           if (queuedToday > 0) this.events.queueChanged(org.id);
         } catch (err) {
-          this.logger.warn(`Queueing today for company ${org.id} failed: ${(err as Error).message}`);
+          this.logger.warn(`Queueing today for company ${org.id} failed: ${errorText(err)}`);
         }
       }
       if (start > finished) continue;
@@ -232,7 +232,7 @@ export class AttendanceQueueConsumer implements OnModuleInit, OnModuleDestroy {
         );
         if (queued > 0) this.events.queueChanged(org.id);
       } catch (err) {
-        this.logger.warn(`Sweep for company ${org.id} failed: ${(err as Error).message}`);
+        this.logger.warn(`Sweep for company ${org.id} failed: ${errorText(err)}`);
       }
     }
   }

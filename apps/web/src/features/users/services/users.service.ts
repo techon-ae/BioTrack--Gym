@@ -101,6 +101,11 @@ export const usersApi = {
     });
   },
 
+  /** Built-in roles the signed-in person may give a new account. */
+  async getGivableRoles(): Promise<Role[]> {
+    return apiClient<Role[]>("/users/givable-roles");
+  },
+
   async getRolePermissions(): Promise<RolePermissionsConfig[]> {
     return apiClient<RolePermissionsConfig[]>("/users/roles/permissions");
   },

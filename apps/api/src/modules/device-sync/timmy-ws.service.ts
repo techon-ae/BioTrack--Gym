@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import type { Server } from "http";
-import { and, branches, device_removals, devices, employee_photos, employees, eq, organizations, runWithTenant, sql } from "@biometric/db";
+import { and, branches, device_removals, devices, employee_photos, employees, eq, organizations, runWithTenant, sql, errorText } from "@biometric/db";
 import { storePunches, timmyVerifyMode, type DeviceContext, type DevicePunch } from "@biometric/punch-core";
 import { EMPLOYEE_PHOTO_MAX_BYTES, deviceName } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
@@ -222,7 +222,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         .then(async () => {
           link = (await this.handle(socket, link, text)) ?? link;
         })
-        .catch((err) => this.log.warn(`Message from ${socket.remote} failed: ${err instanceof Error ? err.message : err}`));
+        .catch((err) => this.log.warn(`Message from ${socket.remote} failed: ${errorText(err)}`));
     });
     socket.onClose(() => {
       clearTimeout(regTimer);
@@ -359,7 +359,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
           .where(eq(devices.id, link.dev.id))
       );
     } catch (err) {
-      this.log.warn(`Could not record the heartbeat of ${link.serial}: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not record the heartbeat of ${link.serial}: ${errorText(err)}`);
     }
   }
 
@@ -387,7 +387,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       }
     } catch (err) {
       // The terminal keeps the records and sends them again.
-      this.log.warn(`Could not store punches from ${serial}: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not store punches from ${serial}: ${errorText(err)}`);
       return { ret: "sendlog", result: false, reason: 1 };
     }
 
@@ -484,7 +484,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         )
       );
     } catch (err) {
-      this.log.warn(`Could not import User ID ${pin} from ${link.serial}: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not import User ID ${pin} from ${link.serial}: ${errorText(err)}`);
     }
   }
 
@@ -518,7 +518,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         await this.db.insert(employee_photos).values({ employee_id: emp.id, organization_id: org, content_type: "image/jpeg", data: bytes }).onConflictDoNothing();
       });
     } catch (err) {
-      this.log.warn(`Could not keep the face photo of User ID ${pin}: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not keep the face photo of User ID ${pin}: ${errorText(err)}`);
     }
   }
 
@@ -545,7 +545,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       }
       if (asked > 0) this.log.log(`Asked terminal ${link.serial} for the face photos of ${asked} employees`);
     } catch (err) {
-      this.log.warn(`Could not ask ${link.serial} for face photos: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not ask ${link.serial} for face photos: ${errorText(err)}`);
     }
   }
 
@@ -629,7 +629,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
           .onConflictDoUpdate({ target: [device_removals.organization_id, device_removals.branch_id, device_removals.pin], set: { done_at: null, created_at: new Date() } })
       );
     } catch (err) {
-      this.log.warn(`Could not remember that User ID ${pin} was deleted: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not remember that User ID ${pin} was deleted: ${errorText(err)}`);
       return;
     }
     for (const link of this.links.values()) {
@@ -662,7 +662,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         this.log.warn(`Removing User ID ${pin} from terminal ${link.serial}: the employee was deleted in the app`);
       }
     } catch (err) {
-      this.log.warn(`Could not remove deleted people from ${link.serial}: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not remove deleted people from ${link.serial}: ${errorText(err)}`);
     }
   }
 
@@ -678,7 +678,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     try {
       await this.finishRemoval(link.dev.organizationId, link.dev.branchId, pin);
     } catch (err) {
-      this.log.warn(`Could not record the removal of User ID ${pin}: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not record the removal of User ID ${pin}: ${errorText(err)}`);
     }
   }
 
@@ -713,7 +713,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         this.db.update(devices).set({ last_sync_at: link.dev.lastSyncAt }).where(eq(devices.id, link.dev.id))
       );
     } catch (err) {
-      this.log.warn(`Could not record that the history of ${link.serial} was read: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not record that the history of ${link.serial} was read: ${errorText(err)}`);
     }
   }
 
@@ -733,7 +733,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       }
       if (asked > 0) this.log.log(`Asked terminal ${link.serial} for the names of ${asked} people`);
     } catch (err) {
-      this.log.warn(`Could not ask ${link.serial} for names: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not ask ${link.serial} for names: ${errorText(err)}`);
     }
   }
 
@@ -789,7 +789,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     if (stale) {
       void runWithTenant(dev.organizationId, () =>
         this.db.update(devices).set({ last_seen_at: new Date(), ...(!prev && { last_sync_error: null }) }).where(eq(devices.id, dev.id))
-      ).catch((err) => this.log.warn(`Could not record the heartbeat of ${serial}: ${err instanceof Error ? err.message : err}`));
+      ).catch((err) => this.log.warn(`Could not record the heartbeat of ${serial}: ${errorText(err)}`));
     }
   }
 
@@ -823,7 +823,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         )
       );
     } catch (err) {
-      this.log.warn(`Could not import people from ${link.serial}: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not import people from ${link.serial}: ${errorText(err)}`);
     }
   }
 
@@ -930,7 +930,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
       }
       await this.pushPhotos(link);
     } catch (err) {
-      this.log.warn(`Could not add employees to ${link.serial}: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not add employees to ${link.serial}: ${errorText(err)}`);
     }
   }
 }

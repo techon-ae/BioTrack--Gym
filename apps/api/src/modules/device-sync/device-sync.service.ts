@@ -1,5 +1,5 @@
 import { HttpException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { and, branches, departments, devices, employees, eq, inArray, organizations, runWithTenant, sql } from "@biometric/db";
+import { and, branches, departments, devices, employees, eq, inArray, organizations, runWithTenant, sql, errorText } from "@biometric/db";
 import { readTimmyUsers, readZkUsers, removeZkUsers, syncZkClock, writeZkUsers, type ZkDeviceUser } from "@biometric/punch-core";
 import { deviceName, pinDeviceProblem, pinProblem } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
@@ -95,11 +95,11 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
           const result = await removeZkUsers({ ip: device.ip, port: device.port }, [pin]);
           if (result.removed.length > 0) this.log.log(`Removed User ID ${pin} from ${device.ip}`);
         } catch (err) {
-          this.log.warn(`Could not remove User ID ${pin} from ${device.ip}: ${err instanceof Error ? err.message : err}. Remove it on the terminal.`);
+          this.log.warn(`Could not remove User ID ${pin} from ${device.ip}: ${errorText(err)}. Remove it on the terminal.`);
         }
       }
     } catch (err) {
-      this.log.warn(`Could not remove User ID ${pin} from the terminals: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not remove User ID ${pin} from the terminals: ${errorText(err)}`);
     }
   }
 
@@ -148,7 +148,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     try {
       list = await this.pullDevices(organizationId);
     } catch (err) {
-      this.log.warn(`Could not list devices to sync: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not list devices to sync: ${errorText(err)}`);
       return;
     }
     for (const device of list) {
@@ -157,7 +157,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
       try {
         await runWithTenant(device.organizationId, () => this.syncDevice(device));
       } catch (err) {
-        this.reportOnce(`device:${device.id}`, `Employee sync with ${device.ip}:${device.port} failed: ${err instanceof Error ? err.message : err}`);
+        this.reportOnce(`device:${device.id}`, `Employee sync with ${device.ip}:${device.port} failed: ${errorText(err)}`);
       } finally {
         this.busy.delete(device.id);
       }
@@ -193,7 +193,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
       const clock = await syncZkClock({ ip: device.ip, port: device.port }, device.timezone);
       if (clock.changed) this.log.warn(`Terminal ${device.ip} clock was ${clock.before}; set to ${device.timezone} time`);
     } catch (err) {
-      this.reportOnce(`clock:${device.id}`, `Could not check the clock of ${device.ip}: ${err instanceof Error ? err.message : err}`);
+      this.reportOnce(`clock:${device.id}`, `Could not check the clock of ${device.ip}: ${errorText(err)}`);
     }
   }
 
@@ -252,7 +252,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
       } catch (err) {
         // Plan limit, duplicate code and similar: per person, so report and go on.
         if (!(err instanceof HttpException)) throw err;
-        this.reportOnce(`import:${device.organizationId}:${user.pin}`, `Could not import User ID ${user.pin} from ${device.ip}: ${err.message}`);
+        this.reportOnce(`import:${device.organizationId}:${user.pin}`, `Could not import User ID ${user.pin} from ${device.ip}: ${errorText(err)}`);
       }
     }
   }

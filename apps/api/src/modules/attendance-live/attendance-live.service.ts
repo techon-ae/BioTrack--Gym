@@ -1,5 +1,5 @@
 import { Injectable, Logger, type MessageEvent } from "@nestjs/common";
-import { employees, and, eq, runWithTenant } from "@biometric/db";
+import { employees, and, eq, runWithTenant, errorText } from "@biometric/db";
 import { LIVE_MAX_DAYS_PER_MESSAGE, type AttendanceLiveMessage, type ResolvedScope } from "@biometric/shared";
 import {
   EMPTY,
@@ -99,7 +99,7 @@ export class AttendanceLiveService {
       switchMap(() =>
         defer(() => from(this.peopleInScope(orgId, viewer.scope))).pipe(
           catchError((err: Error) => {
-            this.logger.warn(`Could not load data access for the live stream: ${err.message}`);
+            this.logger.warn(`Could not load data access for the live stream: ${errorText(err)}`);
             return EMPTY; // keep the last good set
           })
         )

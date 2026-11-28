@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { devices, eq, inArray } from "@biometric/db";
+import { devices, eq, inArray, errorText } from "@biometric/db";
 import { loadDeviceContext, openZkRealtime, storePunches, type DeviceContext, type DevicePunch, type ZkRealtimeLink } from "@biometric/punch-core";
 import { DatabaseService } from "../../database/database.service";
 import { PunchEventsService } from "../punches/punch-events.service";
@@ -79,7 +79,7 @@ export class DeviceRealtimeService implements OnModuleInit, OnModuleDestroy {
       const now = new Date();
       await this.db.update(devices).set({ last_seen_at: now, live_link_at: now }).where(inArray(devices.id, ids));
     } catch (err) {
-      this.log.warn(`Could not record device heartbeat: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not record device heartbeat: ${errorText(err)}`);
     }
   }
 
@@ -89,7 +89,7 @@ export class DeviceRealtimeService implements OnModuleInit, OnModuleDestroy {
       // Live punches over the ZKTeco socket only; Timmy devices are read by the pull worker.
       list = (await this.sync.pullDevices()).filter((d) => d.protocol === "ZKTECO_PULL");
     } catch (err) {
-      this.log.warn(`Could not list devices for live punches: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not list devices for live punches: ${errorText(err)}`);
       return;
     }
 
@@ -145,7 +145,7 @@ export class DeviceRealtimeService implements OnModuleInit, OnModuleDestroy {
       state.retryAt = Date.now() + this.retryDelay(state.failures);
       if (!this.reported.has(device.id)) {
         this.reported.add(device.id);
-        this.log.warn(`Live punches could not connect to ${device.ip}: ${err instanceof Error ? err.message : err}`);
+        this.log.warn(`Live punches could not connect to ${device.ip}: ${errorText(err)}`);
       }
     } finally {
       state.connecting = false;
@@ -154,7 +154,7 @@ export class DeviceRealtimeService implements OnModuleInit, OnModuleDestroy {
 
   private enqueue(state: Link, punch: DevicePunch) {
     state.queue = state.queue.then(() => this.save(state, punch)).catch((err) => {
-      this.log.warn(`Could not save a live punch from ${state.device.ip}: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not save a live punch from ${state.device.ip}: ${errorText(err)}`);
     });
   }
 

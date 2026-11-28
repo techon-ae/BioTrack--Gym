@@ -1,4 +1,4 @@
-import { devices, eq, sql } from "@biometric/db";
+import { devices, eq, sql, errorText } from "@biometric/db";
 import type { Database } from "@biometric/db";
 import { loadDeviceContext, localToUtc, storePunches } from "@biometric/punch-core";
 import type { PullDriver } from "@biometric/punch-core";
@@ -74,7 +74,7 @@ export class PullScheduler {
         }
       }
     } catch (err) {
-      console.error(`[worker] Pull tick failed: ${err instanceof Error ? err.message : String(err)}`);
+      console.error(`[worker] Pull tick failed: ${errorText(err)}`);
     } finally {
       this.running = false;
     }
@@ -159,7 +159,7 @@ export class PullScheduler {
         .where(eq(devices.id, device.id));
       return { saved, failed: false };
     } catch (err) {
-      const message = (err instanceof Error ? err.message : String(err)).slice(0, 500);
+      const message = (errorText(err)).slice(0, 500);
       warn(`Pull failed for device ${device.id}: ${message}`);
       await this.db
         .update(devices)

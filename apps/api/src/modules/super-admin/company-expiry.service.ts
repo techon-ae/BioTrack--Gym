@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { audit_logs, organizations, sessions, users, and, eq, inArray, sql } from "@biometric/db";
+import { audit_logs, organizations, sessions, users, and, eq, inArray, sql, errorText } from "@biometric/db";
 import { expiryAction, localDateOf } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { MailerService } from "../../common/mail/mailer.service";
@@ -52,11 +52,11 @@ export class CompanyExpiryService implements OnModuleInit, OnModuleDestroy {
         try {
           await this.check(company.id);
         } catch (err) {
-          this.logger.warn(`Expiry check failed for company ${company.id}: ${err instanceof Error ? err.message : String(err)}`);
+          this.logger.warn(`Expiry check failed for company ${company.id}: ${errorText(err)}`);
         }
       }
     } catch (err) {
-      this.logger.warn(`Expiry check failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Expiry check failed: ${errorText(err)}`);
     } finally {
       this.running = false;
     }

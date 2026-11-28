@@ -21,6 +21,7 @@ import { organizations, superAdmins, rule_sets } from "./schema";
 import { asc, sql } from "drizzle-orm";
 import { defaultGlobalRuleSet } from "./rules-defaults";
 import { seedDemoCompany } from "./seed-demo";
+import { errorText } from "./errors";
 
 type Db = ReturnType<typeof createDbConnection>;
 
@@ -86,7 +87,7 @@ async function runSeed() {
     await ensureGlobalRuleSets(db);
     process.exit(0);
   } catch (error) {
-    console.error("Database seeding failed:", error instanceof Error ? error.message : error);
+    console.error("Database seeding failed:", errorText(error));
     process.exit(1);
   }
 }

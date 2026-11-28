@@ -1,5 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { organizations, report_schedules, runWithTenant, and, eq, inArray } from "@biometric/db";
+import { organizations, report_schedules, runWithTenant, and, eq, inArray, errorText } from "@biometric/db";
 import { DatabaseService } from "../../../database/database.service";
 import { ReportSchedulesService } from "./report-schedules.service";
 
@@ -43,11 +43,11 @@ export class ReportSchedulesScheduler implements OnModuleInit, OnModuleDestroy {
         try {
           await runWithTenant(org.id, () => this.schedules.runDue(org.id));
         } catch (err) {
-          this.logger.warn(`Scheduled reports failed for company ${org.id}: ${err instanceof Error ? err.message : String(err)}`);
+          this.logger.warn(`Scheduled reports failed for company ${org.id}: ${errorText(err)}`);
         }
       }
     } catch (err) {
-      this.logger.warn(`Scheduled reports failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(`Scheduled reports failed: ${errorText(err)}`);
     } finally {
       this.running = false;
     }

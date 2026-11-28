@@ -1,18 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import {
-  audit_logs,
-  branches,
-  departments,
-  employee_groups,
-  organizations,
-  report_schedules,
-  and,
-  asc,
-  eq,
-  sql,
-  type ReportScheduleRow,
-} from "@biometric/db";
+import { audit_logs, branches, departments, employee_groups, organizations, report_schedules, and, asc, eq, sql, type ReportScheduleRow, errorText } from "@biometric/db";
 import {
   DEFAULT_PORT,
   FULL_SCOPE,
@@ -394,7 +382,7 @@ export class ReportSchedulesService {
         else fingerprint = await this.delivery.sftp(target, row.host_fingerprint, file);
       }
     } catch (err) {
-      error = (err instanceof Error ? err.message : String(err)).slice(0, 500);
+      error = (errorText(err)).slice(0, 500);
     }
     await this.db
       .update(report_schedules)

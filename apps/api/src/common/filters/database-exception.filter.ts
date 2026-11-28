@@ -1,5 +1,6 @@
 import { ArgumentsHost, BadRequestException, Catch, ConflictException } from "@nestjs/common";
 import { BaseExceptionFilter } from "@nestjs/core";
+import { databaseCause } from "@biometric/db";
 
 /** PostgreSQL SQLSTATE for unique_violation. */
 const PG_UNIQUE_VIOLATION = "23505";
@@ -52,6 +53,7 @@ export class DatabaseExceptionFilter extends BaseExceptionFilter {
         host,
       );
     }
-    return super.catch(exception, host);
+    // Without the wrapper, so that the server log never holds a statement's values.
+    return super.catch(databaseCause(exception), host);
   }
 }

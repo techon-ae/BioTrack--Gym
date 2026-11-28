@@ -1,20 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException, OnModuleDestroy } from "@nestjs/common";
 import { loadDeviceContext, storePunches } from "@biometric/punch-core";
-import {
-  branches,
-  devices,
-  employee_photos,
-  employees,
-  message_deliveries,
-  message_targets,
-  messages,
-  runWithTenant,
-  and,
-  asc,
-  eq,
-  inArray,
-  sql,
-} from "@biometric/db";
+import { branches, devices, employee_photos, employees, message_deliveries, message_targets, messages, runWithTenant, and, asc, eq, inArray, sql, errorText } from "@biometric/db";
 import { EMPLOYEE_PHOTO_MAX_BYTES } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { DeviceUsersService, isUserPart } from "../device-users/device-users.service";
@@ -169,7 +155,7 @@ export class DevicePushService implements OnModuleDestroy {
       const result = await storePunches(this.db, ctx, punches, "DEVICE_PUSH");
       if (result.saved > 0) this.punchEvents.punchesSaved(device.organizationId);
     } catch (err) {
-      this.log.warn(`Could not store punches from ${device.serialNumber}: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not store punches from ${device.serialNumber}: ${errorText(err)}`);
       throw new ServiceUnavailableException("Could not store punches.");
     }
     return `OK: ${punches.length}`;
@@ -201,7 +187,7 @@ export class DevicePushService implements OnModuleDestroy {
         )
       );
     } catch (err) {
-      this.log.warn(`Could not import people from ${device.serialNumber}: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not import people from ${device.serialNumber}: ${errorText(err)}`);
     }
   }
 
@@ -245,7 +231,7 @@ export class DevicePushService implements OnModuleDestroy {
         }
       });
     } catch (err) {
-      this.log.warn(`Could not keep face photos from ${device.serialNumber}: ${err instanceof Error ? err.message : err}`);
+      this.log.warn(`Could not keep face photos from ${device.serialNumber}: ${errorText(err)}`);
     }
     if (saved > 0) this.log.log(`Kept ${saved} face photo(s) from terminal ${device.serialNumber}`);
     return saved;
@@ -294,7 +280,7 @@ export class DevicePushService implements OnModuleDestroy {
       try {
         commands.push(...buildSmsCommands({ ...row, commandId: row.commandId }));
       } catch (error) {
-        await this.markFailed(device, [row.commandId], (error as Error).message);
+        await this.markFailed(device, [row.commandId], errorText(error));
       }
     }
     // Then the employee list changes (add, update or remove users on this machine).

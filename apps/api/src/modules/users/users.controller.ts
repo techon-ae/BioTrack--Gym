@@ -95,16 +95,14 @@ export class UsersController {
   ) {
     const orgId = this.getOrgId(user);
     const actor = scopeOf(user);
-    if (input.customRoleId) {
-      await this.customRolesService.assertWithinOwnRights(orgId, input.customRoleId, {
-        role: user.role,
-        modules: user.permissions?.modules,
-      });
-      if (!input.access) throw new BadRequestException("Choose whose data this person can see.");
-    }
+    if (input.customRoleId && !input.access) throw new BadRequestException("Choose whose data this person can see.");
     if (input.role === Role.COMPANY_ADMIN && !input.customRoleId && user.role !== Role.COMPANY_ADMIN) {
       throw new ForbiddenException("Only Company Administrators can create Company Administrator accounts.");
     }
+    if (input.role === Role.BRANCH_ADMIN && !input.customRoleId && user.role === Role.BRANCH_ADMIN) {
+      throw new ForbiddenException("A Branch Admin cannot create another Branch Admin account.");
+    }
+    await this.customRolesService.assertWithinOwnRights(orgId, input, { role: user.role, modules: user.permissions?.modules });
     // Company Admin always sees everyone; otherwise the chosen access, or the role's usual reach.
     const requested =
       input.role === Role.COMPANY_ADMIN && !input.customRoleId
@@ -166,6 +164,13 @@ export class UsersController {
       scopeOf(user),
       user.id,
     );
+  }
+
+  @Get("givable-roles")
+  @RequirePermission(["users", "create"])
+  @ApiOperation({ summary: "Built-in roles I may give a new account (none with rights I do not have)" })
+  givableRoles(@CurrentUser() user: UserResponseDto) {
+    return this.customRolesService.givableBuiltInRoles(this.getOrgId(user), { role: user.role, modules: user.permissions?.modules });
   }
 
   // ==========================================

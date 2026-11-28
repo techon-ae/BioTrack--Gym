@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
-import { ACCESS_KINDS_WITH_ITEMS, CRUD_ACTIONS, MODULE_KEYS, Role, defaultAccessKind, type EmployeeRecord } from "@biometric/shared";
+import { ACCESS_KINDS_WITH_ITEMS, CRUD_ACTIONS, MODULE_KEYS, Role, defaultAccessKind, type EmployeeRecord, type ModulePermissions } from "@biometric/shared";
 import type { CanFn } from "../../auth/lib/permissions";
 import { errorMessage } from "@/lib/error-message";
 import {
@@ -83,17 +83,19 @@ export function useUsers({
   const users = useMemo<UserAccountItem[]>(() => query.data ?? [], [query.data]);
 
   const customRoles = useCustomRoles(enabled);
+  const givableBuiltIn = useQuery({
+    queryKey: ["users", "givable-roles"],
+    queryFn: usersApi.getGivableRoles,
+    enabled: enabled && actorCan("users", "create"),
+  });
 
-  // A custom role can only be given by someone who holds every right in it (as the API checks).
-  const givableRoles = useMemo(
-    () =>
-      (customRoles.data ?? []).filter(
-        (r) =>
-          actorRole === Role.COMPANY_ADMIN ||
-          MODULE_KEYS.every((m) => CRUD_ACTIONS.every((a) => !r.modules[m]?.[a] || actorCan(m, a)))
-      ),
-    [customRoles.data, actorRole, actorCan]
+  // A role can only be given by someone who holds every right in it (as the API checks).
+  const holdsAll = useCallback(
+    (modules: ModulePermissions) =>
+      actorRole === Role.COMPANY_ADMIN || MODULE_KEYS.every((m) => CRUD_ACTIONS.every((a) => !modules[m]?.[a] || actorCan(m, a))),
+    [actorRole, actorCan]
   );
+  const givableRoles = useMemo(() => (customRoles.data ?? []).filter((r) => holdsAll(r.modules)), [customRoles.data, holdsAll]);
 
   const filteredUsers = useMemo(() => {
     let list = users;
@@ -120,7 +122,10 @@ export function useUsers({
     return list;
   }, [users, selectedBranch, activeBranch, searchQuery]);
 
-  const allowedRoles = useMemo(() => rolesAssignableBy(actorRole), [actorRole]);
+  const allowedRoles = useMemo(
+    () => rolesAssignableBy(actorRole).filter((role) => givableBuiltIn.data?.includes(role) ?? true),
+    [actorRole, givableBuiltIn.data]
+  );
   const newForm = () =>
     emptyUserForm(allowedRoles[0], actorRole === Role.BRANCH_ADMIN ? actorBranchId || "" : "");
 
