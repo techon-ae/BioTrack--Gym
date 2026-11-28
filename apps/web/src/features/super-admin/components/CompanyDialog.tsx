@@ -134,7 +134,7 @@ export const CompanyDialog: React.FC<{
           <label htmlFor="company-assistant" className="text-sm font-semibold text-ink">
             AI assistant
             <span className="block text-xs font-normal text-ink-3">
-              Questions and the data needed to answer them, such as employee names and attendance, are sent to Google Gemini. Switch it on only if the company agrees.
+              Questions and the data needed to answer them, such as employee names and attendance, are sent to an outside AI service. Switch it on only if the company agrees.
             </span>
           </label>
           <Switch id="company-assistant" checked={form.assistantEnabled} onCheckedChange={(assistantEnabled) => change({ assistantEnabled })} />
