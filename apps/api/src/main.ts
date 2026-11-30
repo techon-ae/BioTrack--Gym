@@ -129,6 +129,8 @@ async function bootstrap() {
     process.env.WEB_URL || "http://localhost:3000",
     "http://localhost:3000",
     "http://localhost:5173",
+    // The phone app opened in a browser (`expo start --web`). Native builds send no origin.
+    ...(process.env.NODE_ENV !== "production" ? ["http://localhost:8081"] : []),
   ];
 
   app.enableCors({

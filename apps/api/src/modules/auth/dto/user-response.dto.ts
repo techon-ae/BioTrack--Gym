@@ -62,4 +62,8 @@ export class AuthResponseDto {
   /** Set instead of `user` when the account has two-step sign-in: send this ticket with the code. */
   @ApiProperty({ required: false })
   twoStep?: { ticket: string };
+
+  /** The phone app only (header `X-Client: mobile`): it has no cookie jar to rely on, so it sends this as a Bearer token. */
+  @ApiProperty({ required: false })
+  accessToken?: string;
 }

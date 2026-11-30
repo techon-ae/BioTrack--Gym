@@ -36,6 +36,8 @@ export interface ClockStatus {
   /** BRANCH_AREA only: the branch has a point to measure from. */
   areaReady: boolean;
   radiusM: number;
+  /** The branch's punching point, so the app can show where the person stands. Null when not set. */
+  office: { lat: number; lng: number } | null;
   /** The last web or machine punch today (branch time), newest first. */
   lastPunch: { at: string; state: string; source: string } | null;
   /** What the button offers next: in when the last punch today was out (or none). */
@@ -148,6 +150,7 @@ export class WebClockService {
       timeZone: emp.timeZone,
       areaReady: area.lat !== null && area.lng !== null,
       radiusM: area.radiusM,
+      office: area.lat !== null && area.lng !== null ? { lat: area.lat, lng: area.lng } : null,
       lastPunch: last ? { at: last.at.toISOString(), state: last.state, source: last.source } : null,
       next: last && last.state === "CHECK_IN" ? "CHECK_OUT" : "CHECK_IN",
     };

@@ -70,7 +70,7 @@ export class AuthController {
     });
     if ("companies" in result) return { message: "Choose your company", companies: result.companies };
     if ("twoStep" in result) return { message: "Enter the code from your authenticator app", twoStep: result.twoStep };
-    return this.signedIn(res, result);
+    return this.signedIn(req, res, result);
   }
 
   @Throttle({ default: { limit: 10, ttl: 60000 } })
@@ -86,10 +86,10 @@ export class AuthController {
       ip: req.ip || req.socket.remoteAddress,
       userAgent: req.headers["user-agent"],
     });
-    return this.signedIn(res, result);
+    return this.signedIn(req, res, result);
   }
 
-  private signedIn(res: Response, { accessToken, user, rememberMe }: AuthResult): AuthResponseDto {
+  private signedIn(req: Request, res: Response, { accessToken, user, rememberMe }: AuthResult): AuthResponseDto {
     const maxAgeMs = (rememberMe ? 30 : 7) * 24 * 60 * 60 * 1000;
 
     res.cookie(this.cookieName, accessToken, {
@@ -100,9 +100,11 @@ export class AuthController {
       path: "/",
     });
 
+    // Browsers get the token only in the HttpOnly cookie, out of reach of page scripts.
     return {
       message: "Login successful",
       user,
+      ...(req.headers["x-client"] === "mobile" && { accessToken }),
     };
   }
 
