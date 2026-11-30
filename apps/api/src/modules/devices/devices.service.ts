@@ -120,6 +120,7 @@ export class DevicesService {
         ipAddress: devices.ip_address,
         branchId: devices.branch_id,
         branchName: branches.name,
+        branchTimeZone: branches.timezone,
         roles: devices.roles,
         lastSeenAt: devices.last_seen_at,
         connectionMode: devices.connection_mode,

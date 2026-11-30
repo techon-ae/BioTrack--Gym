@@ -11,6 +11,6 @@ import { WebClockService } from "./web-clock.service";
   imports: [DatabaseModule],
   controllers: [DeviceIngestController, PunchesController],
   providers: [PunchesService, PunchIngestService, WebClockService, PunchEventsService],
-  exports: [PunchEventsService],
+  exports: [PunchEventsService, PunchesService],
 })
 export class PunchesModule {}

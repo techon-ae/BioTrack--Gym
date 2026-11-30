@@ -6,6 +6,7 @@ import {
   MANUAL_PUNCH_STATES,
   REQUEST_TYPE_LABEL,
   validateRequest,
+  type AssistantDraft,
   type LeaveType,
   type PunchState,
   type RequestType,
@@ -44,9 +45,11 @@ const INTRO: Record<RequestType, string> = {
 };
 
 /** Values to start the form with, e.g. the person and time from the day check. */
-export type RequestPreset = Partial<
-  Pick<ReturnType<typeof emptyForm>, "employeeId" | "employeeLabel" | "punchTime" | "punchState" | "reason">
->;
+export type RequestPreset = Partial<Omit<ReturnType<typeof emptyForm>, "autoApprove">>;
+
+/** The assistant's draft as starting values; what it left out keeps the form's own. */
+export const presetFrom = ({ type: _type, ...fields }: AssistantDraft): RequestPreset =>
+  Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null && value !== undefined)) as RequestPreset;
 
 interface RequestFormDialogProps {
   open: boolean;
@@ -88,6 +91,13 @@ export const RequestFormDialog: React.FC<RequestFormDialogProps> = ({
   const employees = useRequestEmployeeSearch(open && !mine, multi ? 1000 : undefined);
   const shiftOptions = useShiftOptions(open && type === "SHIFT_CHANGE");
   const set = (patch: Partial<ReturnType<typeof emptyForm>>) => setForm((f) => ({ ...f, ...patch }));
+
+  // A preset kind is matched to this company's kinds; one it does not have is left for the person to choose.
+  const kind = form.leaveType;
+  const matched = kind ? (leaveTypes.active.find((t) => t.toLowerCase() === kind.toLowerCase()) ?? "") : "";
+  useEffect(() => {
+    if (open && kind !== matched) set({ leaveType: matched });
+  }, [open, kind, matched]);
 
   useEffect(() => {
     if (open) {

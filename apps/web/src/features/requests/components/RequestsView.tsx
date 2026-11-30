@@ -1,8 +1,9 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { ClipboardCheck, EmptyState, Tabs, TabsContent, TabsList, TabsTrigger } from "@biometric/ui";
 import { REQUEST_MODULE, REQUEST_TYPE_LABEL, RequestType } from "@biometric/shared";
 import type { CanFn } from "../../auth/lib/permissions";
 import { usePendingCounts } from "../hooks/useRequests";
+import { useUiStore } from "../../../stores/useUiStore";
 import { RequestTypeTab, type TypeRights } from "./RequestTypeTab";
 
 const TYPES = Object.values(RequestType);
@@ -21,6 +22,12 @@ export const RequestsView: React.FC<RequestsViewProps> = ({ can, mine }) => {
   // Approvers handle leave on the Employee Leave page; "My requests" keeps it so staff can ask.
   const types = mine ? TYPES : TYPES.filter((t) => t !== "LEAVE" && can(REQUEST_MODULE[t], "read"));
   const counts = usePendingCounts(!mine && types.length > 0);
+  // A form filled in by the assistant opens the tab of its type (own requests only).
+  const draftType = useUiStore((state) => (mine ? state.requestDraft?.type : undefined));
+  const [picked, setPicked] = useState<RequestType | undefined>(draftType);
+  useEffect(() => {
+    if (draftType) setPicked(draftType);
+  }, [draftType]);
 
   if (types.length === 0) {
     return (
@@ -39,7 +46,7 @@ export const RequestsView: React.FC<RequestsViewProps> = ({ can, mine }) => {
   });
 
   return (
-    <Tabs defaultValue={types[0]}>
+    <Tabs value={picked && types.includes(picked) ? picked : types[0]} onValueChange={(v) => setPicked(v as RequestType)}>
       <TabsList aria-label="Request type">
         {types.map((t) => {
           const n = counts.data?.[t] ?? 0;

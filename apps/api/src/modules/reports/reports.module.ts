@@ -17,5 +17,6 @@ import { ReportSchedulesService } from "./schedules/report-schedules.service";
   imports: [DatabaseModule, ShiftsModule, MailModule, OrganizationModule],
   controllers: [ReportsController, ReportSchedulesController],
   providers: [ReportsService, ReportFileService, ReportDeliveryService, ReportSchedulesService, ReportSchedulesScheduler],
+  exports: [ReportsService],
 })
 export class ReportsModule {}

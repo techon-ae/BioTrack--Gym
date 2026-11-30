@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateNested } from "class-validator";
 import { ASSISTANT_HISTORY_MAX, ASSISTANT_QUESTION_MAX, ASSISTANT_TURN_MAX } from "@biometric/shared";
 import { Trimmed } from "../../../common/decorators/field.decorator";
 
@@ -14,6 +14,12 @@ export class AssistantTurnDto {
   @IsNotEmpty()
   @MaxLength(ASSISTANT_TURN_MAX)
   text!: string;
+}
+
+export class AssistantFeedbackDto {
+  @ApiProperty()
+  @IsBoolean()
+  helpful!: boolean;
 }
 
 export class AskAssistantDto {

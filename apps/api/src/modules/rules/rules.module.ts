@@ -9,6 +9,6 @@ import { HolidaysService } from "./holidays.service";
   imports: [DatabaseModule, RecalcQueueModule],
   controllers: [RulesController],
   providers: [RulesService, HolidaysService],
-  exports: [RulesService],
+  exports: [RulesService, HolidaysService],
 })
 export class RulesModule {}

@@ -22,6 +22,46 @@ export class ApiError extends Error {
   }
 }
 
+const urlOf = (endpoint: string) =>
+  endpoint.startsWith("http") ? endpoint : `${API_BASE_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
+
+/**
+ * Posts JSON and reads the answer as server-sent events, calling `onEvent` for each. An answer that
+ * is refused before the stream starts throws `ApiError`, like `apiClient`.
+ */
+export async function apiStream<T>(endpoint: string, body: unknown, signal: AbortSignal, onEvent: (event: T) => void): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(urlOf(endpoint), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      credentials: "include",
+      signal,
+    });
+  } catch {
+    throw new ApiError("Network connection error: Unable to reach the server.", 0, null);
+  }
+  if (!response.ok || !response.body || !response.headers.get("content-type")?.startsWith("text/event-stream")) {
+    const data = (await response.json().catch(() => null)) as ApiErrorBody | null;
+    const message = Array.isArray(data?.message) ? data.message.join(", ") : data?.message;
+    throw new ApiError(message || data?.error || `Request failed with status ${response.status}`, response.status, data);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let rest = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    rest += decoder.decode(value, { stream: true });
+    const lines = rest.split("\n");
+    rest = lines.pop()!;
+    for (const line of lines) {
+      if (line.startsWith("data:")) onEvent(JSON.parse(line.slice(5)) as T);
+    }
+  }
+}
+
 export async function apiClient<T>(
   endpoint: string,
   options: RequestInit = {},
@@ -33,9 +73,7 @@ export async function apiClient<T>(
     ...(options.headers as Record<string, string>),
   };
 
-  const url = endpoint.startsWith("http")
-    ? endpoint
-    : `${API_BASE_URL}${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
+  const url = urlOf(endpoint);
 
   let response: Response;
   try {

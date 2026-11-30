@@ -62,6 +62,21 @@ const QUERIES: Partial<Record<ReportKind, Builder>> = {
 
 const DEFAULT_PAGE_SIZE = 50;
 
+/** The totals people can be ranked by: columns of the Employee attendance report. */
+export const TOTAL_SORTS = [
+  "present",
+  "halfDays",
+  "absent",
+  "leave",
+  "incomplete",
+  "lateDays",
+  "lateMinutes",
+  "earlyDays",
+  "earlyMinutes",
+  "worked",
+  "overtime",
+] as const;
+
 export interface ReportRun extends ReportResult {
   /** An export that hit the row limit. */
   truncated: boolean;
@@ -109,13 +124,7 @@ export class ReportsService {
     const def = reportDefinition(kind);
     if (!def) throw new NotFoundException("There is no such report.");
     const { from, to } = this.dates(def.kind, q);
-    const ctx: ReportContext = {
-      organizationId,
-      scope,
-      from,
-      to,
-      filters: { employeeId: q.employeeId, branchId: q.branchId, departmentId: q.departmentId, groupId: q.groupId, search: q.search },
-    };
+    const ctx = this.context(organizationId, scope, q, { from, to });
     const page = forExport ? 1 : (q.page ?? 1);
     const pageSize = forExport ? limit + 1 : (q.pageSize ?? DEFAULT_PAGE_SIZE);
     const offset = (page - 1) * pageSize;
@@ -157,6 +166,37 @@ export class ReportsService {
       pageSize: forExport ? limit : pageSize,
       truncated,
     };
+  }
+
+  private context(organizationId: string, scope: ResolvedScope, q: ReportQueryDto, dates: { from: string; to: string }): ReportContext {
+    return {
+      organizationId,
+      scope,
+      ...dates,
+      filters: { employeeId: q.employeeId, branchId: q.branchId, departmentId: q.departmentId, groupId: q.groupId, search: q.search },
+    };
+  }
+
+  /**
+   * The Employee attendance report with the highest (or lowest) of one total first. Each row's `tied`
+   * is how many people share its value, counted over everyone, not only the rows returned.
+   */
+  async rankedTotals(
+    organizationId: string,
+    scope: ResolvedScope,
+    q: ReportQueryDto,
+    sortBy: (typeof TOTAL_SORTS)[number],
+    fewestFirst: boolean,
+    limit: number
+  ) {
+    const dates = this.dates("summary_employee", q);
+    const query = period.summaryEmployee(this.context(organizationId, scope, q, dates));
+    // `sortBy` is one of TOTAL_SORTS, so it is safe to write into the query.
+    const first = sql.raw(`r."${sortBy}" ${fewestFirst ? "ASC" : "DESC"}`);
+    const tied = sql.raw(`count(*) OVER (PARTITION BY t."${sortBy}")::int AS "tied"`);
+    const inner = sql`SELECT t.*, ${tied} FROM (${query.inner}) t`;
+    const page = await this.page({ inner, order: sql`${first}, ${query.order}` }, limit, 0);
+    return { ...dates, ...page };
   }
 
   /** Totals of one person's saved days in the dates (the whole range, not only the page shown). */

@@ -1,6 +1,9 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { CalendarDays, ChevronDown, Clock, Cpu, FileText, MessageSquare, Plane } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@biometric/ui";
+import type { AssistantAction } from "@biometric/shared";
+import { useUiStore } from "../../../stores/useUiStore";
 import type { CanFn } from "../../auth/lib/permissions";
 import { useAssistantChat, useAssistantStatus } from "../hooks/useAssistantChat";
 import { AssistantPanel, type ExampleQuestion } from "./AssistantPanel";
@@ -30,7 +33,16 @@ export const AssistantWidget: React.FC<{ can: CanFn; hasOwnRecords: boolean }> =
   const status = useAssistantStatus();
   // The chat lives here, so closing the popup keeps it.
   const chat = useAssistantChat();
+  const navigate = useNavigate();
+  const setRequestDraft = useUiStore((state) => state.setRequestDraft);
   if (!status.data?.available || !status.data.enabled) return null;
+
+  /** Opens the page, or the person's own request form filled in. The chat is kept. */
+  const act = (action: AssistantAction) => {
+    if (action.kind === "request") setRequestDraft(action.draft);
+    setOpen(false);
+    navigate(action.kind === "page" ? `/${action.to}` : "/my-requests");
+  };
 
   const label = open ? "Close help" : "Open help";
 
@@ -60,7 +72,7 @@ export const AssistantWidget: React.FC<{ can: CanFn; hasOwnRecords: boolean }> =
           document.getElementById("assistant-question")?.focus();
         }}
       >
-        <AssistantPanel onClose={() => setOpen(false)} chat={chat} examples={examplesFor(can, hasOwnRecords)} />
+        <AssistantPanel onClose={() => setOpen(false)} chat={chat} examples={examplesFor(can, hasOwnRecords)} onAction={act} />
       </PopoverContent>
     </Popover>
   );

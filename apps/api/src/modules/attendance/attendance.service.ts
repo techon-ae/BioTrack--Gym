@@ -13,6 +13,7 @@ import {
   asc,
   desc,
   eq,
+  inArray,
   sql,
 } from "@biometric/db";
 import {
@@ -30,6 +31,7 @@ import {
   type AttendanceQueueStatus,
   type AttendanceRecord,
   type DayCheck,
+  type DayStatus,
   type ResolvedScope,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
@@ -164,8 +166,16 @@ export class AttendanceService {
     return { days, departments: byDepartment.filter((d) => d.total > 0) };
   }
 
-  /** Saved days, newest first. `scope` null means "my own days" (already limited by employee). */
-  async list(organizationId: string, scope: ResolvedScope | null, q: ListAttendanceQueryDto): Promise<AttendancePage> {
+  /**
+   * Saved days, newest first. `scope` null means "my own days" (already limited by employee).
+   * Like `q.status`, `only` narrows the rows and `total` but not the summary.
+   */
+  async list(
+    organizationId: string,
+    scope: ResolvedScope | null,
+    q: ListAttendanceQueryDto,
+    only: { statuses?: DayStatus[]; cameIn?: boolean } = {}
+  ): Promise<AttendancePage> {
     this.checkRange(q.from, q.to);
     const page = q.page ?? 1;
     const pageSize = q.pageSize ?? 25;
@@ -181,7 +191,16 @@ export class AttendanceService {
       q.attention === "true" ? NEEDS_ATTENTION : undefined,
       q.late === "true" ? sql`${daily_attendances.late_minutes} > 0` : undefined
     );
-    const where = and(base, q.status ? eq(daily_attendances.status, q.status) : undefined);
+    const narrow = and(
+      q.status ? eq(daily_attendances.status, q.status) : undefined,
+      only.statuses?.length ? inArray(daily_attendances.status, only.statuses) : undefined,
+      only.cameIn === undefined
+        ? undefined
+        : only.cameIn
+          ? sql`${daily_attendances.first_in_at} IS NOT NULL`
+          : sql`${daily_attendances.first_in_at} IS NULL`
+    );
+    const where = and(base, narrow);
 
     const [rows, counts] = await Promise.all([
       this.records(where, pageSize, (page - 1) * pageSize, q.sort),
@@ -189,6 +208,7 @@ export class AttendanceService {
         .select({
           status: daily_attendances.status,
           n: sql<number>`count(*)::int`,
+          matching: narrow ? sql<number>`(count(*) FILTER (WHERE ${narrow}))::int` : sql<number>`count(*)::int`,
           late: sql<number>`(count(*) FILTER (WHERE ${daily_attendances.late_minutes} > 0))::int`,
           worked: sql<number>`coalesce(sum(${daily_attendances.worked_minutes}), 0)::int`,
         })
@@ -204,7 +224,7 @@ export class AttendanceService {
       totals.lateDays += c.late;
       totals.workedMinutes += c.worked;
     }
-    const total = q.status ? (summary[q.status] ?? 0) : counts.reduce((sum, c) => sum + c.n, 0);
+    const total = counts.reduce((sum, c) => sum + c.matching, 0);
     return { items: rows, total, page, pageSize, summary, totals };
   }
 

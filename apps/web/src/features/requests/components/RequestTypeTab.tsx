@@ -5,10 +5,11 @@ import { useRequestList, useRequestMutations } from "../hooks/useRequests";
 import type { StatusFilter } from "../services/requests.service";
 import { describeWhen } from "../lib/format";
 import { RequestTable, type RowAction } from "./RequestTable";
-import { RequestFormDialog } from "./RequestFormDialog";
+import { RequestFormDialog, presetFrom, type RequestPreset } from "./RequestFormDialog";
 import { RequestHistoryDialog } from "./RequestHistoryDialog";
 import { MyLeaveBalance } from "../../leave/components/MyLeaveBalance";
 import { useLeaveTypes } from "../../leave/hooks/useLeave";
+import { useUiStore } from "../../../stores/useUiStore";
 
 const PAGE_SIZE = 25;
 const STATUSES: { value: StatusFilter; label: string }[] = [
@@ -55,6 +56,16 @@ export const RequestTypeTab: React.FC<{
   const [status, setStatus] = useState<StatusFilter>(mine ? "ALL" : "PENDING");
   const [page, setPage] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
+  const [preset, setPreset] = useState<RequestPreset>();
+  // Opens the form the assistant filled in, once.
+  const draft = useUiStore((state) => (mine && state.requestDraft?.type === type ? state.requestDraft : null));
+  const setRequestDraft = useUiStore((state) => state.setRequestDraft);
+  useEffect(() => {
+    if (!draft) return;
+    setPreset(presetFrom(draft));
+    setFormOpen(true);
+    setRequestDraft(null);
+  }, [draft, setRequestDraft]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [pending, setPending] = useState<{ row: RequestItem; action: RowAction } | null>(null);
   const [note, setNote] = useState("");
@@ -159,7 +170,13 @@ export const RequestTypeTab: React.FC<{
         </ToggleGroup>
         )}
         {(mine || rights.create) && (
-          <Button size="sm" onClick={() => setFormOpen(true)}>
+          <Button
+            size="sm"
+            onClick={() => {
+              setPreset(undefined);
+              setFormOpen(true);
+            }}
+          >
             <Plus className="mr-1.5 h-4 w-4" />
             {mine ? `Request ${label}` : `Add ${label}`}
           </Button>
@@ -188,6 +205,7 @@ export const RequestTypeTab: React.FC<{
       )}
 
       <RequestFormDialog
+        preset={preset}
         open={formOpen}
         onOpenChange={setFormOpen}
         type={type}

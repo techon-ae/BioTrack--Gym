@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { AssistantDraft } from "@biometric/shared";
 
 export type BranchFilter = "ALL" | string;
 
@@ -26,6 +27,10 @@ interface UiState {
   // Global search query
   searchQuery: string;
   setSearchQuery: (query: string) => void;
+
+  /** A request form the assistant filled in, waiting to be opened on My Requests. Not saved. */
+  requestDraft: AssistantDraft | null;
+  setRequestDraft: (draft: AssistantDraft | null) => void;
 
   // Audio / Visual telemetry alerts toggle
   soundEnabled: boolean;
@@ -61,6 +66,9 @@ export const useUiStore = create<UiState>()(
 
       searchQuery: "",
       setSearchQuery: (query) => set({ searchQuery: query }),
+
+      requestDraft: null,
+      setRequestDraft: (draft) => set({ requestDraft: draft }),
 
       soundEnabled: true,
       toggleSound: () => set((state) => ({ soundEnabled: !state.soundEnabled })),

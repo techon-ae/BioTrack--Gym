@@ -30,6 +30,7 @@ import { DeviceUsersService } from "../device-users/device-users.service";
 import { assertAnotherCompanyAdmin } from "../../common/utils/company-admins";
 import { linkOrphanPunches } from "../pins/pin-punches";
 import { employeeWhere } from "../../common/scope/scope-filter";
+import { nameOrCode } from "../reports/report-sql";
 import {
   CreateEmployeeDto,
   UpdateEmployeeDto,
@@ -40,6 +41,8 @@ export interface EmployeeFilters {
   departmentId?: string;
   status?: string;
   search?: string;
+  /** Part of the full name or the code, or the whole User ID: unlike `search`, never matches email or phone. */
+  identity?: string;
   /** The signed-in person's data access; only people within it are returned. */
   scope?: ResolvedScope;
 }
@@ -519,6 +522,9 @@ export class EmployeesService {
         sql`(${employees.first_name} ILIKE ${q} OR ${employees.last_name} ILIKE ${q} OR ${employees.employee_code} ILIKE ${q} OR ${employees.device_pin} ILIKE ${q} OR ${employees.email} ILIKE ${q} OR ${employees.phone} ILIKE ${q})`
       );
     }
+
+    const identity = filters?.identity?.trim();
+    if (identity) conditions.push(sql`(${nameOrCode(identity)} OR ${employees.device_pin} = ${identity})`);
 
     return conditions;
   }

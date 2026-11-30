@@ -9,6 +9,9 @@ export interface PunchFilters {
   employeeId?: string;
   from?: string;
   to?: string;
+  /** "YYYY-MM-DD": first and last local day, in each punch's branch time zone. */
+  fromDay?: string;
+  toDay?: string;
 }
 
 const DEFAULT_PAGE_SIZE = 50;
@@ -128,6 +131,13 @@ export class PunchesService {
       employee ? eq(punches.employee_id, employee) : undefined,
       from ? sql`${punches.punched_at} >= ${from}` : undefined,
       to ? sql`${punches.punched_at} <= ${to}` : undefined,
+      // The plain time bound lets the (company, time) index narrow first; the local date then decides.
+      filters.fromDay
+        ? sql`${punches.punched_at} >= (${filters.fromDay}::date - 1)::timestamptz AND (${punches.punched_at} AT TIME ZONE coalesce(${branches.timezone}, 'UTC'))::date >= ${filters.fromDay}::date`
+        : undefined,
+      filters.toDay
+        ? sql`${punches.punched_at} < (${filters.toDay}::date + 2)::timestamptz AND (${punches.punched_at} AT TIME ZONE coalesce(${branches.timezone}, 'UTC'))::date <= ${filters.toDay}::date`
+        : undefined,
     );
 
     const [items, [{ total }]] = await Promise.all([
@@ -147,6 +157,7 @@ export class PunchesService {
           deviceName: sql<string | null>`${devices.name} || CASE WHEN ${devices.removed_at} IS NOT NULL THEN ' (removed)' ELSE '' END`,
           branchId: sql<string | null>`${punchBranch}`,
           branchName: branches.name,
+          timeZone: branches.timezone,
           // MANUAL punches only count while their request is APPROVED (a revoked one stays in the log).
           requestStatus: requests.status,
           addedBy: sql<string | null>`coalesce(${users.email}, ${users.username})`,
@@ -168,6 +179,7 @@ export class PunchesService {
         .from(punches)
         .leftJoin(devices, eq(punches.device_id, devices.id))
         .leftJoin(employees, eq(punches.employee_id, employees.id))
+        .leftJoin(branches, sql`${branches.id} = ${punchBranch}`)
         .where(where),
     ]);
 

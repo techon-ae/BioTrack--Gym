@@ -139,8 +139,9 @@ export class RequestsService {
         query.search?.trim()
           ? sql`(concat_ws(' ', ${employees.first_name}, ${employees.last_name}) ILIKE ${`%${query.search.trim()}%`} OR ${employees.employee_code} ILIKE ${`%${query.search.trim()}%`})`
           : undefined,
-        query.from ? sql`${requests.end_at} > ${query.from}::date` : undefined,
-        query.to ? sql`${requests.start_at} < (${query.to}::date + 1)` : undefined
+        // The days are the branch's own: leave on the 10th must not show for the 9th.
+        query.from ? sql`${requests.end_at} > (${query.from}::date::timestamp AT TIME ZONE ${branches.timezone})` : undefined,
+        query.to ? sql`${requests.start_at} < ((${query.to}::date + 1)::timestamp AT TIME ZONE ${branches.timezone})` : undefined
       ),
       actor.organizationId,
       query
@@ -177,6 +178,7 @@ export class RequestsService {
         .select({ total: sql<number>`count(*)::int` })
         .from(requests)
         .innerJoin(employees, eq(requests.employee_id, employees.id))
+        .innerJoin(branches, eq(employees.branch_id, branches.id))
         .where(condition),
     ]);
     return { items: items as unknown as RequestItem[], total, page: current, pageSize: size };

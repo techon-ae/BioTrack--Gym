@@ -19,6 +19,8 @@
     "db:migrate": "turbo run db:migrate --filter=@biometric/db",
     "device:simulate": "node apps/api/scripts/simulate-device.mjs",
     "demo:seed": "node apps/api/scripts/seed-demo-data.mjs",
+
+    "assistant:eval": "node apps/api/scripts/assistant-eval.mjs",
     "db:seed": "pnpm --filter @biometric/db build && pnpm --filter @biometric/db db:seed",
     "db:seed:demo": "pnpm --filter @biometric/db build && pnpm --filter @biometric/db db:seed:demo",
     "db:rls": "pnpm --filter @biometric/db build && pnpm --filter @biometric/db db:rls",
