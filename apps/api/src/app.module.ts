@@ -20,6 +20,7 @@ import { PinsModule } from "./modules/pins/pins.module";
 import { AlertsModule } from "./modules/alerts/alerts.module";
 import { ReportsModule } from "./modules/reports/reports.module";
 import { AssistantModule } from "./modules/assistant/assistant.module";
+import { FaceModule } from "./modules/face/face.module";
 import { DevicePushModule } from "./modules/device-push/device-push.module";
 import { DeviceSyncModule } from "./modules/device-sync/device-sync.module";
 import { DeviceSyncSignalModule } from "./modules/device-sync/device-sync-signal";
@@ -57,6 +58,7 @@ import { TenantContextInterceptor } from "./common/interceptors/tenant-context.i
     AlertsModule,
     ReportsModule,
     AssistantModule,
+    FaceModule,
     DevicePushModule,
     DeviceSyncSignalModule,
     DeviceSyncModule,

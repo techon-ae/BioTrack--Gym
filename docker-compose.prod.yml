@@ -46,6 +46,12 @@ services:
     oom_score_adj: 500
     cpu_shares: 128
     cpus: 0.5
+  face:
+    image: ghcr.io/techon-ae/biometric-face:latest
+    mem_limit: 512m
+    oom_score_adj: 500
+    cpu_shares: 128
+    cpus: 1.0
   web:
     image: ghcr.io/techon-ae/biometric-web:latest
     ports: !override

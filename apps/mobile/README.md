@@ -19,7 +19,7 @@ Reports can be read on the phone. Exporting them to a file is done in the web ap
 
 ## Unlock at each punch
 
-Before a punch the app asks for the phone's fingerprint, face or passcode (`src/lib/identity.ts`). A phone
+When the company does not check faces, the app asks before a punch for the phone's fingerprint, face or passcode (`src/lib/identity.ts`). A phone
 with no screen lock cannot punch. This proves the phone was unlocked, not who unlocked it, and the server
 cannot check it.
 
@@ -56,6 +56,14 @@ The API must include the sign-in change that returns `accessToken` to requests w
 The position drawing on the punch screen needs `office` in `GET /api/punches/mine/clock`
 (`apps/api/src/modules/punches/web-clock.service.ts`). Without it the app punches as before and hides the drawing.
 
+## Face check
+
+When the company switches on **Face check for app punches** (web: Settings), the app asks the person to agree
+once, then takes two pictures at each punch: looking straight, and with the head turned. The server compares
+them with the photo HR saved for the employee. The phone unlock prompt is not shown then. The person can
+withdraw under **More**, which deletes their saved pictures. The pictures are deleted from the phone after the
+upload.
+
 ## Switching on punching from the app
 
 Punching follows the rule set setting `web_punch` (`OFF`, `BRANCH_AREA`, `ANYWHERE`), which is `OFF` by
@@ -75,8 +83,8 @@ Use EAS Build (`npx eas-cli build`) with your own Expo account. The package name
 
 ## Not built
 
-Face recognition and liveness checks, QR setup, push notifications, Wi-Fi auto punch, request
-attachments, offline punching, and the admin pages of the web app.
+QR punching, push notifications, Wi-Fi auto punch, punch remarks, break punches, request attachments,
+offline punching, and the admin pages of the web app.
 
 ## Files
 

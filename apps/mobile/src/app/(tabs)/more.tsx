@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import Constants from "expo-constants";
 import { CalendarDays, Fingerprint, KeyRound, LogOut, Palmtree, ScanFace } from "lucide-react-native";
 import { useAppLock } from "@/components/AppLock";
+import { FaceAgreement } from "@/components/FaceAgreement";
 import { BrandLogo } from "@/components/Logo";
 import { Button, Card, ListCard, Notice, Row, Screen, Sheet, T } from "@/components/ui";
 import { useSession } from "@/lib/session";
@@ -56,6 +57,8 @@ export default function More() {
         />
       </ListCard>
       <Notice message={lockProblem} />
+
+      {user?.employeeId && <FaceAgreement />}
 
       <Button label="Sign out" icon={LogOut} variant="outline" onPress={() => setConfirming(true)} />
 

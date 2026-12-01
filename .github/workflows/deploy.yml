@@ -57,6 +57,15 @@ jobs:
           cache-from: type=gha,scope=worker
           cache-to: type=gha,mode=max,scope=worker
 
+      - name: Build and push face
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/face
+          push: true
+          tags: ${{ env.IMAGE_PREFIX }}-face:latest
+          cache-from: type=gha,scope=face
+          cache-to: type=gha,mode=max,scope=face
+
       - name: Build and push web
         uses: docker/build-push-action@v6
         with:

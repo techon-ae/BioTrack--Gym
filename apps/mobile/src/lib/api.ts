@@ -46,10 +46,13 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+/** `body` is sent as JSON, or as a file upload when it is a FormData. */
+export async function api<T>(path: string, options: { method?: string; body?: unknown; timeoutMs?: number } = {}): Promise<T> {
   const sentToken = token;
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => abort.abort(), options.timeoutMs ?? TIMEOUT_MS);
+  // A file upload sets its own Content-Type, with the multipart boundary.
+  const upload = options.body instanceof FormData ? options.body : null;
   let response: Response;
   let text: string;
   try {
@@ -58,10 +61,10 @@ export async function api<T>(path: string, options: { method?: string; body?: un
       headers: {
         Accept: "application/json",
         "X-Client": "mobile",
-        ...(options.body !== undefined && { "Content-Type": "application/json" }),
+        ...(options.body !== undefined && !upload && { "Content-Type": "application/json" }),
         ...(sentToken && { Authorization: `Bearer ${sentToken}` }),
       },
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: upload ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
       // The Bearer token is the only sign-in: a leftover cookie must not override it.
       credentials: "omit",
       signal: abort.signal,

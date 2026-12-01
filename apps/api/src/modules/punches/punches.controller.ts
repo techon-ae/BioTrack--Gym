@@ -10,12 +10,17 @@ import {
   Req,
   Sse,
   UnauthorizedException,
+  UploadedFiles,
   UseGuards,
+  UseInterceptors,
   type MessageEvent,
 } from "@nestjs/common";
+import { FileFieldsInterceptor } from "@nestjs/platform-express";
 import { SkipThrottle, Throttle } from "@nestjs/throttler";
 import { asyncScheduler, filter, interval, map, merge, takeUntil, throttleTime, timer, type Observable } from "rxjs";
 import type { Request } from "express";
+import { FACE_PICTURE_MAX_BYTES } from "@biometric/shared";
+import type { UploadedImage } from "../../common/utils/image-type";
 import { ApiBearerAuth, ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { scopeOf } from "../../common/scope/scope-filter";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
@@ -85,17 +90,35 @@ export class PunchesController {
   @Post("mine/clock")
   @HttpCode(HttpStatus.CREATED)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @UseInterceptors(
+    FileFieldsInterceptor(
+      [
+        { name: "selfie", maxCount: 1 },
+        { name: "turned", maxCount: 1 },
+      ],
+      { limits: { fileSize: FACE_PICTURE_MAX_BYTES, files: 2 } }
+    )
+  )
   @ApiOperation({
     summary: "Punch from the app (web clock-in)",
     description:
-      "Allowed by the person's rule set (web_punch). BRANCH_AREA checks the reported location against the branch area; office IPs are checked when set. The server's time is used.",
+      "Allowed by the person's rule set (web_punch). BRANCH_AREA checks the reported location against the branch area; office IPs are checked when set. When the company checks faces, send a form with the pictures selfie and turned. The server's time is used.",
   })
-  clock(@CurrentUser() user: UserResponseDto, @Body() dto: WebClockDto, @Req() req: Request) {
+  clock(
+    @CurrentUser() user: UserResponseDto,
+    @Body() dto: WebClockDto,
+    @Req() req: Request,
+    @UploadedFiles() files?: { selfie?: UploadedImage[]; turned?: UploadedImage[] }
+  ) {
     const me = this.self(user);
-    return this.webClock.clock(me.organizationId, user.id, me.employeeId, dto, {
-      ip: req.ip ?? null,
-      userAgent: req.headers["user-agent"] ?? null,
-    });
+    return this.webClock.clock(
+      me.organizationId,
+      user.id,
+      me.employeeId,
+      dto,
+      { ip: req.ip ?? null, userAgent: req.headers["user-agent"] ?? null },
+      { selfie: files?.selfie?.[0], turned: files?.turned?.[0] }
+    );
   }
 
   @Get("mine")

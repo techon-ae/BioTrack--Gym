@@ -84,6 +84,11 @@ services:
       EXPIRY_CHECK_INTERVAL_SECONDS: ${EXPIRY_CHECK_INTERVAL_SECONDS:-300}
       # true allows scheduled reports to FTP/SFTP servers on a private network.
       REPORT_DELIVERY_ALLOW_PRIVATE: ${REPORT_DELIVERY_ALLOW_PRIVATE:-false}
+      # Face check for app punches (service "face" below). A company switches it on in Settings.
+      FACE_URL: ${FACE_URL:-http://face:5000}
+      FACE_SELFIE_DAYS: ${FACE_SELFIE_DAYS:-30}
+      FACE_MATCH_THRESHOLD: ${FACE_MATCH_THRESHOLD:-}
+      FACE_LIVE_THRESHOLD: ${FACE_LIVE_THRESHOLD:-}
     ports:
       - "4000:4000"
       # Timmy terminals connect in here. Nothing listens on 4370: the server connects OUT to ZKTeco terminals on it.
@@ -111,6 +116,15 @@ services:
       PULL_INTERVAL_SECONDS: ${PULL_INTERVAL_SECONDS:-60}
       PULL_CONCURRENCY: ${PULL_CONCURRENCY:-5}
       PULL_TIMEOUT_MS: ${PULL_TIMEOUT_MS:-15000}
+
+  # =========================================================================
+  # 3c. FACE: measures the pictures of app punches (apps/face). It has no published
+  #     port: only the API may reach it. It stores nothing.
+  # =========================================================================
+  face:
+    build:
+      context: apps/face
+    restart: always
 
   # =========================================================================
   # 4. FRONTEND: React SPA + Nginx Reverse Proxy

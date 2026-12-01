@@ -4,6 +4,7 @@ import { SettingRow, SettingsPanel } from "@/components/SettingRow";
 import { AttendanceLockSetting } from "../../attendance/components/AttendanceLockSetting";
 import { ApprovalStepsSetting } from "../../requests/components/ApprovalStepsSetting";
 import { RequestEmailsSetting } from "../../requests/components/RequestEmailsSetting";
+import { FaceCheckSetting } from "../../punches/components/FaceCheckSetting";
 
 interface SettingsOverviewProps {
   /** Company admin: also the settings changed right on this page. */
@@ -107,6 +108,7 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = (props) => {
               <AttendanceLockSetting />
               <ApprovalStepsSetting />
               <RequestEmailsSetting />
+              <FaceCheckSetting />
             </>
           )}
         </SettingsPanel>

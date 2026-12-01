@@ -53,7 +53,8 @@ export class PunchesService {
     const where = and(
       eq(punches.organization_id, organizationId),
       // ID 0 is a device event with no person, not a punch (older ones are kept in the database but not shown).
-      sql`${punches.device_pin} <> '0'`,
+      // App and manual punches have no ID at all (NULL), so a plain <> would hide them.
+      sql`${punches.device_pin} IS DISTINCT FROM '0'`,
       this.scopeCondition(scope),
       branch ? sql`${PUNCH_BRANCH} = ${branch}` : undefined,
       sql`(${punches.punched_at} AT TIME ZONE ${branches.timezone})::date = (now() AT TIME ZONE ${branches.timezone})::date`,
@@ -125,7 +126,8 @@ export class PunchesService {
     const where = and(
       eq(punches.organization_id, organizationId),
       // ID 0 is a device event with no person, not a punch (older ones are kept in the database but not shown).
-      sql`${punches.device_pin} <> '0'`,
+      // App and manual punches have no ID at all (NULL), so a plain <> would hide them.
+      sql`${punches.device_pin} IS DISTINCT FROM '0'`,
       inScope,
       branch ? sql`${punchBranch} = ${branch}` : undefined,
       employee ? eq(punches.employee_id, employee) : undefined,

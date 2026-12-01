@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { DatabaseModule } from "../../database/database.module";
+import { FaceModule } from "../face/face.module";
 import { DeviceIngestController } from "./device-ingest.controller";
 import { PunchIngestService } from "./punch-ingest.service";
 import { PunchEventsService } from "./punch-events.service";
@@ -8,7 +9,7 @@ import { PunchesService } from "./punches.service";
 import { WebClockService } from "./web-clock.service";
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, FaceModule],
   controllers: [DeviceIngestController, PunchesController],
   providers: [PunchesService, PunchIngestService, WebClockService, PunchEventsService],
   exports: [PunchEventsService, PunchesService],

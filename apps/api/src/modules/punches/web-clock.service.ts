@@ -12,6 +12,7 @@ import {
   desc,
   eq,
   enqueueRecalcDays,
+  punch_face_checks,
   punchRecalcDates,
   sql,
 } from "@biometric/db";
@@ -21,9 +22,11 @@ import {
   localDateOf,
   resolveRuleSet,
   type BranchArea,
+  type FaceClockInfo,
   type WebPunchMode,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
+import { FaceService, type FacePictures } from "../face/face.service";
 
 export type ClockState = "CHECK_IN" | "CHECK_OUT";
 
@@ -42,6 +45,8 @@ export interface ClockStatus {
   lastPunch: { at: string; state: string; source: string } | null;
   /** What the button offers next: in when the last punch today was out (or none). */
   next: ClockState;
+  /** Whether a face check goes with the punch, and what this person still needs for it. */
+  face: FaceClockInfo;
 }
 
 /**
@@ -50,7 +55,10 @@ export interface ClockStatus {
  */
 @Injectable()
 export class WebClockService {
-  constructor(private readonly databaseService: DatabaseService) {}
+  constructor(
+    private readonly databaseService: DatabaseService,
+    private readonly face: FaceService
+  ) {}
 
   private get db() {
     return this.databaseService.db;
@@ -153,6 +161,7 @@ export class WebClockService {
       office: area.lat !== null && area.lng !== null ? { lat: area.lat, lng: area.lng } : null,
       lastPunch: last ? { at: last.at.toISOString(), state: last.state, source: last.source } : null,
       next: last && last.state === "CHECK_IN" ? "CHECK_OUT" : "CHECK_IN",
+      face: await this.face.clockInfo(organizationId, employeeId),
     };
   }
 
@@ -161,7 +170,8 @@ export class WebClockService {
     userId: string,
     employeeId: string,
     input: { state: ClockState; lat?: number; lng?: number; accuracyM?: number },
-    client: { ip: string | null; userAgent: string | null }
+    client: { ip: string | null; userAgent: string | null },
+    pictures: FacePictures = {}
   ) {
     const { emp, area, mode } = await this.context(organizationId, employeeId);
     const position =
@@ -170,6 +180,9 @@ export class WebClockService {
         : null;
     const decision = decideWebPunch(mode, area, position, client.ip);
     if (!decision.ok) throw new ForbiddenException({ message: decision.message, reason: decision.reason, distanceM: decision.distanceM });
+
+    // Last, as it is the costly check. Outside the transaction: it waits for the face service.
+    const faceCheckId = await this.face.verify(organizationId, employeeId, pictures);
 
     const now = new Date();
     return this.db.transaction(async (tx) => {
@@ -206,6 +219,12 @@ export class WebClockService {
           raw_payload: { mode, location, ip: client.ip, userAgent: client.userAgent?.slice(0, 300) ?? null },
         })
         .returning({ id: punches.id });
+      if (faceCheckId) {
+        await tx
+          .update(punch_face_checks)
+          .set({ punch_id: punch.id })
+          .where(and(eq(punch_face_checks.id, faceCheckId), eq(punch_face_checks.organization_id, organizationId)));
+      }
 
       const localDate = localDateOf(now, emp.timeZone);
       await enqueueRecalcDays(
@@ -218,7 +237,7 @@ export class WebClockService {
         action: "WEB_PUNCH",
         entity: "punches",
         entity_id: String(punch.id),
-        details: { state: input.state, mode, distanceM: decision.distanceM },
+        details: { state: input.state, mode, distanceM: decision.distanceM, faceChecked: faceCheckId !== null },
       });
       return {
         message: input.state === "CHECK_IN" ? "Clocked in." : "Clocked out.",

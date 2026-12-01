@@ -45,6 +45,14 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "BioTrack uses the camera only to check your face when you punch.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-local-authentication",
         {
           "faceIDPermission": "BioTrack uses Face ID to unlock the app."

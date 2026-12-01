@@ -4,14 +4,16 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Location from "expo-location";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fingerprint, LocateFixed, MapPin } from "lucide-react-native";
-import { formatDistance, type PunchState, type WebPunchMode } from "@biometric/shared";
+import { faceConsentText, formatDistance, type FaceClockInfo, type PunchState, type WebPunchMode } from "@biometric/shared";
 import { api, errorMessage } from "@/lib/api";
 import { buzz } from "@/lib/feedback";
 import { PUNCH_STATE_LABEL, formatTime } from "@/lib/format";
 import { confirmIdentity } from "@/lib/identity";
+import { facePunchForm } from "@/lib/facePictures";
 import { colors, gradients, shadow } from "@/theme";
+import { FaceCapture } from "./FaceCapture";
 import { LocationDial } from "./LocationDial";
-import { Button, Card, Loaded, Notice, T } from "./ui";
+import { Button, Card, Loaded, Notice, Sheet, T } from "./ui";
 
 interface ClockStatus {
   mode: WebPunchMode;
@@ -23,6 +25,8 @@ interface ClockStatus {
   office?: { lat: number; lng: number } | null;
   lastPunch: { at: string; state: PunchState; source: string } | null;
   next: "CHECK_IN" | "CHECK_OUT";
+  /** Older servers leave it out. */
+  face?: FaceClockInfo;
 }
 
 interface ClockResult {
@@ -32,6 +36,13 @@ interface ClockResult {
 }
 
 const LOCATION_WAIT_MS = 25_000;
+/** Sending the pictures and checking them takes longer than an ordinary request. */
+const FACE_PUNCH_TIMEOUT_MS = 60_000;
+
+interface Pictures {
+  selfie: string;
+  turned: string;
+}
 
 class LocationProblem extends Error {
   constructor(message: string, readonly openSettings = false) {
@@ -138,16 +149,24 @@ export const PunchCard: React.FC = () => {
   const [done, setDone] = useState<string | null>(null);
 
   const punch = useMutation({
-    mutationFn: async (s: ClockStatus) => {
-      await confirmIdentity(s.next === "CHECK_IN" ? "Confirm it is you to clock in" : "Confirm it is you to clock out");
+    mutationFn: async ({ s, pictures }: { s: ClockStatus; pictures?: Pictures }) => {
+      // The face check proves who is punching; without it, the phone's own unlock is asked for.
+      if (!pictures) await confirmIdentity(s.next === "CHECK_IN" ? "Confirm it is you to clock in" : "Confirm it is you to clock out");
       const here = await readPosition(s.mode === "BRANCH_AREA");
       if (here) client.setQueryData(["position"], here);
       // Without an accuracy figure the position cannot be judged: leave it out.
-      const body = here && here.accuracyM !== null ? { state: s.next, ...here } : { state: s.next };
-      return api<ClockResult>("/punches/mine/clock", { method: "POST", body });
+      const body: Record<string, string | number> = { state: s.next };
+      if (here && here.accuracyM !== null) Object.assign(body, { lat: here.lat, lng: here.lng, accuracyM: here.accuracyM });
+      if (!pictures) return api<ClockResult>("/punches/mine/clock", { method: "POST", body });
+      const upload = await facePunchForm(body, pictures);
+      try {
+        return await api<ClockResult>("/punches/mine/clock", { method: "POST", body: upload.form, timeoutMs: FACE_PUNCH_TIMEOUT_MS });
+      } finally {
+        upload.cleanUp();
+      }
     },
     onMutate: () => setDone(null),
-    onSuccess: (r, s) => {
+    onSuccess: (r, { s }) => {
       buzz("success");
       const where = r.distanceM !== null ? ` ${formatDistance(r.distanceM)} from the office.` : "";
       setDone(`${r.message} ${formatTime(r.punchedAt, s.timeZone)}.${where}`);
@@ -162,6 +181,23 @@ export const PunchCard: React.FC = () => {
       client.setQueryData(["position"], here);
     },
   });
+  const [capturing, setCapturing] = useState<ClockStatus | null>(null);
+  const [asking, setAsking] = useState<ClockStatus | null>(null);
+  const agree = useMutation({
+    mutationFn: (_: ClockStatus) => api<FaceClockInfo>("/face/mine/consent", { method: "PUT", body: { agree: true } }),
+    onSuccess: async (_, s) => {
+      setAsking(null);
+      await client.invalidateQueries({ queryKey: ["clock"] });
+      setCapturing(s);
+    },
+  });
+  const press = (s: ClockStatus) => {
+    punch.reset();
+    setDone(null);
+    if (!s.face?.required) punch.mutate({ s });
+    else if (!s.face.consented) setAsking(s);
+    else setCapturing(s);
+  };
   const problem = punch.error ?? locate.error;
 
   return (
@@ -178,9 +214,29 @@ export const PunchCard: React.FC = () => {
 
           {s.mode === "OFF" ? (
             <Notice tone="info" message="Punching from the app is not switched on for you. Use the machine, or ask HR." />
+          ) : s.face?.required && !s.face.available ? (
+            <Notice tone="warning" message="The face check is not available right now. Use the machine, or ask HR." />
+          ) : s.face?.required && !s.face.hasPhoto ? (
+            <Notice tone="warning" message="You have no photo on file for the face check. Ask HR to upload one." />
           ) : (
-            <PunchButton label={s.next === "CHECK_IN" ? "Clock in" : "Clock out"} out={s.next === "CHECK_OUT"} busy={punch.isPending} onPress={() => punch.mutate(s)} />
+            <PunchButton label={s.next === "CHECK_IN" ? "Clock in" : "Clock out"} out={s.next === "CHECK_OUT"} busy={punch.isPending} onPress={() => press(s)} />
           )}
+
+          <FaceCapture
+            visible={capturing !== null}
+            onCancel={() => setCapturing(null)}
+            onDone={(pictures) => {
+              const status = capturing;
+              setCapturing(null);
+              if (status) punch.mutate({ s: status, pictures });
+            }}
+          />
+          <Sheet visible={asking !== null} title="Face check" onClose={() => setAsking(null)}>
+            <T color={colors.ink2}>{faceConsentText(s.face?.selfieDays ?? 30)}</T>
+            <Notice message={agree.error ? errorMessage(agree.error) : null} />
+            <Button label="I agree" loading={agree.isPending} onPress={() => asking && agree.mutate(asking)} />
+            <Button label="Not now" variant="outline" onPress={() => setAsking(null)} />
+          </Sheet>
 
           <T size={13} color={colors.ink2} center>
             {s.lastPunch ? `Last: ${PUNCH_STATE_LABEL[s.lastPunch.state].toLowerCase()} at ${formatTime(s.lastPunch.at, s.timeZone)}` : "No punches yet today"}
