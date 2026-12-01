@@ -64,6 +64,8 @@ export const organizations = pgTable("organizations", {
   request_emails: boolean("request_emails").default(true).notNull(),
   // The company admin allowed the AI assistant, which sends the data it needs to Google Gemini.
   assistant_enabled: boolean("assistant_enabled").default(false).notNull(),
+  // The Super Admin gave the company the phone app (sign-in on phones and punching from the app).
+  mobile_app_enabled: boolean("mobile_app_enabled").default(false).notNull(),
   // Punches from the app need a face check against the employee's HR photo (needs the face service).
   web_punch_face: boolean("web_punch_face").default(false).notNull(),
   created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

@@ -28,7 +28,7 @@ export const FaceCheckSetting: React.FC = () => {
       description={
         data && !data.available
           ? "The face service is not set up on this server."
-          : `Compares two pictures from the phone with the employee's photo. Each person agrees in the app first. Pictures are deleted after ${data?.selfieDays ?? 30} days.`
+          : `Compares a picture from the phone with the employee's photo. Each person agrees in the app first. Pictures are deleted after ${data?.selfieDays ?? 30} days.`
       }
       control={
         <Switch

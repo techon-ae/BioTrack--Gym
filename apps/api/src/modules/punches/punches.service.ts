@@ -12,6 +12,8 @@ export interface PunchFilters {
   /** "YYYY-MM-DD": first and last local day, in each punch's branch time zone. */
   fromDay?: string;
   toDay?: string;
+  /** Only punches made from the app. */
+  appOnly?: boolean;
 }
 
 const DEFAULT_PAGE_SIZE = 50;
@@ -131,6 +133,7 @@ export class PunchesService {
       inScope,
       branch ? sql`${punchBranch} = ${branch}` : undefined,
       employee ? eq(punches.employee_id, employee) : undefined,
+      filters.appOnly ? eq(punches.source, "WEB") : undefined,
       from ? sql`${punches.punched_at} >= ${from}` : undefined,
       to ? sql`${punches.punched_at} <= ${to}` : undefined,
       // The plain time bound lets the (company, time) index narrow first; the local date then decides.
@@ -163,8 +166,14 @@ export class PunchesService {
           // MANUAL punches only count while their request is APPROVED (a revoked one stays in the log).
           requestStatus: requests.status,
           addedBy: sql<string | null>`coalesce(${users.email}, ${users.username})`,
-          // WEB punches: where the phone was (lat, lng, accuracy, distance from the branch).
-          location: sql<{ lat: number; lng: number; accuracyM: number; distanceM: number | null } | null>`case when ${punches.source} = 'WEB' then ${punches.raw_payload}->'location' end`,
+          // WEB punches: where the phone was (lat, lng, accuracy, distance from the branch, address).
+          location: sql<{ lat: number; lng: number; accuracyM: number; distanceM: number | null; address?: string | null } | null>`case when ${punches.source} = 'WEB' then ${punches.raw_payload}->'location' end`,
+          // WEB punches: the person's own note.
+          remark: sql<string | null>`case when ${punches.source} = 'WEB' then ${punches.raw_payload}->>'remark' end`,
+          // WEB punches: the branch's punching area, to draw beside the punch.
+          office: sql<{ lat: number; lng: number; radiusM: number } | null>`case when ${punches.source} = 'WEB' and ${branches.latitude} is not null then json_build_object('lat', ${branches.latitude}, 'lng', ${branches.longitude}, 'radiusM', ${branches.geofence_radius_m}) end`,
+          // A face check picture is still kept for this punch.
+          hasPicture: sql<boolean>`exists (select 1 from punch_face_checks f where f.punch_id = ${punches.id} and f.selfie is not null)`,
         })
         .from(punches)
         .leftJoin(devices, eq(punches.device_id, devices.id))

@@ -71,6 +71,8 @@ jobs:
         with:
           context: .
           file: apps/web/Dockerfile
+          build-args: |
+            VITE_GOOGLE_MAPS_KEY=${{ vars.VITE_GOOGLE_MAPS_KEY }}
           push: true
           tags: ${{ env.IMAGE_PREFIX }}-web:latest
           cache-from: type=gha,scope=web

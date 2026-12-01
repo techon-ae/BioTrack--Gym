@@ -48,7 +48,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "BioTrack uses your location only when you punch, to check you are at your workplace."
+          "locationWhenInUsePermission": "BioTrack needs your location to open. It is read on the punch screen and saved with each punch."
         }
       ],
       [

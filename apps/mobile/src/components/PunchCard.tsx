@@ -1,18 +1,19 @@
 import React, { useEffect, useState } from "react";
 import { Animated, Linking, Platform, Pressable, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import * as Location from "expo-location";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fingerprint, LocateFixed, MapPin } from "lucide-react-native";
-import { faceConsentText, formatDistance, type FaceClockInfo, type PunchState, type WebPunchMode } from "@biometric/shared";
+import { APP_PUNCH_NAME, faceConsentText, formatDistance, isLeavingPunch, type AppPunchState, type FaceClockInfo, type PunchState, type WebPunchMode } from "@biometric/shared";
 import { api, errorMessage } from "@/lib/api";
+import { LocationProblem, addressOf, readPosition } from "@/lib/location";
 import { buzz } from "@/lib/feedback";
 import { PUNCH_STATE_LABEL, formatTime } from "@/lib/format";
 import { confirmIdentity } from "@/lib/identity";
 import { facePunchForm } from "@/lib/facePictures";
 import { colors, gradients, shadow } from "@/theme";
 import { FaceCapture } from "./FaceCapture";
-import { LocationDial } from "./LocationDial";
+import { PunchMap } from "./PunchMap";
+import { PunchTypeSheet } from "./PunchTypeSheet";
 import { Button, Card, Loaded, Notice, Sheet, T } from "./ui";
 
 interface ClockStatus {
@@ -24,7 +25,8 @@ interface ClockStatus {
   /** The branch's punching point. Older servers leave it out. */
   office?: { lat: number; lng: number } | null;
   lastPunch: { at: string; state: PunchState; source: string } | null;
-  next: "CHECK_IN" | "CHECK_OUT";
+  /** The likely next punch. */
+  next: AppPunchState;
   /** Older servers leave it out. */
   face?: FaceClockInfo;
 }
@@ -35,49 +37,18 @@ interface ClockResult {
   distanceM: number | null;
 }
 
-const LOCATION_WAIT_MS = 25_000;
-/** Sending the pictures and checking them takes longer than an ordinary request. */
+/** What the person picked before the punch is checked and saved. */
+interface Choice {
+  s: ClockStatus;
+  state: AppPunchState;
+  remark: string;
+}
+
+/** One window must finish closing before the next may open (iPhone). */
+const SHEET_CLOSE_MS = 350;
+
+/** Sending the picture and checking it takes longer than an ordinary request. */
 const FACE_PUNCH_TIMEOUT_MS = 60_000;
-
-interface Pictures {
-  selfie: string;
-  turned: string;
-}
-
-class LocationProblem extends Error {
-  constructor(message: string, readonly openSettings = false) {
-    super(message);
-  }
-}
-
-async function currentPosition() {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const position = await Promise.race([
-    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-    new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new LocationProblem("Your location is taking too long. Move near a window and try again.")), LOCATION_WAIT_MS);
-    }),
-  ]).finally(() => clearTimeout(timer));
-  // Android marks positions made up by a fake-location app. The server cannot see this.
-  if (position.mocked) throw new LocationProblem("A fake location app is on. Turn it off, then punch again.");
-  return { lat: position.coords.latitude, lng: position.coords.longitude, accuracyM: position.coords.accuracy ?? null };
-}
-
-/** Where the phone is now. Required for "at their branch"; otherwise sent when it can be read. */
-async function readPosition(required: boolean) {
-  try {
-    const permission = await Location.requestForegroundPermissionsAsync();
-    if (!permission.granted) {
-      throw new LocationProblem("Allow location access for BioTrack, then try again.", !permission.canAskAgain);
-    }
-    if (!(await Location.hasServicesEnabledAsync())) throw new LocationProblem("Turn on location on your phone, then try again.");
-    return await currentPosition();
-  } catch (error) {
-    if (error instanceof LocationProblem && (required || error.message.startsWith("A fake"))) throw error;
-    if (required) throw new LocationProblem("Could not read your location. Check location is on and try again.");
-    return null;
-  }
-}
 
 /** The time now in the branch, ticking: the clock a punch is recorded against. */
 const Clock: React.FC<{ timeZone: string }> = ({ timeZone }) => {
@@ -137,28 +108,39 @@ const PunchButton: React.FC<{ label: string; out: boolean; busy: boolean; onPres
 export const PunchCard: React.FC = () => {
   const client = useQueryClient();
   const status = useQuery({ queryKey: ["clock"], queryFn: () => api<ClockStatus>("/punches/mine/clock"), refetchInterval: 60_000 });
-  const office = status.data?.mode !== "OFF" ? status.data?.office : null;
-  // Shows where the person stands, without asking for the permission just by opening the app.
+  const punching = status.data !== undefined && status.data.mode !== "OFF";
+  const office = punching ? status.data?.office : null;
+  // Shows where the person stands. The app does not open without the permission (LocationGate).
   const position = useQuery({
     queryKey: ["position"],
-    queryFn: async () => ((await Location.getForegroundPermissionsAsync()).granted ? currentPosition() : null),
-    enabled: Boolean(office),
+    queryFn: async () => {
+      const fix = await readPosition({ goodM: 30, waitMs: 8000 });
+      return { ...fix, address: await addressOf(fix) };
+    },
+    enabled: punching,
     staleTime: 30_000,
     retry: false,
   });
+  /** What the punch is doing now, while it takes a moment. */
+  const [progress, setProgress] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
   const punch = useMutation({
-    mutationFn: async ({ s, pictures }: { s: ClockStatus; pictures?: Pictures }) => {
+    mutationFn: async ({ state, remark, picture }: Choice & { picture?: string }) => {
       // The face check proves who is punching; without it, the phone's own unlock is asked for.
-      if (!pictures) await confirmIdentity(s.next === "CHECK_IN" ? "Confirm it is you to clock in" : "Confirm it is you to clock out");
-      const here = await readPosition(s.mode === "BRANCH_AREA");
-      if (here) client.setQueryData(["position"], here);
-      // Without an accuracy figure the position cannot be judged: leave it out.
-      const body: Record<string, string | number> = { state: s.next };
-      if (here && here.accuracyM !== null) Object.assign(body, { lat: here.lat, lng: here.lng, accuracyM: here.accuracyM });
-      if (!pictures) return api<ClockResult>("/punches/mine/clock", { method: "POST", body });
-      const upload = await facePunchForm(body, pictures);
+      if (!picture) await confirmIdentity(`Confirm it is you: ${APP_PUNCH_NAME[state]}`);
+      // Every app punch says where it was made, as precisely as the phone can tell.
+      setProgress("Finding your exact location");
+      const here = await readPosition({ onProgress: (fix) => fix.accuracyM !== null && setProgress(`Finding your exact location, within ${formatDistance(fix.accuracyM)}`) });
+      if (here.accuracyM === null) throw new LocationProblem("Your phone did not say how precise its location is. Turn on precise location and try again.");
+      const address = await addressOf(here);
+      client.setQueryData(["position"], { ...here, address });
+      setProgress("Saving your punch");
+      const body: Record<string, string | number> = { state, lat: here.lat, lng: here.lng, accuracyM: here.accuracyM };
+      if (address) body.address = address;
+      if (remark) body.remark = remark;
+      if (!picture) return api<ClockResult>("/punches/mine/clock", { method: "POST", body });
+      const upload = await facePunchForm(body, picture);
       try {
         return await api<ClockResult>("/punches/mine/clock", { method: "POST", body: upload.form, timeoutMs: FACE_PUNCH_TIMEOUT_MS });
       } finally {
@@ -172,33 +154,43 @@ export const PunchCard: React.FC = () => {
       setDone(`${r.message} ${formatTime(r.punchedAt, s.timeZone)}.${where}`);
     },
     onError: () => buzz("error"),
-    onSettled: () => Promise.all([["clock"], ["punches"], ["day"], ["attendance"]].map((queryKey) => client.invalidateQueries({ queryKey }))),
+    onSettled: () => {
+      setProgress(null);
+      return Promise.all([["clock"], ["punches"], ["day"], ["attendance"]].map((queryKey) => client.invalidateQueries({ queryKey })));
+    },
   });
 
   const locate = useMutation({
     mutationFn: async () => {
-      const here = await readPosition(true);
-      client.setQueryData(["position"], here);
+      const here = await readPosition({ goodM: 30, waitMs: 8000 });
+      client.setQueryData(["position"], { ...here, address: await addressOf(here) });
     },
   });
-  const [capturing, setCapturing] = useState<ClockStatus | null>(null);
-  const [asking, setAsking] = useState<ClockStatus | null>(null);
+  const [picking, setPicking] = useState<ClockStatus | null>(null);
+  const [capturing, setCapturing] = useState<Choice | null>(null);
+  const [asking, setAsking] = useState<Choice | null>(null);
   const agree = useMutation({
-    mutationFn: (_: ClockStatus) => api<FaceClockInfo>("/face/mine/consent", { method: "PUT", body: { agree: true } }),
-    onSuccess: async (_, s) => {
+    mutationFn: (_: Choice) => api<FaceClockInfo>("/face/mine/consent", { method: "PUT", body: { agree: true } }),
+    onSuccess: async (_, choice) => {
       setAsking(null);
       await client.invalidateQueries({ queryKey: ["clock"] });
-      setCapturing(s);
+      setCapturing(choice);
     },
   });
   const press = (s: ClockStatus) => {
     punch.reset();
     setDone(null);
-    if (!s.face?.required) punch.mutate({ s });
-    else if (!s.face.consented) setAsking(s);
-    else setCapturing(s);
+    setPicking(s);
   };
-  const problem = punch.error ?? locate.error;
+  const choose = (choice: Choice) => {
+    setPicking(null);
+    setTimeout(() => {
+      if (!choice.s.face?.required) punch.mutate(choice);
+      else if (!choice.s.face.consented) setAsking(choice);
+      else setCapturing(choice);
+    }, SHEET_CLOSE_MS);
+  };
+  const problem = punch.error ?? locate.error ?? position.error;
 
   return (
     <Loaded query={status}>
@@ -219,16 +211,24 @@ export const PunchCard: React.FC = () => {
           ) : s.face?.required && !s.face.hasPhoto ? (
             <Notice tone="warning" message="You have no photo on file for the face check. Ask HR to upload one." />
           ) : (
-            <PunchButton label={s.next === "CHECK_IN" ? "Clock in" : "Clock out"} out={s.next === "CHECK_OUT"} busy={punch.isPending} onPress={() => press(s)} />
+            <PunchButton label="Punch" out={isLeavingPunch(s.next)} busy={punch.isPending} onPress={() => press(s)} />
           )}
+
+          <PunchTypeSheet
+            visible={picking !== null}
+            suggested={s.next}
+            timeZone={s.timeZone}
+            onClose={() => setPicking(null)}
+            onChoose={(state, remark) => picking && choose({ s: picking, state, remark })}
+          />
 
           <FaceCapture
             visible={capturing !== null}
             onCancel={() => setCapturing(null)}
-            onDone={(pictures) => {
-              const status = capturing;
+            onDone={(picture) => {
+              const choice = capturing;
               setCapturing(null);
-              if (status) punch.mutate({ s: status, pictures });
+              if (choice) punch.mutate({ ...choice, picture });
             }}
           />
           <Sheet visible={asking !== null} title="Face check" onClose={() => setAsking(null)}>
@@ -243,6 +243,7 @@ export const PunchCard: React.FC = () => {
           </T>
 
           <View style={{ alignSelf: "stretch", gap: 10 }}>
+            <Notice tone="info" message={progress} />
             <Notice tone="success" message={done} />
             <Notice message={problem ? errorMessage(problem) : null} />
             {Platform.OS !== "web" && problem instanceof LocationProblem && problem.openSettings && (
@@ -250,9 +251,9 @@ export const PunchCard: React.FC = () => {
             )}
           </View>
 
-          {s.mode !== "OFF" && office && (
+          {s.mode !== "OFF" && (
             <>
-              <LocationDial office={office} radiusM={s.radiusM} position={position.data ?? null} limited={s.mode === "BRANCH_AREA"} />
+              <PunchMap place={position.data ?? null} office={office ? { ...office, radiusM: s.radiusM } : null} limited={s.mode === "BRANCH_AREA"} />
               <Button size="sm" variant="outline" icon={LocateFixed} label="Check my location" loading={locate.isPending || position.isFetching} onPress={() => locate.mutate()} />
             </>
           )}

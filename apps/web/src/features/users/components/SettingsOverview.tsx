@@ -1,5 +1,6 @@
 import React from "react";
-import { Briefcase, Building2, CalendarDays, Clock, Shield, ShieldCheck, Sliders, Users } from "lucide-react";
+import { Briefcase, Building2, CalendarDays, Clock, Map as MapIcon, MapPin, Shield, ShieldCheck, Sliders, Smartphone, Users } from "lucide-react";
+import { useAuth } from "../../auth/hooks/useAuth";
 import { SettingRow, SettingsPanel } from "@/components/SettingRow";
 import { AttendanceLockSetting } from "../../attendance/components/AttendanceLockSetting";
 import { ApprovalStepsSetting } from "../../requests/components/ApprovalStepsSetting";
@@ -28,10 +29,29 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = (props) => {
   const { isCompanyAdmin, canSeeUsers, canSeeRoles, canSeeAudit, canSeeRules, canSeeBranches } = props;
   const { accounts, roleCount, branchCount, onOpenTab, onOpenPage } = props;
   const off = accounts.total - accounts.active;
+  const hasApp = Boolean(useAuth().user?.mobileApp);
 
   return (
     <div className="grid items-start gap-5 xl:grid-cols-2">
       <div className="space-y-5">
+        {hasApp && isCompanyAdmin && (
+          <SettingsPanel title="Phone app">
+            <SettingRow
+              icon={Smartphone}
+              title="Who can punch from the app"
+              description="Open a rule set, then App punching: off, only at their branch, or anywhere."
+              onOpen={() => onOpenPage("rules")}
+            />
+            <SettingRow
+              icon={MapPin}
+              title="Punching areas"
+              description="Put each branch on the map and choose how close people must be."
+              onOpen={() => onOpenPage("branches")}
+            />
+            <FaceCheckSetting />
+            <SettingRow icon={MapIcon} title="Punch map" description="Open Punches and choose Map to see where people punched." onOpen={() => onOpenPage("punches")} />
+          </SettingsPanel>
+        )}
         {(canSeeUsers || canSeeRoles || canSeeAudit) && (
           <SettingsPanel title="People and access">
             {canSeeUsers && (
@@ -108,7 +128,6 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = (props) => {
               <AttendanceLockSetting />
               <ApprovalStepsSetting />
               <RequestEmailsSetting />
-              <FaceCheckSetting />
             </>
           )}
         </SettingsPanel>

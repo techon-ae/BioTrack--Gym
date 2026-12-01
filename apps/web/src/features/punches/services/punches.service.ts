@@ -19,7 +19,14 @@ export interface PunchItem {
   /** MANUAL punches: the login that added the request behind it. */
   addedBy: string | null;
   /** WEB punches: where the phone was when it punched. */
-  location: { lat: number; lng: number; accuracyM: number; distanceM: number | null } | null;
+  location: { lat: number; lng: number; accuracyM: number; distanceM: number | null; address?: string | null } | null;
+  /** WEB punches: the branch's punching area, when it has one. */
+  office: { lat: number; lng: number; radiusM: number } | null;
+  /** A face check picture is still kept for this punch. */
+  hasPicture: boolean;
+  /** App punches: the person's own note. */
+  remark?: string | null;
+  timeZone: string | null;
 }
 
 export interface PunchPage {
@@ -79,12 +86,21 @@ export interface PunchQuery {
   branchId?: string;
   /** Own punches only (any signed-in employee) instead of the company log. */
   mine?: boolean;
+  /** Only punches made from the phone app. */
+  appOnly?: boolean;
+  /** One day ("YYYY-MM-DD"), in each branch's time zone. */
+  day?: string;
 }
 
 export const punchesApi = {
-  getPunches({ page, pageSize, branchId, mine }: PunchQuery) {
+  getPunches({ page, pageSize, branchId, mine, appOnly, day }: PunchQuery) {
     const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
     if (branchId) params.set("branchId", branchId);
+    if (appOnly) params.set("source", "WEB");
+    if (day) {
+      params.set("fromDay", day);
+      params.set("toDay", day);
+    }
     return apiClient<PunchPage>(`${mine ? "/punches/mine" : "/punches"}?${params.toString()}`);
   },
   getToday(branchId?: string) {

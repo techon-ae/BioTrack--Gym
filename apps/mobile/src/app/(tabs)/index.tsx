@@ -1,13 +1,14 @@
-import React from "react";
+import React, { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck, CalendarDays, Clock, Palmtree, Plane, Timer, TimerReset, UserX, Users, type LucideIcon } from "lucide-react-native";
-import { DAY_STATUS_LABEL } from "@biometric/shared";
+import { CalendarCheck, CalendarDays, Clock, Palmtree, Plane, Timer, TimerReset, UserX, type LucideIcon } from "lucide-react-native";
+import { DAY_STATUS_LABEL, Role } from "@biometric/shared";
+import { AdminDashboard } from "@/components/dashboard/AdminDashboard";
 import { PunchList } from "@/components/lists";
 import { BrandMark } from "@/components/Logo";
 import { PunchCard } from "@/components/PunchCard";
-import { Badge, Button, Card, Empty, Figure, Grid, Loaded, Screen, StatTile, T } from "@/components/ui";
+import { Badge, Button, Card, Empty, Figure, Grid, Loaded, Screen, Segmented, StatTile, T } from "@/components/ui";
 import { formatClock, formatDate, formatTime, minutesText, monthStart, today } from "@/lib/format";
 import { useAttendance, useDay, usePunches, useTeamAccess } from "@/lib/queries";
 import { useSession } from "@/lib/session";
@@ -19,13 +20,16 @@ const greeting = () => {
 };
 
 export default function Home() {
-  const router = useRouter();
   const { user } = useSession();
   const team = useTeamAccess();
   const client = useQueryClient();
   const refreshing = useIsFetching() > 0;
   const date = today();
   const self = Boolean(user?.employeeId);
+  // Someone who looks after others and is also an employee can switch between the two.
+  const both = self && team.any;
+  const [view, setView] = useState<"team" | "mine">(user?.role === Role.COMPANY_ADMIN ? "team" : "mine");
+  const dashboard = team.any && (!self || view === "team");
   const day = useDay(null, date, self);
   const name = day.data?.employee.name ?? user?.name ?? user?.email?.split("@")[0] ?? "there";
 
@@ -35,19 +39,26 @@ export default function Home() {
       title={name}
       subtitle={`${greeting()} · ${formatDate(date)}`}
       action={<BrandMark size={44} />}
-      refreshing={self && refreshing}
+      refreshing={(self || team.any) && refreshing}
       onRefresh={() => void client.invalidateQueries()}
     >
-      {self ? (
+      {both && (
+        <Segmented
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "team", label: "Dashboard" },
+            { value: "mine", label: "My day" },
+          ]}
+        />
+      )}
+      {dashboard ? (
+        <AdminDashboard />
+      ) : self ? (
         <MyHome date={date} />
       ) : (
         <Card>
-          <Empty
-            icon={team.any ? Users : UserX}
-            title={team.any ? "Your team is on the Team tab" : "Your login is not linked to an employee record"}
-            description={team.any ? "Approvals, reports and today's attendance are there." : "Ask HR to link your account, then your shifts, punches and attendance appear here."}
-          />
-          {team.any && <Button label="Open Team" onPress={() => router.push("/team")} />}
+          <Empty icon={UserX} title="Your login is not linked to an employee record" description="Ask HR to link your account, then your shifts, punches and attendance appear here." />
         </Card>
       )}
     </Screen>

@@ -20,6 +20,8 @@ export interface User {
   /** How this person wants times shown: 12-hour or 24-hour. */
   timeFormat?: "12h" | "24h";
   permissions?: RolePermissionsConfig;
+  /** The company has the phone app (switched on by the Super Admin): app features are shown only then. */
+  mobileApp?: boolean;
   /** Set when the user has a company-made role. */
   customRoleId?: string | null;
   customRoleName?: string | null;

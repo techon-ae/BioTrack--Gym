@@ -472,6 +472,7 @@ export const DashboardPage: React.FC = () => {
 
                   {activeTab === "punches" && (
                     <PunchesView
+                      branchId={selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null}
                       punches={punchLog.punches}
                       total={punchLog.total}
                       isLoading={punchLog.isLoading}

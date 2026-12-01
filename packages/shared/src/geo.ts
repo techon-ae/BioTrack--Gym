@@ -2,8 +2,9 @@
  * Web clock-in (punching from the app) rules. Pure functions, no database.
  *
  * A rule set says who may punch from the app: OFF, BRANCH_AREA (inside a circle around
- * their branch) or ANYWHERE (location recorded only). The server decides with its own
- * clock; these functions only say whether the place is allowed.
+ * their branch) or ANYWHERE (any place). Every app punch carries its position, so it can be
+ * shown on a map. The server decides with its own clock; these functions only say whether the
+ * place is allowed.
  */
 import type { WebPunchMode } from "./enums.ts";
 
@@ -35,6 +36,8 @@ export const WEB_PUNCH_LABEL: Record<WebPunchMode, string> = {
 export const GEOFENCE_MIN_M = 50;
 export const GEOFENCE_MAX_M = 5000;
 export const GEOFENCE_DEFAULT_M = 200;
+/** "Anywhere" punches: the position must be at least this precise, so the saved place means something. */
+export const MAX_PUNCH_ACCURACY_M = 150;
 /** One web punch per person per this many seconds. */
 export const WEB_PUNCH_GAP_SECONDS = 60;
 
@@ -69,9 +72,10 @@ const refuse = (reason: WebPunchRefusal, message: string, distanceM: number | nu
 });
 
 /**
- * Whether a web punch may be saved. BRANCH_AREA needs a position inside the branch circle
- * that is precise enough (accuracy no larger than the radius). When the branch lists office
- * IPs, the request must also come from one of them (both modes except OFF).
+ * Whether a web punch may be saved. Both modes need a position. BRANCH_AREA needs it inside the
+ * branch circle and precise enough (accuracy no larger than the radius); ANYWHERE needs it within
+ * MAX_PUNCH_ACCURACY_M. When the branch lists office IPs, the request must also come from one of
+ * them (both modes except OFF).
  */
 export function decideWebPunch(
   mode: WebPunchMode,
@@ -86,11 +90,19 @@ export function decideWebPunch(
       ? Math.round(distanceMeters(position, { lat: area.lat, lng: area.lng }))
       : null;
 
-  if (mode === "BRANCH_AREA") {
-    if (!area || area.lat == null || area.lng == null) {
-      return refuse("BRANCH_NOT_SET", "Your branch has no punching area yet. Ask HR to set the office location.");
-    }
-    if (!position) return refuse("NO_LOCATION", "Allow location access in your browser, then try again.");
+  if (mode === "BRANCH_AREA" && (!area || area.lat == null || area.lng == null)) {
+    return refuse("BRANCH_NOT_SET", "Your branch has no punching area yet. Ask HR to set the office location.");
+  }
+  if (!position) return refuse("NO_LOCATION", "Your location is needed to punch. Allow location access, then try again.");
+  if (mode === "ANYWHERE" && position.accuracyM > MAX_PUNCH_ACCURACY_M) {
+    return refuse(
+      "TOO_ROUGH",
+      `Your location is not clear enough (within ${Math.round(position.accuracyM)} m). Turn on GPS or move near a window, then try again.`,
+      distanceM
+    );
+  }
+
+  if (mode === "BRANCH_AREA" && area) {
     if (position.accuracyM > area.radiusM) {
       return refuse(
         "TOO_ROUGH",

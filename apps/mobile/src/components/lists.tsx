@@ -1,15 +1,18 @@
-import React from "react";
+import React, { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { Fingerprint, Inbox } from "lucide-react-native";
-import { REQUEST_TYPE_LABEL, type RequestItem } from "@biometric/shared";
+import { REQUEST_TYPE_LABEL, isLeavingPunch, type RequestItem } from "@biometric/shared";
 import { PUNCH_STATE_LABEL, describeWhen, formatInstantDate, formatTime } from "@/lib/format";
 import type { PunchItem } from "@/lib/queries";
 import { colors } from "@/theme";
-import { Avatar, Badge, Button, Card, Empty, ListCard, Loading, MoreRows, Notice, Row, T, type PagedState } from "./ui";
+import { PunchMap } from "./PunchMap";
+import { Avatar, Badge, Button, Card, Empty, ListCard, Loading, MoreRows, Notice, Row, Sheet, T, type PagedState } from "./ui";
 
 /** Punches under a heading for each day. */
 export const PunchList: React.FC<{ punches: PunchItem[]; timeZone?: string }> = ({ punches, timeZone }) => {
+  // The app punch whose place is open on the map.
+  const [shown, setShown] = useState<PunchItem | null>(null);
   if (punches.length === 0) {
     return (
       <Card>
@@ -39,8 +42,9 @@ export const PunchList: React.FC<{ punches: PunchItem[]; timeZone?: string }> = 
                   key={p.id}
                   icon={Fingerprint}
                   title={PUNCH_STATE_LABEL[p.state] ?? "Punch"}
-                  subtitle={from}
+                  subtitle={[from, p.location?.address, p.remark].filter(Boolean).join(" · ")}
                   struck={revoked}
+                  onPress={p.location ? () => setShown(p) : undefined}
                   right={<T weight="semibold">{formatTime(p.punchedAt, timeZone)}</T>}
                 />
               );
@@ -48,6 +52,16 @@ export const PunchList: React.FC<{ punches: PunchItem[]; timeZone?: string }> = 
           </ListCard>
         </View>
       ))}
+      <Sheet
+        visible={shown !== null}
+        title={shown ? `${PUNCH_STATE_LABEL[shown.state] ?? "Punch"}, ${formatTime(shown.punchedAt, shown.timeZone ?? timeZone)}` : "Punch"}
+        onClose={() => setShown(null)}
+      >
+        {shown?.remark ? <T size={13}>Remark: {shown.remark}</T> : null}
+        {shown?.location && (
+          <PunchMap place={shown.location} office={shown.office ?? null} initials={isLeavingPunch(shown.state) ? "OUT" : "IN"} limited={Boolean(shown.office)} height={260} />
+        )}
+      </Sheet>
     </>
   );
 };

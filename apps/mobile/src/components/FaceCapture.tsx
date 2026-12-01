@@ -1,6 +1,6 @@
 /**
- * Takes the two pictures of a face check: looking straight, then with the head turned. In the app's
- * own build the phone finds the face and takes them by itself; in Expo Go the person presses a button.
+ * Takes the picture of a face check, looking straight. In the app's own build the phone finds the
+ * face and takes it by itself; in Expo Go the person presses a button.
  */
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Modal, Platform, StyleSheet, View } from "react-native";
@@ -14,20 +14,13 @@ import type { CameraHandle } from "./faceCamera";
 import { ManualFaceCamera } from "./ManualFaceCamera";
 import { Button, Notice, T } from "./ui";
 
-const STEPS = [
-  { title: "Look straight", hint: "Hold the phone at eye level, in good light, with your face inside the oval." },
-  { title: "Turn your head", hint: "Turn your head clearly to one side. Keep your face inside the oval." },
-] as const;
-
-/** Time to read the second instruction before the next picture may be taken by itself. */
-const NEXT_STEP_PAUSE_MS = 1200;
-/** After this long without both pictures, the button is offered as well. */
-const OFFER_BUTTON_AFTER_MS = 20_000;
+/** After this long without a picture, the button is offered as well. */
+const OFFER_BUTTON_AFTER_MS = 12_000;
 
 interface Props {
   visible: boolean;
   onCancel: () => void;
-  onDone: (pictures: { selfie: string; turned: string }) => void;
+  onDone: (picture: string) => void;
 }
 
 export const FaceCapture: React.FC<Props> = ({ visible, onCancel, onDone }) => (
@@ -45,15 +38,10 @@ const Capture: React.FC<Omit<Props, "visible">> = ({ onCancel, onDone }) => {
   const [offerButton, setOfferButton] = useState(false);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [selfie, setSelfie] = useState<string | null>(null);
   const [live, setLive] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const selfieRef = useRef<string | null>(null);
-  const straightYaw = useRef<number | null>(null);
-  const paused = useRef(false);
   const finished = useRef(false);
   const auto = AutoCamera !== null && !autoFailed;
-  const step = STEPS[selfie ? 1 : 0];
 
   useEffect(() => {
     if (permission && !permission.granted && permission.canAskAgain) void requestPermission();
@@ -65,30 +53,21 @@ const Capture: React.FC<Omit<Props, "visible">> = ({ onCancel, onDone }) => {
     return () => clearTimeout(timer);
   }, [auto]);
 
-  /** Keeps a picture: the first starts the second step, the second ends the check. */
-  const keep = (uri: string, yaw: number) => {
+  /** The first picture ends the check; the camera may deliver another before it closes. */
+  const keep = (uri: string) => {
     if (finished.current) return;
+    finished.current = true;
     buzz("success");
-    if (!selfieRef.current) {
-      selfieRef.current = uri;
-      straightYaw.current = yaw;
-      paused.current = true;
-      setSelfie(uri);
-      setLive(null);
-      setTimeout(() => (paused.current = false), NEXT_STEP_PAUSE_MS);
-    } else {
-      finished.current = true;
-      onDone({ selfie: selfieRef.current, turned: uri });
-    }
+    onDone(uri);
   };
 
   // The self-taking camera must get the same callbacks every time (see AutoFaceCamera).
   const keepRef = useRef(keep);
   keepRef.current = keep;
-  const onCapture = useCallback((uri: string, yaw: number) => keepRef.current(uri, yaw), []);
+  const onCapture = useCallback((uri: string) => keepRef.current(uri), []);
   const onAutoError = useCallback(() => {
     setAutoFailed(true);
-    setProblem("The face could not be detected automatically. Take the pictures with the button.");
+    setProblem("The face could not be detected automatically. Take the picture with the button.");
   }, []);
 
   const press = async () => {
@@ -97,8 +76,7 @@ const Capture: React.FC<Omit<Props, "visible">> = ({ onCancel, onDone }) => {
     setProblem(null);
     try {
       const uri = await camera.current?.take();
-      // Taken by hand, the head angle is unknown: assume straight for the second step's guidance.
-      if (uri) keep(uri, 0);
+      if (uri) keep(uri);
     } catch {
       setProblem("The picture could not be taken. Try again.");
     } finally {
@@ -131,23 +109,23 @@ const Capture: React.FC<Omit<Props, "visible">> = ({ onCancel, onDone }) => {
     <SafeAreaView style={styles.page}>
       <View style={styles.camera}>
         {auto ? (
-          <AutoCamera ref={camera} straightYaw={straightYaw} paused={paused} onHint={setLive} onCapture={onCapture} onError={onAutoError} />
+          <AutoCamera ref={camera} onHint={setLive} onCapture={onCapture} onError={onAutoError} />
         ) : (
           <ManualFaceCamera ref={camera} onReady={() => setReady(true)} onError={() => setProblem("The camera could not be started.")} />
         )}
         <View pointerEvents="none" style={styles.guideBox}>
-          <View style={[styles.guide, selfie !== null && { borderColor: colors.primaryBorder }]} />
+          <View style={styles.guide} />
         </View>
       </View>
       <View style={styles.panel}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}>
           <ScanFace size={20} color={colors.primary} />
           <T size={18} weight="semibold">
-            {selfie ? "2 of 2" : "1 of 2"}: {step.title}
+            Look at the camera
           </T>
         </View>
         <T size={13} color={colors.ink2} center>
-          {step.hint}
+          Hold the phone at eye level, in good light, with your face inside the oval.
         </T>
         {auto && (
           <T size={16} weight="semibold" color={colors.primary} center accessibilityLiveRegion="polite">

@@ -1,10 +1,9 @@
 """
 Face measurements for app punches. This service only measures; the API decides.
 
-POST /verify   {"reference": b64, "selfie": b64, "turned": b64}
+POST /verify   {"reference": b64, "selfie": b64}
   reference: the photo HR saved for the employee
   selfie:    looking straight at the phone
-  turned:    the same person with the head turned to one side
 
 It keeps nothing: no files, no database, no logging of pictures. It must only be reachable by the API
 (no published port).
@@ -103,8 +102,7 @@ class Faces:
 def turn_of(face):
     """
     How far the head is turned: the nose's distance from the middle of the eyes, along the line of
-    the eyes, as a share of the distance between them. About 0 when looking straight. A flat photo
-    barely changes this number however it is held.
+    the eyes, as a share of the distance between them. About 0 when looking straight.
     """
     right_eye, left_eye, nose = np.array(face[4:6]), np.array(face[6:8]), np.array(face[8:10])
     eyes = left_eye - right_eye
@@ -127,24 +125,20 @@ def decode(value, name):
     return image
 
 
-def measure(faces, reference, selfie, turned):
+def measure(faces, reference, selfie):
     with faces.lock:
         ref_image, ref_faces = faces.find(reference)
-        result = {"reference": {"faces": len(ref_faces)}}
         wanted = faces.feature(ref_image, ref_faces[0]) if ref_faces else None
-        for name, picture in (("selfie", selfie), ("turned", turned)):
-            image, found = faces.find(picture)
-            main_area = float(found[0][2] * found[0][3]) if found else 0.0
-            people = sum(1 for f in found if float(f[2] * f[3]) >= main_area * OTHER_FACE_SHARE)
-            entry = {"faces": people, "match": None, "turn": None, "live": None}
-            if found:
-                entry["turn"] = turn_of(found[0])
-                if wanted is not None:
-                    entry["match"] = faces.similarity(wanted, faces.feature(image, found[0]))
-                if name == "selfie":
-                    entry["live"] = faces.live_score(image, found[0])
-            result[name] = entry
-    return result
+        image, found = faces.find(selfie)
+        main_area = float(found[0][2] * found[0][3]) if found else 0.0
+        people = sum(1 for f in found if float(f[2] * f[3]) >= main_area * OTHER_FACE_SHARE)
+        entry = {"faces": people, "match": None, "turn": None, "live": None}
+        if found:
+            entry["turn"] = turn_of(found[0])
+            if wanted is not None:
+                entry["match"] = faces.similarity(wanted, faces.feature(image, found[0]))
+            entry["live"] = faces.live_score(image, found[0])
+    return {"reference": {"faces": len(ref_faces)}, "selfie": entry}
 
 
 def make_handler(faces):
@@ -172,7 +166,7 @@ def make_handler(faces):
                 body = json.loads(self.rfile.read(length))
                 if not isinstance(body, dict):
                     raise BadPicture("send a JSON object")
-                pictures = [decode(body.get(name), name) for name in ("reference", "selfie", "turned")]
+                pictures = [decode(body.get(name), name) for name in ("reference", "selfie")]
                 return self.reply(200, measure(faces, *pictures))
             except BadPicture as error:
                 return self.reply(400, {"message": str(error)})

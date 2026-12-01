@@ -8,6 +8,8 @@ import { RuleSection, RuleTabs, type RuleTab } from "./parts";
 import { WeekendsSection } from "./sections/WeekendsSection";
 import { OvertimeSection } from "./sections/OvertimeSection";
 import { CalculationSection } from "./sections/CalculationSection";
+import { AppPunchSection } from "./sections/AppPunchSection";
+import { useAuth } from "../../auth/hooks/useAuth";
 import type { BranchFocus } from "./RulesView";
 
 export interface RuleAccess {
@@ -32,6 +34,8 @@ export const RuleSetEditor: React.FC<{ detail: RuleSetDetail; access: RuleAccess
   // Global has nothing to pick under "Who follows it" (it is everyone else), so it starts at Weekends. Holidays have their own page.
   const [tab, setTab] = useState<RuleTab>(isGlobal ? "weekends" : "covers");
   const sectionProps = { draft, update, readOnly };
+  const hasApp = Boolean(useAuth().user?.mobileApp);
+  const hidden: RuleTab[] = [...(isGlobal ? (["covers"] as const) : []), ...(hasApp ? [] : (["app-punch"] as const))];
 
   return (
     <div className={inPopup ? "px-5 pb-6 pt-8 sm:px-8" : "rounded-2xl border border-slate-200 bg-white px-5 pb-6 pt-6 shadow-xs sm:px-8"}>
@@ -73,12 +77,13 @@ export const RuleSetEditor: React.FC<{ detail: RuleSetDetail; access: RuleAccess
       )}
 
       <div className="grid gap-6 border-t border-slate-200 pt-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
-        <RuleTabs value={tab} onChange={setTab} hide={isGlobal ? ["covers"] : []} />
+        <RuleTabs value={tab} onChange={setTab} hide={hidden} />
         <div className="min-w-0 lg:border-l lg:border-slate-200 lg:pl-8">
           {tab === "covers" && <CoversSection detail={detail} draft={draft} update={update} readOnly={readOnly} branch={branch} />}
           {tab === "weekends" && <WeekendsSection {...sectionProps} />}
           {tab === "overtime" && <OvertimeSection {...sectionProps} />}
           {tab === "calculation" && <CalculationSection {...sectionProps} />}
+          {tab === "app-punch" && hasApp && <AppPunchSection {...sectionProps} />}
         </div>
       </div>
 

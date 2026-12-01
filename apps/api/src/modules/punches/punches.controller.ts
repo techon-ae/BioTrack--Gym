@@ -33,6 +33,12 @@ import { PunchesService } from "./punches.service";
 import { WebClockService } from "./web-clock.service";
 import { WebClockDto } from "./dto/web-clock.dto";
 
+/** A "YYYY-MM-DD" query value that is a real date, else nothing. */
+const day = (value?: string) =>
+  value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value)
+    ? value
+    : undefined;
+
 @ApiTags("Punch Collection")
 @ApiBearerAuth()
 @ApiCookieAuth()
@@ -90,25 +96,17 @@ export class PunchesController {
   @Post("mine/clock")
   @HttpCode(HttpStatus.CREATED)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @UseInterceptors(
-    FileFieldsInterceptor(
-      [
-        { name: "selfie", maxCount: 1 },
-        { name: "turned", maxCount: 1 },
-      ],
-      { limits: { fileSize: FACE_PICTURE_MAX_BYTES, files: 2 } }
-    )
-  )
+  @UseInterceptors(FileFieldsInterceptor([{ name: "selfie", maxCount: 1 }], { limits: { fileSize: FACE_PICTURE_MAX_BYTES, files: 1 } }))
   @ApiOperation({
     summary: "Punch from the app (web clock-in)",
     description:
-      "Allowed by the person's rule set (web_punch). BRANCH_AREA checks the reported location against the branch area; office IPs are checked when set. When the company checks faces, send a form with the pictures selfie and turned. The server's time is used.",
+      "Allowed by the person's rule set (web_punch). BRANCH_AREA checks the reported location against the branch area; office IPs are checked when set. When the company checks faces, send a form with the picture selfie. The server's time is used.",
   })
   clock(
     @CurrentUser() user: UserResponseDto,
     @Body() dto: WebClockDto,
     @Req() req: Request,
-    @UploadedFiles() files?: { selfie?: UploadedImage[]; turned?: UploadedImage[] }
+    @UploadedFiles() files?: { selfie?: UploadedImage[] }
   ) {
     const me = this.self(user);
     return this.webClock.clock(
@@ -117,7 +115,7 @@ export class PunchesController {
       me.employeeId,
       dto,
       { ip: req.ip ?? null, userAgent: req.headers["user-agent"] ?? null },
-      { selfie: files?.selfie?.[0], turned: files?.turned?.[0] }
+      { selfie: files?.selfie?.[0] }
     );
   }
 
@@ -154,11 +152,14 @@ export class PunchesController {
     @Query("to") to?: string,
     @Query("page") page?: string,
     @Query("pageSize") pageSize?: string,
+    @Query("source") source?: string,
+    @Query("fromDay") fromDay?: string,
+    @Query("toDay") toDay?: string,
   ) {
     if (!user.organizationId) throw new UnauthorizedException("No active organization context.");
     return this.punchesService.list(
       user.organizationId,
-      { branchId, employeeId, from, to },
+      { branchId, employeeId, from, to, appOnly: source === "WEB", fromDay: day(fromDay), toDay: day(toDay) },
       scopeOf(user),
       Number(page),
       Number(pageSize),

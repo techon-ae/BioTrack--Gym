@@ -183,6 +183,7 @@ export class SuperAdminService {
           maxEmployees: org.max_employees,
           maxDevices: org.max_devices,
           assistantEnabled: org.assistant_enabled,
+          mobileAppEnabled: org.mobile_app_enabled,
           usage: {
             branches: branchCount.length,
             employees: employeeCount.length,
@@ -210,7 +211,10 @@ export class SuperAdminService {
   }
 
   /** The company settings as columns, after checking them. */
-  private settings(dto: CompanySettingsDto, before?: { timeZone: string; validUntil: string | null; assistantEnabled: boolean }) {
+  private settings(
+    dto: CompanySettingsDto,
+    before?: { timeZone: string; validUntil: string | null; assistantEnabled: boolean; mobileAppEnabled: boolean }
+  ) {
     const timeZone = dto.defaultTimezone || before?.timeZone || "Asia/Dubai";
     try {
       new Intl.DateTimeFormat("en", { timeZone });
@@ -239,6 +243,7 @@ export class SuperAdminService {
       currency: dto.currency || "AED",
       valid_until: validUntil,
       assistant_enabled: dto.assistantEnabled ?? before?.assistantEnabled ?? false,
+      mobile_app_enabled: dto.mobileAppEnabled ?? before?.mobileAppEnabled ?? false,
     };
   }
 
@@ -249,6 +254,7 @@ export class SuperAdminService {
       timeZone: org.default_timezone,
       validUntil: org.valid_until,
       assistantEnabled: org.assistant_enabled,
+      mobileAppEnabled: org.mobile_app_enabled,
     });
 
     await this.databaseService.db.transaction(async (tx) => {
@@ -268,6 +274,7 @@ export class SuperAdminService {
           price: values.price,
           currency: values.currency,
           aiAssistant: values.assistant_enabled ? "On" : "Off",
+          mobileApp: values.mobile_app_enabled ? "On" : "Off",
         },
       });
     });

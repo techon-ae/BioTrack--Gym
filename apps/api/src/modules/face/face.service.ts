@@ -29,7 +29,6 @@ import { FaceEngineClient } from "./face-engine.client";
 
 export interface FacePictures {
   selfie?: UploadedImage;
-  turned?: UploadedImage;
 }
 
 /**
@@ -62,13 +61,19 @@ export class FaceService {
     return this.databaseService.db;
   }
 
-  private async required(organizationId: string): Promise<boolean> {
+  private async company(organizationId: string) {
     const [org] = await this.db
-      .select({ on: organizations.web_punch_face })
+      .select({ face: organizations.web_punch_face, app: organizations.mobile_app_enabled })
       .from(organizations)
       .where(eq(organizations.id, organizationId))
       .limit(1);
-    return org?.on ?? false;
+    return { face: org?.face ?? false, app: org?.app ?? false };
+  }
+
+  /** The company admin switched the face check on, in a company that has the phone app. */
+  private async required(organizationId: string): Promise<boolean> {
+    const { face, app } = await this.company(organizationId);
+    return face && app;
   }
 
   async settings(organizationId: string): Promise<FaceSettings> {
@@ -76,6 +81,7 @@ export class FaceService {
   }
 
   async saveSettings(organizationId: string, userId: string, enabled: boolean): Promise<FaceSettings> {
+    if (!(await this.company(organizationId)).app) throw new ForbiddenException("Your company does not have the phone app.");
     if (enabled && !this.engine.available) {
       throw new BadRequestException("The face service is not set up on this server (FACE_URL).");
     }
@@ -141,18 +147,18 @@ export class FaceService {
   }
 
   /**
-   * Checks the pictures sent with a punch. Returns the saved check's id (to link to the punch), or
+   * Checks the picture sent with a punch. Returns the saved check's id (to link to the punch), or
    * null when the company does not ask for a face check. Throws when the punch must not be saved.
    */
   async verify(organizationId: string, employeeId: string, pictures: FacePictures): Promise<string | null> {
     if (!(await this.required(organizationId))) return null;
 
-    const { selfie, turned } = pictures;
-    if (!selfie || !turned) {
+    const { selfie } = pictures;
+    if (!selfie) {
       throw new BadRequestException("Your company checks your face at each punch. Update the app and try again.");
     }
-    if (imageType(selfie.buffer) !== "image/jpeg" || imageType(turned.buffer) !== "image/jpeg") {
-      throw new BadRequestException("The pictures must be JPEG images.");
+    if (imageType(selfie.buffer) !== "image/jpeg") {
+      throw new BadRequestException("The picture must be a JPEG image.");
     }
     if (!(await this.hasConsent(organizationId, employeeId))) {
       throw new ForbiddenException({ message: "Agree to the face check before punching.", reason: "NO_CONSENT" });
@@ -184,7 +190,7 @@ export class FaceService {
       );
     }
 
-    const measured = await this.engine.measure({ reference: photo.data, selfie: selfie.buffer, turned: turned.buffer });
+    const measured = await this.engine.measure({ reference: photo.data, selfie: selfie.buffer });
     const decision = decideFace(measured, this.thresholds);
     const [check] = await this.db
       .insert(punch_face_checks)

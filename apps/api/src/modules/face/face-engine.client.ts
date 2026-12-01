@@ -19,7 +19,7 @@ export class FaceEngineClient {
     return this.url !== "";
   }
 
-  async measure(pictures: { reference: Buffer; selfie: Buffer; turned: Buffer }): Promise<FaceMeasure> {
+  async measure(pictures: { reference: Buffer; selfie: Buffer }): Promise<FaceMeasure> {
     if (!this.available) throw new ServiceUnavailableException(UNAVAILABLE);
     let response: Response;
     try {
@@ -29,7 +29,6 @@ export class FaceEngineClient {
         body: JSON.stringify({
           reference: pictures.reference.toString("base64"),
           selfie: pictures.selfie.toString("base64"),
-          turned: pictures.turned.toString("base64"),
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
@@ -37,7 +36,7 @@ export class FaceEngineClient {
       this.logger.error(`Face service unreachable: ${error instanceof Error ? error.message : String(error)}`);
       throw new ServiceUnavailableException(UNAVAILABLE);
     }
-    if (response.status === 400) throw new BadRequestException("A picture could not be read. Take the pictures again.");
+    if (response.status === 400) throw new BadRequestException("The picture could not be read. Take it again.");
     if (!response.ok) {
       this.logger.error(`Face service answered ${response.status}`);
       throw new ServiceUnavailableException(UNAVAILABLE);

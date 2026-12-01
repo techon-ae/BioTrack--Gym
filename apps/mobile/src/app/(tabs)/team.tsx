@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChartColumn, ClipboardCheck, Fingerprint, Users, type LucideIcon } from "lucide-react-native";
+import { ChartColumn, ClipboardCheck, Fingerprint, MapPinned, Users, type LucideIcon } from "lucide-react-native";
 import { DAY_STATUS_LABEL, type AttendancePage, type DayStatus } from "@biometric/shared";
 import {
   Avatar, Badge, Card, Chips, Empty, Grid, ListCard, Loaded, Loading, MoreRows, Notice, Row, Screen, SearchField, StatTile, Switcher, T, loadMore,
@@ -21,13 +21,22 @@ export default function Team() {
   const { count } = usePendingApprovals();
   const [date, setDate] = useState(today);
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<DayStatus | "ALL">("ALL");
+  const [status, setStatus] = useState<DayStatus | "ALL" | "LATE">("ALL");
+  // The dashboard opens this screen on one kind of day.
+  const asked = useLocalSearchParams<{ filter?: DayStatus | "ALL" | "LATE"; at?: string }>();
+  const [seen, setSeen] = useState<string | undefined>(undefined);
+  if (asked.at !== seen) {
+    setSeen(asked.at);
+    setStatus(asked.filter ?? "ALL");
+    setDate(today());
+    setSearch("");
+  }
   const term = useDebounced(search.trim());
 
   const board = usePaged<AttendancePage>(
     ["attendance", "team", date, term, status],
     (page) =>
-      api(`/attendance${query({ from: date, to: date, search: term, status: status === "ALL" ? null : status, sort: "name:asc", page, pageSize: 30 })}`),
+      api(`/attendance${query({ from: date, to: date, search: term, status: status === "ALL" || status === "LATE" ? null : status, late: status === "LATE" ? "true" : null, sort: "name:asc", page, pageSize: 30 })}`),
     access.attendance
   );
   const first = board.data?.pages[0];
@@ -42,9 +51,10 @@ export default function Team() {
       onRefresh={() => void client.invalidateQueries()}
       onEndReached={access.attendance ? loadMore(board) : undefined}
     >
-      {(access.approvals || access.reports) && (
+      {(access.approvals || access.reports || access.punches) && (
         <Grid>
           {access.approvals && <Tile icon={ClipboardCheck} label="Approvals" hint={count ? `${count} waiting` : "Nothing waiting"} badge={count} onPress={() => router.push("/approvals")} />}
+          {access.punches && <Tile icon={MapPinned} label="Punch map" hint="Where people punched" onPress={() => router.push("/punch-map")} />}
           {access.reports && <Tile icon={ChartColumn} label="Reports" hint="Late, absent, monthly" onPress={() => router.push("/reports")} />}
         </Grid>
       )}
@@ -60,13 +70,16 @@ export default function Team() {
             nextDisabled={date >= today()}
           />
           <SearchField value={search} onChange={setSearch} placeholder="Search name or code" />
-          <Chips<DayStatus | "ALL">
+          <Chips<DayStatus | "ALL" | "LATE">
             value={status}
             onChange={setStatus}
             options={[
-              { value: "ALL", label: "All", count: first ? everyone : undefined },
+              // While only latecomers are listed, the server counts only them: no other totals to show.
+              { value: "ALL", label: "All", count: first && status !== "LATE" ? everyone : undefined },
+              // Latecomers are counted across every kind of day.
+              ...((first?.totals.lateDays ?? 0) > 0 || status === "LATE" ? [{ value: "LATE" as const, label: "Late", count: first?.totals.lateDays ?? 0 }] : []),
               ...(["PRESENT", "NOT_IN", "ABSENT", "INCOMPLETE", "HALF_DAY", "LEAVE", "HOLIDAY", "WEEKEND"] as DayStatus[])
-                .filter((s) => summary[s] || s === status)
+                .filter((s) => status !== "LATE" && (summary[s] || s === status))
                 .map((s) => ({ value: s, label: DAY_STATUS_LABEL[s], count: summary[s] ?? 0 })),
             ]}
           />

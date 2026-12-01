@@ -26,6 +26,7 @@ import { TwoStepLoginDto } from "./dto/two-step.dto";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { extractToken } from "../../common/utils/extract-token";
+import { isMobileClient } from "../../common/utils/mobile-app";
 
 @ApiTags("Authentication")
 @Controller("auth")
@@ -67,6 +68,7 @@ export class AuthController {
     const result = await this.authService.login(dto, {
       ip,
       userAgent,
+      mobile: isMobileClient(req),
     });
     if ("companies" in result) return { message: "Choose your company", companies: result.companies };
     if ("twoStep" in result) return { message: "Enter the code from your authenticator app", twoStep: result.twoStep };
@@ -85,6 +87,7 @@ export class AuthController {
     const result = await this.authService.completeTwoStep(dto, {
       ip: req.ip || req.socket.remoteAddress,
       userAgent: req.headers["user-agent"],
+      mobile: isMobileClient(req),
     });
     return this.signedIn(req, res, result);
   }
@@ -104,7 +107,7 @@ export class AuthController {
     return {
       message: "Login successful",
       user,
-      ...(req.headers["x-client"] === "mobile" && { accessToken }),
+      ...(isMobileClient(req) && { accessToken }),
     };
   }
 

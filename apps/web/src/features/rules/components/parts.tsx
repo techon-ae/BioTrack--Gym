@@ -1,5 +1,6 @@
 import React from "react";
 import { CalendarOff, Clock, FormField, Input, Timer, Users, cn } from "@biometric/ui";
+import { Smartphone } from "lucide-react";
 import { earlySentence, formatDuration, lateSentence, shiftClock } from "../lib/clock";
 
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -32,6 +33,7 @@ export const RULE_TABS = [
   { id: "weekends", label: "Weekends", hint: "Days off every week", icon: CalendarOff },
   { id: "overtime", label: "Overtime", hint: "Time beyond the shift", icon: Timer },
   { id: "calculation", label: "Punches", hint: "Worked time, check-out", icon: Clock },
+  { id: "app-punch", label: "App punching", hint: "Clock in from the phone", icon: Smartphone },
 ] as const;
 export type RuleTab = (typeof RULE_TABS)[number]["id"];
 

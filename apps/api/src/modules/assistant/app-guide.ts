@@ -12,6 +12,8 @@ interface Task {
   needs?: [Parameters<typeof hasPermission>[1], Parameters<typeof hasPermission>[2]];
   /** Only a Company Admin may do it, or only someone linked to an employee record. */
   only?: "admin" | "employee";
+  /** Part of the phone app: left out entirely for a company that does not have it. */
+  app?: boolean;
   /** Where it is done: the app can offer a button to this address. */
   page?: Page;
 }
@@ -100,6 +102,35 @@ const STAFF_TASKS: Task[] = [
     page: page("punches", "Punches"),
     steps:
       "Menu: Daily operation > Overview > Punches > Add punch (top bar) > choose the employee, date and time, punch and a reason > Add punch. Also 'Add missing punch' when a day is opened in Daily Attendance.",
+  },
+  {
+    title: "Choose who can punch from the phone app, and where from",
+    app: true,
+    needs: ["policy_rules", "update"],
+    page: page("rules", "Rules"),
+    steps:
+      "Setup > Schedules and rules > Rules > open a rule set > App punching > Off, Only at their branch or Anywhere > Save changes. For a few people use a personal rule set.",
+  },
+  {
+    title: "Set a branch's punching area for the phone app",
+    app: true,
+    needs: ["branches", "update"],
+    page: page("branches", "Branches"),
+    steps: "Setup > Organization > Branches > the row menu > Set punching area (or Edit punching area) > click the map on the building > choose the Radius > Save area.",
+  },
+  {
+    title: "Switch on the face check for app punches",
+    app: true,
+    only: "admin",
+    page: page("settings", "Settings"),
+    steps: "Settings (bottom of the menu) > Overview > Phone app > Face check for app punches. Each person needs a photo on their employee record.",
+  },
+  {
+    title: "See on a map where people punched from the phone app",
+    app: true,
+    needs: ["punches", "read"],
+    page: page("punches", "Punches"),
+    steps: "Daily operation > Overview > Punches > Map > pick the day, then click a person or a pin. In the List view, the location link beside App opens one punch.",
   },
   {
     title: "See why a day got its result",
@@ -210,7 +241,7 @@ function tasksFor(user: UserResponseDto): { open: Task[]; closed: Task[] } {
     if (task.only === "employee") return Boolean(user.employeeId);
     return !task.needs || isAdmin || hasPermission(user.permissions?.modules, ...task.needs);
   };
-  const tasks = [...(isPortal(user) ? PORTAL_TASKS : STAFF_TASKS), ...FOR_EVERYONE];
+  const tasks = [...(isPortal(user) ? PORTAL_TASKS : STAFF_TASKS), ...FOR_EVERYONE].filter((t) => !t.app || user.mobileApp);
   return { open: tasks.filter(may), closed: tasks.filter((t) => !may(t)) };
 }
 

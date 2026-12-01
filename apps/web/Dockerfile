@@ -27,6 +27,9 @@ COPY apps/web ./apps/web
 
 # Set VITE_API_URL to relative /api for Nginx reverse proxy
 ENV VITE_API_URL=/api
+# Google Maps for the web app (empty = Esri). The key ends up in the page: restrict it to your web address.
+ARG VITE_GOOGLE_MAPS_KEY=
+ENV VITE_GOOGLE_MAPS_KEY=$VITE_GOOGLE_MAPS_KEY
 
 # Build shared library, UI package, and React production bundle
 RUN pnpm --filter @biometric/shared build

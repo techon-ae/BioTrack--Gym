@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decideWebPunch, distanceMeters, formatDistance, normalizeIp, type BranchArea } from "./geo.ts";
+import { MAX_PUNCH_ACCURACY_M, decideWebPunch, distanceMeters, formatDistance, normalizeIp, type BranchArea } from "./geo.ts";
 
 // Dubai Mall area, about 0.0045 degrees latitude is roughly 500 m.
 const OFFICE = { lat: 25.1972, lng: 55.2744 };
@@ -37,9 +37,13 @@ test("decideWebPunch: branch area needs a location, a set branch, and enough acc
   assert.equal(!rough.ok && rough.reason, "TOO_ROUGH");
 });
 
-test("decideWebPunch: anywhere accepts any place and no location", () => {
+test("decideWebPunch: anywhere accepts any place, but needs a precise location", () => {
   assert.equal(decideWebPunch("ANYWHERE", AREA, at(1), null).ok, true);
-  assert.equal(decideWebPunch("ANYWHERE", null, null, null).ok, true);
+  assert.equal(decideWebPunch("ANYWHERE", null, at(1, MAX_PUNCH_ACCURACY_M), null).ok, true);
+  const none = decideWebPunch("ANYWHERE", AREA, null, null);
+  assert.equal(!none.ok && none.reason, "NO_LOCATION");
+  const rough = decideWebPunch("ANYWHERE", AREA, at(1, MAX_PUNCH_ACCURACY_M + 1), null);
+  assert.equal(!rough.ok && rough.reason, "TOO_ROUGH");
 });
 
 test("decideWebPunch: office IP list is enforced when set", () => {

@@ -13,13 +13,12 @@ import type { AutoCameraProps } from "./faceCamera";
 /** The pose must hold this long, so a picture is not taken mid-movement. */
 const HOLD_MS = 500;
 
-const AutoFaceCamera: React.FC<AutoCameraProps> = ({ ref, straightYaw, paused, onHint, onCapture, onError }) => {
+const AutoFaceCamera: React.FC<AutoCameraProps> = ({ ref, onHint, onCapture, onError }) => {
   const device = useCameraDevice("front");
   const photo = usePhotoOutput({ targetResolution: CommonResolutions.HD_4_3, containerFormat: "jpeg", quality: 0.85 });
   const outputs = useMemo(() => [photo], [photo]);
   const readySince = useRef<number | null>(null);
   const taking = useRef(false);
-  const lastYaw = useRef(0);
 
   // The newest callbacks, read by handlers that never change: a changed handler would restart the camera.
   const latest = useRef({ onHint, onCapture, onError });
@@ -45,9 +44,8 @@ const AutoFaceCamera: React.FC<AutoCameraProps> = ({ ref, straightYaw, paused, o
           // The frame may be reported sideways, so the longer side of the box over the shorter of the frame.
           size: Math.max(f.bounds.width, f.bounds.height) / Math.max(1, Math.min(f.frameWidth, f.frameHeight)),
         }));
-        if (faces.length === 1) lastYaw.current = faces[0].yaw;
-        if (paused.current || taking.current) return;
-        const advice = autoCaptureAdvice(faces, straightYaw.current);
+        if (taking.current) return;
+        const advice = autoCaptureAdvice(faces);
         if (!advice.ready) {
           readySince.current = null;
           latest.current.onHint(advice.hint);
@@ -56,15 +54,14 @@ const AutoFaceCamera: React.FC<AutoCameraProps> = ({ ref, straightYaw, paused, o
         latest.current.onHint("Hold still.");
         readySince.current ??= Date.now();
         if (Date.now() - readySince.current < HOLD_MS) return;
-        const yaw = faces[0].yaw;
         void take().then(
-          (uri) => uri && latest.current.onCapture(uri, yaw),
+          (uri) => uri && latest.current.onCapture(uri),
           () => latest.current.onError()
         );
       },
       error: () => latest.current.onError(),
     };
-  }, [photo, straightYaw, paused]);
+  }, [photo]);
 
   useImperativeHandle(ref, () => ({ take: handlers.take }), [handlers]);
 

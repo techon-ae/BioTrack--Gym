@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { WifiOff } from "lucide-react-native";
 import { AppLock } from "@/components/AppLock";
+import { LocationGate } from "@/components/LocationGate";
 import { BrandLogo } from "@/components/Logo";
 import { Button, Card, Empty } from "@/components/ui";
 import { ApiError } from "@/lib/api";
@@ -58,6 +59,7 @@ const Routes: React.FC = () => {
         <Stack.Screen name="leave" />
         <Stack.Screen name="password" />
         <Stack.Screen name="approvals" />
+        <Stack.Screen name="punch-map" />
         <Stack.Screen name="employee/[id]" />
         <Stack.Screen name="reports/index" />
         <Stack.Screen name="reports/[kind]" />
@@ -87,7 +89,9 @@ export default function RootLayout() {
         <SessionProvider>
           <AppLock>
             <StatusBar style="dark" />
-            <Routes />
+            <LocationGate>
+              <Routes />
+            </LocationGate>
           </AppLock>
         </SessionProvider>
       </QueryClientProvider>

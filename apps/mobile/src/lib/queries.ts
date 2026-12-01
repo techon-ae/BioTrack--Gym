@@ -11,6 +11,13 @@ export interface PunchItem {
   source: string;
   deviceName: string | null;
   requestStatus: string | null;
+  /** App punches: where the phone was. */
+  location?: { lat: number; lng: number; accuracyM: number; distanceM: number | null; address?: string | null } | null;
+  /** App punches: the person's own note. */
+  remark?: string | null;
+  office?: { lat: number; lng: number; radiusM: number } | null;
+  employeeName?: string | null;
+  timeZone?: string | null;
 }
 
 export interface Page<I> {

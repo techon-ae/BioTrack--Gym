@@ -31,6 +31,8 @@ export interface CompanyItem {
   validUntil: string | null;
   /** Whether the company has the AI assistant. */
   assistantEnabled: boolean;
+  /** The company has the phone app. */
+  mobileAppEnabled: boolean;
   usage: CompanyUsage;
   suspendedAt?: string | null;
   /** Suspended automatically because the end date passed. */
@@ -49,6 +51,8 @@ export interface CompanySettings {
   currency: string;
   validUntil: string | null;
   assistantEnabled: boolean;
+  /** The company has the phone app. */
+  mobileAppEnabled: boolean;
 }
 
 export interface CreateCompanyInput extends CompanySettings {

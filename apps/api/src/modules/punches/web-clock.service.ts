@@ -4,6 +4,7 @@ import {
   branches,
   employee_group_members,
   employees,
+  organizations,
   punches,
   rule_set_departments,
   rule_set_employees,
@@ -17,18 +18,19 @@ import {
   sql,
 } from "@biometric/db";
 import {
+  APP_PUNCH_SAVED,
   WEB_PUNCH_GAP_SECONDS,
   decideWebPunch,
+  nextPunchState,
   localDateOf,
   resolveRuleSet,
+  type AppPunchState,
   type BranchArea,
   type FaceClockInfo,
   type WebPunchMode,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { FaceService, type FacePictures } from "../face/face.service";
-
-export type ClockState = "CHECK_IN" | "CHECK_OUT";
 
 export interface ClockStatus {
   mode: WebPunchMode;
@@ -43,8 +45,8 @@ export interface ClockStatus {
   office: { lat: number; lng: number } | null;
   /** The last web or machine punch today (branch time), newest first. */
   lastPunch: { at: string; state: string; source: string } | null;
-  /** What the button offers next: in when the last punch today was out (or none). */
-  next: ClockState;
+  /** The punch most likely to come next, after today's last one. */
+  next: AppPunchState;
   /** Whether a face check goes with the punch, and what this person still needs for it. */
   face: FaceClockInfo;
 }
@@ -70,6 +72,7 @@ export class WebClockService {
       .select({
         id: employees.id,
         status: employees.status,
+        mobileApp: organizations.mobile_app_enabled,
         departmentId: employees.department_id,
         branchName: branches.name,
         timeZone: branches.timezone,
@@ -80,6 +83,7 @@ export class WebClockService {
       })
       .from(employees)
       .innerJoin(branches, eq(branches.id, employees.branch_id))
+      .innerJoin(organizations, eq(organizations.id, employees.organization_id))
       .where(and(eq(employees.id, employeeId), eq(employees.organization_id, organizationId)))
       .limit(1);
     if (!emp) throw new NotFoundException("Your employee record was not found.");
@@ -126,8 +130,8 @@ export class WebClockService {
       { employeeId, departmentId: emp.departmentId, groupIds: groups.map((g) => g.groupId) }
     );
     const area: BranchArea = { lat: emp.lat, lng: emp.lng, radiusM: emp.radiusM, allowedIps: emp.allowedIps };
-    // A person who has left or is inactive cannot punch from the app.
-    const mode: WebPunchMode = emp.status === "ACTIVE" ? (ruleSet?.webPunch ?? "OFF") : "OFF";
+    // Nobody punches from the app unless the company has it; nor does a person who has left or is inactive.
+    const mode: WebPunchMode = emp.mobileApp && emp.status === "ACTIVE" ? (ruleSet?.webPunch ?? "OFF") : "OFF";
     return { emp, area, mode, ruleSetName: ruleSet?.name ?? null };
   }
 
@@ -160,7 +164,7 @@ export class WebClockService {
       radiusM: area.radiusM,
       office: area.lat !== null && area.lng !== null ? { lat: area.lat, lng: area.lng } : null,
       lastPunch: last ? { at: last.at.toISOString(), state: last.state, source: last.source } : null,
-      next: last && last.state === "CHECK_IN" ? "CHECK_OUT" : "CHECK_IN",
+      next: nextPunchState(last?.state ?? null),
       face: await this.face.clockInfo(organizationId, employeeId),
     };
   }
@@ -169,14 +173,14 @@ export class WebClockService {
     organizationId: string,
     userId: string,
     employeeId: string,
-    input: { state: ClockState; lat?: number; lng?: number; accuracyM?: number },
+    input: { state: AppPunchState; lat?: number; lng?: number; accuracyM?: number; address?: string; remark?: string },
     client: { ip: string | null; userAgent: string | null },
     pictures: FacePictures = {}
   ) {
     const { emp, area, mode } = await this.context(organizationId, employeeId);
     const position =
-      input.lat !== undefined && input.lng !== undefined
-        ? { lat: input.lat, lng: input.lng, accuracyM: input.accuracyM ?? 0 }
+      input.lat !== undefined && input.lng !== undefined && input.accuracyM !== undefined
+        ? { lat: input.lat, lng: input.lng, accuracyM: input.accuracyM }
         : null;
     const decision = decideWebPunch(mode, area, position, client.ip);
     if (!decision.ok) throw new ForbiddenException({ message: decision.message, reason: decision.reason, distanceM: decision.distanceM });
@@ -205,8 +209,15 @@ export class WebClockService {
         throw new HttpException("You punched less than a minute ago. Wait a moment before punching again.", HttpStatus.TOO_MANY_REQUESTS);
       }
 
+      // The address is the phone's own wording of the place: shown to people, never used to decide.
       const location = position
-        ? { lat: position.lat, lng: position.lng, accuracyM: Math.round(position.accuracyM), distanceM: decision.distanceM }
+        ? {
+            lat: position.lat,
+            lng: position.lng,
+            accuracyM: Math.round(position.accuracyM),
+            distanceM: decision.distanceM,
+            address: input.address?.trim() || null,
+          }
         : null;
       const [punch] = await tx
         .insert(punches)
@@ -216,7 +227,7 @@ export class WebClockService {
           punched_at: now,
           punch_state: input.state,
           source: "WEB",
-          raw_payload: { mode, location, ip: client.ip, userAgent: client.userAgent?.slice(0, 300) ?? null },
+          raw_payload: { mode, location, remark: input.remark?.trim() || null, ip: client.ip, userAgent: client.userAgent?.slice(0, 300) ?? null },
         })
         .returning({ id: punches.id });
       if (faceCheckId) {
@@ -240,7 +251,7 @@ export class WebClockService {
         details: { state: input.state, mode, distanceM: decision.distanceM, faceChecked: faceCheckId !== null },
       });
       return {
-        message: input.state === "CHECK_IN" ? "Clocked in." : "Clocked out.",
+        message: APP_PUNCH_SAVED[input.state],
         punchedAt: now.toISOString(),
         state: input.state,
         distanceM: decision.distanceM,

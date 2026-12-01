@@ -1,8 +1,9 @@
-import {
+import { ForbiddenException,
   Injectable,
   UnauthorizedException,
   Logger,
 } from "@nestjs/common";
+import { MOBILE_APP_OFF_MESSAGE } from "../../common/utils/mobile-app";
 import { randomUUID } from "crypto";
 import { JwtService } from "@nestjs/jwt";
 import {
@@ -44,6 +45,13 @@ export interface AuthResult {
   rememberMe: boolean;
 }
 
+/** Where a sign-in comes from. `mobile`: the phone app. */
+export interface SignInClient {
+  ip?: string;
+  userAgent?: string;
+  mobile?: boolean;
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -61,7 +69,7 @@ export class AuthService {
    */
   async login(
     dto: LoginDto,
-    meta?: { ip?: string; userAgent?: string },
+    meta?: SignInClient,
   ): Promise<AuthResult | { companies: CompanyChoice[] } | { twoStep: { ticket: string } }> {
     const found = await this.signIn.resolve(dto.identifier.toLowerCase().trim(), dto.password, dto.companyId);
     if ("companies" in found) return found;
@@ -74,7 +82,7 @@ export class AuthService {
   }
 
   /** Step two: the code from the authenticator app (or a recovery code) opens the session. */
-  async completeTwoStep(dto: TwoStepLoginDto, meta?: { ip?: string; userAgent?: string }): Promise<AuthResult> {
+  async completeTwoStep(dto: TwoStepLoginDto, meta?: SignInClient): Promise<AuthResult> {
     let userId: string | null = null;
     try {
       const payload = this.jwtService.verify<{ sub?: string; purpose?: string }>(dto.ticket);
@@ -116,9 +124,11 @@ export class AuthService {
     foundUser: User,
     org: Organization,
     dto: Pick<LoginDto, "rememberMe">,
-    meta?: { ip?: string; userAgent?: string },
+    meta?: SignInClient,
   ): Promise<AuthResult> {
     const orgId = org.id;
+    // Checked only after the password, and before a session exists.
+    if (meta?.mobile && !org.mobile_app_enabled) throw new ForbiddenException(MOBILE_APP_OFF_MESSAGE);
 
     // 4. Success: Reset lockout and update login timestamp
     await this.databaseService.db
@@ -133,6 +143,7 @@ export class AuthService {
     // 5. Generate Token and Record Session
     const permissions = await this.getEffectivePermissions(orgId, foundUser.role as Role, foundUser.custom_role_id);
     const user = this.toUserResponse(foundUser, permissions);
+    user.mobileApp = org.mobile_app_enabled;
     if (foundUser.custom_role_id) {
       const [customRole] = await this.databaseService.db
         .select({ name: custom_roles.name })

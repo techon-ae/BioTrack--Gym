@@ -8,11 +8,7 @@ export interface CameraHandle {
 
 export interface AutoCameraProps {
   ref?: Ref<CameraHandle>;
-  /** The first picture's head angle once it is taken, else null. Read on every frame. */
-  straightYaw: { current: number | null };
-  /** While true no picture is taken by itself (the person is reading the next instruction). */
-  paused: { current: boolean };
   onHint: (hint: string) => void;
-  onCapture: (uri: string, yaw: number) => void;
+  onCapture: (uri: string) => void;
   onError: () => void;
 }

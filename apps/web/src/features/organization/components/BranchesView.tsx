@@ -1,20 +1,24 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Pencil, PowerOff } from "lucide-react";
+import { MapPin, Pencil, PowerOff } from "lucide-react";
 import { Avatar, ConfirmDialog, DataTable, FilterBar, FilterSelect, FormDialog, FormField, Input, RowMenu, SearchField, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { organizationApi, type BranchItem } from "../services/organization.service";
 import { organizationKeys } from "../hooks/useOrganization";
+import { useAuth } from "../../auth/hooks/useAuth";
+import { BranchAreaDialog } from "./BranchAreaDialog";
 
 interface BranchesViewProps {
   branches: BranchItem[];
-  /** Can change branches: rename and deactivate. */
+  /** Can change branches: rename, set the app's punching area and deactivate. */
   canEdit?: boolean;
 }
 
 /** The company's locations: time zone, headcount and where people may clock in from the app. */
 export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = false }) => {
   const queryClient = useQueryClient();
+  const hasApp = Boolean(useAuth().user?.mobileApp);
+  const [editingArea, setEditingArea] = useState<BranchItem | null>(null);
   const [deactivating, setDeactivating] = useState<BranchItem | null>(null);
   const [editing, setEditing] = useState<BranchItem | null>(null);
   const [name, setName] = useState("");
@@ -83,6 +87,21 @@ export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = 
         ),
       },
     ];
+    if (hasApp) {
+      base.push({
+        id: "area",
+        header: "Punching area (app)",
+        cell: ({ row }) =>
+          row.original.latitude != null ? (
+            <span className="inline-flex items-center gap-1.5 text-sm text-ink-2">
+              <MapPin className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              Set, {row.original.geofenceRadiusM} m
+            </span>
+          ) : (
+            <span className="text-sm text-ink-3">Not set</span>
+          ),
+      });
+    }
     if (canEdit) {
       base.push({
         id: "actions",
@@ -100,6 +119,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = 
               },
             },
           ];
+          if (hasApp) items.push({ label: b.latitude != null ? "Edit punching area" : "Set punching area", icon: MapPin, onSelect: () => setEditingArea(b) });
           if (b.isActive) items.push({ label: "Deactivate", icon: PowerOff, tone: "danger", separated: true, onSelect: () => setDeactivating(b) });
           return (
             <div className="flex justify-end">
@@ -110,7 +130,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = 
       });
     }
     return base;
-  }, [canEdit]);
+  }, [canEdit, hasApp]);
 
   return (
     <>
@@ -147,6 +167,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = 
           </FormField>
         </div>
       </FormDialog>
+      <BranchAreaDialog branch={editingArea} onClose={() => setEditingArea(null)} />
       <ConfirmDialog
         open={Boolean(deactivating)}
         onOpenChange={(o) => !o && setDeactivating(null)}
