@@ -1,17 +1,28 @@
-/** Takes the two pictures of a face check: looking straight, then with the head turned. */
-import React, { useEffect, useRef, useState } from "react";
+/**
+ * Takes the two pictures of a face check: looking straight, then with the head turned. In the app's
+ * own build the phone finds the face and takes them by itself; in Expo Go the person presses a button.
+ */
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Modal, Platform, StyleSheet, View } from "react-native";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { useCameraPermissions } from "expo-camera";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Camera, ScanFace } from "lucide-react-native";
+import { loadAutoCamera } from "@/lib/autoCamera";
 import { buzz } from "@/lib/feedback";
 import { colors } from "@/theme";
+import type { CameraHandle } from "./faceCamera";
+import { ManualFaceCamera } from "./ManualFaceCamera";
 import { Button, Notice, T } from "./ui";
 
 const STEPS = [
   { title: "Look straight", hint: "Hold the phone at eye level, in good light, with your face inside the oval." },
   { title: "Turn your head", hint: "Turn your head clearly to one side. Keep your face inside the oval." },
 ] as const;
+
+/** Time to read the second instruction before the next picture may be taken by itself. */
+const NEXT_STEP_PAUSE_MS = 1200;
+/** After this long without both pictures, the button is offered as well. */
+const OFFER_BUTTON_AFTER_MS = 20_000;
 
 interface Props {
   visible: boolean;
@@ -28,26 +39,66 @@ export const FaceCapture: React.FC<Props> = ({ visible, onCancel, onDone }) => (
 
 const Capture: React.FC<Omit<Props, "visible">> = ({ onCancel, onDone }) => {
   const [permission, requestPermission] = useCameraPermissions();
-  const camera = useRef<CameraView>(null);
+  const camera = useRef<CameraHandle>(null);
+  const [AutoCamera] = useState(loadAutoCamera);
+  const [autoFailed, setAutoFailed] = useState(false);
+  const [offerButton, setOfferButton] = useState(false);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [selfie, setSelfie] = useState<string | null>(null);
+  const [live, setLive] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const selfieRef = useRef<string | null>(null);
+  const straightYaw = useRef<number | null>(null);
+  const paused = useRef(false);
+  const finished = useRef(false);
+  const auto = AutoCamera !== null && !autoFailed;
   const step = STEPS[selfie ? 1 : 0];
 
   useEffect(() => {
     if (permission && !permission.granted && permission.canAskAgain) void requestPermission();
   }, [permission, requestPermission]);
 
-  const take = async () => {
-    if (!camera.current || busy) return;
+  useEffect(() => {
+    if (!auto) return;
+    const timer = setTimeout(() => setOfferButton(true), OFFER_BUTTON_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [auto]);
+
+  /** Keeps a picture: the first starts the second step, the second ends the check. */
+  const keep = (uri: string, yaw: number) => {
+    if (finished.current) return;
+    buzz("success");
+    if (!selfieRef.current) {
+      selfieRef.current = uri;
+      straightYaw.current = yaw;
+      paused.current = true;
+      setSelfie(uri);
+      setLive(null);
+      setTimeout(() => (paused.current = false), NEXT_STEP_PAUSE_MS);
+    } else {
+      finished.current = true;
+      onDone({ selfie: selfieRef.current, turned: uri });
+    }
+  };
+
+  // The self-taking camera must get the same callbacks every time (see AutoFaceCamera).
+  const keepRef = useRef(keep);
+  keepRef.current = keep;
+  const onCapture = useCallback((uri: string, yaw: number) => keepRef.current(uri, yaw), []);
+  const onAutoError = useCallback(() => {
+    setAutoFailed(true);
+    setProblem("The face could not be detected automatically. Take the pictures with the button.");
+  }, []);
+
+  const press = async () => {
+    if (busy) return;
     setBusy(true);
     setProblem(null);
     try {
-      const picture = await camera.current.takePictureAsync({ quality: 0.8, shutterSound: false });
-      buzz("success");
-      if (!selfie) setSelfie(picture.uri);
-      else onDone({ selfie, turned: picture.uri });
+      const uri = await camera.current?.take();
+      // Taken by hand, the head angle is unknown: assume straight for the second step's guidance.
+      if (uri) keep(uri, 0);
     } catch {
       setProblem("The picture could not be taken. Try again.");
     } finally {
@@ -79,7 +130,11 @@ const Capture: React.FC<Omit<Props, "visible">> = ({ onCancel, onDone }) => {
   return (
     <SafeAreaView style={styles.page}>
       <View style={styles.camera}>
-        <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="front" animateShutter={false} onCameraReady={() => setReady(true)} onMountError={() => setProblem("The camera could not be started.")} />
+        {auto ? (
+          <AutoCamera ref={camera} straightYaw={straightYaw} paused={paused} onHint={setLive} onCapture={onCapture} onError={onAutoError} />
+        ) : (
+          <ManualFaceCamera ref={camera} onReady={() => setReady(true)} onError={() => setProblem("The camera could not be started.")} />
+        )}
         <View pointerEvents="none" style={styles.guideBox}>
           <View style={[styles.guide, selfie !== null && { borderColor: colors.primaryBorder }]} />
         </View>
@@ -94,8 +149,15 @@ const Capture: React.FC<Omit<Props, "visible">> = ({ onCancel, onDone }) => {
         <T size={13} color={colors.ink2} center>
           {step.hint}
         </T>
+        {auto && (
+          <T size={16} weight="semibold" color={colors.primary} center accessibilityLiveRegion="polite">
+            {live ?? "Looking for your face."}
+          </T>
+        )}
         <Notice message={problem} />
-        <Button size="lg" icon={Camera} label="Take picture" loading={busy} disabled={!ready} onPress={() => void take()} />
+        {(!auto || offerButton) && (
+          <Button size="lg" icon={Camera} label="Take picture" loading={busy} disabled={!auto && !ready} onPress={() => void press()} />
+        )}
         <Button label="Cancel" variant="ghost" onPress={onCancel} />
       </View>
     </SafeAreaView>

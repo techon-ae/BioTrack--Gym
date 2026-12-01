@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_FACE_THRESHOLDS, decideFace, type FaceMeasure, type FaceShot } from "./face.ts";
+import { DEFAULT_FACE_THRESHOLDS, autoCaptureAdvice, decideFace, type FaceMeasure, type FaceShot, type FrameFace } from "./face.ts";
 
 const selfie: FaceShot = { faces: 1, match: 0.7, turn: 0.02, live: 0.95 };
 const turned: FaceShot = { faces: 1, match: 0.55, turn: 0.35, live: null };
@@ -46,6 +46,30 @@ test("missing numbers never pass", () => {
   assert.equal(reason(measure({ live: null })), "SPOOF");
   assert.equal(reason(measure({ turn: null })), "NOT_STRAIGHT");
   assert.equal(reason(measure({}, { turn: null })), "NOT_TURNED");
+});
+
+const frame = (yaw: number, size = 0.5): FrameFace => ({ yaw, size });
+const hint = (faces: FrameFace[], straightYaw: number | null = null) => {
+  const a = autoCaptureAdvice(faces, straightYaw);
+  return a.ready ? "ready" : a.hint;
+};
+
+test("auto capture waits for one close face", () => {
+  assert.equal(hint([]), "Put your face inside the oval.");
+  assert.equal(hint([frame(0), frame(0)]), "Only one person may be in the picture.");
+  assert.equal(hint([frame(0, 0.2)]), "Move closer.");
+});
+
+test("auto capture takes the first picture only when looking straight", () => {
+  assert.equal(hint([frame(15)]), "Look straight at the camera.");
+  assert.equal(hint([frame(-5)]), "ready");
+});
+
+test("auto capture takes the second picture only when turned enough, to either side", () => {
+  assert.equal(hint([frame(10)], 2), "Turn your head more to one side.");
+  assert.equal(hint([frame(35)], 2), "ready");
+  assert.equal(hint([frame(-33)], 2), "ready");
+  assert.equal(hint([frame(70)], 2), "Turn back a little.");
 });
 
 test("a score exactly on the threshold passes", () => {

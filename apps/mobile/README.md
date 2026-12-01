@@ -64,6 +64,33 @@ them with the photo HR saved for the employee. The phone unlock prompt is not sh
 withdraw under **More**, which deletes their saved pictures. The pictures are deleted from the phone after the
 upload.
 
+### Taking the pictures automatically
+
+In the app's own build the phone finds the face (VisionCamera with ML Kit) and takes each picture by itself
+once the pose is right (`autoCaptureAdvice` in `packages/shared/src/face.ts`). After 20 seconds, or if the
+detector fails, a button is offered too. Expo Go and the browser preview do not contain that native code, so
+they show the button. The server judges the pictures the same way in both cases.
+
+### Your own test build (needed for automatic capture)
+
+Built in Expo's cloud, with your Expo account:
+
+```bash
+cd apps/mobile
+npx eas-cli login
+npx eas-cli build --profile development --platform android
+```
+
+The first run asks to create the project and adds its id to `app.json`. Install the APK from the link the
+build shows, then start the server of the app and open it from the installed BioTrack app:
+
+```bash
+# PowerShell: $env:EXPO_PUBLIC_API_URL="http://192.168.1.20:4000/api"; npx expo start
+EXPO_PUBLIC_API_URL=http://192.168.1.20:4000/api npx expo start
+```
+
+For Expo Go use `npx expo start --go`. An iPhone build also needs an Apple Developer account.
+
 ## Switching on punching from the app
 
 Punching follows the rule set setting `web_punch` (`OFF`, `BRANCH_AREA`, `ANYWHERE`), which is `OFF` by

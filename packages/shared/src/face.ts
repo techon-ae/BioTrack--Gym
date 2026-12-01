@@ -82,6 +82,38 @@ export function decideFace(m: FaceMeasure, t: FaceThresholds = DEFAULT_FACE_THRE
   return { ok: true };
 }
 
+/** One face as the phone's own detector sees it in a camera frame (app builds with on-device detection). */
+export interface FrameFace {
+  /** Head turn in degrees: about 0 looking straight, positive or negative to the sides. */
+  yaw: number;
+  /** The face's width as a share of the frame's shorter side. */
+  size: number;
+}
+
+/**
+ * When the phone may take a picture by itself. Stricter than the server's check, so a picture taken
+ * here is not refused for its pose. The phone only picks the moment: the server still judges.
+ */
+export const AUTO_CAPTURE = { minSize: 0.3, straightMaxDeg: 8, turnMinDeg: 28, turnMaxDeg: 48 } as const;
+
+export type AutoAdvice = { ready: true } | { ready: false; hint: string };
+
+const wait = (hint: string): AutoAdvice => ({ ready: false, hint });
+
+/** `straightYaw` is null for the first picture, and the first picture's angle for the second. */
+export function autoCaptureAdvice(faces: readonly FrameFace[], straightYaw: number | null): AutoAdvice {
+  if (faces.length === 0) return wait("Put your face inside the oval.");
+  if (faces.length > 1) return wait("Only one person may be in the picture.");
+  const [face] = faces;
+  if (face.size < AUTO_CAPTURE.minSize) return wait("Move closer.");
+  if (straightYaw === null) {
+    return Math.abs(face.yaw) <= AUTO_CAPTURE.straightMaxDeg ? { ready: true } : wait("Look straight at the camera.");
+  }
+  const turned = Math.abs(face.yaw - straightYaw);
+  if (turned < AUTO_CAPTURE.turnMinDeg) return wait("Turn your head more to one side.");
+  return turned <= AUTO_CAPTURE.turnMaxDeg ? { ready: true } : wait("Turn back a little.");
+}
+
 /** What the punch screen needs to know about the face check. */
 export interface FaceClockInfo {
   /** The company asks for a face check on app punches. */
