@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
   waiting: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: radius.tile, backgroundColor: colors.warnSoft, borderWidth: 1, borderColor: "#fcd34d" },
   waitingCount: { minWidth: 44, height: 44, borderRadius: 22, paddingHorizontal: 8, backgroundColor: "#d97706", alignItems: "center", justifyContent: "center" },
   actions: { flexDirection: "row", gap: 8 },
-  action: { flex: 1, alignItems: "center", gap: 6, backgroundColor: colors.surface, borderRadius: radius.tile, paddingVertical: 12, paddingHorizontal: 2, ...shadow.card },
+  action: { flex: 1, alignItems: "center", gap: 6, backgroundColor: colors.surface, borderRadius: radius.tile, borderWidth: 1, borderColor: "#cbd5e1", paddingVertical: 12, paddingHorizontal: 2, ...shadow.card },
   actionIcon: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   dot: { position: "absolute", top: 10, right: 14, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.bad, borderWidth: 2, borderColor: colors.surface },
   device: { flexDirection: "row", alignItems: "center", gap: 10 },
