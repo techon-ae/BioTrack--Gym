@@ -60,6 +60,7 @@ const Routes: React.FC = () => {
         <Stack.Screen name="password" />
         <Stack.Screen name="approvals" />
         <Stack.Screen name="punch-map" />
+        <Stack.Screen name="people" />
         <Stack.Screen name="employee/[id]" />
         <Stack.Screen name="reports/index" />
         <Stack.Screen name="reports/[kind]" />

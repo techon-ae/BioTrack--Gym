@@ -13,8 +13,7 @@ import {
   date,
   uniqueIndex,
   primaryKey,
-  type AnyPgColumn,
-} from "drizzle-orm/pg-core";
+  type AnyPgColumn, jsonb } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { organizationStatusEnum } from "./enums";
 import { superAdmins } from "./auth";
@@ -66,6 +65,8 @@ export const organizations = pgTable("organizations", {
   assistant_enabled: boolean("assistant_enabled").default(false).notNull(),
   // The Super Admin gave the company the phone app (sign-in on phones and punching from the app).
   mobile_app_enabled: boolean("mobile_app_enabled").default(false).notNull(),
+    // A note must be written with every app punch (company admin).
+    web_punch_remark_required: boolean("web_punch_remark_required").default(false).notNull(),
   // Punches from the app need a face check against the employee's HR photo (needs the face service).
   web_punch_face: boolean("web_punch_face").default(false).notNull(),
   created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -99,6 +100,8 @@ export const branches = pgTable(
     longitude: doublePrecision("longitude"),
     geofence_radius_m: integer("geofence_radius_m").default(200).notNull(),
     allowed_ips: text("allowed_ips").array().default(sql`'{}'::text[]`).notNull(),
+    // More places this branch's people may punch at from the app: [{name, lat, lng, radiusM}].
+    punch_places: jsonb("punch_places").$type<{ name: string; lat: number; lng: number; radiusM: number }[]>().default(sql`'[]'::jsonb`).notNull(),
     is_active: boolean("is_active").default(true).notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

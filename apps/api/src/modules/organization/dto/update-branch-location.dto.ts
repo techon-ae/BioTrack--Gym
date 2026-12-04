@@ -1,6 +1,31 @@
-import { ArrayMaxSize, ArrayUnique, IsArray, IsIP, IsInt, IsLatitude, IsLongitude, IsOptional, Max, Min, ValidateIf } from "class-validator";
+import { Type } from "class-transformer";
+import { ArrayMaxSize, ArrayUnique, IsArray, IsIP, IsInt, IsLatitude, IsLongitude, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, ValidateIf, ValidateNested } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { GEOFENCE_MAX_M, GEOFENCE_MIN_M } from "@biometric/shared";
+import { GEOFENCE_MAX_M, GEOFENCE_MIN_M, MAX_PUNCH_PLACES } from "@biometric/shared";
+import { Trimmed } from "../../../common/decorators/field.decorator";
+
+export class PunchPlaceDto {
+  @ApiProperty({ example: "North site" })
+  @Trimmed()
+  @IsString()
+  @IsNotEmpty({ message: "Give each place a name" })
+  @MaxLength(60)
+  name: string;
+
+  @ApiProperty({ example: 25.25 })
+  @IsLatitude()
+  lat: number;
+
+  @ApiProperty({ example: 55.33 })
+  @IsLongitude()
+  lng: number;
+
+  @ApiProperty({ example: 150 })
+  @IsInt()
+  @Min(GEOFENCE_MIN_M)
+  @Max(GEOFENCE_MAX_M)
+  radiusM: number;
+}
 
 /** The punching area for web clock-in. Latitude and longitude are set together, or both cleared. */
 export class UpdateBranchLocationDto {
@@ -27,4 +52,12 @@ export class UpdateBranchLocationDto {
   @ArrayMaxSize(20)
   @IsIP(undefined, { each: true, message: "Enter valid IP addresses" })
   allowedIps?: string[];
+
+  @ApiPropertyOptional({ type: [PunchPlaceDto], description: "Other places this branch's people may punch at. Left out: unchanged." })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_PUNCH_PLACES)
+  @ValidateNested({ each: true })
+  @Type(() => PunchPlaceDto)
+  places?: PunchPlaceDto[];
 }

@@ -20,12 +20,14 @@ import {
 import {
   APP_PUNCH_SAVED,
   WEB_PUNCH_GAP_SECONDS,
+  allowedCircles,
   decideWebPunch,
   nextPunchState,
   localDateOf,
   resolveRuleSet,
   type AppPunchState,
   type BranchArea,
+  type AllowedCircle,
   type FaceClockInfo,
   type WebPunchMode,
 } from "@biometric/shared";
@@ -45,6 +47,10 @@ export interface ClockStatus {
   office: { lat: number; lng: number } | null;
   /** The last web or machine punch today (branch time), newest first. */
   lastPunch: { at: string; state: string; source: string } | null;
+  /** Every allowed place: the branch (name null) and its extra places. */
+  places: AllowedCircle[];
+  /** The company asks for a note with every punch. */
+  remarkRequired: boolean;
   /** The punch most likely to come next, after today's last one. */
   next: AppPunchState;
   /** Whether a face check goes with the punch, and what this person still needs for it. */
@@ -73,6 +79,8 @@ export class WebClockService {
         id: employees.id,
         status: employees.status,
         mobileApp: organizations.mobile_app_enabled,
+        remarkRequired: organizations.web_punch_remark_required,
+        places: branches.punch_places,
         departmentId: employees.department_id,
         branchName: branches.name,
         timeZone: branches.timezone,
@@ -129,7 +137,7 @@ export class WebClockService {
       })),
       { employeeId, departmentId: emp.departmentId, groupIds: groups.map((g) => g.groupId) }
     );
-    const area: BranchArea = { lat: emp.lat, lng: emp.lng, radiusM: emp.radiusM, allowedIps: emp.allowedIps };
+    const area: BranchArea = { lat: emp.lat, lng: emp.lng, radiusM: emp.radiusM, allowedIps: emp.allowedIps, places: emp.places };
     // Nobody punches from the app unless the company has it; nor does a person who has left or is inactive.
     const mode: WebPunchMode = emp.mobileApp && emp.status === "ACTIVE" ? (ruleSet?.webPunch ?? "OFF") : "OFF";
     return { emp, area, mode, ruleSetName: ruleSet?.name ?? null };
@@ -160,7 +168,9 @@ export class WebClockService {
       ruleSetName,
       branchName: emp.branchName,
       timeZone: emp.timeZone,
-      areaReady: area.lat !== null && area.lng !== null,
+      areaReady: allowedCircles(area).length > 0,
+      places: allowedCircles(area),
+      remarkRequired: emp.remarkRequired,
       radiusM: area.radiusM,
       office: area.lat !== null && area.lng !== null ? { lat: area.lat, lng: area.lng } : null,
       lastPunch: last ? { at: last.at.toISOString(), state: last.state, source: last.source } : null,
@@ -184,6 +194,10 @@ export class WebClockService {
         : null;
     const decision = decideWebPunch(mode, area, position, client.ip);
     if (!decision.ok) throw new ForbiddenException({ message: decision.message, reason: decision.reason, distanceM: decision.distanceM });
+
+    if (emp.remarkRequired && !input.remark?.trim()) {
+      throw new ForbiddenException({ message: "Write a remark, then punch again.", reason: "NO_REMARK" });
+    }
 
     // Last, as it is the costly check. Outside the transaction: it waits for the face service.
     const faceCheckId = await this.face.verify(organizationId, employeeId, pictures);
@@ -217,6 +231,8 @@ export class WebClockService {
             accuracyM: Math.round(position.accuracyM),
             distanceM: decision.distanceM,
             address: input.address?.trim() || null,
+            // The place it was measured against, as it was then: places can be changed later.
+            area: decision.place,
           }
         : null;
       const [punch] = await tx

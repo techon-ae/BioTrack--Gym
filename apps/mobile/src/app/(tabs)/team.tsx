@@ -2,14 +2,16 @@ import React, { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChartColumn, ClipboardCheck, Fingerprint, MapPinned, Users, type LucideIcon } from "lucide-react-native";
+import { ChartColumn, ClipboardCheck, Contact, Fingerprint, MapPinned, Users, type LucideIcon } from "lucide-react-native";
 import { DAY_STATUS_LABEL, dayStatusLabel, type AttendancePage, type DayStatus } from "@biometric/shared";
 import {
   Avatar, Badge, Card, Chips, Empty, Grid, ListCard, Loaded, Loading, MoreRows, Notice, Row, Screen, SearchField, StatTile, Switcher, T, loadMore,
 } from "@/components/ui";
 import { api, errorMessage, query } from "@/lib/api";
 import { addDays, formatDate, formatTime, minutesText, today } from "@/lib/format";
+import { createCan } from "@/lib/permissions";
 import { usePaged, usePendingApprovals, useTeamAccess } from "@/lib/queries";
+import { useSession } from "@/lib/session";
 import { useDebounced } from "@/lib/useDebounced";
 import { colors, radius, shadow } from "@/theme";
 
@@ -17,6 +19,8 @@ import { colors, radius, shadow } from "@/theme";
 export default function Team() {
   const router = useRouter();
   const access = useTeamAccess();
+  const { user } = useSession();
+  const canEmployees = createCan(user)("employees", "read");
   const client = useQueryClient();
   const { count } = usePendingApprovals();
   const [date, setDate] = useState(today);
@@ -51,11 +55,12 @@ export default function Team() {
       onRefresh={() => void client.invalidateQueries()}
       onEndReached={access.attendance ? loadMore(board) : undefined}
     >
-      {(access.approvals || access.reports || access.punches) && (
+      {(access.approvals || access.reports || access.punches || canEmployees) && (
         <Grid>
           {access.approvals && <Tile icon={ClipboardCheck} label="Approvals" hint={count ? `${count} waiting` : "Nothing waiting"} badge={count} onPress={() => router.push("/approvals")} />}
           {access.punches && <Tile icon={MapPinned} label="Punch map" hint="Where people punched" onPress={() => router.push("/punch-map")} />}
           {access.reports && <Tile icon={ChartColumn} label="Reports" hint="Late, absent, monthly" onPress={() => router.push("/reports")} />}
+          {canEmployees && <Tile icon={Contact} label="Employees" hint="By department" onPress={() => router.push("/people")} />}
         </Grid>
       )}
 

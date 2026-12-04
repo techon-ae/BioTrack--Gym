@@ -116,7 +116,14 @@ const STAFF_TASKS: Task[] = [
     app: true,
     needs: ["branches", "update"],
     page: page("branches", "Branches"),
-    steps: "Setup > Organization > Branches > the row menu > Set punching area (or Edit punching area) > click the map on the building > choose the Radius > Save area.",
+    steps: "Setup > Organization > Branches > the row menu > Set punching area (or Edit punching area) > click the map on the building > choose the Radius > Save area. For more allowed places use Add place under Other punch places, then Set on map.",
+  },
+  {
+    title: "Make a remark compulsory on app punches",
+    app: true,
+    only: "admin",
+    page: page("settings", "Settings"),
+    steps: "Settings (bottom of the menu) > Overview > Phone app > Remark on every app punch.",
   },
   {
     title: "Switch on the face check for app punches",

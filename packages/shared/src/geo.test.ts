@@ -1,3 +1,4 @@
+import { test as placeTest } from "node:test";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MAX_PUNCH_ACCURACY_M, decideWebPunch, distanceMeters, formatDistance, normalizeIp, type BranchArea } from "./geo.ts";
@@ -58,4 +59,14 @@ test("helpers: normalizeIp and formatDistance", () => {
   assert.equal(normalizeIp("192.168.1.2"), "192.168.1.2");
   assert.equal(formatDistance(350), "350 m");
   assert.equal(formatDistance(1234), "1.2 km");
+});
+
+placeTest("an extra place allows a punch far from the branch, and is named", () => {
+  const area = { lat: 25.1972, lng: 55.2744, radiusM: 200, allowedIps: [], places: [{ name: "Site B", lat: 25.25, lng: 55.33, radiusM: 100 }] };
+  const there = decideWebPunch("BRANCH_AREA", area, { lat: 25.2501, lng: 55.3301, accuracyM: 20 }, null);
+  assert.ok(there.ok && there.place?.name === "Site B" && there.distanceM! < 100);
+  const nowhere = decideWebPunch("BRANCH_AREA", area, { lat: 25.3, lng: 55.4, accuracyM: 20 }, null);
+  assert.ok(!nowhere.ok && nowhere.reason === "OUTSIDE_AREA" && /Site B/.test(nowhere.message));
+  const placesOnly = decideWebPunch("BRANCH_AREA", { ...area, lat: null, lng: null }, { lat: 25.25, lng: 55.33, accuracyM: 20 }, null);
+  assert.ok(placesOnly.ok);
 });

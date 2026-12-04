@@ -142,6 +142,7 @@ export class BranchesService {
         longitude: branches.longitude,
         geofenceRadiusM: branches.geofence_radius_m,
         allowedIps: branches.allowed_ips,
+        places: branches.punch_places,
         isActive: branches.is_active,
         createdAt: branches.created_at,
       })
@@ -182,6 +183,7 @@ export class BranchesService {
         longitude: dto.longitude,
         geofence_radius_m: dto.radiusM,
         allowed_ips: dto.allowedIps ?? [],
+        ...(dto.places && { punch_places: dto.places.map((p) => ({ name: p.name, lat: p.lat, lng: p.lng, radiusM: p.radiusM })) }),
         updated_at: new Date(),
       })
       .where(and(eq(branches.id, branchId), eq(branches.organization_id, organizationId)))

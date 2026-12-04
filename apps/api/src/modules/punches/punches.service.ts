@@ -171,7 +171,8 @@ export class PunchesService {
           // WEB punches: the person's own note.
           remark: sql<string | null>`case when ${punches.source} = 'WEB' then ${punches.raw_payload}->>'remark' end`,
           // WEB punches: the branch's punching area, to draw beside the punch.
-          office: sql<{ lat: number; lng: number; radiusM: number } | null>`case when ${punches.source} = 'WEB' and ${branches.latitude} is not null then json_build_object('lat', ${branches.latitude}, 'lng', ${branches.longitude}, 'radiusM', ${branches.geofence_radius_m}) end`,
+          // The place the punch was measured against; older punches only have today's branch point.
+          office: sql<{ lat: number; lng: number; radiusM: number; name?: string | null } | null>`case when ${punches.source} = 'WEB' then coalesce((nullif(${punches.raw_payload}->'location'->'area', 'null'::jsonb))::json, case when ${branches.latitude} is not null then json_build_object('lat', ${branches.latitude}, 'lng', ${branches.longitude}, 'radiusM', ${branches.geofence_radius_m}) end) end`,
           // A face check picture is still kept for this punch.
           hasPicture: sql<boolean>`exists (select 1 from punch_face_checks f where f.punch_id = ${punches.id} and f.selfie is not null)`,
         })

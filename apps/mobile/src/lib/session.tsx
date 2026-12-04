@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { AuthUser, CompanyChoice } from "@biometric/shared";
 import { ApiError, DEFAULT_SERVER, api, apiConfig, errorMessage } from "./api";
 import { setHour12 } from "./format";
+import { unregisterPush } from "./push";
 import { KEYS, storage } from "./storage";
 
 interface LoginResponse {
@@ -144,6 +145,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       },
       async signOut() {
         // Sign out on this phone even when the server cannot be told.
+        await unregisterPush();
         await api("/auth/logout", { method: "POST" }).catch(() => undefined);
         await clear();
       },

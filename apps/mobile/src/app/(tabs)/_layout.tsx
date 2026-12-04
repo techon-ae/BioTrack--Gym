@@ -1,7 +1,9 @@
-import React from "react";
+import React, { useEffect } from "react";
+import { useRouter } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CalendarCheck, FileText, House, Menu, Users, type LucideIcon } from "lucide-react-native";
+import { onPushTapped, registerPush } from "@/lib/push";
 import { usePendingApprovals, useTeamAccess } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 import { colors, font } from "@/theme";
@@ -18,6 +20,13 @@ export default function TabsLayout() {
   const { bottom } = useSafeAreaInsets();
   // "My" pages show one's own records, so they need a linked employee record.
   const self = Boolean(user?.employeeId);
+
+  // Signed in: this phone may be told about requests, and a tap opens the right page.
+  const router = useRouter();
+  useEffect(() => {
+    void registerPush();
+    return onPushTapped((screen) => router.push(screen === "approvals" ? "/approvals" : "/requests"));
+  }, [user?.id, router]);
 
   return (
     <Tabs

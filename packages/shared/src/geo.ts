@@ -24,6 +24,40 @@ export interface BranchArea {
   lng: number | null;
   radiusM: number;
   allowedIps: string[];
+  /** Other places the branch's people may punch at, besides the branch itself. */
+  places?: PunchPlaceArea[];
+}
+
+/** One more allowed place: a named circle. */
+export interface PunchPlaceArea extends GeoPoint {
+  name: string;
+  radiusM: number;
+}
+
+/** Most extra places one branch may have. */
+export const MAX_PUNCH_PLACES = 10;
+
+/** An allowed circle; `name` is null for the branch itself. */
+export interface AllowedCircle extends GeoPoint {
+  name: string | null;
+  radiusM: number;
+}
+
+/** The branch point (when set) and the extra places. */
+export function allowedCircles(area: BranchArea | null): AllowedCircle[] {
+  if (!area) return [];
+  const own = area.lat != null && area.lng != null ? [{ name: null, lat: area.lat, lng: area.lng, radiusM: area.radiusM }] : [];
+  return [...own, ...(area.places ?? [])];
+}
+
+/** The circle a position belongs to: the one it is deepest inside, else the one with the nearest edge. */
+export function nearestCircle<C extends GeoPoint & { radiusM: number }>(point: GeoPoint, circles: readonly C[]): { circle: C; distanceM: number } | null {
+  let best: { circle: C; distanceM: number } | null = null;
+  for (const circle of circles) {
+    const distanceM = distanceMeters(point, circle);
+    if (!best || distanceM - circle.radiusM < best.distanceM - best.circle.radiusM) best = { circle, distanceM };
+  }
+  return best && { circle: best.circle, distanceM: Math.round(best.distanceM) };
 }
 
 export const WEB_PUNCH_LABEL: Record<WebPunchMode, string> = {
@@ -61,7 +95,7 @@ export type WebPunchRefusal =
   | "WRONG_NETWORK";
 
 export type WebPunchDecision =
-  | { ok: true; distanceM: number | null }
+  | { ok: true; distanceM: number | null; place: AllowedCircle | null }
   | { ok: false; reason: WebPunchRefusal; message: string; distanceM: number | null };
 
 const refuse = (reason: WebPunchRefusal, message: string, distanceM: number | null = null): WebPunchDecision => ({
@@ -85,12 +119,12 @@ export function decideWebPunch(
 ): WebPunchDecision {
   if (mode === "OFF") return refuse("OFF", "Punching from the app is not switched on for you. Use the machine, or ask HR.");
 
-  const distanceM =
-    position && area?.lat != null && area.lng != null
-      ? Math.round(distanceMeters(position, { lat: area.lat, lng: area.lng }))
-      : null;
+  // The punch is measured against the allowed place it is at, or closest to.
+  const circles = allowedCircles(area);
+  const near = position ? nearestCircle(position, circles) : null;
+  const distanceM = near?.distanceM ?? null;
 
-  if (mode === "BRANCH_AREA" && (!area || area.lat == null || area.lng == null)) {
+  if (mode === "BRANCH_AREA" && circles.length === 0) {
     return refuse("BRANCH_NOT_SET", "Your branch has no punching area yet. Ask HR to set the office location.");
   }
   if (!position) return refuse("NO_LOCATION", "Your location is needed to punch. Allow location access, then try again.");
@@ -102,23 +136,24 @@ export function decideWebPunch(
     );
   }
 
-  if (mode === "BRANCH_AREA" && area) {
-    if (position.accuracyM > area.radiusM) {
+  if (mode === "BRANCH_AREA" && near) {
+    const { circle } = near;
+    if (position.accuracyM > circle.radiusM) {
       return refuse(
         "TOO_ROUGH",
         `Your location is not clear enough (within ${Math.round(position.accuracyM)} m). Turn on GPS or move near a window, then try again.`,
         distanceM
       );
     }
-    if (distanceM !== null && distanceM > area.radiusM) {
-      return refuse("OUTSIDE_AREA", `You are ${formatDistance(distanceM)} from the office. Punch within ${formatDistance(area.radiusM)}.`, distanceM);
+    if (near.distanceM > circle.radiusM) {
+      return refuse("OUTSIDE_AREA", `You are ${formatDistance(near.distanceM)} from ${circle.name ?? "the office"}. Punch within ${formatDistance(circle.radiusM)}.`, distanceM);
     }
   }
 
   if (area && area.allowedIps.length > 0 && (!ip || !area.allowedIps.includes(normalizeIp(ip)))) {
     return refuse("WRONG_NETWORK", "Connect to the office network to punch from the app.", distanceM);
   }
-  return { ok: true, distanceM };
+  return { ok: true, distanceM, place: near?.circle ?? null };
 }
 
 /** "::ffff:10.0.0.5" (IPv4 seen through IPv6) becomes "10.0.0.5". */

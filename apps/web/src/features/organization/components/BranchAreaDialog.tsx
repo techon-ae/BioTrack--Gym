@@ -6,6 +6,7 @@ import { LocationMap } from "@/components/LocationMap";
 import { errorMessage } from "@/lib/error-message";
 import { organizationApi, type BranchItem } from "../services/organization.service";
 import { organizationKeys } from "../hooks/useOrganization";
+import { PunchPlacesEditor, placeProblem, type DraftPlace } from "./PunchPlacesEditor";
 
 const IPV4_OR_6 = /^(\d{1,3}(\.\d{1,3}){3}|[0-9a-f:]+)$/i;
 
@@ -20,6 +21,9 @@ export const BranchAreaDialog: React.FC<{ branch: BranchItem | null; onClose: ()
   const [radius, setRadius] = useState(String(GEOFENCE_DEFAULT_M));
   const [ips, setIps] = useState("");
   const [locating, setLocating] = useState(false);
+  const [places, setPlaces] = useState<DraftPlace[]>([]);
+  // The place the next map click sets; null: the branch itself.
+  const [picking, setPicking] = useState<number | null>(null);
 
   useEffect(() => {
     if (!branch) return;
@@ -27,6 +31,8 @@ export const BranchAreaDialog: React.FC<{ branch: BranchItem | null; onClose: ()
     setLng(branch.longitude?.toString() ?? "");
     setRadius(String(branch.geofenceRadiusM ?? GEOFENCE_DEFAULT_M));
     setIps((branch.allowedIps ?? []).join(", "));
+    setPlaces((branch.places ?? []).map((p) => ({ ...p, radiusM: String(p.radiusM) })));
+    setPicking(null);
   }, [branch]);
 
   const save = useMutation({
@@ -40,6 +46,11 @@ export const BranchAreaDialog: React.FC<{ branch: BranchItem | null; onClose: ()
   });
 
   const setPoint = (nextLat: number, nextLng: number) => {
+    if (picking !== null) {
+      setPlaces((all) => all.map((p, i) => (i === picking ? { ...p, lat: Number(nextLat.toFixed(6)), lng: Number(nextLng.toFixed(6)) } : p)));
+      setPicking(null);
+      return;
+    }
     setLat(nextLat.toFixed(6));
     setLng(nextLng.toFixed(6));
   };
@@ -82,15 +93,24 @@ export const BranchAreaDialog: React.FC<{ branch: BranchItem | null; onClose: ()
     errors.push(`Radius must be a whole number from ${GEOFENCE_MIN_M} to ${GEOFENCE_MAX_M} metres.`);
   }
   if (ipList.some((ip) => !IPV4_OR_6.test(ip))) errors.push("Office IPs must be IP addresses, separated by commas.");
+  const badPlace = placeProblem(places);
+  if (badPlace) errors.push(badPlace);
 
   const pointOk = latN !== null && lngN !== null && Math.abs(latN) <= 90 && Math.abs(lngN) <= 180;
+  const placed = useMemo(() => places.flatMap((p, i) => (p.lat === null || p.lng === null ? [] : [{ ...p, lat: p.lat, lng: p.lng, number: i + 1 }])), [places]);
   const markers = useMemo(
-    () => (pointOk ? [{ id: "office", lat: latN!, lng: lngN!, label: "HQ", tone: "office" as const }] : []),
-    [pointOk, latN, lngN]
+    () => [
+      ...(pointOk ? [{ id: "office", lat: latN!, lng: lngN!, label: "HQ", tone: "office" as const }] : []),
+      ...placed.map((p) => ({ id: `place-${p.number}`, lat: p.lat, lng: p.lng, label: String(p.number), tone: "office" as const, title: p.name })),
+    ],
+    [pointOk, latN, lngN, placed]
   );
   const circles = useMemo(
-    () => (pointOk && radiusN > 0 ? [{ lat: latN!, lng: lngN!, radiusM: Math.min(radiusN, GEOFENCE_MAX_M), tone: "area" as const }] : []),
-    [pointOk, latN, lngN, radiusN]
+    () => [
+      ...(pointOk && radiusN > 0 ? [{ lat: latN!, lng: lngN!, radiusM: Math.min(radiusN, GEOFENCE_MAX_M), tone: "area" as const }] : []),
+      ...placed.map((p) => ({ lat: p.lat, lng: p.lng, radiusM: Math.min(Number(p.radiusM) || 0, GEOFENCE_MAX_M), tone: "area" as const })),
+    ],
+    [pointOk, latN, lngN, radiusN, placed]
   );
 
   return (
@@ -102,7 +122,15 @@ export const BranchAreaDialog: React.FC<{ branch: BranchItem | null; onClose: ()
       description='Click the map on your building. People whose rules allow "Only at their branch" can punch from the app inside the circle.'
       onSubmit={(e) => {
         e.preventDefault();
-        if (errors.length === 0) save.mutate({ latitude: latN, longitude: lngN, radiusM: radiusN, allowedIps: ipList });
+        if (errors.length === 0) {
+          save.mutate({
+            latitude: latN,
+            longitude: lngN,
+            radiusM: radiusN,
+            allowedIps: ipList,
+            places: places.map((p) => ({ name: p.name.trim(), lat: p.lat!, lng: p.lng!, radiusM: Number(p.radiusM) })),
+          });
+        }
       }}
       submitLabel="Save area"
       isLoading={save.isPending}
@@ -137,6 +165,7 @@ export const BranchAreaDialog: React.FC<{ branch: BranchItem | null; onClose: ()
             <Input id="area-radius" type="number" min={GEOFENCE_MIN_M} max={GEOFENCE_MAX_M} value={radius} onChange={(e) => setRadius(e.target.value)} />
           </FormField>
         </div>
+        <PunchPlacesEditor places={places} onChange={setPlaces} picking={picking} onPicking={setPicking} />
         <FormField label="Office network IPs" htmlFor="area-ips" hint="Optional. When set, app punches must come from these public IPs (the office internet). Separate with commas.">
           <Input id="area-ips" value={ips} placeholder="203.0.113.10" onChange={(e) => setIps(e.target.value)} />
         </FormField>

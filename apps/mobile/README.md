@@ -14,6 +14,7 @@ Expo (SDK 58) app for Android and iOS. It uses the same API as the web app.
 | Team | Approvals, reports, today's attendance with search and status filters | Accounts with one of those rights |
 | Employee | One person's calendar and punches | `daily_attendance` or `punches` read |
 | Reports | Every report of the web app (`REPORT_DEFINITIONS`), shown as cards | `reports` read |
+| Employees (Team) | Staff by department, with search | `employees` read |
 | Punch map | One day's app punches on a map, with who was outside the office area | `punches` read |
 | More | Punches, shifts, leave balances, password, app lock, sign out | Everyone |
 
@@ -138,13 +139,25 @@ All of it is done in the web app:
 The server decides with its own clock, the branch area and the office IP list. The phone also refuses
 positions that Android marks as made up, but a server cannot verify that.
 
+## Notifications about requests
+
+Approvers are told when a request waits, and the person when it is decided. Messages carry no names. They go
+through Expo's service and Google or Apple, so they are off until you set them up:
+
+1. Server: set `PUSH_NOTIFICATIONS=true`.
+2. Run `npx eas-cli init` once (adds the project id to `app.json`).
+3. Android: create a Firebase project for `ae.techon.biotrack`, put `google-services.json` in `apps/mobile`, add
+   `"googleServicesFile": "./google-services.json"` under `android` in `app.json`, and upload the FCM key with
+   `npx eas-cli credentials`. iPhone needs an Apple Developer account.
+4. Build the app again. Expo Go cannot receive them.
+
 ## Build for the stores
 
 Use EAS Build (`npx eas-cli build`) with your own Expo account. The package name is `ae.techon.biotrack`.
 
 ## Not built
 
-QR punching, push notifications, Wi-Fi auto punch, a compulsory punch remark, request attachments,
+QR punching, Wi-Fi auto punch, request attachments,
 offline punching, and the admin pages of the web app.
 
 ## Files

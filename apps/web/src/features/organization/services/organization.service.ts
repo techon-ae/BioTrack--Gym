@@ -11,6 +11,8 @@ export interface BranchItem {
   longitude?: number | null;
   geofenceRadiusM?: number;
   allowedIps?: string[];
+  /** Other places the branch's people may punch at. */
+  places?: { name: string; lat: number; lng: number; radiusM: number }[];
 }
 
 export interface DepartmentItem {
@@ -44,7 +46,7 @@ export const organizationApi = {
   },
   updateBranchLocation(
     id: string,
-    data: { latitude: number | null; longitude: number | null; radiusM: number; allowedIps: string[] }
+    data: { latitude: number | null; longitude: number | null; radiusM: number; allowedIps: string[]; places?: NonNullable<BranchItem["places"]> }
   ) {
     return apiClient<{ message: string }>(`/organization/branches/${id}/location`, {
       method: "PATCH",

@@ -29,6 +29,7 @@ import { MailerService } from "../../common/mail/mailer.service";
 import { resolveScope } from "../../common/scope/resolve-scope";
 import { employeeWhere } from "../../common/scope/scope-filter";
 import { AuthService } from "../auth/auth.service";
+import { PushService } from "../notifications/push.service";
 
 /** Most approvers one request writes to. */
 const MAX_RECIPIENTS = 20;
@@ -38,7 +39,7 @@ type Loaded = NonNullable<Awaited<ReturnType<RequestNotifierService["load"]>>>;
 const readable = (local: string | null | undefined) => (local ? local.replace("T", " ") : "");
 
 /**
- * Emails about requests: approvers when one waits for them, the employee when it is decided. Called
+ * Emails and phone notifications about requests: approvers when one waits, the employee when it is decided. Called
  * after the change is saved and never awaited, so a mail problem cannot fail or slow a request.
  */
 @Injectable()
@@ -49,7 +50,8 @@ export class RequestNotifierService {
     private readonly databaseService: DatabaseService,
     private readonly mailer: MailerService,
     private readonly auth: AuthService,
-    private readonly config: ConfigService
+    private readonly config: ConfigService,
+    private readonly push: PushService
   ) {}
 
   private get db() {
@@ -59,9 +61,12 @@ export class RequestNotifierService {
   /** A new request waits for approval, or a manager agreed and it now waits for the final one. */
   waiting(organizationId: string, requestId: string, actorId: string, stage: "FIRST" | "FINAL") {
     this.run(organizationId, requestId, async (r) => {
-      const to = requestEmailRecipients(await this.approvers(r, actorId), stage, r.twoStep).slice(0, MAX_RECIPIENTS);
+      const approvers = await this.approvers(r, actorId);
+      const to = requestEmailRecipients(approvers, stage, r.twoStep).slice(0, MAX_RECIPIENTS);
       const lead = stage === "FINAL" ? "A manager approved this request. It waits for your final approval." : "A request waits for your approval.";
-      await this.send(to, `${r.typeLabel} request from ${r.employeeName}`, this.body(r, lead, "requests"));
+      const ids = approvers.filter((a) => to.includes(a.email)).map((a) => a.userId);
+      await this.push.send(organizationId, ids, { title: "Request waiting", body: lead, screen: "approvals" });
+      if (this.emails(r)) await this.send(to, `${r.typeLabel} request from ${r.employeeName}`, this.body(r, lead, "requests"));
     });
   }
 
@@ -73,26 +78,32 @@ export class RequestNotifierService {
         .from(users)
         .where(and(eq(users.organization_id, organizationId), eq(users.employee_id, r.employeeId), eq(users.is_active, true)));
       if (account?.id === actorId) return;
+      const word = r.status.toLowerCase();
+      if (account) await this.push.send(organizationId, [account.id], { title: `Request ${word}`, body: `Your ${r.typeLabel.toLowerCase()} request was ${word}.`, screen: "requests" });
       const to = r.employeeEmail || account?.email;
-      if (!to) return;
+      if (!to || !this.emails(r)) return;
       const [last] = await this.db
         .select({ note: request_histories.note })
         .from(request_histories)
         .where(and(eq(request_histories.organization_id, organizationId), eq(request_histories.request_id, requestId)))
         .orderBy(desc(request_histories.created_at))
         .limit(1);
-      const word = r.status.toLowerCase();
       const lead = `Your ${r.typeLabel.toLowerCase()} request was ${word}.${last?.note ? `\nNote: ${last.note}` : ""}`;
       await this.send([to], `Your ${r.typeLabel.toLowerCase()} request was ${word}`, this.body(r, lead, "my-requests"));
     });
   }
 
   private run(organizationId: string, requestId: string, work: (r: Loaded) => Promise<void>) {
-    if (!this.mailer.isConfigured()) return;
+    if (!this.mailer.isConfigured() && !this.push.enabled) return;
     void (async () => {
       const loaded = await this.load(organizationId, requestId);
-      if (loaded?.enabled) await work(loaded);
-    })().catch((err) => this.log.warn(`Could not email about request ${requestId}: ${errorText(err)}`));
+      if (loaded) await work(loaded);
+    })().catch((err) => this.log.warn(`Could not tell anyone about request ${requestId}: ${errorText(err)}`));
+  }
+
+  /** Email also needs a mail server and the company's switch. */
+  private emails(r: Loaded): boolean {
+    return this.mailer.isConfigured() && r.enabled;
   }
 
   private async load(organizationId: string, requestId: string) {
@@ -126,7 +137,7 @@ export class RequestNotifierService {
   }
 
   /** Accounts that may decide this request: the right on its type, the employee in their access, not their own. */
-  private async approvers(r: Loaded, actorId: string): Promise<Approver[]> {
+  private async approvers(r: Loaded, actorId: string): Promise<(Approver & { userId: string })[]> {
     const accounts = await this.db
       .select({
         id: users.id,
@@ -140,7 +151,7 @@ export class RequestNotifierService {
       .from(users)
       .where(and(eq(users.organization_id, r.organizationId), eq(users.is_active, true), sql`${users.role} <> 'EMPLOYEE'`, sql`${users.email} IS NOT NULL`));
 
-    const found: Approver[] = [];
+    const found: (Approver & { userId: string })[] = [];
     for (const account of accounts) {
       if (account.id === actorId || account.employeeId === r.employeeId) continue;
       if (account.role !== Role.COMPANY_ADMIN) {
@@ -152,7 +163,7 @@ export class RequestNotifierService {
         .select({ id: employees.id })
         .from(employees)
         .where(and(eq(employees.organization_id, r.organizationId), eq(employees.id, r.employeeId), employeeWhere(scope)));
-      if (visible) found.push({ email: account.email!, role: account.role });
+      if (visible) found.push({ email: account.email!, role: account.role, userId: account.id });
     }
     return found;
   }

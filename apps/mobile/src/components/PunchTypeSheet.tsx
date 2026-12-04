@@ -22,19 +22,22 @@ interface Props {
   /** The likely next punch, outlined more strongly. */
   suggested: AppPunchState;
   timeZone: string;
+  /** A note must be written before a type can be chosen. */
+  remarkRequired?: boolean;
   onClose: () => void;
   onChoose: (state: AppPunchState, remark: string) => void;
 }
 
-export const PunchTypeSheet: React.FC<Props> = ({ visible, suggested, timeZone, onClose, onChoose }) => (
+export const PunchTypeSheet: React.FC<Props> = ({ visible, suggested, timeZone, remarkRequired, onClose, onChoose }) => (
   <Sheet visible={visible} title="Select Punch Type" onClose={onClose}>
     {/* Mounted only while open, so the note starts empty each time. */}
-    {visible && <Choices suggested={suggested} timeZone={timeZone} onChoose={onChoose} />}
+    {visible && <Choices suggested={suggested} timeZone={timeZone} remarkRequired={remarkRequired} onChoose={onChoose} />}
   </Sheet>
 );
 
-const Choices: React.FC<Pick<Props, "suggested" | "timeZone" | "onChoose">> = ({ suggested, timeZone, onChoose }) => {
+const Choices: React.FC<Pick<Props, "suggested" | "timeZone" | "remarkRequired" | "onChoose">> = ({ suggested, timeZone, remarkRequired, onChoose }) => {
   const [remark, setRemark] = useState("");
+  const [missing, setMissing] = useState(false);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
@@ -43,6 +46,10 @@ const Choices: React.FC<Pick<Props, "suggested" | "timeZone" | "onChoose">> = ({
 
   return (
     <>
+      {/* Above the types when it must be written first. */}
+      {remarkRequired && (
+        <Field label="Remark (required)" value={remark} onChangeText={setRemark} maxLength={PUNCH_REMARK_MAX} placeholder="For example: visiting a client" error={missing && !remark.trim() ? "Write a remark first." : null} />
+      )}
       <View style={styles.grid}>
         {APP_PUNCH_STATES.map((state) => {
           const { icon: Icon, ink, tint } = LOOK[state];
@@ -52,6 +59,7 @@ const Choices: React.FC<Pick<Props, "suggested" | "timeZone" | "onChoose">> = ({
               key={state}
               onPress={() => {
                 buzz();
+                if (remarkRequired && !remark.trim()) return setMissing(true);
                 onChoose(state, remark.trim());
               }}
               accessibilityRole="button"
@@ -73,7 +81,7 @@ const Choices: React.FC<Pick<Props, "suggested" | "timeZone" | "onChoose">> = ({
           );
         })}
       </View>
-      <Field label="Remark (optional)" value={remark} onChangeText={setRemark} maxLength={PUNCH_REMARK_MAX} placeholder="For example: visiting a client" />
+      {!remarkRequired && <Field label="Remark (optional)" value={remark} onChangeText={setRemark} maxLength={PUNCH_REMARK_MAX} placeholder="For example: visiting a client" />}
       <View style={styles.time}>
         <Clock3 size={16} color={colors.primary} />
         <T size={13} weight="medium" color={colors.ink2}>

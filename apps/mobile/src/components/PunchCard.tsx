@@ -3,7 +3,7 @@ import { Animated, Linking, Platform, Pressable, StyleSheet, View } from "react-
 import { LinearGradient } from "expo-linear-gradient";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fingerprint, LocateFixed, MapPin } from "lucide-react-native";
-import { APP_PUNCH_NAME, faceConsentText, formatDistance, isLeavingPunch, type AppPunchState, type FaceClockInfo, type PunchState, type WebPunchMode } from "@biometric/shared";
+import { APP_PUNCH_NAME, faceConsentText, formatDistance, isLeavingPunch, nearestCircle, type AllowedCircle, type AppPunchState, type FaceClockInfo, type PunchState, type WebPunchMode } from "@biometric/shared";
 import { api, errorMessage } from "@/lib/api";
 import { LocationProblem, addressOf, readPosition } from "@/lib/location";
 import { buzz } from "@/lib/feedback";
@@ -25,6 +25,10 @@ interface ClockStatus {
   /** The branch's punching point. Older servers leave it out. */
   office?: { lat: number; lng: number } | null;
   lastPunch: { at: string; state: PunchState; source: string } | null;
+  /** Every allowed place: the branch and its extra places. Older servers leave it out. */
+  places?: AllowedCircle[];
+  /** The company asks for a note with every punch. Older servers leave it out. */
+  remarkRequired?: boolean;
   /** The likely next punch. */
   next: AppPunchState;
   /** Older servers leave it out. */
@@ -121,6 +125,10 @@ export const PunchCard: React.FC = () => {
     staleTime: 30_000,
     retry: false,
   });
+  // The map shows the allowed place the person is at, or closest to.
+  const places = punching ? (status.data?.places ?? []) : [];
+  const nearest = position.data ? nearestCircle(position.data, places)?.circle : places[0];
+  const area = nearest ?? (office && status.data ? { ...office, radiusM: status.data.radiusM } : null);
   /** What the punch is doing now, while it takes a moment. */
   const [progress, setProgress] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -217,6 +225,7 @@ export const PunchCard: React.FC = () => {
           <PunchTypeSheet
             visible={picking !== null}
             suggested={s.next}
+            remarkRequired={s.remarkRequired ?? false}
             timeZone={s.timeZone}
             onClose={() => setPicking(null)}
             onChoose={(state, remark) => picking && choose({ s: picking, state, remark })}
@@ -253,7 +262,12 @@ export const PunchCard: React.FC = () => {
 
           {s.mode !== "OFF" && (
             <>
-              <PunchMap place={position.data ?? null} office={office ? { ...office, radiusM: s.radiusM } : null} limited={s.mode === "BRANCH_AREA"} />
+              <PunchMap place={position.data ?? null} office={area} limited={s.mode === "BRANCH_AREA"} />
+              {nearest?.name ? (
+                <T size={12} color={colors.ink2}>
+                  Nearest place: {nearest.name}
+                </T>
+              ) : null}
               <Button size="sm" variant="outline" icon={LocateFixed} label="Check my location" loading={locate.isPending || position.isFetching} onPress={() => locate.mutate()} />
             </>
           )}

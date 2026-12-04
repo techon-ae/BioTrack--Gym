@@ -6,6 +6,7 @@ import { AttendanceLockSetting } from "../../attendance/components/AttendanceLoc
 import { ApprovalStepsSetting } from "../../requests/components/ApprovalStepsSetting";
 import { RequestEmailsSetting } from "../../requests/components/RequestEmailsSetting";
 import { FaceCheckSetting } from "../../punches/components/FaceCheckSetting";
+import { RemarkRequiredSetting } from "../../punches/components/RemarkRequiredSetting";
 
 interface SettingsOverviewProps {
   /** Company admin: also the settings changed right on this page. */
@@ -49,6 +50,7 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = (props) => {
               onOpen={() => onOpenPage("branches")}
             />
             <FaceCheckSetting />
+            <RemarkRequiredSetting />
             <SettingRow icon={MapIcon} title="Punch map" description="Open Punches and choose Map to see where people punched." onOpen={() => onOpenPage("punches")} />
           </SettingsPanel>
         )}

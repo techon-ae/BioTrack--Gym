@@ -85,6 +85,8 @@ services:
       # true allows scheduled reports to FTP/SFTP servers on a private network.
       REPORT_DELIVERY_ALLOW_PRIVATE: ${REPORT_DELIVERY_ALLOW_PRIVATE:-false}
       # Face check for app punches (service "face" below). A company switches it on in Settings.
+      # Phone notifications about requests (sent through Expo's service). Off unless true.
+      PUSH_NOTIFICATIONS: ${PUSH_NOTIFICATIONS:-false}
       FACE_URL: ${FACE_URL:-http://face:5000}
       FACE_SELFIE_DAYS: ${FACE_SELFIE_DAYS:-30}
       FACE_MATCH_THRESHOLD: ${FACE_MATCH_THRESHOLD:-}
