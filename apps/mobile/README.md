@@ -71,22 +71,26 @@ Every app punch needs a location. The app waits up to 12 seconds for a position 
 rougher than 150 m (or than the radius of the branch area, when punching is limited to it). The street address
 comes from the phone's own geocoder: it is shown for information and the server does not check it.
 
-Maps are drawn by `src/components/TileMap.tsx`, with no map library. With a Google key they are Google Maps;
-without one (or when Google refuses it) they are Esri's street map. Both show English names. Esri ties
+Screens use `src/components/PlaceMap.tsx`. With a Google key, a build of the app shows Google's own map
+(`react-native-maps`, `src/components/GoogleMap.tsx`). Without a key the map is Esri's street map, drawn by
+`src/components/TileMap.tsx` with no map library. Both show English names. Esri ties
 commercial use to an ArcGIS licence. `EXPO_PUBLIC_MAP_TILES` and `EXPO_PUBLIC_MAP_CREDIT` (`VITE_MAP_TILES`
 and `VITE_MAP_CREDIT` for the web app) name another tile service.
 
 ### Google Maps key
 
-1. In the Google Cloud console, make a project with billing, and enable **Map Tiles API**.
-2. Create two keys, each limited under **API restrictions** to Map Tiles API. For the web key also set
-   **Application restrictions** to your web address. The phone app calls Google with plain requests, so do
-   not set an application restriction on its key. Set a daily quota and a budget alert: anyone can read a key
-   out of an app.
+1. In the Google Cloud console, make a project with billing, and enable **Map Tiles API** (web) and
+   **Maps SDK for Android** / **Maps SDK for iOS** (phone).
+2. Create two keys. Web key: **API restrictions** Map Tiles API, **Application restrictions** your web
+   address. Phone key: **API restrictions** the two Maps SDKs. An Android or iOS application restriction
+   allows only one of the two platforms per key, and this app reads one key for both. Set a budget alert:
+   anyone can read a key out of an app.
 3. Web: put `VITE_GOOGLE_MAPS_KEY=...` in `apps/web/.env` (Docker: in `.env` beside `docker-compose.yml`;
    deploys: the repository variable of the same name), then build again.
 4. Phone: put `EXPO_PUBLIC_GOOGLE_MAPS_KEY=...` in `apps/mobile/.env` and restart Expo (`npx expo start --clear`).
-   For EAS builds set it as an EAS environment variable.
+   For EAS builds set it as an EAS environment variable. The key is built into the app, so make a new build
+   after adding or changing it. A key Google refuses shows an empty map on the phone, with no change to
+   Esri. Expo Go on Android shows Google's map with Expo's own key; Expo Go on iOS uses the tile map.
 
 The maps show the words "Google Maps" and Google's copyright line. Google prefers its logo where there is
 room; that is not added.

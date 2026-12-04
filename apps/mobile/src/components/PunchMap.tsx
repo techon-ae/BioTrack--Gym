@@ -4,7 +4,7 @@ import { Linking, View } from "react-native";
 import { Navigation } from "lucide-react-native";
 import { distanceMeters, formatDistance } from "@biometric/shared";
 import { colors } from "@/theme";
-import { TileMap, type MapPin, type MapRing } from "./TileMap";
+import { PlaceMap, type MapPin, type MapRing } from "./PlaceMap";
 import { Button, T } from "./ui";
 
 export interface Office {
@@ -42,7 +42,7 @@ export const PunchMap: React.FC<Props> = ({ place, office, initials = "You", lim
 
   return (
     <View style={{ alignSelf: "stretch", gap: 8 }}>
-      <TileMap label="Map of this place and the office" pins={pins} rings={rings} line={place && office ? [place, office] : null} selectedId="place" height={height} />
+      <PlaceMap label="Map of this place and the office" pins={pins} rings={rings} line={place && office ? [place, office] : null} selectedId="place" height={height} />
       {place && (
         <View style={{ gap: 2 }}>
           {limited && inside !== null && (

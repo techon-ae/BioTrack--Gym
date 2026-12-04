@@ -1,6 +1,6 @@
 /**
  * A map drawn from picture tiles (lib/mapTiles.ts), with no map library: it works in Expo Go and in the
- * app's own build. Drag to move, use the buttons to zoom, tap a pin to choose it.
+ * app's own build. Screens use PlaceMap, which prefers Google's own map. Drag to move, use the buttons to zoom, tap a pin to choose it.
  */
 import React, { useMemo, useRef, useState } from "react";
 import { PanResponder, Pressable, StyleSheet, View, Image } from "react-native";
@@ -25,7 +25,7 @@ export interface MapRing extends GeoPoint {
   kind: "area" | "accuracy";
 }
 
-interface Props {
+export interface MapProps {
   pins: MapPin[];
   rings?: MapRing[];
   /** A dotted line between two places. */
@@ -36,7 +36,7 @@ interface Props {
   label: string;
 }
 
-export const TileMap: React.FC<Props> = ({ pins, rings = [], line, selectedId, onSelect, height = 240, label }) => {
+export const TileMap: React.FC<MapProps> = ({ pins, rings = [], line, selectedId, onSelect, height = 240, label }) => {
   const [width, setWidth] = useState(0);
   const [drag, setDrag] = useState({ x: 0, y: 0 });
   const [zoomBy, setZoomBy] = useState(0);

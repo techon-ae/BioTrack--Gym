@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { MapPin, ShieldOff } from "lucide-react-native";
 import { distanceMeters, formatDistance, isLeavingPunch } from "@biometric/shared";
 import { PunchMap } from "@/components/PunchMap";
-import { TileMap, type MapPin as Pin, type MapRing } from "@/components/TileMap";
+import { PlaceMap, type MapPin as Pin, type MapRing } from "@/components/PlaceMap";
 import { Avatar, Badge, Card, Empty, ListCard, Loaded, Row, Screen, Switcher, T } from "@/components/ui";
 import { api, query } from "@/lib/api";
 import { PUNCH_STATE_LABEL, addDays, formatDate, formatTime, today } from "@/lib/format";
@@ -85,7 +85,7 @@ export default function PunchMapScreen() {
           const away = located.filter(outside).length;
           return (
             <>
-              <TileMap label="Map of this day's app punches" pins={pins} rings={rings} height={340} selectedId={selected} onSelect={(id) => !id.startsWith("office:") && setSelected(id)} />
+              <PlaceMap label="Map of this day's app punches" pins={pins} rings={rings} height={340} selectedId={selected} onSelect={(id) => !id.startsWith("office:") && setSelected(id)} />
               <T size={13} color={colors.ink2} center>
                 {located.length} punches{away ? `, ${away} outside the office area` : ""}
               </T>
