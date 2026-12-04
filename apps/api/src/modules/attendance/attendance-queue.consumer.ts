@@ -36,6 +36,7 @@ const num = (config: ConfigService, key: string, fallback: number) => {
  *  - Every few minutes it sweeps: it queues each company's finished days for every
  *    employee, so absent days are written and older days are filled in. The cursor in
  *    `attendance_sweeps` stops while a company is suspended and catches up after.
+ *    The same pass queues days still marked provisional, so they become final.
  *
  * Suspended and cancelled companies are skipped. Env: ATTENDANCE_INTERVAL_SECONDS
  * (default 5, 0 = off), ATTENDANCE_BATCH (200), ATTENDANCE_CONCURRENCY (4),
@@ -182,6 +183,21 @@ export class AttendanceQueueConsumer implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** Queues the provisional days not worked out recently. A day already queued keeps its retry back-off. */
+  private async queueUnfinished(organizationId: string): Promise<number> {
+    const result = await this.db.execute(sql`
+      INSERT INTO attendance_recalc_queue (organization_id, employee_id, work_date)
+      SELECT organization_id, employee_id, work_date
+      FROM daily_attendances
+      WHERE organization_id = ${organizationId}
+        AND provisional
+        AND work_date >= current_date - ${this.queue.retroDays}::int
+        AND calculated_at < now() - interval '10 minutes'
+      ON CONFLICT (employee_id, work_date) DO NOTHING
+    `);
+    return result.rowCount ?? 0;
+  }
+
   /** Queues each company's finished days that the cursor has not reached yet. */
   async sweep(): Promise<void> {
     const result = await this.db.execute(sql`
@@ -208,6 +224,14 @@ export class AttendanceQueueConsumer implements OnModuleInit, OnModuleDestroy {
         } catch (err) {
           this.logger.warn(`Queueing today for company ${org.id} failed: ${errorText(err)}`);
         }
+      }
+      // Days saved while still running ("Not in yet", "so far") are worked out again, so they become
+      // final soon after the shift's punch window closes without anyone pressing Recalculate.
+      try {
+        const reopened = await runWithTenant(org.id, () => this.queueUnfinished(org.id));
+        if (reopened > 0) this.events.queueChanged(org.id);
+      } catch (err) {
+        this.logger.warn(`Queueing unfinished days for company ${org.id} failed: ${errorText(err)}`);
       }
       if (start > finished) continue;
       const lastCandidate = addDays(start, SWEEP_DAYS_PER_TICK - 1);

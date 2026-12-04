@@ -114,7 +114,7 @@ const TodayCard: React.FC<{ day: DayCheck | null; loading: boolean }> = ({ day, 
           </dl>
           <div className="mt-4 border-t border-slate-100 pt-3 text-sm">
             {saved ? (
-              <StatusBadge status={saved.status} provisional={saved.provisional} />
+              <StatusBadge status={saved.status} provisional={saved.provisional} shiftOver={saved.shiftOver} />
             ) : (
               <span className="text-slate-500">No punches yet today.</span>
             )}

@@ -117,6 +117,8 @@ export interface DayResult {
   dayType: DayType;
   /** True while the day is still running: the result can still change. */
   provisional: boolean;
+  /** True when the shift's end has passed but the day is still open for late punches. */
+  shiftOver: boolean;
   firstInAt: Date | null;
   lastOutAt: Date | null;
   workedMinutes: number;
@@ -150,6 +152,11 @@ export const DAY_STATUS_LABEL: Record<DayStatus, string> = {
   INCOMPLETE: "Incomplete",
   NOT_IN: "Not in yet",
 };
+
+/** The label of one day: "Not in yet" becomes "No punch" once the shift has ended. */
+export function dayStatusLabel(status: DayStatus, shiftOver = false): string {
+  return status === "NOT_IN" && shiftOver ? "No punch" : DAY_STATUS_LABEL[status];
+}
 
 export const SKIP_REASON_LABEL: Record<SkipReason, string> = {
   BEFORE_JOIN: "Before the employee joined",
@@ -693,6 +700,7 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
         status,
         dayType: i.dayType,
         provisional: open,
+        shiftOver: open && window !== null && i.now.getTime() >= window.end.getTime(),
         firstInAt: firstIn,
         lastOutAt: lastOut,
         workedMinutes: worked,
@@ -775,6 +783,7 @@ export interface AttendanceRecord {
   status: DayStatus;
   dayType: DayType;
   provisional: boolean;
+  shiftOver: boolean;
   firstInAt: string | null;
   lastOutAt: string | null;
   workedMinutes: number;
@@ -850,6 +859,7 @@ export function sameResult(stored: AttendanceRecord | null, fresh: DayCheck["fre
     stored.status === r.status &&
     stored.dayType === r.dayType &&
     stored.provisional === r.provisional &&
+    stored.shiftOver === r.shiftOver &&
     stored.firstInAt === r.firstInAt &&
     stored.lastOutAt === r.lastOutAt &&
     stored.workedMinutes === r.workedMinutes &&

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck, CalendarDays, Clock, Palmtree, Plane, Timer, TimerReset, UserX, type LucideIcon } from "lucide-react-native";
-import { DAY_STATUS_LABEL, Role } from "@biometric/shared";
+import { dayStatusLabel, Role } from "@biometric/shared";
 import { AdminDashboard } from "@/components/dashboard/AdminDashboard";
 import { PunchList } from "@/components/lists";
 import { BrandMark } from "@/components/Logo";
@@ -90,7 +90,7 @@ const MyHome: React.FC<{ date: string }> = ({ date }) => {
             <Card>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                 <T weight="semibold">Today</T>
-                {saved && <Badge status={saved.status} label={`${DAY_STATUS_LABEL[saved.status]}${saved.provisional && saved.status !== "NOT_IN" ? " (so far)" : ""}`} />}
+                {saved && <Badge status={saved.status} label={`${dayStatusLabel(saved.status, saved.shiftOver)}${saved.provisional && saved.status !== "NOT_IN" ? " (so far)" : ""}`} />}
               </View>
               <T size={13} color={colors.ink2}>
                 {d.shift

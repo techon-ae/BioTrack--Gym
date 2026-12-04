@@ -70,7 +70,7 @@ export const DaySummary: React.FC<{ check: DayCheck; canRecalculate: boolean }> 
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        {day && <StatusBadge status={day.status} provisional={day.provisional} className="px-3 py-1 text-sm" />}
+        {day && <StatusBadge status={day.status} provisional={day.provisional} shiftOver={day.shiftOver} className="px-3 py-1 text-sm" />}
         <p className="text-base text-slate-800">{verdictOf(check)}</p>
         <p className="text-xs text-slate-500">{contextOf(check)}</p>
         <SyncNote check={check} canRecalculate={canRecalculate} />

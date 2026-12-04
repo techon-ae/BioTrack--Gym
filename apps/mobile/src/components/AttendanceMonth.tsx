@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import { CalendarCheck, Clock, Timer, UserX } from "lucide-react-native";
-import { DAY_STATUS_LABEL, type DayStatus } from "@biometric/shared";
+import { DAY_STATUS_LABEL, dayStatusLabel, type DayStatus } from "@biometric/shared";
 import { PUNCH_STATE_LABEL, formatDate, formatTime, minutesText, monthEnd, monthStart, today } from "@/lib/format";
 import { useAttendance, useDay } from "@/lib/queries";
 import { colors } from "@/theme";
@@ -78,7 +78,7 @@ const SelectedDay: React.FC<{ employeeId: string | null; date: string }> = ({ em
               <T weight="semibold" style={{ flex: 1 }}>
                 {formatDate(date, true)}
               </T>
-              {r && <Badge status={r.status} label={DAY_STATUS_LABEL[r.status]} />}
+              {r && <Badge status={r.status} label={dayStatusLabel(r.status, r.shiftOver)} />}
             </View>
             <View style={{ flexDirection: "row", gap: 8 }}>
               <Figure label="First in" value={formatTime(r?.firstInAt, d.timeZone)} />

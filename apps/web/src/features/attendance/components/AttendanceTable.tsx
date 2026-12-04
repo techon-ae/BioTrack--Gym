@@ -63,7 +63,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
         header: "Status",
         cell: ({ row }) => (
           <div className="space-y-0.5">
-            <StatusBadge status={row.original.status} provisional={row.original.provisional} />
+            <StatusBadge status={row.original.status} provisional={row.original.provisional} shiftOver={row.original.shiftOver} />
             <span className="block text-xs text-slate-500">{row.original.shiftName ?? "No shift"}</span>
           </div>
         ),

@@ -1,6 +1,6 @@
 import React from "react";
 import { cn, StatusBadge as UiStatusBadge } from "@biometric/ui";
-import { DAY_STATUS_LABEL, type DayStatus } from "@biometric/shared";
+import { dayStatusLabel, type DayStatus } from "@biometric/shared";
 
 /** One colour per status, used by the badges, the summary chips and the legend. Text is always shown too. */
 export const STATUS_STYLE: Record<DayStatus, { dot: string; badge: string; hint: string }> = {
@@ -50,14 +50,25 @@ export const STATUS_STYLE: Record<DayStatus, { dot: string; badge: string; hint:
 export const STATUS_ORDER: DayStatus[] = ["ABSENT", "INCOMPLETE", "NOT_IN", "HALF_DAY", "PRESENT", "LEAVE", "HOLIDAY", "WEEKEND"];
 
 /** While the day runs the status is "so far": more punches only add worked time, so it can only get better. */
-export const StatusBadge: React.FC<{ status: DayStatus; provisional?: boolean; className?: string }> = ({ status, provisional, className }) => (
+export const StatusBadge: React.FC<{ status: DayStatus; provisional?: boolean; shiftOver?: boolean; className?: string }> = ({
+  status,
+  provisional,
+  shiftOver,
+  className,
+}) => (
   <UiStatusBadge
     status={status}
     className={className}
-    title={provisional ? `${STATUS_STYLE[status].hint} The day is still running, so this can change.` : STATUS_STYLE[status].hint}
+    title={
+      status === "NOT_IN" && shiftOver
+        ? "The shift has ended with no punch. A late punch can still change this."
+        : provisional
+          ? `${STATUS_STYLE[status].hint} The day is still running, so this can change.`
+          : STATUS_STYLE[status].hint
+    }
     label={
       <>
-        {DAY_STATUS_LABEL[status]}
+        {dayStatusLabel(status, shiftOver)}
         {provisional && status !== "NOT_IN" && <span className="ml-1 font-normal opacity-75">(so far)</span>}
       </>
     }

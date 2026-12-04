@@ -101,6 +101,7 @@ export class AttendanceEngineService {
       status: r.status,
       day_type: r.dayType,
       provisional: r.provisional,
+      shift_over: r.shiftOver,
       first_in_at: r.firstInAt,
       last_out_at: r.lastOutAt,
       worked_minutes: r.workedMinutes,

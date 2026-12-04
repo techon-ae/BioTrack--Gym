@@ -249,6 +249,7 @@ export class AttendanceService {
         status: daily_attendances.status,
         dayType: daily_attendances.day_type,
         provisional: daily_attendances.provisional,
+        shiftOver: daily_attendances.shift_over,
         firstInAt: daily_attendances.first_in_at,
         lastOutAt: daily_attendances.last_out_at,
         workedMinutes: daily_attendances.worked_minutes,

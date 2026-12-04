@@ -111,6 +111,8 @@ export const daily_attendances = pgTable(
     day_type: varchar("day_type", { length: 10 }).default("WORKING").notNull(),
     // True while the day is still running (today): the result can still change.
     provisional: boolean("provisional").default(false).notNull(),
+    // The shift has ended but the day is still open for late punches.
+    shift_over: boolean("shift_over").default(false).notNull(),
     first_in_at: timestamp("first_in_at", { withTimezone: true }),
     last_out_at: timestamp("last_out_at", { withTimezone: true }),
     worked_minutes: integer("worked_minutes").default(0).notNull(),

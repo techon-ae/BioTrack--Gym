@@ -2,7 +2,7 @@ import React from "react";
 import { View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Fingerprint, Plus } from "lucide-react-native";
-import { DAY_STATUS_LABEL, isRealDate } from "@biometric/shared";
+import { dayStatusLabel, isRealDate } from "@biometric/shared";
 import { Badge, Button, Card, Grid, ListCard, Loaded, Row, Screen, StatTile, T } from "@/components/ui";
 import { PUNCH_STATE_LABEL, formatDate, formatTime, minutesText, today } from "@/lib/format";
 import { useDay } from "@/lib/queries";
@@ -30,7 +30,7 @@ export default function Day() {
                   <T weight="semibold" style={{ flex: 1 }}>
                     {d.shift ? d.shift.name : "No shift"}
                   </T>
-                  {r && <Badge status={r.status} label={DAY_STATUS_LABEL[r.status]} />}
+                  {r && <Badge status={r.status} label={dayStatusLabel(r.status, r.shiftOver)} />}
                 </View>
                 {!r && <T color={colors.ink2}>There is no saved result for this day.</T>}
               </Card>

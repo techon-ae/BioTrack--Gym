@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChartColumn, ClipboardCheck, Fingerprint, MapPinned, Users, type LucideIcon } from "lucide-react-native";
-import { DAY_STATUS_LABEL, type AttendancePage, type DayStatus } from "@biometric/shared";
+import { DAY_STATUS_LABEL, dayStatusLabel, type AttendancePage, type DayStatus } from "@biometric/shared";
 import {
   Avatar, Badge, Card, Chips, Empty, Grid, ListCard, Loaded, Loading, MoreRows, Notice, Row, Screen, SearchField, StatTile, Switcher, T, loadMore,
 } from "@/components/ui";
@@ -108,7 +108,7 @@ export default function Team() {
                       .filter(Boolean)
                       .join(" · ")
                   }
-                  right={<Badge status={r.status} label={DAY_STATUS_LABEL[r.status]} />}
+                  right={<Badge status={r.status} label={dayStatusLabel(r.status, r.shiftOver)} />}
                   onPress={() => router.push({ pathname: "/employee/[id]", params: { id: r.employeeId, name: r.employeeName, code: r.employeeCode } })}
                 />
               ))}
