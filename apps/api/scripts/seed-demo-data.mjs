@@ -9,9 +9,10 @@
  *   pnpm demo:seed -- --days 21 --api http://127.0.0.1:4000/api --corporate mphasis-demo
  *
  * Safe to run again: anything that already exists (matched by name or code) is reused.
- * Needs the API running (pnpm dev) and the database reachable through DATABASE_URL in
- * apps/api/.env (used for one step only: moving the demo assignments into the past,
- * because the screens only allow assignments from today on).
+ * Needs the API running (pnpm dev) and the database reachable through DATABASE_URL, from the
+ * environment or else apps/api/.env (used for one step only: moving the demo assignments into
+ * the past, because the screens only allow assignments from today on). The two branches made by
+ * pnpm db:seed:demo are required; the people of an optional branch are added only if it exists.
  *
  * Adds: departments, designations, ~24 employees, groups, breaks, time tables, shifts,
  * assignments, a holiday and a department rule set, demo machines, three weeks of punches
@@ -91,6 +92,8 @@ const DEPARTMENTS = {
   "Bangalore HQ": ["Technology & Operations", "Customer Support", "Human Resources"],
   "techon innovations calicut": ["Software Development", "Quality Assurance"],
 };
+/** Not made by db:seed:demo, so skipped (with its people and machine) where it does not exist. */
+const OPTIONAL_BRANCHES = ["techon innovations calicut"];
 const DESIGNATIONS = [
   { name: "Software Engineer", departments: ["it department", "Technology & Operations", "Software Development"] },
   { name: "Team Lead", departments: ["it department", "Technology & Operations", "Software Development", "Customer Support", "Operations"] },
@@ -163,24 +166,37 @@ async function main() {
     return b;
   };
 
+  const demoBranches = Object.keys(DEPARTMENTS).filter((name) => {
+    if (byName(branches, name) || !OPTIONAL_BRANCHES.includes(name)) return true;
+    log(`  = branch ${name} does not exist, its people are skipped`);
+    return false;
+  });
+  const demoEmployees = EMPLOYEES.filter((e) => demoBranches.includes(e[3]));
+
   // Departments
   let departments = await api("GET", "/organization/departments");
-  for (const [branchName, names] of Object.entries(DEPARTMENTS)) {
+  for (const branchName of demoBranches) {
     const branch = branchOf(branchName);
-    for (const name of names) {
+    for (const name of DEPARTMENTS[branchName]) {
       if (departments.some((d) => d.name.toLowerCase() === name.toLowerCase() && d.branchId === branch.id)) continue;
       await api("POST", "/organization/departments", { name, branchId: branch.id });
       log(`  + department ${name} (${branchName})`);
     }
   }
   departments = await api("GET", "/organization/departments");
-  const deptOf = (name) => byName(departments, name);
+  // Department names are unique per branch only, so a department is always found within its branch.
+  const deptOf = (branchName, name) => {
+    const branchId = branchOf(branchName).id;
+    return byName(departments.filter((d) => d.branchId === branchId), name);
+  };
+  const demoDepts = demoBranches.flatMap((branchName) => DEPARTMENTS[branchName].map((name) => deptOf(branchName, name)));
 
   // Designations
   let designations = await api("GET", "/organization/designations");
   for (const d of DESIGNATIONS) {
     if (byName(designations, d.name)) continue;
-    const depts = d.departments.map(deptOf).filter(Boolean);
+    const depts = demoDepts.filter((x) => d.departments.some((name) => name.toLowerCase() === x.name.toLowerCase()));
+    if (depts.length === 0) continue;
     await api("POST", "/organization/designations", {
       name: d.name,
       departmentIds: depts.map((x) => x.id),
@@ -192,7 +208,7 @@ async function main() {
 
   // Employees
   const existing = (await api("GET", "/employees?page=1&pageSize=200&search=DM-")).items;
-  for (const [i, [code, first, last, branchName, deptName, desigName]] of EMPLOYEES.entries()) {
+  for (const [i, [code, first, last, branchName, deptName, desigName]] of demoEmployees.entries()) {
     if (existing.some((e) => e.employeeCode === code)) continue;
     await api("POST", "/employees", {
       employeeCode: code,
@@ -201,7 +217,7 @@ async function main() {
       lastName: last,
       email: `${first}.${last}`.toLowerCase().replace(/\s+/g, "") + "@demo.local",
       branchId: branchOf(branchName).id,
-      departmentId: deptOf(deptName).id,
+      departmentId: deptOf(branchName, deptName).id,
       designationId: byName(designations, desigName)?.id,
       joinDate: "2026-01-05",
     });
@@ -213,7 +229,7 @@ async function main() {
   // Groups
   let groups = await api("GET", "/employees/groups");
   for (const g of GROUPS) {
-    const memberIds = EMPLOYEES.filter((e) => e[6].includes(g.name)).map((e) => empOf(e[0]).id);
+    const memberIds = demoEmployees.filter((e) => e[6].includes(g.name)).map((e) => empOf(e[0]).id);
     const found = byName(groups, g.name);
     if (found) continue;
     await api("POST", "/employees/groups", { name: g.name, description: g.description, memberIds });
@@ -271,10 +287,10 @@ async function main() {
       else throw err;
     }
   };
-  const demoDepts = Object.values(DEPARTMENTS).flat().map(deptOf).filter(Boolean);
   for (const d of demoDepts) await assign(DEPARTMENT_SHIFT[d.name] ?? DEFAULT_SHIFT, "DEPARTMENT", [d.id], d.name);
   await assign("Night Sun to Thu", "GROUP", [byName(groups, "Night Team").id], "Night Team");
-  await assign("Support Mon to Sat", "EMPLOYEE", [empOf("DM-020").id], "Akhil Krishnan");
+  const akhil = empOf("DM-020");
+  if (akhil) await assign("Support Mon to Sat", "EMPLOYEE", [akhil.id], "Akhil Krishnan");
   await backdateAssignments(today);
 
   // Rules: a holiday on a recent weekday, and a friendlier rule set for Customer Support
@@ -288,12 +304,12 @@ async function main() {
     await api("POST", "/rules/holidays", { name: "Demo company holiday", startDate: holidayDate, endDate: holidayDate, appliesTo: "ALL" });
     log(`  + holiday Demo company holiday on ${holidayDate}`);
   }
-  await ensureSupportRules(ruleSets, globalFull, deptOf("Customer Support"));
+  await ensureSupportRules(ruleSets, globalFull, deptOf("Bangalore HQ", "Customer Support"));
 
   // Machines: one demo gate per branch (new secret each run, only for these demo machines)
   let devices = await api("GET", "/devices");
   const gates = {};
-  for (const [i, branchName] of Object.keys(DEPARTMENTS).entries()) {
+  for (const [i, branchName] of demoBranches.entries()) {
     const branch = branchOf(branchName);
     const serial = `DEMO-GATE-${i + 1}`;
     let device = devices.find((d) => d.serialNumber === serial);
@@ -323,7 +339,7 @@ async function main() {
   for (const [branchName, gate] of Object.entries(gates)) {
     const now = localNow(gate.timeZone);
     const punches = [];
-    for (const [code, , , empBranch, deptName, , groupNames] of EMPLOYEES) {
+    for (const [code, , , empBranch, deptName, , groupNames] of demoEmployees) {
       if (empBranch !== branchName) continue;
       const emp = empOf(code);
       const shiftName = groupNames.includes("Night Team")
@@ -378,7 +394,7 @@ async function main() {
   // Work everything out: absent days and the new shifts need a full recalculation
   const res = await api("POST", "/attendance/recalculate", { from: addDays(today, -DAYS - CLEANUP_DAYS), to: today });
   log(`  = attendance engine queued ${res.queued} employee-days (watch Daily Attendance fill in)`);
-  log("\nDone. Logins (password admin123): admin, hradmin, branchadmin, manager, employee, supportlead, rahul");
+  log("\nDone. Logins (password admin123): admin, hradmin, branchadmin, manager, employee (@mphasis.com), sneha.lead, rahul (@demo.local)");
 }
 
 /** One person's punches on one day, with a mix of normal and problem days. */
@@ -423,7 +439,8 @@ async function seedRequests(today, empOf) {
   await req({ employeeId: empOf("DM-016").id, type: "LEAVE", startDate: nextMonday, endDate: addDays(nextMonday, 2), reason: "Travelling home" }, "leave (pending)");
   await req({ employeeId: empOf("DM-014").id, type: "MANUAL_LOG", punchTime: `${lastWeekday}T15:05`, punchState: "CHECK_OUT", reason: "Forgot to check out" }, "manual punch (pending)");
   await req({ employeeId: empOf("DM-010").id, type: "OVERTIME", startAt: `${lastWeekday}T18:00`, endAt: `${lastWeekday}T20:30`, reason: "Release support" }, "overtime (pending)");
-  await req({ employeeId: empOf("DM-021").id, type: "TRAINING", startAt: `${nextMonday}T10:00`, endAt: `${nextMonday}T13:00`, reason: "Security training", autoApprove: true }, "training (approved)");
+  const trainee = empOf("DM-021") ?? empOf("DM-012");
+  await req({ employeeId: trainee.id, type: "TRAINING", startAt: `${nextMonday}T10:00`, endAt: `${nextMonday}T13:00`, reason: "Security training", autoApprove: true }, "training (approved)");
   await req({ employeeId: empOf("DM-006").id, type: "LEAVE", startDate: addDays(nextMonday, 7), endDate: addDays(nextMonday, 7), reason: "Personal work" }, "leave (pending, to reject)");
 }
 
@@ -432,8 +449,8 @@ async function ensureSupportRules(ruleSets, globalFull, support) {
   let supportRules = byName(ruleSets, "Support team rules");
   if (!supportRules) {
     if (ruleSets.some((r) => r.departments?.some((d) => d.id === support.id))) return; // already has one
-    const { id, name, scope, isActive, employeeGroupId, employeeGroupName, departmentIds, createdAt, updatedAt, ...settings } = globalFull;
-    void [id, name, scope, isActive, employeeGroupId, employeeGroupName, departmentIds, createdAt, updatedAt];
+    const { id, name, scope, isActive, employeeGroupId, employeeGroupName, departmentIds, employees, createdAt, updatedAt, ...settings } = globalFull;
+    void [id, name, scope, isActive, employeeGroupId, employeeGroupName, departmentIds, employees, createdAt, updatedAt];
     try {
       await api("POST", "/rules", {
         ...settings,
@@ -467,9 +484,10 @@ async function ensureUser({ role, employeeId, email }) {
  * demo with history, the demo assignments that have no locked days yet are moved back.
  */
 async function backdateAssignments(today) {
-  const env = readFileSync(join(root, "apps", "api", ".env"), "utf8");
-  const url = env.match(/^DATABASE_URL\s*=\s*"?([^"\n]+)"?/m)?.[1];
-  if (!url) throw new Error("DATABASE_URL not found in apps/api/.env");
+  const url =
+    process.env.DATABASE_URL ??
+    readFileSync(join(root, "apps", "api", ".env"), "utf8").match(/^DATABASE_URL\s*=\s*"?([^"\n]+)"?/m)?.[1];
+  if (!url) throw new Error("DATABASE_URL not set and not found in apps/api/.env");
   const require = createRequire(join(root, "packages", "db", "package.json"));
   const { Client } = require("pg");
   const client = new Client({ connectionString: url });
