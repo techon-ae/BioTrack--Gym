@@ -1,5 +1,5 @@
-import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsNotEmpty, IsOptional, IsUUID, IsString, Max, MaxLength, Min } from "class-validator";
+import { Transform, Type } from "class-transformer";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsUUID, IsString, Max, MaxLength, Min } from "class-validator";
 import {
   FORMULA_EFFECTS,
   FORMULA_KINDS,
@@ -122,4 +122,26 @@ export class SaveStructureDto {
   @ArrayMaxSize(MAX_STRUCTURE_FORMULAS)
   @IsUUID("all", { each: true })
   formulaIds: string[];
+}
+
+export class CalculatePayrollDto {
+  /** YYYY-MM */
+  @IsString()
+  @MaxLength(7)
+  month: string;
+}
+
+export class FinalisePayrollDto {
+  /** `calculatedAt` of the draft that was looked at. */
+  @IsString()
+  @MaxLength(40)
+  calculatedAt: string;
+}
+
+export class PayrollRunQueryDto extends PayrollListQueryDto {
+  /** Only people with a problem or a warning. */
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === "true")
+  @IsBoolean()
+  attention?: boolean;
 }

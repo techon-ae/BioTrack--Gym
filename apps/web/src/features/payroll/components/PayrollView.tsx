@@ -2,6 +2,7 @@ import React from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@biometric/ui";
 import type { CanFn } from "../../auth/lib/permissions";
 import { FormulasTab } from "./FormulasTab";
+import { RunsTab } from "./RunsTab";
 import { SalariesTab } from "./SalariesTab";
 
 interface PayrollViewProps {
@@ -9,18 +10,22 @@ interface PayrollViewProps {
   onOpen: (page: string) => void;
 }
 
-/** Payroll: each person's salary, and the formulas that will work out pay. */
+/** Payroll: each person's salary, the formulas, and the pay worked out month by month. */
 export const PayrollView: React.FC<PayrollViewProps> = ({ can, onOpen }) => (
   <Tabs defaultValue="salaries">
     <TabsList aria-label="Payroll view">
       <TabsTrigger value="salaries">Salaries</TabsTrigger>
       <TabsTrigger value="formulas">Formulas</TabsTrigger>
+      <TabsTrigger value="runs">Monthly pay</TabsTrigger>
     </TabsList>
     <TabsContent value="salaries" className="pt-5">
       <SalariesTab can={can} onOpen={onOpen} />
     </TabsContent>
     <TabsContent value="formulas" className="pt-5">
       <FormulasTab can={can} />
+    </TabsContent>
+    <TabsContent value="runs" className="pt-5">
+      <RunsTab can={can} />
     </TabsContent>
   </Tabs>
 );

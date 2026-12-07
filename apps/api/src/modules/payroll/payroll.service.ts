@@ -315,7 +315,8 @@ export class PayrollService {
     return { currency: code };
   }
 
-  private async company(organizationId: string) {
+  /** The payroll currency and today's date in the company's time zone. */
+  async company(organizationId: string) {
     const [org] = await this.db
       .select({ payroll: organizations.payroll_currency, billing: organizations.currency, timeZone: organizations.default_timezone })
       .from(organizations)

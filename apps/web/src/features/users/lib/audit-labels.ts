@@ -87,6 +87,10 @@ const ACTION_LABELS: Record<string, string> = {
   FORMULA_CHANGED: "Changed a salary formula",
   FORMULA_REMOVED: "Removed a salary formula",
   PAYROLL_STRUCTURE_SAVED: "Set salary formulas for employees",
+  PAYROLL_CALCULATED: "Calculated a month's payroll",
+  PAYROLL_FINALISED: "Finalised a month's payroll",
+  PAYROLL_REOPENED: "Reopened a month's payroll",
+  PAYROLL_DRAFT_REMOVED: "Removed a draft payroll",
 };
 
 function humanize(code: string) {
