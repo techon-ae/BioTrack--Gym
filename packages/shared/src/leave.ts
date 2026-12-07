@@ -15,6 +15,18 @@ export const MAX_LEAVE_DAYS_PER_YEAR = 366;
 export interface LeavePolicy {
   leaveType: LeaveType;
   daysPerYear: number | null;
+  isPaid: boolean;
+}
+
+/** The built-in type that is never paid. */
+export const ALWAYS_UNPAID_LEAVE_TYPE: LeaveType = "UNPAID";
+
+/**
+ * Whether leave of this type is paid. `stored` is the company's setting (null or undefined: not set).
+ * Unpaid leave is never paid; every other type is paid unless the company switched that off.
+ */
+export function isPaidLeave(type: LeaveType, stored?: boolean | null): boolean {
+  return type !== ALWAYS_UNPAID_LEAVE_TYPE && (stored ?? true);
 }
 
 /** One person's position for one leave type and year. */
@@ -86,7 +98,7 @@ export function entitlement(daysPerYear: number, year: number, joinDate: string 
 }
 
 export function balanceFor(
-  policy: LeavePolicy | undefined,
+  policy: Pick<LeavePolicy, "leaveType" | "daysPerYear"> | undefined,
   year: number,
   employee: { joinDate: string | null; endDate: string | null },
   used: { adjusted: number; taken: number; booked: number; pending: number }
@@ -123,7 +135,7 @@ export function leaveShortfall(input: {
 }
 
 /** The leave types that have an allowance, in the order given. */
-export function trackedTypes(policies: readonly LeavePolicy[]): LeaveType[] {
+export function trackedTypes(policies: readonly Pick<LeavePolicy, "leaveType" | "daysPerYear">[]): LeaveType[] {
   return policies.filter((p) => p.daysPerYear !== null).map((p) => p.leaveType);
 }
 

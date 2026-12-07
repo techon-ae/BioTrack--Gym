@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { balanceFor, employedDaysInYear, entitlement, leaveShortfall, trackedTypes, validateAdjustment, validateAllowance } from "./leave.ts";
+import { balanceFor, employedDaysInYear, entitlement, isPaidLeave, leaveShortfall, trackedTypes, validateAdjustment, validateAllowance } from "./leave.ts";
 import { leaveTypeLabel, leaveTypeNameProblem } from "./requests.ts";
 
 test("employed days: whole year, joined mid-year, left mid-year, outside the year", () => {
@@ -72,4 +72,12 @@ test("company leave types: label and name checks", () => {
   assert.ok(leaveTypeNameProblem("sick"));
   assert.ok(leaveTypeNameProblem("Hajj leave", ["hajj leave"]));
   assert.ok(leaveTypeNameProblem("x"));
+});
+
+test("paid leave: paid unless switched off, and Unpaid leave never", () => {
+  assert.equal(isPaidLeave("SICK"), true);
+  assert.equal(isPaidLeave("Hajj leave", null), true);
+  assert.equal(isPaidLeave("CASUAL", false), false);
+  assert.equal(isPaidLeave("UNPAID"), false);
+  assert.equal(isPaidLeave("UNPAID", true), false);
 });

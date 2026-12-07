@@ -1,4 +1,18 @@
-import { daily_attendances, departments, employee_groups, employee_group_members, employees, branches, rule_sets, eq, and, sql } from "@biometric/db";
+import {
+  daily_attendances,
+  departments,
+  employee_groups,
+  employee_group_members,
+  employees,
+  branches,
+  leave_policies,
+  requests,
+  rule_sets,
+  eq,
+  and,
+  sql,
+} from "@biometric/db";
+import { ALWAYS_UNPAID_LEAVE_TYPE } from "@biometric/shared";
 import { employeeWhere } from "../../../common/scope/scope-filter";
 import {
   BY_PERSON,
@@ -94,6 +108,14 @@ export const summaryEmployee = (ctx: ReportContext): ReportQuery => ({
   order: BY_PERSON,
 });
 
+const LP = leave_policies;
+/** The leave request behind a LEAVE day and the company's setting for its type (one row at most). */
+const DAY_LEAVE = sql`LEFT JOIN ${requests} ON ${requests.id} = ${D.leave_request_id}
+  LEFT JOIN ${LP} ON ${LP.organization_id} = ${D.organization_id} AND ${LP.leave_type} = ${requests.leave_type}`;
+/** The shared `isPaidLeave`, negated. A leave with no type is paid. */
+const UNPAID_LEAVE_DAYS = sql`(count(*) FILTER (WHERE ${D.status} = 'LEAVE'
+  AND (${requests.leave_type} = ${ALWAYS_UNPAID_LEAVE_TYPE} OR ${LP.is_paid} IS FALSE)))`;
+
 /**
  * Payroll attendance: one month per person over finished days only (today is still running).
  * Payable days are worked out as `payableDays` in shared.
@@ -105,11 +127,13 @@ export const summaryPayroll = (ctx: ReportContext): ReportQuery => {
         ${n("PRESENT")}::int AS "present",
         ${n("HALF_DAY")}::int AS "halfDays",
         ${n("LEAVE")}::int AS "leave",
+        ${UNPAID_LEAVE_DAYS}::int AS "unpaidLeave",
         ${n("HOLIDAY")}::int AS "holidays",
         ${n("WEEKEND")}::int AS "weekends",
         ${n("ABSENT")}::int AS "absent",
         ${n("INCOMPLETE")}::int AS "incomplete",
-        (${n("PRESENT")} + ${n("HALF_DAY")} * 0.5 + ${n("LEAVE")} + ${n("HOLIDAY")} + ${n("WEEKEND")})::float8 AS "payable",
+        (${n("PRESENT")} + ${n("HALF_DAY")} * 0.5 + ${n("LEAVE")} - ${UNPAID_LEAVE_DAYS}
+          + ${n("HOLIDAY")} + ${n("WEEKEND")})::float8 AS "payable",
         coalesce(sum(${D.late_minutes}), 0)::int AS "lateMinutes",
         coalesce(sum(${D.early_leave_minutes}), 0)::int AS "earlyMinutes",
         coalesce(sum(${D.worked_minutes}), 0)::int AS "worked",
@@ -122,6 +146,7 @@ export const summaryPayroll = (ctx: ReportContext): ReportQuery => {
         ${E.id}::text AS "_id"
       ${PERSON_FROM}
       ${DAY_RULES}
+      ${DAY_LEAVE}
       WHERE ${dayConditions(ctx)} AND NOT ${D.provisional}
       GROUP BY ${PERSON_GROUP}`,
     order: BY_PERSON,
