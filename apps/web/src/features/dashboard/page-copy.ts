@@ -102,7 +102,7 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
         description: "Punches, hours, overtime, leave and attendance totals, worked out from what is already saved. Download any report as Excel or CSV.",
       };
     case "payroll":
-      return { title: "Payroll", description: "Salaries and pay, worked out from attendance." };
+      return { title: "Payroll", description: "Each person's basic salary and how they are paid." };
     case "manual-logs":
       return { title: "Manual Log", description: "Missed punches added by hand. Approve or reject what is waiting." };
     case "shift-change":

@@ -81,6 +81,7 @@ async function bootstrap() {
     .addTag("User & Role Management (Area B)", "Portal user account provisioning, RBAC role feature permission toggles & matrix, and audit logs")
     .addTag("Workforce Management (Area C)", "Employee directory, biometric device PINs, branch transfers, terminations, and employee groups")
     .addTag("Shifts & Scheduling (Area E)", "Breaks, time tables, shifts and shift assignments")
+    .addTag("Payroll", "Salaries and how people are paid")
     .addTag("Rules & Holidays (Area E)", "Global, department and group rule sets: holidays, weekends, overtime, late and early rules, alert limits")
     .addTag("Alerts (Area E)", "Log of late, early-leave and absence alerts that were sent or tried")
     .addTag("Approvals (Area G)", "Manual logs, leave, overtime and training: add, approve, reject, revoke, with history")

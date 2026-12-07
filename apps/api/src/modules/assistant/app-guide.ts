@@ -192,7 +192,7 @@ const STAFF_TASKS: Task[] = [
     needs: ["payroll", "read"],
     page: page("payroll", "Payroll"),
     steps:
-      "Menu: Daily operation > Payroll. Salaries and pay calculation are not available in the app yet. The month's attendance totals for pay are in Reports > Payroll attendance.",
+      "Menu: Daily operation > Payroll. On a person's row, Salary adds a basic monthly salary from a date and Payment sets bank transfer, cash or cheque. Calculating pay is not available in the app yet. The month's attendance totals for pay are in Reports > Payroll attendance.",
   },
   {
     title: "Add a sign-in account",

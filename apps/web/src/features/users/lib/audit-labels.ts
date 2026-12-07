@@ -79,6 +79,10 @@ const ACTION_LABELS: Record<string, string> = {
   SUPER_ADMIN_PASSWORD_CHANGED: "Super Admin changed their password",
   COMPANY_ADMIN_PASSWORD_RESET: "Super Admin reset a company admin's password",
   REACTIVATE_COMPANY: "Reactivated a company",
+  SALARY_ADDED: "Added a salary",
+  SALARY_REMOVED: "Removed a salary",
+  PAYMENT_DETAILS_SAVED: "Saved payment details",
+  PAYROLL_CURRENCY_CHANGED: "Changed the payroll currency",
 };
 
 function humanize(code: string) {

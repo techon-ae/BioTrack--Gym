@@ -8,6 +8,7 @@ export * from "./rules";
 export * from "./attendance";
 export * from "./requests";
 export * from "./leave";
+export * from "./payroll";
 export * from "./report-schedules";
 export * from "./assistant";
 export * from "./notifications";
