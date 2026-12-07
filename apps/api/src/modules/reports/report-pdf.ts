@@ -10,6 +10,8 @@ const LINE = "#e2e8f0";
 
 const MARGIN = 36;
 const HEADER_H = 22;
+/** More text columns than this do not fit across A4, so the report is printed on A3. */
+const MAX_A4_COLUMNS = 18;
 
 export interface ReportPdfInput {
   title: string;
@@ -26,12 +28,17 @@ export interface ReportPdfInput {
   company?: { name: string; details: string; logo: Buffer | null };
 }
 
-/** Column widths from the longest text in each, squeezed or stretched to the page width. */
-function columnWidths(columns: ReportColumn[], rows: ReportRow[], total: number, fontSize: number): number[] {
-  const char = fontSize * 0.55;
+/**
+ * Column widths from the longest text in each, squeezed or stretched to the page width. On a very
+ * wide report only the longest word of a heading counts, since headings wrap and values must not be cut.
+ */
+function columnWidths(columns: ReportColumn[], rows: ReportRow[], total: number, fontSize: number, wide: boolean): number[] {
+  const char = fontSize * (wide ? 0.62 : 0.55);
+  // Headings are bold capitals, about a fifth wider than ordinary text.
+  const heading = (c: ReportColumn) => (wide ? Math.ceil(Math.max(...c.label.split(" ").map((w) => w.length)) * 1.2) : c.label.length);
   const wanted = columns.map((c) => {
     const sample = rows.slice(0, 200);
-    const longest = sample.reduce((m, r) => Math.max(m, cellText(c, r[c.key]).length), c.label.length);
+    const longest = sample.reduce((m, r) => Math.max(m, cellText(c, r[c.key]).length), heading(c));
     if (isDayColumn(c)) return fontSize * 2.4;
     return Math.max(28, Math.min(longest, 36) * char + 14);
   });
@@ -66,11 +73,12 @@ function drawLogo(doc: InstanceType<typeof PDFDocument>, logo: Buffer | null): b
 
 /**
  * A printable report: coloured title band, filter line, a table with a repeated header, striped
- * rows and right-aligned numbers, and a footer with page numbers. Landscape A4 so wide reports fit.
+ * rows and right-aligned numbers, and a footer with page numbers. Landscape, A3 for very wide reports.
  */
 export function reportToPdf(input: ReportPdfInput): Promise<Buffer> {
   const { columns, rows } = input;
-  const doc = new PDFDocument({ size: "A4", layout: "landscape", margin: MARGIN, bufferPages: true, info: { Title: input.title } });
+  const wide = columns.filter((c) => !isDayColumn(c)).length > MAX_A4_COLUMNS;
+  const doc = new PDFDocument({ size: wide ? "A3" : "A4", layout: "landscape", margin: MARGIN, bufferPages: true, info: { Title: input.title } });
   const chunks: Buffer[] = [];
   doc.on("data", (c: Buffer) => chunks.push(c));
   const done = new Promise<Buffer>((resolve, reject) => {
@@ -83,8 +91,9 @@ export function reportToPdf(input: ReportPdfInput): Promise<Buffer> {
   const inner = pageW - MARGIN * 2;
   const fontSize = columns.length > 14 ? 6.5 : columns.length > 9 ? 7.5 : 8.5;
   const rowH = fontSize + 10;
-  const widths = columnWidths(columns, rows, inner, fontSize);
+  const widths = columnWidths(columns, rows, inner, fontSize, wide);
   const right = columns.map((c) => c.type === "minutes" || c.type === "number");
+  const cellPad = wide ? 3 : 6;
 
   // Title band (first page only)
   doc.rect(0, 0, pageW, 78).fill(PRIMARY);
@@ -105,16 +114,20 @@ export function reportToPdf(input: ReportPdfInput): Promise<Buffer> {
     y += 16;
   }
 
+  // On a very wide report headings wrap by words, and the band grows to hold the tallest one.
+  doc.font("Helvetica-Bold").fontSize(fontSize - 0.5);
+  const headerH = columns.reduce((h, c, i) => (!wide || isDayColumn(c) ? h : Math.max(h, doc.heightOfString(c.label.toUpperCase(), { width: widths[i] - cellPad * 2 }) + 15)), HEADER_H);
+
   const drawHeader = () => {
-    doc.roundedRect(MARGIN, y, inner, HEADER_H, 5).fill(BAND);
+    doc.roundedRect(MARGIN, y, inner, headerH, 5).fill(BAND);
     let x = MARGIN;
     doc.font("Helvetica-Bold").fontSize(fontSize - 0.5).fillColor(PRIMARY);
     columns.forEach((c, i) => {
-      const hp = isDayColumn(c) ? 1 : 6;
-      doc.text(c.label.toUpperCase(), x + hp, y + 7.5, { width: widths[i] - hp * 2, align: right[i] ? "right" : isDayColumn(c) ? "center" : "left", lineBreak: false, ellipsis: true });
+      const hp = isDayColumn(c) ? 1 : cellPad;
+      doc.text(c.label.toUpperCase(), x + hp, y + 7.5, { width: widths[i] - hp * 2, align: right[i] ? "right" : isDayColumn(c) ? "center" : "left", lineBreak: wide && !isDayColumn(c), ellipsis: true });
       x += widths[i];
     });
-    y += HEADER_H + 2;
+    y += headerH + 2;
   };
 
   drawHeader();
@@ -135,13 +148,13 @@ export function reportToPdf(input: ReportPdfInput): Promise<Buffer> {
     columns.forEach((c, i) => {
       const text = cellText(c, row[c.key]) || "-";
       const isDay = isDayColumn(c);
-      const pad = isDay ? 1 : 6;
+      const pad = isDay ? 1 : cellPad;
       const strong = c.key === "employee";
       doc
         .font(strong || (isDay && LETTER_COLOR[text]) ? "Helvetica-Bold" : "Helvetica")
         .fontSize(fontSize)
         .fillColor(text === "-" ? "#cbd5e1" : isDay && LETTER_COLOR[text] ? LETTER_COLOR[text] : strong ? INK : "#334155")
-        .text(text, x + pad, y + (rowH - fontSize) / 2 - 1, { width: widths[i] - pad * 2, align: right[i] ? "right" : isDay ? "center" : "left", lineBreak: false, ellipsis: true });
+        .text(text, x + pad, y + (rowH - fontSize) / 2 - 1, { width: widths[i] - pad * 2, align: right[i] ? "right" : isDay ? "center" : "left", lineBreak: false, ellipsis: true, height: wide && !isDay ? fontSize + 1 : undefined });
       x += widths[i];
     });
     doc.moveTo(MARGIN, y + rowH).lineTo(MARGIN + inner, y + rowH).lineWidth(0.4).strokeColor(LINE).stroke();
