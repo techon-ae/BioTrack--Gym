@@ -25,8 +25,9 @@ const REMOVED_COLUMNS = [{ table: "organizations", column: "password_level" }];
  * would otherwise drop the old column and with it the knowledge of who each holiday was for. The new
  * table is written exactly as drizzle-kit writes it, so push finds nothing left to change. A holiday of a
  * rule set that was switched off reached nobody, and stays that way (a list with no names).
+ * A database from before personal rule sets has neither their table nor their scope to copy from.
  */
-const HOLIDAYS_GET_TARGETS = `
+const holidaysGetTargets = (hasPersonalSets) => `
   ALTER TABLE public.holidays ADD COLUMN IF NOT EXISTS applies_to character varying(12) DEFAULT 'ALL' NOT NULL;
   ALTER TABLE public.holidays DROP CONSTRAINT IF EXISTS holidays_applies_to_chk;
   ALTER TABLE public.holidays ADD CONSTRAINT holidays_applies_to_chk CHECK (applies_to IN ('ALL', 'DEPARTMENTS', 'GROUPS', 'EMPLOYEES'));
@@ -58,10 +59,14 @@ const HOLIDAYS_GET_TARGETS = `
   INSERT INTO public.holiday_targets (organization_id, holiday_id, employee_group_id)
     SELECT h.organization_id, h.id, r.employee_group_id FROM public.holidays h
     JOIN public.rule_sets r ON r.id = h.rule_set_id AND r.is_active AND r.scope = 'GROUP' AND r.employee_group_id IS NOT NULL;
-  INSERT INTO public.holiday_targets (organization_id, holiday_id, employee_id)
+  ${
+    hasPersonalSets
+      ? `INSERT INTO public.holiday_targets (organization_id, holiday_id, employee_id)
     SELECT h.organization_id, h.id, e.employee_id FROM public.holidays h
-    JOIN public.rule_sets r ON r.id = h.rule_set_id AND r.is_active AND r.scope = 'EMPLOYEE'
-    JOIN public.rule_set_employees e ON e.rule_set_id = r.id;
+    JOIN public.rule_sets r ON r.id = h.rule_set_id AND r.is_active AND r.scope::text = 'EMPLOYEE'
+    JOIN public.rule_set_employees e ON e.rule_set_id = r.id;`
+      : ""
+  }
 
   ALTER TABLE public.holidays DROP COLUMN rule_set_id;
   CREATE INDEX IF NOT EXISTS holidays_org_start_idx ON public.holidays (organization_id, start_date);
@@ -85,8 +90,9 @@ try {
     "SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'holidays' AND column_name = 'rule_set_id'"
   );
   if (oldHolidays) {
+    const { rows } = await client.query("SELECT to_regclass('public.rule_set_employees') IS NOT NULL AS present");
     // One query string runs as one transaction: all of it, or nothing.
-    await client.query(HOLIDAYS_GET_TARGETS);
+    await client.query(holidaysGetTargets(rows[0].present));
     console.log("pre-push: holidays now list who they are for");
   }
   // Removed settings. Dropped here because push would stop to ask about losing data.

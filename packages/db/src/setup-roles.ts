@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { Client } from "pg";
 
 /**
@@ -14,6 +16,9 @@ import { Client } from "pg";
 const sqlLiteral = (value: string) => `'${value.replace(/'/g, "''")}'`;
 
 async function setupRoles() {
+  // The same database as `db:push`: the API's .env unless the URL is already set.
+  const env = path.resolve(__dirname, "../../../apps/api/.env");
+  if (!process.env.DATABASE_URL && fs.existsSync(env)) process.loadEnvFile(env);
   const client = new Client({
     connectionString:
       process.env.DATABASE_URL ||
