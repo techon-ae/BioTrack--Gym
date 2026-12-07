@@ -257,6 +257,8 @@ Also done:
 P2 done:
 - **Payroll attendance report** (`summary_payroll`, under Summaries and payroll): one month per person, finished days only.
   - Payable days = present + half days x 0.5 + leave - unpaid leave + holidays + weekends (`payableDays`).
+  - Required time = the working time the shifts asked for; blank when a day in the month was worked out before it was saved.
+  - Late and early-out time to deduct counts present days only, so a half or absent day is not charged twice.
   - Checked: no person's payable total differs from that sum, and one person was checked day by day against the database.
 - **Early-out days and minutes** added to the Employee, Department and Group summaries. They match the database totals.
 - **PDF export capped** at 5,000 rows (`MAX_REPORT_PDF_ROWS`); CSV and XLSX keep 50,000.

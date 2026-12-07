@@ -512,6 +512,8 @@ test("flexible hours: any start works, 8 h is a full day, never late, overtime i
 
   // Starting at 11:00 and finishing at 19:00 is 8 h: present, not late, not early.
   const late = run({}, "11:00", "19:00");
+  // The day asks for the required hours, not the whole 13 h window.
+  assert.equal(late.scheduledMinutes, 480);
   assert.equal(late.status, "PRESENT");
   assert.equal(late.lateMinutes, 0);
   assert.equal(late.earlyLeaveMinutes, 0);
@@ -586,3 +588,10 @@ test("steps that only say nothing applied are marked quiet", () => {
   assert.ok(!absent.trace.at(-1)?.quiet);
 });
 
+test("required time: the shift without its break, nothing on a weekend, holiday or day with no shift", () => {
+  const minutes = (over: Partial<AttendanceInput>) => rowOf(computeDay(input(over))).scheduledMinutes;
+  assert.equal(minutes({}), 420);
+  assert.equal(minutes({ dayType: "WEEKEND" }), 0);
+  assert.equal(minutes({ dayType: "HOLIDAY" }), 0);
+  assert.equal(minutes({ shifts: { prev: null, day: null, next: null }, punches: dayPunches("09:00", "17:00") }), 0);
+});

@@ -284,7 +284,8 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     kind: "summary_payroll",
     group: "summary",
     label: "Payroll attendance",
-    description: "Month totals per person with payable days. Incomplete days and unpaid leave are not paid.",
+    description:
+      "Month totals per person with payable days. Incomplete days and unpaid leave are not paid. Late and early time is to deduct only on present days.",
     period: "month",
     columns: [
       ...PERSON,
@@ -297,8 +298,11 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
       col("absent", "Absent", "number"),
       col("incomplete", "Incomplete", "number"),
       col("payable", "Payable days", "number"),
+      col("scheduled", "Required time", "minutes"),
       col("lateMinutes", "Late time", "minutes"),
       col("earlyMinutes", "Early out time", "minutes"),
+      col("lateDeduct", "Late to deduct", "minutes"),
+      col("earlyDeduct", "Early out to deduct", "minutes"),
       col("worked", "Worked", "minutes"),
       col("overtime", "Overtime", "minutes"),
       col("otLevel1", "OT level 1", "minutes"), col("otLevel2", "OT level 2", "minutes"), col("otLevel3", "OT level 3", "minutes"),
@@ -575,6 +579,13 @@ const nextDate = (date: string): string => {
   const next = new Date(Date.UTC(y, m - 1, d + 1));
   return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}`;
 };
+
+/**
+ * The only days whose late and early time is deducted from pay. A half, absent, incomplete or unpaid
+ * day already loses pay as a day, and a paid leave day is paid in full: counting minutes there too
+ * would charge the same time twice.
+ */
+export const LATENESS_DEDUCTED_STATUS: DayStatus = "PRESENT";
 
 /**
  * Days to pay for in the Payroll attendance report (the SQL there does the same sum). Absent,

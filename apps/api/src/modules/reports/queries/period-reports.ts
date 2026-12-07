@@ -12,7 +12,7 @@ import {
   and,
   sql,
 } from "@biometric/db";
-import { ALWAYS_UNPAID_LEAVE_TYPE } from "@biometric/shared";
+import { ALWAYS_UNPAID_LEAVE_TYPE, LATENESS_DEDUCTED_STATUS } from "@biometric/shared";
 import { employeeWhere } from "../../../common/scope/scope-filter";
 import {
   BY_PERSON,
@@ -116,6 +116,11 @@ const DAY_LEAVE = sql`LEFT JOIN ${requests} ON ${requests.id} = ${D.leave_reques
 const UNPAID_LEAVE_DAYS = sql`(count(*) FILTER (WHERE ${D.status} = 'LEAVE'
   AND (${requests.leave_type} = ${ALWAYS_UNPAID_LEAVE_TYPE} OR ${LP.is_paid} IS FALSE)))`;
 
+/** Blank rather than a part total when some day was worked out before required time was saved. */
+const REQUIRED_TIME = sql`(CASE WHEN bool_or(${D.scheduled_minutes} IS NULL) THEN NULL ELSE sum(${D.scheduled_minutes}) END)`;
+const deductible = (minutes: typeof D.late_minutes | typeof D.early_leave_minutes) =>
+  sql`coalesce(sum(${minutes}) FILTER (WHERE ${D.status} = ${LATENESS_DEDUCTED_STATUS}), 0)`;
+
 /**
  * Payroll attendance: one month per person over finished days only (today is still running).
  * Payable days are worked out as `payableDays` in shared.
@@ -134,8 +139,11 @@ export const summaryPayroll = (ctx: ReportContext): ReportQuery => {
         ${n("INCOMPLETE")}::int AS "incomplete",
         (${n("PRESENT")} + ${n("HALF_DAY")} * 0.5 + ${n("LEAVE")} - ${UNPAID_LEAVE_DAYS}
           + ${n("HOLIDAY")} + ${n("WEEKEND")})::float8 AS "payable",
+        ${REQUIRED_TIME}::int AS "scheduled",
         coalesce(sum(${D.late_minutes}), 0)::int AS "lateMinutes",
         coalesce(sum(${D.early_leave_minutes}), 0)::int AS "earlyMinutes",
+        ${deductible(D.late_minutes)}::int AS "lateDeduct",
+        ${deductible(D.early_leave_minutes)}::int AS "earlyDeduct",
         coalesce(sum(${D.worked_minutes}), 0)::int AS "worked",
         coalesce(sum(${D.overtime_minutes}), 0)::int AS "overtime",
         coalesce(sum(${D.ot_level1_minutes}), 0)::int AS "otLevel1",

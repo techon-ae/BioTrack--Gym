@@ -104,6 +104,7 @@ export class AttendanceEngineService {
       shift_over: r.shiftOver,
       first_in_at: r.firstInAt,
       last_out_at: r.lastOutAt,
+      scheduled_minutes: r.scheduledMinutes,
       worked_minutes: r.workedMinutes,
       break_minutes: r.breakMinutes,
       late_minutes: r.lateMinutes,
