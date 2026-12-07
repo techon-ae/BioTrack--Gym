@@ -15,6 +15,7 @@ import { MessagesModule } from "./modules/messages/messages.module";
 import { RulesModule } from "./modules/rules/rules.module";
 import { RequestsModule } from "./modules/requests/requests.module";
 import { LeaveModule } from "./modules/leave/leave.module";
+import { PayrollModule } from "./modules/payroll/payroll.module";
 import { AttendanceModule } from "./modules/attendance/attendance.module";
 import { PinsModule } from "./modules/pins/pins.module";
 import { AlertsModule } from "./modules/alerts/alerts.module";
@@ -53,6 +54,7 @@ import { TenantContextInterceptor } from "./common/interceptors/tenant-context.i
     RulesModule,
     RequestsModule,
     LeaveModule,
+    PayrollModule,
     AttendanceModule,
     PinsModule,
     AlertsModule,

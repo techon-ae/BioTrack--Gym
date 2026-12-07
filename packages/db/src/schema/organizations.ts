@@ -44,6 +44,8 @@ export const organizations = pgTable("organizations", {
   valid_until: date("valid_until"),
   price: numeric("price", { precision: 10, scale: 2 }),
   currency: varchar("currency", { length: 3 }).default("AED").notNull(),
+  // Currency salaries are in. Null: the same as `currency` (the one the company is billed in).
+  payroll_currency: varchar("payroll_currency", { length: 3 }),
   // Suspended automatically because valid_until passed: moving the date forward reactivates it by itself.
   suspended_for_expiry: boolean("suspended_for_expiry").default(false).notNull(),
   // Each holds the end date it was done for (warning 14 days before, 3 days before, suspension).

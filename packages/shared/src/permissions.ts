@@ -287,8 +287,7 @@ export const PERMISSION_MODULES = [
     label: "Payroll",
     description: "Salaries and pay. Only the Company Admin has it until another role is given it.",
     area: "Payroll",
-    // No payroll route exists yet; the salary routes must check it when they are added.
-    enforced: false,
+    enforced: true,
     hints: {
       read: "See salaries and payroll",
       create: "Add salaries and payroll entries",

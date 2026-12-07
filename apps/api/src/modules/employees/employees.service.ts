@@ -13,6 +13,7 @@ import {
   designation_branches,
   employees,
   employee_photos,
+  employee_salaries,
   audit_logs,
   daily_attendances,
   requests,
@@ -602,6 +603,10 @@ export class EmployeesService {
         throw new ConflictException(
           "This employee has attendance history, so deleting would erase payroll records. Use End employment instead."
         );
+      }
+      const [pay] = await tx.select({ n: sql<number>`count(*)::int` }).from(employee_salaries).where(eq(employee_salaries.employee_id, employeeId));
+      if (pay.n > 0) {
+        throw new ConflictException("This employee has payroll records. Use End employment instead.");
       }
       const logins = await countOf(users, users.employee_id);
       if (logins > 0) {
