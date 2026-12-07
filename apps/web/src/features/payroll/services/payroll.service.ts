@@ -4,6 +4,7 @@ import type {
   FormulaEffect,
   FormulaKind,
   PaymentMethod,
+  PayrollEmployeeOption,
   PayrollEmployeePage,
   PayrollFormula,
 } from "@biometric/shared";
@@ -45,6 +46,9 @@ export const payrollApi = {
   savePayment: (id: string, input: PaymentInput) =>
     apiClient<{ saved: boolean }>(`/payroll/employees/${id}/payment`, { method: "PUT", body: json(input) }),
   saveCurrency: (currency: string) => apiClient<{ currency: string }>("/payroll/currency", { method: "PUT", body: json({ currency }) }),
+  employeeOptions: () => apiClient<PayrollEmployeeOption[]>("/payroll/employee-options"),
+  saveStructure: (employeeIds: string[], formulaIds: string[]) =>
+    apiClient<{ saved: number }>("/payroll/structures", { method: "PUT", body: json({ employeeIds, formulaIds }) }),
   formulas: () => apiClient<PayrollFormula[]>("/payroll/formulas"),
   saveFormula: (id: string | undefined, input: FormulaInput) =>
     apiClient<{ id: string }>(id ? `/payroll/formulas/${id}` : "/payroll/formulas", { method: id ? "PUT" : "POST", body: json(input) }),

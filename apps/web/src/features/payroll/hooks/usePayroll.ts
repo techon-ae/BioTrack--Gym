@@ -15,6 +15,9 @@ export const useEmployeePayroll = (employeeId: string | null) =>
     gcTime: 0,
   });
 
+export const usePayrollEmployeeOptions = (enabled: boolean) =>
+  useQuery({ queryKey: ["payroll", "options"], queryFn: payrollApi.employeeOptions, enabled });
+
 export function usePayrollMutations() {
   const queryClient = useQueryClient();
   const done = (message: string) => () => {
@@ -47,5 +50,11 @@ export function usePayrollMutations() {
     onError: failed("Could not save the currency."),
   });
 
-  return { addSalary, removeSalary, savePayment, saveCurrency };
+  const saveStructure = useMutation({
+    mutationFn: (v: { employeeIds: string[]; formulaIds: string[] }) => payrollApi.saveStructure(v.employeeIds, v.formulaIds),
+    onSuccess: done("Formulas saved."),
+    onError: failed("Could not save the formulas."),
+  });
+
+  return { addSalary, removeSalary, savePayment, saveCurrency, saveStructure };
 }

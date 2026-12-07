@@ -1,11 +1,13 @@
 import { Type } from "class-transformer";
-import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsNotEmpty, IsOptional, IsUUID, IsString, Max, MaxLength, Min } from "class-validator";
 import {
   FORMULA_EFFECTS,
   FORMULA_KINDS,
   MAX_FORMULA_LENGTH,
   MAX_FORMULA_NAME_LENGTH,
   MAX_LEAVE_TYPE_LENGTH,
+  MAX_STRUCTURE_FORMULAS,
+  MAX_STRUCTURE_PEOPLE,
   PAYMENT_METHODS,
   type FormulaEffect,
   type FormulaKind,
@@ -106,4 +108,18 @@ export class SaveFormulaDto {
   @IsString()
   @MaxLength(200)
   remarks?: string;
+}
+
+export class SaveStructureDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_STRUCTURE_PEOPLE)
+  @IsUUID("all", { each: true })
+  employeeIds: string[];
+
+  /** Empty takes every formula away. */
+  @IsArray()
+  @ArrayMaxSize(MAX_STRUCTURE_FORMULAS)
+  @IsUUID("all", { each: true })
+  formulaIds: string[];
 }

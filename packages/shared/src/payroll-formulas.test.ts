@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluateFormula, formulaEffect, parseFormula, tryFormula, type FormulaKind } from "./payroll-formulas.ts";
+import { evaluateFormula, formulaEffect, parseFormula, structureProblem, tryFormula, type FormulaKind } from "./payroll-formulas.ts";
 
 const value = (text: string, values: Record<string, number> = {}, kind: FormulaKind = "INCREASE") => {
   const parsed = parseFormula(text, kind);
@@ -54,4 +54,11 @@ test("the kind decides whether pay goes up or down, except for leave", () => {
   assert.equal(formulaEffect("EXCEPTION"), "SUBTRACT");
   assert.equal(formulaEffect("LEAVE"), "SUBTRACT");
   assert.equal(formulaEffect("LEAVE", "ADD"), "ADD");
+});
+
+test("one person cannot have two formulas for the same leave type", () => {
+  const leave = (name: string, leaveType: string) => ({ name, leaveType, kind: "LEAVE" as const });
+  const overtime = { name: "OT", leaveType: null, kind: "OVERTIME" as const };
+  assert.equal(structureProblem([overtime, { ...overtime, name: "OT2" }, leave("A", "SICK"), leave("B", "UNPAID")]), null);
+  assert.match(structureProblem([leave("A", "SICK"), leave("B", "SICK")]) ?? "", /same leave type/);
 });

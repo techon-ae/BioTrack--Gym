@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Button, DataTable, FilterBar, SearchField, type ColumnDef } from "@biometric/ui";
-import { PAYMENT_METHOD_LABELS, formatAmount, type PayrollEmployeeRow } from "@biometric/shared";
+import { PAYMENT_METHOD_LABELS, Role, formatAmount, type PayrollEmployeeRow } from "@biometric/shared";
+import { useAuth } from "../../auth/hooks/useAuth";
 import type { CanFn } from "../../auth/lib/permissions";
 import { usePayrollEmployees } from "../hooks/usePayroll";
+import { usePayrollFormulas } from "../hooks/usePayrollFormulas";
 import { CurrencyDialog } from "./CurrencyDialog";
 import { PaymentDialog } from "./PaymentDialog";
 import { SalaryDialog } from "./SalaryDialog";
+import { StructureDialog } from "./StructureDialog";
 
 const PAGE_SIZE = 25;
 
@@ -14,7 +17,7 @@ interface SalariesTabProps {
   onOpen: (page: string) => void;
 }
 
-/** Each person's basic salary and how they are paid. */
+/** Each person's basic salary, how they are paid and which formulas apply to them. */
 export const SalariesTab: React.FC<SalariesTabProps> = ({ can, onOpen }) => {
   const [page, setPage] = useState(1);
   const [searchText, setSearchText] = useState("");
@@ -22,6 +25,10 @@ export const SalariesTab: React.FC<SalariesTabProps> = ({ can, onOpen }) => {
   const [salaryOf, setSalaryOf] = useState<PayrollEmployeeRow | null>(null);
   const [paymentOf, setPaymentOf] = useState<PayrollEmployeeRow | null>(null);
   const [currencyOpen, setCurrencyOpen] = useState(false);
+  const [formulasOf, setFormulasOf] = useState<PayrollEmployeeRow | "many" | null>(null);
+  const formulas = usePayrollFormulas();
+  const { user } = useAuth();
+  const own = formulasOf !== null && formulasOf !== "many" && user?.role !== Role.COMPANY_ADMIN && user?.employeeId === formulasOf.employeeId;
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -74,6 +81,14 @@ export const SalariesTab: React.FC<SalariesTabProps> = ({ can, onOpen }) => {
           row.original.paymentMethod ? PAYMENT_METHOD_LABELS[row.original.paymentMethod] : <span className="text-ink-3">Not set</span>,
       },
       {
+        id: "formulas",
+        header: "Formulas",
+        cell: ({ row }) => {
+          const names = (formulas.data ?? []).filter((f) => row.original.formulaIds.includes(f.id)).map((f) => f.name);
+          return names.length ? <span>{names.join(", ")}</span> : <span className="text-ink-3">None</span>;
+        },
+      },
+      {
         id: "actions",
         header: "",
         cell: ({ row }) => (
@@ -84,11 +99,14 @@ export const SalariesTab: React.FC<SalariesTabProps> = ({ can, onOpen }) => {
             <Button size="sm" variant="outline" onClick={() => setPaymentOf(row.original)}>
               Payment
             </Button>
+            <Button size="sm" variant="outline" onClick={() => setFormulasOf(row.original)}>
+              Formulas
+            </Button>
           </div>
         ),
       },
     ],
-    [currency, today]
+    [currency, today, formulas.data]
   );
 
   return (
@@ -98,6 +116,11 @@ export const SalariesTab: React.FC<SalariesTabProps> = ({ can, onOpen }) => {
           <SearchField value={searchText} onValueChange={setSearchText} placeholder="Search name or ID..." />
         </FilterBar>
         <div className="flex flex-wrap gap-2">
+          {can("payroll", "update") && (
+            <Button size="sm" variant="outline" onClick={() => setFormulasOf("many")}>
+              Set formulas for many
+            </Button>
+          )}
           {list.data?.canChangeCurrency && (
             <Button size="sm" variant="outline" onClick={() => setCurrencyOpen(true)}>
               Currency: {currency}
@@ -131,6 +154,7 @@ export const SalariesTab: React.FC<SalariesTabProps> = ({ can, onOpen }) => {
         onClose={() => setSalaryOf(null)}
       />
       <PaymentDialog row={paymentOf} canEdit={can("payroll", "update")} onClose={() => setPaymentOf(null)} />
+      <StructureDialog target={formulasOf} canEdit={can("payroll", "update")} own={own} onClose={() => setFormulasOf(null)} />
       <CurrencyDialog open={currencyOpen} currency={currency} onClose={() => setCurrencyOpen(false)} />
     </div>
   );

@@ -192,7 +192,7 @@ const STAFF_TASKS: Task[] = [
     needs: ["payroll", "read"],
     page: page("payroll", "Payroll"),
     steps:
-      "Menu: Daily operation > Payroll. On the Salaries tab, on a person's row, Salary adds a basic monthly salary from a date and Payment sets bank transfer, cash or cheque. On the Formulas tab, Add formula saves a named formula (overtime; late, early or absence; leave; fixed increase; fixed deduction) built from variables such as basic_salary and ot1_hours; changing formulas needs access to the whole company. Formulas are not applied to anyone yet, and calculating pay is not available in the app yet. The month's attendance totals for pay are in Reports > Payroll attendance.",
+      "Menu: Daily operation > Payroll. On the Salaries tab, on a person's row, Salary adds a basic monthly salary from a date and Payment sets bank transfer, cash or cheque. On the Formulas tab, Add formula saves a named formula (overtime; late, early or absence; leave; fixed increase; fixed deduction) built from variables such as basic_salary and ot1_hours; changing formulas needs access to the whole company. To give people formulas, use Formulas on a person's row of the Salaries tab, or Set formulas for many (this replaces what they had). Calculating pay is not available in the app yet. The month's attendance totals for pay are in Reports > Payroll attendance.",
   },
   {
     title: "Add a sign-in account",

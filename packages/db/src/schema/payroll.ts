@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, numeric, date, text, timestamp, uniqueIndex, index, check } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, numeric, date, text, timestamp, uniqueIndex, index, check, primaryKey } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { organizations } from "./organizations";
 import { employees } from "./employees";
@@ -79,5 +79,26 @@ export const payroll_formulas = pgTable(
     check("payroll_formulas_kind_chk", sql`${table.kind} IN ('OVERTIME', 'EXCEPTION', 'LEAVE', 'INCREASE', 'DEDUCTION')`),
     check("payroll_formulas_effect_chk", sql`${table.effect} IN ('ADD', 'SUBTRACT')`),
     check("payroll_formulas_leave_chk", sql`(${table.kind} = 'LEAVE') = (${table.leave_type} IS NOT NULL)`),
+  ]
+);
+
+// The payroll structure: which formulas apply to each person. The basic salary is in
+// employee_salaries. A formula somebody has cannot be deleted.
+export const employee_formulas = pgTable(
+  "employee_formulas",
+  {
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    employee_id: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    formula_id: uuid("formula_id")
+      .notNull()
+      .references(() => payroll_formulas.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.employee_id, table.formula_id] }),
+    index("employee_formulas_formula_idx").on(table.organization_id, table.formula_id),
   ]
 );

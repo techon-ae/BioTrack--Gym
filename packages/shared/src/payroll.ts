@@ -57,6 +57,15 @@ export interface PayrollEmployeeRow {
   amount: string | null;
   effectiveFrom: string | null;
   paymentMethod: PaymentMethod | null;
+  /** The salary formulas chosen for this person. */
+  formulaIds: string[];
+}
+
+export interface PayrollEmployeeOption {
+  id: string;
+  name: string;
+  code: string;
+  departmentName: string | null;
 }
 
 export interface PayrollEmployeePage {
