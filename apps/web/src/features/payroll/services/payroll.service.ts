@@ -1,5 +1,12 @@
 import { apiClient } from "@/lib/api-client";
-import type { EmployeePayroll, PaymentMethod, PayrollEmployeePage } from "@biometric/shared";
+import type {
+  EmployeePayroll,
+  FormulaEffect,
+  FormulaKind,
+  PaymentMethod,
+  PayrollEmployeePage,
+  PayrollFormula,
+} from "@biometric/shared";
 
 export interface PayrollListParams {
   page: number;
@@ -12,6 +19,15 @@ export interface PaymentInput {
   bankName?: string;
   accountHolder?: string;
   accountNumber?: string;
+}
+
+export interface FormulaInput {
+  name: string;
+  kind: FormulaKind;
+  effect: FormulaEffect;
+  leaveType?: string;
+  expression: string;
+  remarks?: string;
 }
 
 const json = (data: unknown) => JSON.stringify(data);
@@ -29,4 +45,8 @@ export const payrollApi = {
   savePayment: (id: string, input: PaymentInput) =>
     apiClient<{ saved: boolean }>(`/payroll/employees/${id}/payment`, { method: "PUT", body: json(input) }),
   saveCurrency: (currency: string) => apiClient<{ currency: string }>("/payroll/currency", { method: "PUT", body: json({ currency }) }),
+  formulas: () => apiClient<PayrollFormula[]>("/payroll/formulas"),
+  saveFormula: (id: string | undefined, input: FormulaInput) =>
+    apiClient<{ id: string }>(id ? `/payroll/formulas/${id}` : "/payroll/formulas", { method: id ? "PUT" : "POST", body: json(input) }),
+  removeFormula: (id: string) => apiClient<{ removed: boolean }>(`/payroll/formulas/${id}`, { method: "DELETE" }),
 };
