@@ -192,7 +192,7 @@ const STAFF_TASKS: Task[] = [
     needs: ["payroll", "read"],
     page: page("payroll", "Payroll"),
     steps:
-      "Menu: Daily operation > Payroll. On the Salaries tab, on a person's row, Salary adds a basic monthly salary from a date and Payment sets bank transfer, cash or cheque. On the Formulas tab, Add formula saves a named formula (overtime; late, early or absence; leave; fixed increase; fixed deduction) built from variables such as basic_salary and ot1_hours; changing formulas needs access to the whole company. To give people formulas, use Formulas on a person's row of the Salaries tab, or Set formulas for many (this replaces what they had). To work pay out, on the Monthly pay tab choose a month that is over and press Calculate. Open the month to check each person (a row shows how it was worked out), then Finalise to lock it; only the Company Admin can Reopen a finalised month. Calculating and finalising need access to the whole company. Payslips and loans are not available in the app yet. The month's attendance totals for pay are in Reports > Payroll attendance.",
+      "Menu: Daily operation > Payroll. On the Salaries tab, on a person's row, Salary adds a basic monthly salary from a date and Payment sets bank transfer, cash or cheque. On the Formulas tab, Add formula saves a named formula (overtime; late, early or absence; leave; fixed increase; fixed deduction) built from variables such as basic_salary and ot1_hours; changing formulas needs access to the whole company. To give people formulas, use Formulas on a person's row of the Salaries tab, or Set formulas for many (this replaces what they had). To work pay out, on the Monthly pay tab choose a month that is over and press Calculate. Open the month to check each person (a row shows how it was worked out), then Finalise to lock it; only the Company Admin can Reopen a finalised month. Calculating and finalising need access to the whole company. On the One-off pay tab, add extras, salary advances, reimbursements (with receipts) and loans for a month. On the Reports tab, choose Salary structure, Increases, Deductions, Salary details or Attendance inputs and the months, then Export > PDF, Excel or CSV; reports show finalised months only. To download a payslip, open a finalised month on the Monthly pay tab, click a person and press Download payslip. The month's attendance totals for pay are in Reports > Payroll attendance.",
   },
   {
     title: "Add a sign-in account",
@@ -224,6 +224,12 @@ const STAFF_TASKS: Task[] = [
     page: page("my-requests", "My Requests"),
     steps: "Approvals > My Requests > choose the kind > Request leave (or the matching button) > Send for approval.",
   },
+  {
+    title: "Download own payslip",
+    only: "employee",
+    page: page("my-payslips", "My Payslips"),
+    steps: "Menu: Payroll > My Payslips > Download PDF next to the month. A month appears once the company finalises its pay.",
+  },
 ];
 
 /** The self-service menu of a plain Employee login. */
@@ -236,6 +242,12 @@ const PORTAL_TASKS: Task[] = [
     only: "employee",
     page: page("my-requests", "My Requests"),
     steps: "Menu: Requests > My Requests > choose the kind > Request leave (or the matching button) > Send for approval.",
+  },
+  {
+    title: "Download own payslip",
+    only: "employee",
+    page: page("my-payslips", "My Payslips"),
+    steps: "Menu: Pay > My Payslips > Download PDF next to the month. A month appears once the company finalises its pay.",
   },
 ];
 

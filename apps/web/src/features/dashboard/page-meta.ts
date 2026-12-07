@@ -54,6 +54,7 @@ export const PAGE_META: Record<string, PageMeta> = {
   alerts: { section: "Schedules and rules", icon: Bell },
   reports: { section: "Reports", icon: BarChart3 },
   payroll: { section: "Payroll", icon: Wallet },
+  "my-payslips": { section: "Payroll", icon: Wallet },
   requests: { section: "Approvals", icon: FileText },
   "manual-logs": { section: "Approvals", icon: FileText },
   overtime: { section: "Approvals", icon: Timer },

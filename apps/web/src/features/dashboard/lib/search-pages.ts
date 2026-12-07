@@ -18,7 +18,7 @@ export const SEARCH_PAGES: SearchPage[] = [
   { to: "punches", title: "Punches", keywords: "clock log in out transactions", modules: ["punches"] },
   { to: "daily", title: "Daily Attendance", keywords: "present absent late today", modules: ["daily_attendance"] },
   { to: "reports", title: "Reports", keywords: "export excel csv pdf payroll overtime time card", modules: ["reports"] },
-  { to: "payroll", title: "Payroll", keywords: "salary pay wages", modules: ["payroll"] },
+  { to: "payroll", title: "Payroll", keywords: "salary pay wages payslip loan advance reimbursement salary report", modules: ["payroll"] },
   { to: "leave", title: "Employee Leave", keywords: "holiday request sick annual balance allowance leave type", modules: ["leave_requests"] },
   { to: "manual-logs", title: "Manual Log", keywords: "missed punch correction", modules: ["manual_logs"] },
   { to: "overtime", title: "Overtime requests", keywords: "ot extra hours", modules: ["overtime_requests"] },

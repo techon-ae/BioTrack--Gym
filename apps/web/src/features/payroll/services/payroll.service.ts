@@ -13,6 +13,9 @@ import type {
   PayrollEntryPage,
   PayrollLoanPage,
   PayrollReceipt,
+  PayrollReportKind,
+  PayrollReportPage,
+  MyPayslip,
 } from "@biometric/shared";
 
 export interface PayrollListParams {
@@ -75,6 +78,23 @@ const json = (data: unknown) => JSON.stringify(data);
 const listQuery = (p: PayrollListParams) => {
   const q = new URLSearchParams({ page: String(p.page), pageSize: String(p.pageSize) });
   if (p.search) q.set("search", p.search);
+  return q;
+};
+
+export interface PayrollReportParams extends PayrollListParams {
+  from: string;
+  to: string;
+}
+
+const reportQuery = (p: PayrollReportParams, format?: string) => {
+  const q = listQuery(p);
+  q.set("from", p.from);
+  q.set("to", p.to);
+  if (format) {
+    q.delete("page");
+    q.delete("pageSize");
+    q.set("format", format);
+  }
   return q;
 };
 
@@ -141,4 +161,11 @@ export const payrollApi = {
   unskipMonth: (id: string, month: string) => apiClient<{ skipped: boolean }>(`/payroll/loans/${id}/skips/${month}`, { method: "DELETE" }),
   closeLoan: (id: string, month: string) => apiClient<{ closedFrom: string }>(`/payroll/loans/${id}/close`, { method: "POST", body: json({ month }) }),
   reopenLoan: (id: string) => apiClient<{ closedFrom: null }>(`/payroll/loans/${id}/close`, { method: "DELETE" }),
+  report: (kind: PayrollReportKind, p: PayrollReportParams) => apiClient<PayrollReportPage>(`/payroll/reports/${kind}?${reportQuery(p)}`),
+  /** Plain links: the sign-in cookie goes with them and the browser saves the file. */
+  reportFileUrl: (kind: PayrollReportKind, p: PayrollReportParams, format: "csv" | "xlsx" | "pdf") =>
+    `${API_BASE_URL}/payroll/reports/${kind}/export?${reportQuery({ ...p, page: 1, pageSize: 1 }, format)}`,
+  payslipUrl: (runId: string, employeeId: string) => `${API_BASE_URL}/payroll/runs/${runId}/payslips/${employeeId}`,
+  myPayslips: () => apiClient<MyPayslip[]>("/payroll/mine"),
+  myPayslipUrl: (runId: string) => `${API_BASE_URL}/payroll/mine/${runId}/pdf`,
 };

@@ -202,7 +202,7 @@ export const RunDetail: React.FC<RunDetailProps> = ({ runId, can, companyWide, o
         </>
       )}
 
-      <PayBreakdownDialog line={shown} currency={currency} month={run?.month ?? ""} onClose={() => setShown(null)} />
+      <PayBreakdownDialog line={shown} currency={currency} month={run?.month ?? ""} finalRunId={run?.status === "FINAL" ? run.id : null} onClose={() => setShown(null)} />
       <ConfirmDialog
         open={asking !== null}
         onOpenChange={(open) => !open && setAsking(null)}

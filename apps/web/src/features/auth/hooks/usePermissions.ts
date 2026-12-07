@@ -37,7 +37,10 @@ export const canReadAny = (can: CanFn, modules: readonly ModuleKey[]) => modules
  * The employee portal: the only pages a plain Employee login can open, whatever module
  * rights say. Everything is about their own records.
  */
-export const EMPLOYEE_PORTAL_TABS = new Set(["dashboard", "punches", "daily", "shifts", "my-requests", "profile"]);
+export const EMPLOYEE_PORTAL_TABS = new Set(["dashboard", "punches", "daily", "shifts", "my-requests", "my-payslips", "profile"]);
+
+/** Pages about one's own records: they need a linked employee, not a module right. */
+export const MY_PAGES = new Set(["my-requests", "my-attendance", "my-payslips"]);
 
 /** A plain Employee login (a custom role stored as EMPLOYEE gets its own permissions instead). */
 export const isEmployeePortal = (user: AuthUser | null) => user?.role === Role.EMPLOYEE && !user?.customRoleId;
@@ -60,7 +63,7 @@ export function usePermissions(user: AuthUser | null, activeTab: string) {
 
   const isTabPermitted = useMemo(() => {
     // "My" pages show one's own records, so even an administrator needs a linked employee record.
-    if ((activeTab === "my-requests" || activeTab === "my-attendance") && !user?.employeeId) return false;
+    if (MY_PAGES.has(activeTab) && !user?.employeeId) return false;
     if (isMaster) return true;
     // Strict employee portal: only their own pages.
     if (employeePortal) return EMPLOYEE_PORTAL_TABS.has(activeTab);
@@ -69,7 +72,7 @@ export function usePermissions(user: AuthUser | null, activeTab: string) {
     if (activeTab === "shifts") return canReadAny(can, SHIFT_PAGE_MODULES);
     if (activeTab === "requests") return canReadAny(can, REQUEST_MODULES);
     // Own requests and own punches need a linked employee record, not a module right.
-    if (activeTab === "my-requests" || activeTab === "my-attendance") return true;
+    if (MY_PAGES.has(activeTab)) return true;
     if (activeTab === "punches") return can("punches", "read") || Boolean(user?.employeeId);
     const module = TAB_MODULE[activeTab];
     return module ? can(module, "read") : true;

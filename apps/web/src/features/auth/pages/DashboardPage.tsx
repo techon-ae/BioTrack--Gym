@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
-import { canReadAny, REQUEST_MODULES, usePermissions } from "../hooks/usePermissions";
+import { canReadAny, MY_PAGES, REQUEST_MODULES, usePermissions } from "../hooks/usePermissions";
 import { authApi } from "../services/auth.service";
 import { useUiStore } from "../../../stores/useUiStore";
 import { REPORT_GROUPS, RequestType, Role, STRUCTURE_LIST_READERS, reportDefinition, type ReportKind } from "@biometric/shared";
@@ -47,6 +47,7 @@ import { HolidaysView } from "../../rules/components/HolidaysView";
 import { EmployeeLeaveView } from "../../requests/components/EmployeeLeaveView";
 import { AttendanceView } from "../../attendance/components/AttendanceView";
 import { MyAttendanceView } from "../../attendance/components/MyAttendanceView";
+import { MyPayslipsView } from "../../payroll/components/MyPayslipsView";
 import { AlertsView } from "../../alerts/components/AlertsView";
 import { ReportsView } from "../../reports/components/ReportsView";
 import { RequestsView } from "../../requests/components/RequestsView";
@@ -71,7 +72,7 @@ import { accountName } from "../../users/lib/account-name";
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
   "dashboard", "workbench", "punches", "branches", "departments", "designations", "employees", "groups",
-  "devices", "shifts", "daily", "my-attendance", "leave", "holidays", "rules", "alerts", "reports", "payroll",
+  "devices", "shifts", "daily", "my-attendance", "leave", "holidays", "rules", "alerts", "reports", "payroll", "my-payslips",
   "requests", "manual-logs", "overtime", "training", "shift-change", "my-requests", "settings", "users", "permissions", "audit", "display", "company", "profile",
 ]);
 
@@ -438,7 +439,7 @@ export const DashboardPage: React.FC = () => {
                     icon={Lock}
                     title={`You don't have access to ${page.title}`}
                     description={
-                      (activeTab === "my-requests" || activeTab === "my-attendance") && !user?.employeeId
+                      MY_PAGES.has(activeTab) && !user?.employeeId
                         ? "This page shows your own records, and your login is not linked to an employee record."
                         : "Your role does not include this page. Ask your company admin if you need it."
                     }
@@ -561,6 +562,7 @@ export const DashboardPage: React.FC = () => {
 
                   {/* Own days for staff linked to an employee record (the portal uses "daily"). */}
                   {activeTab === "my-attendance" && user?.employeeId && <MyAttendanceView />}
+                  {activeTab === "my-payslips" && user?.employeeId && <MyPayslipsView />}
 
                   {activeTab === "alerts" && !employeePortal && can("policy_rules", "read") && (
                     <AlertsView can={can} userRole={role} />

@@ -260,3 +260,20 @@ export class PayrollMonthDto {
   @MaxLength(7)
   month: string;
 }
+
+export class PayrollReportQueryDto extends PayrollListQueryDto {
+  /** YYYY-MM, first month. */
+  @IsString()
+  @MaxLength(7)
+  from: string;
+
+  /** YYYY-MM, last month. */
+  @IsString()
+  @MaxLength(7)
+  to: string;
+
+  /** Only for the export route. */
+  @IsOptional()
+  @IsIn(["csv", "xlsx", "pdf"])
+  format?: "csv" | "xlsx" | "pdf";
+}

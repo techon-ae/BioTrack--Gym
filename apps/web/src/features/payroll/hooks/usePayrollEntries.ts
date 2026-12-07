@@ -1,8 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
-import type { PayrollReceipt } from "@biometric/shared";
+import type { PayrollReceipt, PayrollReportKind } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
-import { payrollApi, type EntryInput, type EntryListParams, type LoanInput, type LoanListParams } from "../services/payroll.service";
+import { payrollApi, type EntryInput, type EntryListParams, type LoanInput, type LoanListParams, type PayrollReportParams } from "../services/payroll.service";
 
 export const usePayrollEntries = (params: EntryListParams) =>
   useQuery({ queryKey: ["payroll", "entries", params], queryFn: () => payrollApi.entries(params), placeholderData: keepPreviousData });
@@ -74,3 +74,8 @@ export function useReceiptMutations(entryId: string) {
   });
   return { add, remove };
 }
+
+export const usePayrollReport = (kind: PayrollReportKind, params: PayrollReportParams, enabled: boolean) =>
+  useQuery({ queryKey: ["payroll", "report", kind, params], queryFn: () => payrollApi.report(kind, params), placeholderData: keepPreviousData, enabled });
+
+export const useMyPayslips = () => useQuery({ queryKey: ["payroll", "mine"], queryFn: payrollApi.myPayslips });

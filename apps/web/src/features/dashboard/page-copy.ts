@@ -101,6 +101,8 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
         title: "Reports",
         description: "Punches, hours, overtime, leave and attendance totals, worked out from what is already saved. Download any report as Excel or CSV.",
       };
+    case "my-payslips":
+      return { title: "My Payslips", description: "Your payslip for each month your company has finalised." };
     case "payroll":
       return { title: "Payroll", description: "Salaries, how people are paid and which formulas apply to them." };
     case "manual-logs":

@@ -5,6 +5,7 @@ import { FormulasTab } from "./FormulasTab";
 import { OneOffTab } from "./OneOffTab";
 import { RunsTab } from "./RunsTab";
 import { SalariesTab } from "./SalariesTab";
+import { SalaryReportsTab } from "./SalaryReportsTab";
 
 interface PayrollViewProps {
   can: CanFn;
@@ -19,6 +20,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({ can, onOpen }) => (
       <TabsTrigger value="formulas">Formulas</TabsTrigger>
       <TabsTrigger value="one-off">One-off pay</TabsTrigger>
       <TabsTrigger value="runs">Monthly pay</TabsTrigger>
+      <TabsTrigger value="reports">Reports</TabsTrigger>
     </TabsList>
     <TabsContent value="salaries" className="pt-5">
       <SalariesTab can={can} onOpen={onOpen} />
@@ -31,6 +33,9 @@ export const PayrollView: React.FC<PayrollViewProps> = ({ can, onOpen }) => (
     </TabsContent>
     <TabsContent value="runs" className="pt-5">
       <RunsTab can={can} />
+    </TabsContent>
+    <TabsContent value="reports" className="pt-5">
+      <SalaryReportsTab />
     </TabsContent>
   </Tabs>
 );

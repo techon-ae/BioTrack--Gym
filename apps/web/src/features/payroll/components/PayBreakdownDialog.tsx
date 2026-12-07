@@ -1,13 +1,16 @@
 import React from "react";
-import { FormDialog } from "@biometric/ui";
+import { Download, FormDialog } from "@biometric/ui";
 import { FORMULA_VARIABLES, formatAmount, type PayExtraSource, type PayrollRunLine } from "@biometric/shared";
 import { money, monthLabel } from "../lib/run-format";
+import { payrollApi } from "../services/payroll.service";
 
 interface PayBreakdownDialogProps {
   line: PayrollRunLine | null;
   currency: string;
   month: string;
   onClose: () => void;
+  /** Set when the month is finalised: the payslip can be downloaded. */
+  finalRunId?: string | null;
 }
 
 const EXTRA_SOURCE_LABELS: Record<PayExtraSource, string> = {
@@ -27,7 +30,7 @@ const Row: React.FC<{ label: React.ReactNode; value: React.ReactNode; strong?: b
 );
 
 /** How one person's pay for the month was worked out, from the copy kept with it. */
-export const PayBreakdownDialog: React.FC<PayBreakdownDialogProps> = ({ line, currency, month, onClose }) => {
+export const PayBreakdownDialog: React.FC<PayBreakdownDialogProps> = ({ line, currency, month, onClose, finalRunId }) => {
   const details = line?.details;
   return (
     <FormDialog
@@ -40,6 +43,16 @@ export const PayBreakdownDialog: React.FC<PayBreakdownDialogProps> = ({ line, cu
     >
       {line && details && (
         <div className="mt-4 space-y-4 text-sm text-ink-2">
+          {finalRunId && (
+            <a
+              href={payrollApi.payslipUrl(finalRunId, line.employeeId)}
+              download
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-[13px] font-medium text-ink shadow-sm hover:border-slate-400 hover:bg-row-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Download payslip
+            </a>
+          )}
           {line.problems.length > 0 && (
             <ul className="space-y-1 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-rose-700">
               {line.problems.map((p) => (

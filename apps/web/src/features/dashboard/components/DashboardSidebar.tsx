@@ -172,7 +172,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           ],
         },
         ...(user?.employeeId
-          ? [{ category: "Requests", icon: FileText, items: [{ id: "my-requests", label: "My Requests", icon: Timer }] }]
+          ? [
+              { category: "Requests", icon: FileText, items: [{ id: "my-requests", label: "My Requests", icon: Timer }] },
+              { category: "Pay", icon: Wallet, items: [{ id: "my-payslips", label: "My Payslips", icon: Wallet }] },
+            ]
           : []),
       ];
     }
@@ -275,9 +278,11 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       sections.push({ category: "Reports", icon: BarChart3, items: [{ id: "reports", label: "Reports", icon: BarChart3 }] });
     }
 
-    if (can("payroll", "read")) {
-      sections.push({ category: "Payroll", icon: Wallet, items: [{ id: "payroll", label: "Payroll", icon: Wallet }] });
-    }
+    const payrollItems: NavSection["items"] = [];
+    if (can("payroll", "read")) payrollItems.push({ id: "payroll", label: "Payroll", icon: Wallet });
+    // Staff who are also employees get their own payslips.
+    if (user?.employeeId) payrollItems.push({ id: "my-payslips", label: "My Payslips", icon: Wallet });
+    if (payrollItems.length) sections.push({ category: "Payroll", icon: Wallet, items: payrollItems });
 
     // 6. REQUESTS & APPROVALS (AREA G): one page per request type, each with its own waiting count.
     const approvalItems: NavSection["items"] = [];
