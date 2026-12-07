@@ -1,27 +1,17 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
-import { hasPermission } from "@biometric/shared";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { RequirePermission } from "../../common/decorators/access.decorator";
 import { scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
-import { PayrollService, type PayrollActor } from "./payroll.service";
+import { PayrollService } from "./payroll.service";
+import { actorOf, orgOf } from "./payroll-actor";
 import { PayrollStructureService } from "./payroll-structure.service";
 import { AddSalaryDto, PayrollListQueryDto, SaveCurrencyDto, SavePaymentDto, SaveStructureDto } from "./dto";
 
 const idPipe = new ParseUUIDPipe({ exceptionFactory: () => new BadRequestException("Invalid id.") });
-
-const actorOf = (user: UserResponseDto): PayrollActor => ({
-  scope: scopeOf(user),
-  userId: user.id,
-  role: user.role,
-  employeeId: user.employeeId ?? null,
-  canUpdate: hasPermission(user.permissions?.modules, "payroll", "update"),
-});
-// actorOf (through scopeOf) refuses an account with no company.
-const orgOf = (user: UserResponseDto) => user.organizationId as string;
 
 @ApiTags("Payroll")
 @ApiBearerAuth()

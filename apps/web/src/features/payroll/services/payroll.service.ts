@@ -7,6 +7,8 @@ import type {
   PayrollEmployeeOption,
   PayrollEmployeePage,
   PayrollFormula,
+  PayrollRunPage,
+  PayrollRunSummary,
 } from "@biometric/shared";
 
 export interface PayrollListParams {
@@ -31,6 +33,10 @@ export interface FormulaInput {
   remarks?: string;
 }
 
+export interface PayrollRunParams extends PayrollListParams {
+  attention: boolean;
+}
+
 const json = (data: unknown) => JSON.stringify(data);
 
 export const payrollApi = {
@@ -53,4 +59,16 @@ export const payrollApi = {
   saveFormula: (id: string | undefined, input: FormulaInput) =>
     apiClient<{ id: string }>(id ? `/payroll/formulas/${id}` : "/payroll/formulas", { method: id ? "PUT" : "POST", body: json(input) }),
   removeFormula: (id: string) => apiClient<{ removed: boolean }>(`/payroll/formulas/${id}`, { method: "DELETE" }),
+  runs: () => apiClient<PayrollRunSummary[]>("/payroll/runs"),
+  run: (id: string, p: PayrollRunParams) => {
+    const q = new URLSearchParams({ page: String(p.page), pageSize: String(p.pageSize) });
+    if (p.search) q.set("search", p.search);
+    if (p.attention) q.set("attention", "true");
+    return apiClient<PayrollRunPage>(`/payroll/runs/${id}?${q}`);
+  },
+  calculateRun: (month: string) => apiClient<{ id: string }>("/payroll/runs", { method: "POST", body: json({ month }) }),
+  finaliseRun: (id: string, calculatedAt: string) =>
+    apiClient<{ finalised: boolean }>(`/payroll/runs/${id}/finalise`, { method: "POST", body: json({ calculatedAt }) }),
+  reopenRun: (id: string) => apiClient<{ reopened: boolean }>(`/payroll/runs/${id}/reopen`, { method: "POST" }),
+  removeRun: (id: string) => apiClient<{ removed: boolean }>(`/payroll/runs/${id}`, { method: "DELETE" }),
 };

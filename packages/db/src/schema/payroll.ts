@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, numeric, date, text, timestamp, uniqueIndex, index, check, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, numeric, date, text, timestamp, uniqueIndex, index, check, primaryKey, jsonb } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { organizations } from "./organizations";
 import { employees } from "./employees";
@@ -100,5 +100,64 @@ export const employee_formulas = pgTable(
   (table) => [
     primaryKey({ columns: [table.employee_id, table.formula_id] }),
     index("employee_formulas_formula_idx").on(table.organization_id, table.formula_id),
+  ]
+);
+
+// One calculation of a month. A draft can be calculated again; a final one is left as it is until the
+// Company Admin reopens it.
+export const payroll_runs = pgTable(
+  "payroll_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    month: varchar("month", { length: 7 }).notNull(),
+    status: varchar("status", { length: 8 }).notNull(),
+    currency: varchar("currency", { length: 3 }).notNull(),
+    // Employed in the month with no salary, so not calculated: [{employeeId, name, code}].
+    left_out: jsonb("left_out").notNull().default([]),
+    calculated_at: timestamp("calculated_at", { withTimezone: true }).defaultNow().notNull(),
+    calculated_by_user_id: uuid("calculated_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    finalised_at: timestamp("finalised_at", { withTimezone: true }),
+    finalised_by_user_id: uuid("finalised_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  },
+  (table) => [
+    uniqueIndex("payroll_runs_org_month_idx").on(table.organization_id, table.month),
+    check("payroll_runs_status_chk", sql`${table.status} IN ('DRAFT', 'FINAL')`),
+    check("payroll_runs_final_chk", sql`(${table.status} = 'FINAL') = (${table.finalised_at} IS NOT NULL)`),
+  ]
+);
+
+// One person's pay in a run, with its own copy of the name, salary, formulas and attendance figures,
+// so later changes do not reach back. Like salaries, the employee key does not cascade.
+export const payroll_run_lines = pgTable(
+  "payroll_run_lines",
+  {
+    run_id: uuid("run_id")
+      .notNull()
+      .references(() => payroll_runs.id, { onDelete: "cascade" }),
+    employee_id: uuid("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    employee_name: varchar("employee_name", { length: 201 }).notNull(),
+    employee_code: varchar("employee_code", { length: 50 }).notNull(),
+    branch_name: varchar("branch_name", { length: 200 }),
+    department_name: varchar("department_name", { length: 200 }),
+    basic: numeric("basic", { precision: 13, scale: 3 }).notNull(),
+    additions: numeric("additions", { precision: 14, scale: 3 }).notNull(),
+    deductions: numeric("deductions", { precision: 14, scale: 3 }).notNull(),
+    // Below zero when the deductions are more than the pay, which stops the run being finalised.
+    net: numeric("net", { precision: 14, scale: 3 }).notNull(),
+    problems: jsonb("problems").notNull().default([]),
+    warnings: jsonb("warnings").notNull().default([]),
+    details: jsonb("details").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.run_id, table.employee_id] }),
+    index("payroll_run_lines_org_idx").on(table.organization_id, table.employee_id),
   ]
 );
