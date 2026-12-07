@@ -188,6 +188,13 @@ const STAFF_TASKS: Task[] = [
     steps: "Menu: Daily operation > Reports > pick a report, set the dates and filters > Export > PDF, Excel or CSV.",
   },
   {
+    title: "Payroll (salaries and pay)",
+    needs: ["payroll", "read"],
+    page: page("payroll", "Payroll"),
+    steps:
+      "Menu: Daily operation > Payroll. Salaries and pay calculation are not available in the app yet. The month's attendance totals for pay are in Reports > Payroll attendance.",
+  },
+  {
     title: "Add a sign-in account",
     needs: ["users", "create"],
     page: page("users", "Accounts"),

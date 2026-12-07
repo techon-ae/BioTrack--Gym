@@ -22,6 +22,7 @@ import {
   Sliders,
   Bell,
   BarChart3,
+  Wallet,
   PanelLeftClose,
   ChevronDown,
   ChevronsUpDown,
@@ -61,7 +62,7 @@ const SETTINGS_CATEGORY = "Settings";
 /** The sidebar's labelled groups. Each section of the menu belongs to one; the order inside a group follows the menu. */
 // Daily work first, then the one-time setup in the order it is done (see the Workbench page).
 const NAV_GROUPS: { id: string; label: string; categories: string[] }[] = [
-  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Attendance", "Approvals", "Requests", "Reports"] },
+  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Attendance", "Approvals", "Requests", "Reports", "Payroll"] },
   { id: "people", label: "People and devices", categories: ["Workforce", "My Department", "Devices"] },
   { id: "setup", label: "Setup", categories: ["Organization", "Schedules and rules"] },
 ];
@@ -274,6 +275,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       sections.push({ category: "Reports", icon: BarChart3, items: [{ id: "reports", label: "Reports", icon: BarChart3 }] });
     }
 
+    if (can("payroll", "read")) {
+      sections.push({ category: "Payroll", icon: Wallet, items: [{ id: "payroll", label: "Payroll", icon: Wallet }] });
+    }
+
     // 6. REQUESTS & APPROVALS (AREA G): one page per request type, each with its own waiting count.
     const approvalItems: NavSection["items"] = [];
     const waiting = (type: string) => (pendingByType?.[type] ? `${pendingByType[type]}` : undefined);
@@ -386,8 +391,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   // The expanded sidebar: each section is a heading with its pages (icon and count) underneath.
   const toMenuItems = (sections: NavSection[]): BranchedMenuItem[] =>
     sections.map((sec) =>
-      // A section that is just one page (Reports, Devices) is a plain entry, with nothing to open.
-      (sec.category === "Reports" || sec.category === "Devices") && sec.items.length === 1
+      // A section that is just one page (Reports, Payroll, Devices) is a plain entry, with nothing to open.
+      ["Reports", "Payroll", "Devices"].includes(sec.category) && sec.items.length === 1
         ? { label: sec.category, icon: <sec.icon className="h-[18px] w-[18px]" />, value: sec.items[0].id }
         : {
             label: sec.category,
