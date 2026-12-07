@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
-import { audit_logs, leave_types, payroll_formulas, and, asc, eq } from "@biometric/db";
+import { audit_logs, employee_formulas, leave_types, payroll_formulas, and, asc, eq, sql } from "@biometric/db";
 import {
   LEAVE_TYPES,
   formulaEffect,
@@ -14,6 +14,9 @@ import type { SaveFormulaDto } from "./dto";
 
 const MAX_FORMULAS = 200;
 const NAME_TAKEN = "There is already a formula with this name.";
+
+const inUse = (people: number) =>
+  `${people === 1 ? "One employee has" : `${people} employees have`} this formula. Take it off them first.`;
 
 export interface FormulaActor {
   userId: string;
@@ -69,7 +72,12 @@ export class PayrollFormulasService {
     assertCompanyWide(actor.scope, "change salary formulas");
     const values = await this.checked(organizationId, dto);
     const saved = await this.list(organizationId);
-    if (!saved.some((f) => f.id === id)) throw new NotFoundException("Formula not found.");
+    const before = saved.find((f) => f.id === id);
+    if (!before) throw new NotFoundException("Formula not found.");
+    // Another type or leave type could break the rules for people who already have it.
+    if ((before.kind !== values.kind || before.leaveType !== values.leave_type) && (await this.users(organizationId, id))) {
+      throw new ConflictException("Employees have this formula, so its type cannot change. Take it off them first.");
+    }
     this.assertNameFree(saved.filter((f) => f.id !== id), values.name);
     await this.saving(() =>
       this.db.transaction(async (tx) => {
@@ -85,12 +93,27 @@ export class PayrollFormulasService {
 
   async remove(organizationId: string, actor: FormulaActor, id: string) {
     assertCompanyWide(actor.scope, "change salary formulas");
+    const using = await this.users(organizationId, id);
+    if (using) throw new ConflictException(inUse(using));
     await this.db.transaction(async (tx) => {
       const [row] = await tx.delete(payroll_formulas).where(this.one(organizationId, id)).returning({ name: payroll_formulas.name });
       if (!row) throw new NotFoundException("Formula not found.");
       await tx.insert(audit_logs).values(this.audit(organizationId, actor, "FORMULA_REMOVED", id, row.name));
+    }).catch((err: unknown) => {
+      // Given to somebody since the count above: the foreign key refuses.
+      if (pgCode(err) === "23503") throw new ConflictException(inUse(1));
+      throw err;
     });
     return { removed: true };
+  }
+
+  /** How many people have this formula. */
+  private async users(organizationId: string, formulaId: string): Promise<number> {
+    const [row] = await this.db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(employee_formulas)
+      .where(and(eq(employee_formulas.organization_id, organizationId), eq(employee_formulas.formula_id, formulaId)));
+    return row.n;
   }
 
   private one(organizationId: string, id: string) {

@@ -239,3 +239,22 @@ export interface PayrollFormula {
   expression: string;
   remarks: string | null;
 }
+
+/** The most people one save can change, and the most formulas one person can have. */
+export const MAX_STRUCTURE_PEOPLE = 200;
+export const MAX_STRUCTURE_FORMULAS = 50;
+
+/**
+ * Whether one person can have these formulas together: two for the same leave type would count the
+ * same days twice. Several overtime or increase formulas are fine.
+ */
+export function structureProblem(formulas: readonly Pick<PayrollFormula, "kind" | "leaveType" | "name">[]): string | null {
+  const byType = new Map<string, string>();
+  for (const f of formulas) {
+    if (f.kind !== "LEAVE" || !f.leaveType) continue;
+    const other = byType.get(f.leaveType);
+    if (other) return `"${other}" and "${f.name}" are for the same leave type. Choose one of them.`;
+    byType.set(f.leaveType, f.name);
+  }
+  return null;
+}

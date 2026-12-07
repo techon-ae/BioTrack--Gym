@@ -8,7 +8,8 @@ import { RequirePermission } from "../../common/decorators/access.decorator";
 import { scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { PayrollService, type PayrollActor } from "./payroll.service";
-import { AddSalaryDto, PayrollListQueryDto, SaveCurrencyDto, SavePaymentDto } from "./dto";
+import { PayrollStructureService } from "./payroll-structure.service";
+import { AddSalaryDto, PayrollListQueryDto, SaveCurrencyDto, SavePaymentDto, SaveStructureDto } from "./dto";
 
 const idPipe = new ParseUUIDPipe({ exceptionFactory: () => new BadRequestException("Invalid id.") });
 
@@ -28,7 +29,10 @@ const orgOf = (user: UserResponseDto) => user.organizationId as string;
 @UseGuards(JwtAuthGuard, PermissionsGuard)
 @Controller("payroll")
 export class PayrollController {
-  constructor(private readonly payroll: PayrollService) {}
+  constructor(
+    private readonly payroll: PayrollService,
+    private readonly structure: PayrollStructureService
+  ) {}
 
   @Get("employees")
   @RequirePermission(["payroll", "read"])
@@ -64,6 +68,20 @@ export class PayrollController {
   @ApiOperation({ summary: "Save how one person is paid" })
   savePayment(@CurrentUser() user: UserResponseDto, @Param("employeeId", idPipe) employeeId: string, @Body() dto: SavePaymentDto) {
     return this.payroll.savePayment(orgOf(user), actorOf(user), employeeId, dto);
+  }
+
+  @Get("employee-options")
+  @RequirePermission(["payroll", "read"])
+  @ApiOperation({ summary: "People in my data access, for choosing several at once" })
+  options(@CurrentUser() user: UserResponseDto) {
+    return this.structure.options(orgOf(user), scopeOf(user));
+  }
+
+  @Put("structures")
+  @RequirePermission(["payroll", "update"])
+  @ApiOperation({ summary: "Set which formulas apply to one or many people" })
+  saveStructure(@CurrentUser() user: UserResponseDto, @Body() dto: SaveStructureDto) {
+    return this.structure.save(orgOf(user), actorOf(user), dto);
   }
 
   @Put("currency")

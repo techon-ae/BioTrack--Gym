@@ -4,6 +4,7 @@ import {
   audit_logs,
   branches,
   departments,
+  employee_formulas,
   employee_payment_details,
   employee_salaries,
   employees,
@@ -48,6 +49,10 @@ export interface PayrollActor {
   scope: ResolvedScope;
   canUpdate: boolean;
 }
+
+/** Nobody but a Company Admin changes their own pay. */
+export const isOwnRecord = (actor: PayrollActor, employeeId: string): boolean =>
+  actor.role !== Role.COMPANY_ADMIN && actor.employeeId === employeeId;
 
 /**
  * Salaries and how people are paid. Everything follows the person's data access. Nobody but a
@@ -110,6 +115,17 @@ export class PayrollService {
           )
           .orderBy(asc(employee_salaries.effective_from))
       : [];
+    const chosen = people.length
+      ? await this.db
+          .select({ employeeId: employee_formulas.employee_id, formulaId: employee_formulas.formula_id })
+          .from(employee_formulas)
+          .where(
+            and(
+              eq(employee_formulas.organization_id, organizationId),
+              inArray(employee_formulas.employee_id, people.map((p) => p.id))
+            )
+          )
+      : [];
 
     return {
       items: people.map((p) => {
@@ -125,6 +141,7 @@ export class PayrollService {
           amount: shown?.amount ?? null,
           effectiveFrom: shown?.effectiveFrom ?? null,
           paymentMethod: (p.method as PaymentMethod | null) ?? null,
+          formulaIds: chosen.filter((c) => c.employeeId === p.id).map((c) => c.formulaId),
         };
       }),
       total: people[0]?.total ?? 0,
@@ -161,7 +178,7 @@ export class PayrollService {
       code: person.code,
       salaries: salaries.map((s) => ({ ...s, createdAt: s.createdAt.toISOString() })),
       payment: payment ? this.toPayment(payment, actor.canUpdate) : null,
-      canChange: !this.isOwnRecord(actor, employeeId),
+      canChange: !isOwnRecord(actor, employeeId),
     };
   }
 
@@ -329,12 +346,8 @@ export class PayrollService {
     return person;
   }
 
-  private isOwnRecord(actor: PayrollActor, employeeId: string): boolean {
-    return actor.role !== Role.COMPANY_ADMIN && actor.employeeId === employeeId;
-  }
-
   private assertNotOwn(actor: PayrollActor, employeeId: string) {
-    if (this.isOwnRecord(actor, employeeId)) {
+    if (isOwnRecord(actor, employeeId)) {
       throw new ForbiddenException("You cannot change your own salary or payment details. Ask someone else with this right.");
     }
   }
