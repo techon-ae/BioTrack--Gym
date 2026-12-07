@@ -115,6 +115,8 @@ export const daily_attendances = pgTable(
     shift_over: boolean("shift_over").default(false).notNull(),
     first_in_at: timestamp("first_in_at", { withTimezone: true }),
     last_out_at: timestamp("last_out_at", { withTimezone: true }),
+    // Working time the shift asked for. Null: the day was worked out before this was saved.
+    scheduled_minutes: integer("scheduled_minutes"),
     worked_minutes: integer("worked_minutes").default(0).notNull(),
     break_minutes: integer("break_minutes").default(0).notNull(),
     late_minutes: integer("late_minutes").default(0).notNull(),

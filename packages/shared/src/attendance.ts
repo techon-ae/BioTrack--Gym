@@ -121,6 +121,8 @@ export interface DayResult {
   shiftOver: boolean;
   firstInAt: Date | null;
   lastOutAt: Date | null;
+  /** Working time the shift asks for: 0 on a weekend, a holiday or a day with no shift. Leave does not lower it. */
+  scheduledMinutes: number;
   workedMinutes: number;
   breakMinutes: number;
   lateMinutes: number;
@@ -688,6 +690,13 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
     });
   }
 
+  // The shift's length without its scheduled breaks.
+  const planned = window
+    ? Math.max(0, minutesOf(window.end.getTime() - window.start.getTime()) - breakMinutes(i, [], [window.start.getTime(), window.end.getTime()]).minutes)
+    : 0;
+  // What the day asks for. A flexible timetable asks for its required hours, not its whole window.
+  const scheduled = !shift || i.dayType !== "WORKING" ? 0 : flexible ? (shift.timeTable.fullDayMinutes ?? 0) : planned;
+
   const row = (status: DayStatus, why: string, opts: { leaveId?: string } = {}): AttendanceOutcome => {
     // An absent day earns no overtime, whatever was punched.
     const overtime = status === "ABSENT" ? 0 : overtimeFor(i, workSpans, worked, window, trace);
@@ -703,6 +712,7 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
         shiftOver: open && window !== null && i.now.getTime() >= window.end.getTime(),
         firstInAt: firstIn,
         lastOutAt: lastOut,
+        scheduledMinutes: scheduled,
         workedMinutes: worked,
         breakMinutes: brk.minutes,
         lateMinutes: late,
@@ -742,9 +752,6 @@ export function computeDay(i: AttendanceInput): AttendanceOutcome {
   // Hours worked decide the day, from the timetable: a full day needs its working time (or the
   // timetable's own "full day" minutes), a half day half of that. While the day runs the result is
   // provisional: worked time only grows with later punches, so the status can only get better.
-  const planned = window
-    ? Math.max(0, minutesOf(window.end.getTime() - window.start.getTime()) - breakMinutes(i, [], [window.start.getTime(), window.end.getTime()]).minutes)
-    : 0;
   const dayHours = shift.timeTable;
   // Switched off on the timetable: in and out is enough, however long the day was.
   if (dayHours.dayHoursRequired === false && !flexible) {
