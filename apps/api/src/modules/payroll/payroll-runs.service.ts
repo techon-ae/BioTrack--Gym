@@ -6,7 +6,10 @@ import {
   employee_formulas,
   employee_salaries,
   employees,
+  payroll_entries,
   payroll_formulas,
+  payroll_loan_skips,
+  payroll_loans,
   payroll_run_lines,
   payroll_runs,
   and,
@@ -17,7 +20,11 @@ import {
 } from "@biometric/db";
 import {
   NO_ATTENDANCE,
+  addMonths,
   calculatePay,
+  currencyDecimals,
+  entryLines,
+  type PayrollEntryInput,
   payrollMonthDates,
   payrollMonthProblem,
   type PayDetails,
@@ -33,6 +40,7 @@ import { assertCompanyWide, employeeWhere } from "../../common/scope/scope-filte
 import { payrollAttendance } from "./payroll-attendance";
 import { PayrollService, type PayrollActor } from "./payroll.service";
 import type { PayrollRunQueryDto } from "./dto";
+import { toInput } from "./payroll-loans.service";
 
 const DEFAULT_PAGE_SIZE = 25;
 /** Three years of months is more than the list needs to show. */
@@ -134,6 +142,7 @@ export class PayrollRunsService {
         left_out: leftOut,
         calculated_at: new Date(),
         calculated_by_user_id: actor.userId,
+        inputs_changed_at: null,
       };
       const id = existing
         ? existing.id
@@ -163,6 +172,9 @@ export class PayrollRunsService {
       if (run.status === "FINAL") throw new ConflictException("This month is already finalised.");
       if (run.calculatedAt.toISOString() !== calculatedAt) {
         throw new ConflictException("This month was calculated again. Check the new figures, then finalise.");
+      }
+      if (run.inputsChangedAt) {
+        throw new ConflictException("One-off pay of this month changed after it was calculated. Calculate it again, then finalise.");
       }
       const [wrong] = await tx
         .select({ n: sql<number>`count(*)::int` })
@@ -253,6 +265,7 @@ export class PayrollRunsService {
       .where(eq(employee_formulas.organization_id, organizationId))
       .orderBy(asc(payroll_formulas.kind), asc(payroll_formulas.name));
     const attendance = await payrollAttendance(this.db, organizationId, scope, from, to);
+    const extrasOf = await this.oneOffPay(organizationId, month, currencyDecimals(currency));
 
     const salariesOf = groupByEmployee(salaries);
     const formulasOf = groupByEmployee(chosen);
@@ -267,6 +280,7 @@ export class PayrollRunsService {
         formulas: (formulasOf.get(person.id) ?? []) as unknown as PayrollFormula[],
         attendance: attendance.get(person.id) ?? NO_ATTENDANCE,
         currency,
+        extras: extrasOf(person.id),
       });
       if (!result) {
         leftOut.push({ employeeId: person.id, name: person.name, code: person.code });
@@ -289,6 +303,44 @@ export class PayrollRunsService {
       });
     }
     return { lines, leftOut };
+  }
+
+  /** One-off pay of the month per person: this month's entries, last month's advances and the loans. */
+  private async oneOffPay(organizationId: string, month: string, decimals: number) {
+    const [entries, loans] = await Promise.all([
+      this.db
+        .select({
+          employeeId: payroll_entries.employee_id,
+          id: payroll_entries.id,
+          kind: payroll_entries.kind,
+          name: payroll_entries.name,
+          effect: payroll_entries.effect,
+          amount: payroll_entries.amount,
+          month: payroll_entries.month,
+        })
+        .from(payroll_entries)
+        .where(
+          and(
+            eq(payroll_entries.organization_id, organizationId),
+            sql`(${payroll_entries.month} = ${month} OR (${payroll_entries.month} = ${addMonths(month, -1)} AND ${payroll_entries.kind} = 'ADVANCE'))`
+          )
+        )
+        .orderBy(asc(payroll_entries.created_at)),
+      this.db
+        .select({ loan: payroll_loans, skips: sql<string[]>`coalesce((select array_agg(s.month) from ${payroll_loan_skips} s where s.loan_id = ${payroll_loans.id}), '{}')` })
+        .from(payroll_loans)
+        .where(and(eq(payroll_loans.organization_id, organizationId), sql`${payroll_loans.loan_month} <= ${month}`))
+        .orderBy(asc(payroll_loans.created_at)),
+    ]);
+    const entriesOf = groupByEmployee(entries);
+    const loansOf = groupByEmployee(loans.map((l) => ({ employeeId: l.loan.employee_id, input: toInput(l.loan, l.skips) })));
+    return (employeeId: string) =>
+      entryLines(
+        month,
+        (entriesOf.get(employeeId) ?? []) as unknown as PayrollEntryInput[],
+        (loansOf.get(employeeId) ?? []).map((l) => l.input),
+        decimals
+      );
   }
 
   /** Newest month first, with totals over the people the viewer may see. */
@@ -329,6 +381,7 @@ export class PayrollRunsService {
         deductions: t?.deductions ?? "0",
         net: t?.net ?? "0",
         calculatedAt: r.calculated_at.toISOString(),
+        inputsChanged: r.inputs_changed_at !== null,
         finalisedAt: r.finalised_at?.toISOString() ?? null,
       };
     });
@@ -344,7 +397,7 @@ export class PayrollRunsService {
 
   private async find(tx: Tx, organizationId: string, runId: string) {
     const [run] = await tx
-      .select({ month: R.month, status: R.status, calculatedAt: R.calculated_at })
+      .select({ month: R.month, status: R.status, calculatedAt: R.calculated_at, inputsChangedAt: R.inputs_changed_at })
       .from(R)
       .where(and(eq(R.organization_id, organizationId), eq(R.id, runId)));
     if (!run) throw new NotFoundException("Payroll not found.");

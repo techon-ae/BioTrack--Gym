@@ -14,6 +14,7 @@ import {
   type FormulaNode,
   type PayrollFormula,
 } from "./payroll-formulas.ts";
+import type { PayExtraLine } from "./payroll-entries.ts";
 
 export const PAYROLL_RUN_STATUSES = ["DRAFT", "FINAL"] as const;
 export type PayrollRunStatus = (typeof PAYROLL_RUN_STATUSES)[number];
@@ -123,6 +124,8 @@ export interface PayDetails {
   monthlySalary: string;
   salaries: SalaryPart[];
   lines: PayLine[];
+  /** One-off pay: extras, advances, reimbursements and loans (empty on runs calculated before them). */
+  extras: PayExtraLine[];
   /** The value of every formula variable that was known, as used. */
   figures: Record<string, number>;
 }
@@ -147,6 +150,8 @@ export interface PayInput {
   formulas: readonly PayrollFormula[];
   attendance: PayrollAttendance;
   currency: string;
+  /** One-off pay of the month (`entryLines`). */
+  extras?: readonly PayExtraLine[];
 }
 
 const dayText = (month: string, day: number) => `${month}-${String(day).padStart(2, "0")}`;
@@ -279,6 +284,14 @@ export function calculatePay(input: PayInput): PayResult | null {
     return { ...line, amount: text(result.units), error: null };
   });
 
+  const extras = (input.extras ?? []).map((line) => ({ ...line, amount: text(toUnits(Number(line.amount), factor)) }));
+  for (const line of extras) {
+    const units = toUnits(Number(line.amount), factor);
+    if (line.effect === "ADD") additions += units;
+    else deductions += units;
+  }
+  if (additions > MAX_AMOUNT * factor || deductions > MAX_AMOUNT * factor) problems.push("The total is too large.");
+
   const net = basicUnits + additions - deductions;
   if (net < 0) problems.push("Deductions are more than the pay.");
 
@@ -303,6 +316,7 @@ export function calculatePay(input: PayInput): PayResult | null {
       monthlySalary: monthlySalary.toFixed(decimals),
       salaries: parts,
       lines,
+      extras,
       figures,
     },
   };
@@ -321,6 +335,8 @@ export interface PayrollRunSummary {
   deductions: string;
   net: string;
   calculatedAt: string;
+  /** One-off pay changed after the draft was calculated, so it must be calculated again. */
+  inputsChanged: boolean;
   finalisedAt: string | null;
 }
 

@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api-client";
+import { API_BASE_URL, apiClient } from "@/lib/api-client";
 import type {
   EmployeePayroll,
   FormulaEffect,
@@ -9,6 +9,10 @@ import type {
   PayrollFormula,
   PayrollRunPage,
   PayrollRunSummary,
+  PayrollEntryKind,
+  PayrollEntryPage,
+  PayrollLoanPage,
+  PayrollReceipt,
 } from "@biometric/shared";
 
 export interface PayrollListParams {
@@ -37,7 +41,42 @@ export interface PayrollRunParams extends PayrollListParams {
   attention: boolean;
 }
 
+export interface EntryInput {
+  employeeId: string;
+  kind: PayrollEntryKind;
+  month: string;
+  name: string;
+  effect: FormulaEffect;
+  amount: string;
+  note?: string;
+}
+
+export interface LoanInput {
+  employeeId: string;
+  name: string;
+  amount: string;
+  loanMonth: string;
+  instalments: number;
+  instalmentAmount: string;
+  payWithSalary: boolean;
+  note?: string;
+}
+
+export interface EntryListParams extends PayrollListParams {
+  month?: string;
+  kind?: PayrollEntryKind;
+}
+
+export interface LoanListParams extends PayrollListParams {
+  all: boolean;
+}
+
 const json = (data: unknown) => JSON.stringify(data);
+const listQuery = (p: PayrollListParams) => {
+  const q = new URLSearchParams({ page: String(p.page), pageSize: String(p.pageSize) });
+  if (p.search) q.set("search", p.search);
+  return q;
+};
 
 export const payrollApi = {
   employees: (p: PayrollListParams) => {
@@ -71,4 +110,35 @@ export const payrollApi = {
     apiClient<{ finalised: boolean }>(`/payroll/runs/${id}/finalise`, { method: "POST", body: json({ calculatedAt }) }),
   reopenRun: (id: string) => apiClient<{ reopened: boolean }>(`/payroll/runs/${id}/reopen`, { method: "POST" }),
   removeRun: (id: string) => apiClient<{ removed: boolean }>(`/payroll/runs/${id}`, { method: "DELETE" }),
+  entries: (p: EntryListParams) => {
+    const q = listQuery(p);
+    if (p.month) q.set("month", p.month);
+    if (p.kind) q.set("kind", p.kind);
+    return apiClient<PayrollEntryPage>(`/payroll/entries?${q}`);
+  },
+  saveEntry: (id: string | undefined, input: EntryInput) =>
+    apiClient<{ id: string }>(id ? `/payroll/entries/${id}` : "/payroll/entries", { method: id ? "PUT" : "POST", body: json(input) }),
+  removeEntry: (id: string) => apiClient<{ removed: boolean }>(`/payroll/entries/${id}`, { method: "DELETE" }),
+  receipts: (id: string) => apiClient<PayrollReceipt[]>(`/payroll/entries/${id}/receipts`),
+  addReceipt: (id: string, file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return apiClient<PayrollReceipt[]>(`/payroll/entries/${id}/receipts`, { method: "POST", body });
+  },
+  removeReceipt: (id: string, receiptId: string) =>
+    apiClient<PayrollReceipt[]>(`/payroll/entries/${id}/receipts/${receiptId}`, { method: "DELETE" }),
+  /** A plain link: the sign-in cookie goes with it and the browser saves the file. */
+  receiptUrl: (id: string, receiptId: string) => `${API_BASE_URL}/payroll/entries/${id}/receipts/${receiptId}`,
+  loans: (p: LoanListParams) => {
+    const q = listQuery(p);
+    if (p.all) q.set("all", "true");
+    return apiClient<PayrollLoanPage>(`/payroll/loans?${q}`);
+  },
+  saveLoan: (id: string | undefined, input: LoanInput) =>
+    apiClient<{ id: string }>(id ? `/payroll/loans/${id}` : "/payroll/loans", { method: id ? "PUT" : "POST", body: json(input) }),
+  removeLoan: (id: string) => apiClient<{ removed: boolean }>(`/payroll/loans/${id}`, { method: "DELETE" }),
+  skipMonth: (id: string, month: string) => apiClient<{ skipped: boolean }>(`/payroll/loans/${id}/skips`, { method: "POST", body: json({ month }) }),
+  unskipMonth: (id: string, month: string) => apiClient<{ skipped: boolean }>(`/payroll/loans/${id}/skips/${month}`, { method: "DELETE" }),
+  closeLoan: (id: string, month: string) => apiClient<{ closedFrom: string }>(`/payroll/loans/${id}/close`, { method: "POST", body: json({ month }) }),
+  reopenLoan: (id: string) => apiClient<{ closedFrom: null }>(`/payroll/loans/${id}/close`, { method: "DELETE" }),
 };

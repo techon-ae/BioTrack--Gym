@@ -22,6 +22,7 @@ export * from "./leave.js";
 export * from "./payroll.js";
 export * from "./payroll-formulas.js";
 export * from "./payroll-run.js";
+export * from "./payroll-entries.js";
 export * from "./overtime.js";
 export * from "./attendance-lock.js";
 export * from "./attachments.js";

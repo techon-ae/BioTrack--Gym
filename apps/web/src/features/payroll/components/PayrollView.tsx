@@ -2,6 +2,7 @@ import React from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@biometric/ui";
 import type { CanFn } from "../../auth/lib/permissions";
 import { FormulasTab } from "./FormulasTab";
+import { OneOffTab } from "./OneOffTab";
 import { RunsTab } from "./RunsTab";
 import { SalariesTab } from "./SalariesTab";
 
@@ -16,6 +17,7 @@ export const PayrollView: React.FC<PayrollViewProps> = ({ can, onOpen }) => (
     <TabsList aria-label="Payroll view">
       <TabsTrigger value="salaries">Salaries</TabsTrigger>
       <TabsTrigger value="formulas">Formulas</TabsTrigger>
+      <TabsTrigger value="one-off">One-off pay</TabsTrigger>
       <TabsTrigger value="runs">Monthly pay</TabsTrigger>
     </TabsList>
     <TabsContent value="salaries" className="pt-5">
@@ -23,6 +25,9 @@ export const PayrollView: React.FC<PayrollViewProps> = ({ can, onOpen }) => (
     </TabsContent>
     <TabsContent value="formulas" className="pt-5">
       <FormulasTab can={can} />
+    </TabsContent>
+    <TabsContent value="one-off" className="pt-5">
+      <OneOffTab can={can} />
     </TabsContent>
     <TabsContent value="runs" className="pt-5">
       <RunsTab can={can} />

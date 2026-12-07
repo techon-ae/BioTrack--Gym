@@ -8,6 +8,11 @@ import {
   MAX_LEAVE_TYPE_LENGTH,
   MAX_STRUCTURE_FORMULAS,
   MAX_STRUCTURE_PEOPLE,
+  MAX_ENTRY_NAME_LENGTH,
+  MAX_ENTRY_NOTE_LENGTH,
+  MAX_LOAN_INSTALMENTS,
+  PAYROLL_ENTRY_KINDS,
+  type PayrollEntryKind,
   PAYMENT_METHODS,
   type FormulaEffect,
   type FormulaKind,
@@ -144,4 +149,114 @@ export class PayrollRunQueryDto extends PayrollListQueryDto {
   @Transform(({ value }) => value === true || value === "true")
   @IsBoolean()
   attention?: boolean;
+}
+
+export class PayrollEntryQueryDto extends PayrollListQueryDto {
+  /** YYYY-MM */
+  @IsOptional()
+  @IsString()
+  @MaxLength(7)
+  month?: string;
+
+  @IsOptional()
+  @IsIn(PAYROLL_ENTRY_KINDS)
+  kind?: PayrollEntryKind;
+
+  @IsOptional()
+  @IsUUID()
+  employeeId?: string;
+}
+
+export class SavePayrollEntryDto {
+  @IsUUID()
+  employeeId: string;
+
+  @IsIn(PAYROLL_ENTRY_KINDS)
+  kind: PayrollEntryKind;
+
+  /** YYYY-MM */
+  @IsString()
+  @MaxLength(7)
+  month: string;
+
+  @Trimmed()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(MAX_ENTRY_NAME_LENGTH)
+  name: string;
+
+  @IsIn(FORMULA_EFFECTS)
+  effect: FormulaEffect;
+
+  /** Text, so no decimal is lost on the way. */
+  @Trimmed()
+  @IsString()
+  @MaxLength(20)
+  amount: string;
+
+  @IsOptional()
+  @Trimmed()
+  @IsString()
+  @MaxLength(MAX_ENTRY_NOTE_LENGTH)
+  note?: string | null;
+}
+
+export class PayrollLoanQueryDto extends PayrollListQueryDto {
+  @IsOptional()
+  @IsUUID()
+  employeeId?: string;
+
+  /** Also loans that are paid back or closed. */
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === "true")
+  @IsBoolean()
+  all?: boolean;
+}
+
+export class SavePayrollLoanDto {
+  @IsUUID()
+  employeeId: string;
+
+  @Trimmed()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(MAX_ENTRY_NAME_LENGTH)
+  name: string;
+
+  @Trimmed()
+  @IsString()
+  @MaxLength(20)
+  amount: string;
+
+  /** YYYY-MM: the month the loan is given. */
+  @IsString()
+  @MaxLength(7)
+  loanMonth: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_LOAN_INSTALMENTS)
+  instalments: number;
+
+  @Trimmed()
+  @IsString()
+  @MaxLength(20)
+  instalmentAmount: string;
+
+  @IsBoolean()
+  payWithSalary: boolean;
+
+  @IsOptional()
+  @Trimmed()
+  @IsString()
+  @MaxLength(MAX_ENTRY_NOTE_LENGTH)
+  note?: string | null;
+}
+
+export class PayrollMonthDto {
+  /** YYYY-MM */
+  @IsString()
+  @MaxLength(7)
+  month: string;
 }

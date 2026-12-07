@@ -335,7 +335,7 @@ export class PayrollService {
   }
 
   /** The employee, only when inside the person's data access. */
-  private async person(organizationId: string, scope: ResolvedScope, employeeId: string) {
+  async person(organizationId: string, scope: ResolvedScope, employeeId: string) {
     const [person] = await this.db
       .select({
         name: sql<string>`concat_ws(' ', ${employees.first_name}, ${employees.last_name})`,
@@ -347,7 +347,7 @@ export class PayrollService {
     return person;
   }
 
-  private assertNotOwn(actor: PayrollActor, employeeId: string) {
+  assertNotOwn(actor: PayrollActor, employeeId: string) {
     if (isOwnRecord(actor, employeeId)) {
       throw new ForbiddenException("You cannot change your own salary or payment details. Ask someone else with this right.");
     }

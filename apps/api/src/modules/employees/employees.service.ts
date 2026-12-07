@@ -14,6 +14,8 @@ import {
   employees,
   employee_photos,
   employee_salaries,
+  payroll_entries,
+  payroll_loans,
   payroll_run_lines,
   audit_logs,
   daily_attendances,
@@ -607,7 +609,9 @@ export class EmployeesService {
       }
       const [pay] = await tx.select({ n: sql<number>`count(*)::int` }).from(employee_salaries).where(eq(employee_salaries.employee_id, employeeId));
       const [paid] = await tx.select({ n: sql<number>`count(*)::int` }).from(payroll_run_lines).where(eq(payroll_run_lines.employee_id, employeeId));
-      if (pay.n + paid.n > 0) {
+      const [oneOff] = await tx.select({ n: sql<number>`count(*)::int` }).from(payroll_entries).where(eq(payroll_entries.employee_id, employeeId));
+      const [loans] = await tx.select({ n: sql<number>`count(*)::int` }).from(payroll_loans).where(eq(payroll_loans.employee_id, employeeId));
+      if (pay.n + paid.n + oneOff.n + loans.n > 0) {
         throw new ConflictException("This employee has payroll records. Use End employment instead.");
       }
       const logins = await countOf(users, users.employee_id);

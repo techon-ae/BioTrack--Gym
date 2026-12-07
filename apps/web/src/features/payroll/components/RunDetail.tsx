@@ -136,7 +136,7 @@ export const RunDetail: React.FC<RunDetailProps> = ({ runId, can, companyWide, o
               </Button>
             )}
             {draft && can("payroll", "update") && (
-              <Button size="sm" disabled={run.withProblems > 0} onClick={() => setAsking("finalise")}>
+              <Button size="sm" disabled={run.withProblems > 0 || run.inputsChanged} onClick={() => setAsking("finalise")}>
                 Finalise
               </Button>
             )}
@@ -162,6 +162,11 @@ export const RunDetail: React.FC<RunDetailProps> = ({ runId, can, companyWide, o
               <StatCard label="Additions" value={money(run.additions, currency)} hint={`Deductions ${money(run.deductions, currency)}`} />
               <StatCard label="Net pay" value={money(run.net, currency)} />
             </div>
+          )}
+          {run?.inputsChanged && draft && (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+              One-off pay of this month changed after it was calculated. Calculate it again before finalising.
+            </p>
           )}
           {leftOut.length > 0 && (
             <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">

@@ -1,6 +1,6 @@
 import React from "react";
 import { FormDialog } from "@biometric/ui";
-import { FORMULA_VARIABLES, formatAmount, type PayrollRunLine } from "@biometric/shared";
+import { FORMULA_VARIABLES, formatAmount, type PayExtraSource, type PayrollRunLine } from "@biometric/shared";
 import { money, monthLabel } from "../lib/run-format";
 
 interface PayBreakdownDialogProps {
@@ -9,6 +9,15 @@ interface PayBreakdownDialogProps {
   month: string;
   onClose: () => void;
 }
+
+const EXTRA_SOURCE_LABELS: Record<PayExtraSource, string> = {
+  EXTRA: "One-off",
+  ADVANCE: "Salary advance",
+  ADVANCE_BACK: "Advance taken back",
+  REIMBURSEMENT: "Reimbursement",
+  LOAN: "Loan paid out",
+  LOAN_INSTALMENT: "Loan instalment",
+};
 
 const Row: React.FC<{ label: React.ReactNode; value: React.ReactNode; strong?: boolean }> = ({ label, value, strong }) => (
   <div className={`flex items-start justify-between gap-4 py-1.5 ${strong ? "font-semibold text-ink-1" : ""}`}>
@@ -69,6 +78,18 @@ export const PayBreakdownDialog: React.FC<PayBreakdownDialogProps> = ({ line, cu
                   </>
                 }
                 value={l.amount === null ? "Not worked out" : `${l.effect === "ADD" ? "+" : "-"} ${money(l.amount, currency)}`}
+              />
+            ))}
+            {(details.extras ?? []).map((x) => (
+              <Row
+                key={`${x.source}-${x.refId}`}
+                label={
+                  <>
+                    <p>{x.name}</p>
+                    <p className="text-xs text-ink-3">{EXTRA_SOURCE_LABELS[x.source]}</p>
+                  </>
+                }
+                value={`${x.effect === "ADD" ? "+" : "-"} ${money(x.amount, currency)}`}
               />
             ))}
             <Row label="Net pay" value={money(line.net, currency)} strong />
