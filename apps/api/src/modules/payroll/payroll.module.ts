@@ -2,10 +2,12 @@ import { Module } from "@nestjs/common";
 import { DatabaseModule } from "../../database/database.module";
 import { PayrollController } from "./payroll.controller";
 import { PayrollService } from "./payroll.service";
+import { PayrollFormulasController } from "./payroll-formulas.controller";
+import { PayrollFormulasService } from "./payroll-formulas.service";
 
 @Module({
   imports: [DatabaseModule],
-  controllers: [PayrollController],
-  providers: [PayrollService],
+  controllers: [PayrollController, PayrollFormulasController],
+  providers: [PayrollService, PayrollFormulasService],
 })
 export class PayrollModule {}

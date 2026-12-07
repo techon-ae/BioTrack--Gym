@@ -55,3 +55,29 @@ export const employee_payment_details = pgTable(
     ),
   ]
 );
+
+// Named salary formulas of a company. The expression is read by `parseFormula` in shared and is never
+// run as code. Names differing only in case are refused by the service.
+export const payroll_formulas = pgTable(
+  "payroll_formulas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: varchar("name", { length: 60 }).notNull(),
+    kind: varchar("kind", { length: 12 }).notNull(),
+    effect: varchar("effect", { length: 8 }).notNull(),
+    leave_type: varchar("leave_type", { length: 20 }),
+    expression: varchar("expression", { length: 500 }).notNull(),
+    remarks: varchar("remarks", { length: 200 }),
+    updated_by_user_id: uuid("updated_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("payroll_formulas_org_name_idx").on(table.organization_id, table.name),
+    check("payroll_formulas_kind_chk", sql`${table.kind} IN ('OVERTIME', 'EXCEPTION', 'LEAVE', 'INCREASE', 'DEDUCTION')`),
+    check("payroll_formulas_effect_chk", sql`${table.effect} IN ('ADD', 'SUBTRACT')`),
+    check("payroll_formulas_leave_chk", sql`(${table.kind} = 'LEAVE') = (${table.leave_type} IS NOT NULL)`),
+  ]
+);
