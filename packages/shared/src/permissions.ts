@@ -283,6 +283,20 @@ export const PERMISSION_MODULES = [
     },
   },
   {
+    key: "payroll",
+    label: "Payroll",
+    description: "Salaries and pay. Only the Company Admin has it until another role is given it.",
+    area: "Payroll",
+    // No payroll route exists yet; the salary routes must check it when they are added.
+    enforced: false,
+    hints: {
+      read: "See salaries and payroll",
+      create: "Add salaries and payroll entries",
+      update: "Change and finalize payroll",
+      delete: "Remove payroll entries",
+    },
+  },
+  {
     key: "users",
     label: "User Accounts",
     description: "Portal logins. Role rules for who may create which role still apply.",
@@ -510,6 +524,8 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
     training_requests: pick(flags.canApproveRequests, fullAccess()),
     shift_change_requests: pick(flags.canApproveRequests, fullAccess()),
     reports: pick(flags.canExportReports, readOnly()),
+    // No old flag covered pay: it is never carried over.
+    payroll: noAccess(),
     users: manager ? defaults.users : noAccess(),
     policy_rules: manager ? defaults.policy_rules : noAccess(),
     audit_logs: defaults.audit_logs,

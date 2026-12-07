@@ -55,6 +55,7 @@ import { usePendingCounts } from "../../requests/hooks/useRequests";
 import { NotificationsButton } from "../../requests/components/NotificationsButton";
 import { AssistantWidget } from "../../assistant/components/AssistantWidget";
 import { DevicesView } from "../../devices/components/DevicesView";
+import { PayrollView } from "../../payroll/components/PayrollView";
 import { DeviceFormModal } from "../../devices/components/DeviceFormModal";
 import { DeviceSecretModal } from "../../devices/components/DeviceSecretModal";
 import { DeleteDeviceModal } from "../../devices/components/DeleteDeviceModal";
@@ -70,7 +71,7 @@ import { accountName } from "../../users/lib/account-name";
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
   "dashboard", "workbench", "punches", "branches", "departments", "designations", "employees", "groups",
-  "devices", "shifts", "daily", "my-attendance", "leave", "holidays", "rules", "alerts", "reports",
+  "devices", "shifts", "daily", "my-attendance", "leave", "holidays", "rules", "alerts", "reports", "payroll",
   "requests", "manual-logs", "overtime", "training", "shift-change", "my-requests", "settings", "users", "permissions", "audit", "display", "company", "profile",
 ]);
 
@@ -571,6 +572,10 @@ export const DashboardPage: React.FC = () => {
                       search={searchQuery}
                       branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
                     />
+                  )}
+
+                  {activeTab === "payroll" && !employeePortal && can("payroll", "read") && (
+                    <PayrollView can={can} onOpen={handleTabChange} />
                   )}
 
                   {activeTab === "holidays" && !employeePortal && can("policy_rules", "read") && <HolidaysView can={can} userRole={role} />}
