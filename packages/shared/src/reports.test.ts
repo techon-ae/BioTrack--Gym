@@ -59,9 +59,10 @@ test("each report offers only the dates and filters that fit it", () => {
   assert.deepEqual(reportDates(def("employee_history")), []);
 });
 
-test("payable days: present, half a half day, leave, holidays and weekends", () => {
-  assert.equal(payableDays({ present: 20, halfDays: 1, leave: 2, holidays: 1, weekends: 8 }), 31.5);
-  assert.equal(payableDays({ present: 0, halfDays: 0, leave: 0, holidays: 0, weekends: 0 }), 0);
+test("payable days: present, half a half day, paid leave, holidays and weekends", () => {
+  assert.equal(payableDays({ present: 20, halfDays: 1, leave: 2, unpaidLeave: 0, holidays: 1, weekends: 8 }), 31.5);
+  assert.equal(payableDays({ present: 17, halfDays: 0, leave: 2, unpaidLeave: 1, holidays: 1, weekends: 9 }), 28);
+  assert.equal(payableDays({ present: 0, halfDays: 0, leave: 0, unpaidLeave: 0, holidays: 0, weekends: 0 }), 0);
   const def = reportDefinition("summary_payroll");
   assert.equal(def?.period, "month");
   assert.ok(def?.columns.some((c) => c.key === "payable"));

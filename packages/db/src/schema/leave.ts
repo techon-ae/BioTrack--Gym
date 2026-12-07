@@ -4,8 +4,8 @@ import { organizations } from "./organizations";
 import { employees } from "./employees";
 import { users } from "./auth";
 
-// Leave allowance per leave type (LEAVE_TYPES in @biometric/shared), given in full on 1 January.
-// No row, or null days: that type has no allowance and is not limited.
+// Settings per leave type (LEAVE_TYPES in @biometric/shared). The allowance is given in full on
+// 1 January; no row, or null days: that type has no allowance and is not limited.
 export const leave_policies = pgTable(
   "leave_policies",
   {
@@ -15,6 +15,8 @@ export const leave_policies = pgTable(
       .references(() => organizations.id, { onDelete: "cascade" }),
     leave_type: varchar("leave_type", { length: 20 }).notNull(),
     days_per_year: numeric("days_per_year", { precision: 5, scale: 1 }),
+    // Whether days of this type are paid. Null: the default (`isPaidLeave` in shared).
+    is_paid: boolean("is_paid"),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

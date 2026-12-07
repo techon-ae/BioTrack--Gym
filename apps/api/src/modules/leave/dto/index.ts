@@ -31,6 +31,11 @@ export class LeavePolicyItemDto {
   @Min(0)
   @Max(MAX_LEAVE_DAYS_PER_YEAR)
   daysPerYear?: number | null;
+
+  @ApiPropertyOptional({ example: true, description: "Whether days of this type are paid. Left out: unchanged." })
+  @IsOptional()
+  @IsBoolean()
+  isPaid?: boolean;
 }
 
 export class SaveLeavePoliciesDto {

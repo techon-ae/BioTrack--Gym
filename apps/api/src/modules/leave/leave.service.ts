@@ -22,6 +22,8 @@ import {
   dateRange,
   localDateOf,
   leaveTypeNameProblem,
+  isPaidLeave,
+  ALWAYS_UNPAID_LEAVE_TYPE,
   toHalfDays,
   trackedTypes,
   validateAdjustment,
@@ -63,11 +65,14 @@ export class LeaveService {
 
   async policies(organizationId: string): Promise<LeavePolicy[]> {
     const rows = await this.db
-      .select({ leaveType: leave_policies.leave_type, days: leave_policies.days_per_year })
+      .select({ leaveType: leave_policies.leave_type, days: leave_policies.days_per_year, isPaid: leave_policies.is_paid })
       .from(leave_policies)
       .where(eq(leave_policies.organization_id, organizationId));
-    const byType = new Map(rows.map((r) => [r.leaveType, r.days === null ? null : Number(r.days)]));
-    return (await this.activeTypes(organizationId)).map((leaveType) => ({ leaveType, daysPerYear: byType.get(leaveType) ?? null }));
+    const byType = new Map(rows.map((r) => [r.leaveType, r]));
+    return (await this.activeTypes(organizationId)).map((leaveType) => {
+      const row = byType.get(leaveType);
+      return { leaveType, daysPerYear: row?.days == null ? null : Number(row.days), isPaid: isPaidLeave(leaveType, row?.isPaid) };
+    });
   }
 
   /** The company's own leave types, switched-off ones included. */
@@ -140,12 +145,15 @@ export class LeaveService {
     if (unknown) throw new BadRequestException(`"${unknown}" is not a leave type.`);
   }
 
-  /** Saves the allowances (company-wide only). Types left out are unchanged. */
+  /** Saves the allowances and paid settings (company-wide only). Types left out are unchanged. */
   async savePolicies(organizationId: string, scope: ResolvedScope, userId: string, items: LeavePolicyItemDto[]) {
     assertCompanyWide(scope, "change leave allowances");
     for (const item of items) {
       const problem = validateAllowance(item.daysPerYear ?? null);
       if (problem) throw new BadRequestException(problem);
+      if (item.leaveType === ALWAYS_UNPAID_LEAVE_TYPE && item.isPaid) {
+        throw new BadRequestException("Unpaid leave cannot be marked as paid.");
+      }
     }
     await this.assertTypes(organizationId, items.map((i) => i.leaveType));
     await this.db.transaction(async (tx) => {
@@ -153,10 +161,11 @@ export class LeaveService {
         const days = item.daysPerYear == null ? null : String(item.daysPerYear);
         await tx
           .insert(leave_policies)
-          .values({ organization_id: organizationId, leave_type: item.leaveType, days_per_year: days })
+          .values({ organization_id: organizationId, leave_type: item.leaveType, days_per_year: days, is_paid: item.isPaid })
           .onConflictDoUpdate({
             target: [leave_policies.organization_id, leave_policies.leave_type],
-            set: { days_per_year: days, updated_at: new Date() },
+            // An undefined is_paid is left out of the update, so the saved setting stays.
+            set: { days_per_year: days, is_paid: item.isPaid, updated_at: new Date() },
           });
       }
       await tx.insert(audit_logs).values({

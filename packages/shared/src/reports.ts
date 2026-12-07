@@ -284,13 +284,14 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     kind: "summary_payroll",
     group: "summary",
     label: "Payroll attendance",
-    description: "Month totals per person with payable days. Incomplete days are not paid.",
+    description: "Month totals per person with payable days. Incomplete days and unpaid leave are not paid.",
     period: "month",
     columns: [
       ...PERSON,
       col("present", "Present", "number"),
       col("halfDays", "Half days", "number"),
       col("leave", "Leave", "number"),
+      col("unpaidLeave", "Unpaid leave", "number"),
       col("holidays", "Holidays", "number"),
       col("weekends", "Weekends", "number"),
       col("absent", "Absent", "number"),
@@ -577,10 +578,18 @@ const nextDate = (date: string): string => {
 
 /**
  * Days to pay for in the Payroll attendance report (the SQL there does the same sum). Absent,
- * incomplete, and days with no result (no shift, outside employment) are not payable.
+ * incomplete, unpaid leave and days with no result (no shift, outside employment) are not payable.
+ * `leave` is every leave day; `unpaidLeave` is the part of it that is not paid.
  */
-export function payableDays(d: { present: number; halfDays: number; leave: number; holidays: number; weekends: number }): number {
-  return d.present + d.halfDays * 0.5 + d.leave + d.holidays + d.weekends;
+export function payableDays(d: {
+  present: number;
+  halfDays: number;
+  leave: number;
+  unpaidLeave: number;
+  holidays: number;
+  weekends: number;
+}): number {
+  return d.present + d.halfDays * 0.5 + d.leave - d.unpaidLeave + d.holidays + d.weekends;
 }
 
 /** Every date from `from` to `to`, both included. */
