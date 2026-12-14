@@ -1,8 +1,6 @@
 import { BrandLogo, BrandMark } from "@/components/BrandMark";
 import React, { useEffect, useMemo } from "react";
 import {
-  CalendarDays,
-  CalendarX2,
   LayoutDashboard,
   Zap,
   Building2,
@@ -11,18 +9,11 @@ import {
   UserCheck,
   FolderKanban,
   Cpu,
-  Clock,
-  CalendarCheck,
-  FileText,
-  Timer,
   ShieldCheck,
   Settings,
   Users,
   Shield,
-  Sliders,
-  Bell,
   BarChart3,
-  Wallet,
   PanelLeftClose,
   ChevronDown,
   ChevronsUpDown,
@@ -31,15 +22,10 @@ import {
   Building,
   LogOut,
   CircleUser,
-  Workflow,
 } from "lucide-react";
 import { Role, type AuthUser } from "@biometric/shared";
 import { createCan } from "../../auth/lib/permissions";
-import {
-  canReadAny,
-  isEmployeePortal,
-  SHIFT_PAGE_MODULES,
-} from "../../auth/hooks/usePermissions";
+import { isEmployeePortal } from "../../auth/hooks/usePermissions";
 import { useUiStore } from "../../../stores/useUiStore";
 import { punchesLabel } from "../page-copy";
 import {
@@ -60,11 +46,11 @@ import { accountName } from "../../users/lib/account-name";
 const SETTINGS_CATEGORY = "Settings";
 
 /** The sidebar's labelled groups. Each section of the menu belongs to one; the order inside a group follows the menu. */
-// Daily work first, then the one-time setup in the order it is done (see the Workbench page).
+// Daily work first, then the one-time setup.
 const NAV_GROUPS: { id: string; label: string; categories: string[] }[] = [
-  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Attendance", "Approvals", "Requests", "Reports", "Payroll"] },
+  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Reports"] },
   { id: "people", label: "People and devices", categories: ["Workforce", "My Department", "Devices"] },
-  { id: "setup", label: "Setup", categories: ["Organization", "Schedules and rules"] },
+  { id: "setup", label: "Setup", categories: ["Organization"] },
 ];
 
 /** "DAILY OPERATION  -": a muted heading that folds its group of pages. */
@@ -101,8 +87,6 @@ interface DashboardSidebarProps {
   groupsCount: number;
   usersCount?: number;
   devicesCount?: number;
-  /** Waiting requests per type (MANUAL_LOG, LEAVE, OVERTIME, TRAINING). */
-  pendingByType?: Record<string, number>;
   /** For the branch switcher card under the logo. */
   branchesList: BranchItem[];
   onSelectBranch: (branch: string) => void;
@@ -121,7 +105,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   groupsCount,
   usersCount,
   devicesCount = 0,
-  pendingByType,
   onToggleSidebar,
   selectedBranch,
   branchesList,
@@ -163,20 +146,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             { id: "punches", label: "My Punches", icon: Zap },
           ],
         },
-        {
-          category: "Attendance",
-          icon: CalendarCheck,
-          items: [
-            { id: "daily", label: "My Attendance", icon: CalendarCheck },
-            { id: "shifts", label: "My Shifts", icon: Clock },
-          ],
-        },
-        ...(user?.employeeId
-          ? [
-              { category: "Requests", icon: FileText, items: [{ id: "my-requests", label: "My Requests", icon: Timer }] },
-              { category: "Pay", icon: Wallet, items: [{ id: "my-payslips", label: "My Payslips", icon: Wallet }] },
-            ]
-          : []),
       ];
     }
 
@@ -245,69 +214,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       sections.push({ category: "Devices", icon: Cpu, items: deviceItems });
     }
 
-    // 5. TIME & ATTENDANCE (AREA E): what happens every day. Shifts and rules are set up once (below).
-    const attendanceItems: NavSection["items"] = [];
-    if (can("daily_attendance", "read")) {
-      attendanceItems.push({ id: "daily", label: "Daily Attendance", icon: CalendarCheck });
-    }
-    // Staff who are also employees (managers, HR, branch admins) see their own days too.
-    if (user?.employeeId) {
-      attendanceItems.push({ id: "my-attendance", label: "My Attendance", icon: CalendarCheck });
-    }
-    // The Workbench leads the section: clicking "Attendance" opens it (see openSection).
-    if (attendanceItems.length > 0 || canReadAny(can, SHIFT_PAGE_MODULES) || can("policy_rules", "read")) {
-      attendanceItems.unshift({ id: "workbench", label: "Workbench", icon: Workflow });
-      sections.push({ category: "Attendance", icon: CalendarCheck, items: attendanceItems });
-    }
-
-    // Set up once, in this order: the Shifts page (breaks, timetables, shifts, assignments), then the rules.
-    const scheduleItems: NavSection["items"] = [];
-    if (canReadAny(can, SHIFT_PAGE_MODULES)) {
-      scheduleItems.push({ id: "shifts", label: "Shifts", icon: Clock });
-    }
-    if (can("policy_rules", "read")) {
-      scheduleItems.push({ id: "rules", label: "Rules", icon: Sliders });
-      scheduleItems.push({ id: "holidays", label: "Holidays", icon: CalendarDays });
-      scheduleItems.push({ id: "alerts", label: "Alerts", icon: Bell });
-    }
-    if (scheduleItems.length > 0) {
-      sections.push({ category: "Schedules and rules", icon: Clock, items: scheduleItems });
-    }
-    // Reports is one page, so it is its own entry in the menu, not tucked inside Attendance.
+    // Reports is one page, so it is its own entry in the menu.
     if (can("reports", "read")) {
       sections.push({ category: "Reports", icon: BarChart3, items: [{ id: "reports", label: "Reports", icon: BarChart3 }] });
-    }
-
-    const payrollItems: NavSection["items"] = [];
-    if (can("payroll", "read")) payrollItems.push({ id: "payroll", label: "Payroll", icon: Wallet });
-    // Staff who are also employees get their own payslips.
-    if (user?.employeeId) payrollItems.push({ id: "my-payslips", label: "My Payslips", icon: Wallet });
-    if (payrollItems.length) sections.push({ category: "Payroll", icon: Wallet, items: payrollItems });
-
-    // 6. REQUESTS & APPROVALS (AREA G): one page per request type, each with its own waiting count.
-    const approvalItems: NavSection["items"] = [];
-    const waiting = (type: string) => (pendingByType?.[type] ? `${pendingByType[type]}` : undefined);
-    if (can("manual_logs", "read")) {
-      approvalItems.push({ id: "manual-logs", label: "Manual Log", icon: FileText, count: waiting("MANUAL_LOG") });
-    }
-    if (can("leave_requests", "read")) {
-      approvalItems.push({ id: "leave", label: "Employee Leave", icon: CalendarX2, count: waiting("LEAVE") });
-    }
-    if (can("overtime_requests", "read")) {
-      approvalItems.push({ id: "overtime", label: "Overtime", icon: Timer, count: waiting("OVERTIME") });
-    }
-    if (can("training_requests", "read")) {
-      approvalItems.push({ id: "training", label: "Training", icon: FileText, count: waiting("TRAINING") });
-    }
-    if (can("shift_change_requests", "read")) {
-      approvalItems.push({ id: "shift-change", label: "Shift change", icon: Clock, count: waiting("SHIFT_CHANGE") });
-    }
-    // Anyone linked to an employee record can ask for their own.
-    if (user?.employeeId) {
-      approvalItems.push({ id: "my-requests", label: "My Requests", icon: Timer });
-    }
-    if (approvalItems.length > 0) {
-      sections.push({ category: "Approvals", icon: FileText, items: approvalItems });
     }
 
     // 7. SETTINGS & SECURITY (AREA B & G) - Strictly filtered.
@@ -367,7 +276,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     groupsCount,
     usersCount,
     devicesCount,
-    pendingByType,
     user,
   ]);
 
@@ -396,8 +304,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   // The expanded sidebar: each section is a heading with its pages (icon and count) underneath.
   const toMenuItems = (sections: NavSection[]): BranchedMenuItem[] =>
     sections.map((sec) =>
-      // A section that is just one page (Reports, Payroll, Devices) is a plain entry, with nothing to open.
-      ["Reports", "Payroll", "Devices"].includes(sec.category) && sec.items.length === 1
+      // A section that is just one page (Reports, Devices) is a plain entry, with nothing to open.
+      ["Reports", "Devices"].includes(sec.category) && sec.items.length === 1
         ? { label: sec.category, icon: <sec.icon className="h-[18px] w-[18px]" />, value: sec.items[0].id }
         : {
             label: sec.category,
@@ -407,18 +315,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           }
     );
 
-  /**
-   * A click on a section heading folds or unfolds it. Attendance also shows its Workbench straight
-   * away, so people see what to do without picking a page; a second click there folds the section.
-   */
+  /** A click on a section heading folds or unfolds it. */
   const toggleSection = (label: string, open: boolean) => {
-    const section = allNavSections.find((s) => s.category === label);
-    const hasWorkbench = section?.items.some((i) => i.id === "workbench");
-    if (hasWorkbench && activeTab !== "workbench") {
-      openOnlyNavSection(label, allNavSections.map((s) => s.category));
-      onTabChange("workbench");
-      return;
-    }
     if (open) openOnlyNavSection(label, allNavSections.map((s) => s.category));
     else setNavSectionOpen(label, false);
   };

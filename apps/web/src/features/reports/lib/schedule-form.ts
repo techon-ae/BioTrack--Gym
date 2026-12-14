@@ -34,7 +34,7 @@ export interface SchedulePreset {
   groupId?: string | null;
 }
 
-export function newForm(preset?: SchedulePreset, defaultKind: ReportKind = "daily_time_card"): ScheduleForm {
+export function newForm(preset?: SchedulePreset, defaultKind: ReportKind = "transaction"): ScheduleForm {
   return {
     name: preset?.name ?? "",
     reportKind: preset?.kind ?? defaultKind,

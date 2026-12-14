@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { punches, devices, employees, branches, departments, requests, users, eq, and, desc, sql } from "@biometric/db";
+import { punches, devices, employees, branches, departments, eq, and, desc, sql } from "@biometric/db";
 import type { ResolvedScope } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { employeeWhere } from "../../common/scope/scope-filter";
@@ -12,8 +12,6 @@ export interface PunchFilters {
   /** "YYYY-MM-DD": first and last local day, in each punch's branch time zone. */
   fromDay?: string;
   toDay?: string;
-  /** Only punches made from the app. */
-  appOnly?: boolean;
 }
 
 const DEFAULT_PAGE_SIZE = 50;
@@ -46,8 +44,7 @@ export class PunchesService {
 
   /**
    * Today's numbers for the dashboard, in each branch's own time zone: how many punches, how
-   * many different people punched, and the latest few. A manual punch counts only while its
-   * request is approved.
+   * many different people punched, and the latest few.
    */
   async today(organizationId: string, branchId: string | undefined, scope: ResolvedScope | null, recentCount = 10) {
     const branch = branchId && UUID.test(branchId) ? branchId : undefined;
@@ -55,12 +52,11 @@ export class PunchesService {
     const where = and(
       eq(punches.organization_id, organizationId),
       // ID 0 is a device event with no person, not a punch (older ones are kept in the database but not shown).
-      // App and manual punches have no ID at all (NULL), so a plain <> would hide them.
+      // Manual punches have no ID at all (NULL), so a plain <> would hide them.
       sql`${punches.device_pin} IS DISTINCT FROM '0'`,
       this.scopeCondition(scope),
       branch ? sql`${PUNCH_BRANCH} = ${branch}` : undefined,
-      sql`(${punches.punched_at} AT TIME ZONE ${branches.timezone})::date = (now() AT TIME ZONE ${branches.timezone})::date`,
-      sql`(${punches.request_id} IS NULL OR ${requests.status} = 'APPROVED')`
+      sql`(${punches.punched_at} AT TIME ZONE ${branches.timezone})::date = (now() AT TIME ZONE ${branches.timezone})::date`
     );
     const [[counts], recent] = await Promise.all([
       db
@@ -72,7 +68,6 @@ export class PunchesService {
         .leftJoin(devices, eq(punches.device_id, devices.id))
         .leftJoin(employees, eq(punches.employee_id, employees.id))
         .leftJoin(branches, sql`${branches.id} = ${PUNCH_BRANCH}`)
-        .leftJoin(requests, eq(punches.request_id, requests.id))
         .where(where),
       db
         .select({
@@ -94,7 +89,6 @@ export class PunchesService {
         .leftJoin(employees, eq(punches.employee_id, employees.id))
         .leftJoin(departments, eq(employees.department_id, departments.id))
         .leftJoin(branches, sql`${branches.id} = ${PUNCH_BRANCH}`)
-        .leftJoin(requests, eq(punches.request_id, requests.id))
         .where(where)
         .orderBy(desc(punches.punched_at), desc(punches.id))
         .limit(recentCount),
@@ -133,7 +127,6 @@ export class PunchesService {
       inScope,
       branch ? sql`${punchBranch} = ${branch}` : undefined,
       employee ? eq(punches.employee_id, employee) : undefined,
-      filters.appOnly ? eq(punches.source, "WEB") : undefined,
       from ? sql`${punches.punched_at} >= ${from}` : undefined,
       to ? sql`${punches.punched_at} <= ${to}` : undefined,
       // The plain time bound lets the (company, time) index narrow first; the local date then decides.
@@ -163,25 +156,11 @@ export class PunchesService {
           branchId: sql<string | null>`${punchBranch}`,
           branchName: branches.name,
           timeZone: branches.timezone,
-          // MANUAL punches only count while their request is APPROVED (a revoked one stays in the log).
-          requestStatus: requests.status,
-          addedBy: sql<string | null>`coalesce(${users.email}, ${users.username})`,
-          // WEB punches: where the phone was (lat, lng, accuracy, distance from the branch, address).
-          location: sql<{ lat: number; lng: number; accuracyM: number; distanceM: number | null; address?: string | null } | null>`case when ${punches.source} = 'WEB' then ${punches.raw_payload}->'location' end`,
-          // WEB punches: the person's own note.
-          remark: sql<string | null>`case when ${punches.source} = 'WEB' then ${punches.raw_payload}->>'remark' end`,
-          // WEB punches: the branch's punching area, to draw beside the punch.
-          // The place the punch was measured against; older punches only have today's branch point.
-          office: sql<{ lat: number; lng: number; radiusM: number; name?: string | null } | null>`case when ${punches.source} = 'WEB' then coalesce((nullif(${punches.raw_payload}->'location'->'area', 'null'::jsonb))::json, case when ${branches.latitude} is not null then json_build_object('lat', ${branches.latitude}, 'lng', ${branches.longitude}, 'radiusM', ${branches.geofence_radius_m}) end) end`,
-          // A face check picture is still kept for this punch.
-          hasPicture: sql<boolean>`exists (select 1 from punch_face_checks f where f.punch_id = ${punches.id} and f.selfie is not null)`,
         })
         .from(punches)
         .leftJoin(devices, eq(punches.device_id, devices.id))
         .leftJoin(employees, eq(punches.employee_id, employees.id))
         .leftJoin(branches, sql`${branches.id} = ${punchBranch}`)
-        .leftJoin(requests, eq(punches.request_id, requests.id))
-        .leftJoin(users, eq(requests.created_by_user_id, users.id))
         .where(where)
         .orderBy(desc(punches.punched_at), desc(punches.id))
         .limit(size)

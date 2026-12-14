@@ -17,9 +17,8 @@ if (!process.env.DATABASE_URL) {
     }
   }
 }
-import { organizations, superAdmins, rule_sets } from "./schema";
+import { superAdmins } from "./schema";
 import { asc, sql } from "drizzle-orm";
-import { defaultGlobalRuleSet } from "./rules-defaults";
 import { seedDemoCompany } from "./seed-demo";
 import { errorText } from "./errors";
 
@@ -58,22 +57,6 @@ async function ensureSuperAdmin(db: Db, demo: boolean): Promise<string> {
   return created.id;
 }
 
-/** Every company has one GLOBAL rule set; this adds it to any company that lacks one. */
-async function ensureGlobalRuleSets(db: Db) {
-  const missing = await db
-    .select({ id: organizations.id })
-    .from(organizations)
-    .where(
-      sql`NOT EXISTS (SELECT 1 FROM ${rule_sets} WHERE ${rule_sets.organization_id} = ${organizations.id} AND ${rule_sets.scope} = 'GLOBAL')`
-    );
-  if (missing.length === 0) return;
-  await db
-    .insert(rule_sets)
-    .values(missing.map((o) => defaultGlobalRuleSet(o.id)))
-    .onConflictDoNothing();
-  console.log(`Created GLOBAL rule set for ${missing.length} company(ies)`);
-}
-
 /**
  * Prepares a database. On its own it creates only the Super Admin: companies are added in the Super
  * Admin console. With `--demo` (local testing) it also creates the demo company and its logins.
@@ -84,7 +67,6 @@ async function runSeed() {
     const db = createDbConnection();
     const superAdminId = await ensureSuperAdmin(db, demo);
     if (demo) await seedDemoCompany(db, superAdminId);
-    await ensureGlobalRuleSets(db);
     process.exit(0);
   } catch (error) {
     console.error("Database seeding failed:", errorText(error));

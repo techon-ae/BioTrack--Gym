@@ -63,17 +63,6 @@ export interface Page<T> {
 export const EMPLOYEES_PAGE_SIZE = 25;
 
 /** What an employee works today, by the schedule (assignments, weekends, holidays). */
-export interface TodayShift {
-  employeeId: string;
-  date: string;
-  shift: { name: string; startTime: string; endTime: string } | null;
-  dayType: "WORKING" | "WEEKEND" | "HOLIDAY";
-  holidayName: string | null;
-  employed: boolean;
-  /** Two shifts claim this person on this day. */
-  conflict: boolean;
-}
-
 export const employeesApi = {
   getEmployees(params?: {
     branchId?: string;
@@ -92,11 +81,6 @@ export const employeesApi = {
     if (params?.pageSize) query.append("pageSize", String(params.pageSize));
     const qs = query.toString();
     return apiClient<Page<EmployeeRecord>>(`/employees${qs ? `?${qs}` : ""}`);
-  },
-
-  /** Today's shift of up to 100 employees. */
-  getTodayShifts(ids: string[]) {
-    return apiClient<TodayShift[]>(`/shifts/today?ids=${ids.join(",")}`);
   },
 
   /** Every employee (capped at 1000) for pickers that cannot work from one page. */

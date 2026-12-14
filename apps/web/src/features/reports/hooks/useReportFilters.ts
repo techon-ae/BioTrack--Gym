@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { monthRange } from "../../attendance/lib/dates";
-import { presetRange, today, type RangePreset } from "../../attendance/lib/dates";
+import { monthRange } from "@/lib/dates";
+import { presetRange, today, type RangePreset } from "@/lib/dates";
 
 export interface ReportFilterState {
   preset: RangePreset;

@@ -163,15 +163,6 @@ export function useEmployees({
   );
   const total = employeesQuery.data?.total ?? 0;
 
-  // Today's shift of the people on this page. Shown beside them, so a failure just leaves the column empty.
-  const pageIds = useMemo(() => pageItems.map((e) => e.id), [pageItems]);
-  const shiftsQuery = useQuery({
-    queryKey: ["shifts", "today", pageIds],
-    queryFn: () => employeesApi.getTodayShifts(pageIds),
-    enabled: enabled && pageIds.length > 0,
-    staleTime: 60_000,
-  });
-  const shiftsByEmployee = useMemo(() => new Map((shiftsQuery.data ?? []).map((s) => [s.employeeId, s])), [shiftsQuery.data]);
   /** Every employee (capped), for pickers and cross-references. */
   const employees = useMemo<EmployeeRecord[]>(
     () => optionsQuery.data ?? [],
@@ -429,7 +420,6 @@ export function useEmployees({
     employeesView: {
       employees: pageItems,
       isLoading: employeesQuery.isLoading,
-      shiftsByEmployee,
       pagination: {
         page,
         pageSize: EMPLOYEES_PAGE_SIZE,

@@ -1,17 +1,14 @@
 import {
   branches,
-  daily_attendances,
-  departments,
   devices,
   employees,
   punches,
-  requests,
   and,
   eq,
   sql,
 } from "@biometric/db";
 import type { ResolvedScope } from "@biometric/shared";
-import { dayWhere, employeeWhere } from "../../common/scope/scope-filter";
+import { employeeWhere } from "../../common/scope/scope-filter";
 
 export type Sql = ReturnType<typeof sql>;
 type AnyColumn = Parameters<typeof eq>[0];
@@ -39,7 +36,6 @@ export interface ReportQuery {
   order: Sql;
 }
 
-const D = daily_attendances;
 const E = employees;
 
 export const fullName: Sql = sql`concat_ws(' ', ${E.first_name}, ${E.last_name})`;
@@ -79,23 +75,6 @@ export const peopleConditions = (ctx: ReportContext, withGroup = true): (Sql | u
 ];
 
 /**
- * Conditions for a report over saved days. A day belongs to the branch and department it
- * was worked in (as on the Daily Attendance page), so those are the columns filtered.
- */
-export function dayConditions(ctx: ReportContext, withGroup = true): Sql {
-  return and(
-    eq(D.organization_id, ctx.organizationId),
-    sql`${D.work_date} >= ${ctx.from}`,
-    sql`${D.work_date} <= ${ctx.to}`,
-    dayWhere(ctx.scope),
-    ctx.filters.branchId ? eq(D.branch_id, ctx.filters.branchId) : undefined,
-    ctx.filters.departmentId ? eq(D.department_id, ctx.filters.departmentId) : undefined,
-    ctx.filters.employeeId ? eq(D.employee_id, ctx.filters.employeeId) : undefined,
-    ...peopleConditions(ctx, withGroup)
-  )!;
-}
-
-/**
  * Conditions for a report over punches. Punches belong to people through their current
  * branch and department. The dates are local dates in the branch's time zone; the plain
  * time bounds on top let the (company, time) index do the narrowing.
@@ -108,55 +87,9 @@ export function punchConditions(ctx: ReportContext, opts: { matchedOnly: boolean
     sql`${punches.punched_at} < (${ctx.to}::date + ${2 + extra}::int)::timestamptz`,
     sql`${localDate(punches.punched_at)} BETWEEN ${ctx.from}::date AND (${ctx.to}::date + ${extra}::int)`,
     opts.matchedOnly ? sql`${punches.employee_id} IS NOT NULL` : undefined,
-    // A manual punch counts only while its request is approved (a revoked one stays on file).
-    opts.matchedOnly ? sql`(${punches.source} <> 'MANUAL' OR ${requests.status} = 'APPROVED')` : undefined,
     employeeWhere(ctx.scope),
     ctx.filters.branchId ? sql`COALESCE(${E.branch_id}, ${devices.branch_id}) = ${ctx.filters.branchId}` : undefined,
     ctx.filters.departmentId ? eq(E.department_id, ctx.filters.departmentId) : undefined,
     ...peopleConditions(ctx)
   )!;
 }
-
-/** The joins every day report starts from: the person, and the branch and department of the day. */
-export const DAY_FROM: Sql = sql`FROM ${D}
-  JOIN ${E} ON ${E.id} = ${D.employee_id}
-  JOIN ${branches} ON ${branches.id} = ${D.branch_id}
-  JOIN ${departments} ON ${departments.id} = ${D.department_id}`;
-
-/** The same, but showing the person's current branch and department (for totals per person). */
-export const PERSON_FROM: Sql = sql`FROM ${D}
-  JOIN ${E} ON ${E.id} = ${D.employee_id}
-  JOIN ${branches} ON ${branches.id} = ${E.branch_id}
-  JOIN ${departments} ON ${departments.id} = ${E.department_id}`;
-
-/** The columns that name the person and the date at the start of a day report. */
-export const dayColumns = (date: Sql | AnyColumn = D.work_date): Sql =>
-  sql`${date}::text AS "date", ${E.employee_code} AS "code", ${fullName} AS "employee",
-  ${branches.name} AS "branch", ${departments.name} AS "department"`;
-
-/** The columns that name the person at the start of a total per person. */
-export const PERSON_COLUMNS: Sql = sql`${E.employee_code} AS "code", ${fullName} AS "employee",
-  ${branches.name} AS "branch", ${departments.name} AS "department"`;
-
-/** The status a report shows for a saved day (the SQL twin of `reportDayStatus` in shared). */
-export const REPORT_STATUS: Sql = sql`(CASE
-  WHEN ${D.provisional} AND ${D.status} = 'ABSENT' AND ${D.first_in_at} IS NOT NULL THEN 'AT_WORK'
-  WHEN ${D.provisional} AND ${D.status} = 'ABSENT' THEN 'NOT_IN'
-  WHEN ${D.provisional} AND ${D.status} = 'INCOMPLETE' THEN 'AT_WORK'
-  ELSE ${D.status}::text END)`;
-
-/** Counts and totals over saved days, used by every summary report. */
-export const SUMMARY_COLUMNS: Sql = sql`
-  (count(*) FILTER (WHERE ${D.status} = 'PRESENT'))::int AS "present",
-  (count(*) FILTER (WHERE ${D.status} = 'HALF_DAY'))::int AS "halfDays",
-  -- A day still running is not decided yet ("absent so far"), so it is not counted as absent.
-  (count(*) FILTER (WHERE ${D.status} = 'ABSENT' AND NOT ${D.provisional}))::int AS "absent",
-  (count(*) FILTER (WHERE ${D.status} = 'LEAVE'))::int AS "leave",
-  -- Likewise an open check-in today is someone at work, not a missing check-out.
-  (count(*) FILTER (WHERE ${D.status} = 'INCOMPLETE' AND NOT ${D.provisional}))::int AS "incomplete",
-  (count(*) FILTER (WHERE ${D.late_minutes} > 0))::int AS "lateDays",
-  coalesce(sum(${D.late_minutes}), 0)::int AS "lateMinutes",
-  (count(*) FILTER (WHERE ${D.early_leave_minutes} > 0))::int AS "earlyDays",
-  coalesce(sum(${D.early_leave_minutes}), 0)::int AS "earlyMinutes",
-  coalesce(sum(${D.worked_minutes}), 0)::int AS "worked",
-  coalesce(sum(${D.overtime_minutes}), 0)::int AS "overtime"`;

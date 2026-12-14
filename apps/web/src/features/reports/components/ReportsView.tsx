@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Button,
@@ -8,8 +8,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  ToggleGroup,
-  ToggleGroupItem,
 } from "@biometric/ui";
 import {
   MAX_REPORT_RANGE_DAYS,
@@ -27,16 +25,13 @@ import { errorMessage } from "@/lib/error-message";
 import type { CanFn } from "../../auth/lib/permissions";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { ScheduledReportsButton } from "./schedules/ScheduledReportsButton";
-import { presetRange, rangeProblem } from "../../attendance/lib/dates";
-import { useDebouncedValue, type DayTarget } from "../../attendance/hooks/useAttendance";
-import { DayCheckDialog } from "../../attendance/components/DayCheckDialog";
+import { presetRange, rangeProblem } from "@/lib/dates";
+import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { datesFor, useReportFilters } from "../hooks/useReportFilters";
 import { useReport, useReportColumns, useReportDownload, useReportOptions } from "../hooks/useReports";
 import { ReportFilterBar } from "./ReportFilterBar";
 import { ReportsCenter, type CenterSection } from "./ReportsCenter";
 import { useReportsMeta } from "../hooks/useReportsMeta";
-import { EmployeeCalendar } from "./EmployeeCalendar";
-import { ReportSummary } from "./ReportSummary";
 import { ReportTable } from "./ReportTable";
 
 const PAGE_SIZE = 50;
@@ -59,12 +54,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
   const groupKey = sub ? (OLD_REPORT_GROUP[sub] ?? sub) : undefined;
   const section: CenterSection =
     sub === "favorites" ? "favorites" : REPORT_GROUPS.some((g) => g.key === groupKey) ? (groupKey as CenterSection) : "home";
-  // The day opened from a Missing punch row, to see its punches and add the missing one.
-  const [dayTarget, setDayTarget] = useState<DayTarget | null>(null);
-  const canOpenDay = can("daily_attendance", "read");
-  // One person's month: shown as a calendar, or the same days as a list.
-  const [historyView, setHistoryView] = useState<"calendar" | "list">("calendar");
-  const kind: ReportKind = opened ?? "daily_time_card";
+  const kind: ReportKind = opened ?? "transaction";
   // Only a company admin schedules reports: a schedule sends company data outside the app.
   const canSchedule = useAuth().user?.role === Role.COMPANY_ADMIN;
   const meta = useReportsMeta();
@@ -86,8 +76,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
   const waitingForEmployee = needsEmployee(definition) && !employeeId;
   const searchText = useDebouncedValue(allowed.includes("search") ? (filters.search || search).trim() : "");
 
-  // A report opens on its first date choice every time (today for day reports, this month for
-  // totals, yesterday for Missing punch), also from a direct link.
+  // A report opens on its first date choice every time, also from a direct link.
   const startOn = dateChoices[0];
   useEffect(() => {
     if (opened && startOn) change({ preset: startOn, ...presetRange(startOn) });
@@ -110,7 +99,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
     [kind, from, to, employeeId, branch?.id, departmentId, groupId, searchText]
   );
   const report = useReport(params, page, PAGE_SIZE, opened !== null && !problem && !waitingForEmployee && can("reports", "read"));
-  const columns = report.data?.kind === kind ? report.data.columns : columnsFor(definition, from, to);
+  const columns = report.data?.kind === kind ? report.data.columns : columnsFor(definition);
   const filtered = Boolean(departmentId || groupId || searchText);
 
   const open = (next: ReportKind) => {
@@ -193,56 +182,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
             {errorMessage(report.error, "Could not load this report. Check your connection and try again.")}
           </p>
         ) : (
-          <>
-            {kind === "employee_history" && report.data?.kind === kind && report.data.summary && !waitingForEmployee && (
-              <ReportSummary items={report.data.summary} />
-            )}
-            {kind === "employee_history" && !waitingForEmployee && (
-              <div className="flex justify-end">
-                <ToggleGroup type="single" variant="segmented" value={historyView} onValueChange={(v) => v && setHistoryView(v as "calendar" | "list")}>
-                  <ToggleGroupItem value="calendar">Calendar</ToggleGroupItem>
-                  <ToggleGroupItem value="list">List</ToggleGroupItem>
-                </ToggleGroup>
-              </div>
-            )}
-            {kind === "employee_history" && historyView === "calendar" && !waitingForEmployee ? (
-              report.data?.kind === kind && !report.isFetching ? (
-                <EmployeeCalendar
-                  from={from}
-                  rows={report.data.rows}
-                  onOpenDay={canOpenDay ? (date) => setDayTarget({ employeeId, date }) : undefined}
-                />
-              ) : (
-                <p className="rounded-3xl bg-white px-4 py-10 text-center text-sm text-ink-2 shadow-card">Loading report...</p>
-              )
-            ) : (
           <ReportTable
             hiddenColumns={hiddenColumns}
             onHiddenColumnsChange={setHiddenColumns}
             columns={columns}
             rows={problem || waitingForEmployee || report.data?.kind !== kind ? [] : (report.data?.rows ?? [])}
-            grid={Boolean(definition.grid)}
-            legend={Boolean(definition.grid)}
-            rowAction={
-              canOpenDay && kind === "missing_punch"
-                ? (row) => (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setDayTarget({ employeeId: String(row.employeeId), date: String(row.date) })}
-                    >
-                      Check and fix
-                    </Button>
-                  )
-                : canOpenDay && kind === "employee_history"
-                  ? (row) => (
-                      <Button type="button" variant="outline" size="sm" onClick={() => setDayTarget({ employeeId, date: String(row.date) })}>
-                        Check day
-                      </Button>
-                    )
-                  : undefined
-            }
             pagination={{ page, pageSize: PAGE_SIZE, total: problem || waitingForEmployee ? 0 : (report.data?.total ?? 0), onPageChange: setPage }}
             emptyMessage={
               problem
@@ -256,22 +200,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
                       : "Nothing to report for these dates."
             }
           />
-            )}
-          </>
         )}
       </div>
-      {canOpenDay && (
-        <DayCheckDialog
-          target={dayTarget}
-          onClose={() => {
-            setDayTarget(null);
-            // A punch added there is saved as the day is recalculated; read the list again.
-            report.refetch();
-          }}
-          canRecalculate={can("daily_attendance", "update")}
-          canAddPunch={can("manual_logs", "create") && can("manual_logs", "update")}
-        />
-      )}
     </div>
   );
 };

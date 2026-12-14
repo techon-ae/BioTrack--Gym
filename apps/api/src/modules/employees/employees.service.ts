@@ -13,14 +13,7 @@ import {
   designation_branches,
   employees,
   employee_photos,
-  employee_salaries,
-  payroll_entries,
-  payroll_loans,
-  payroll_run_lines,
   audit_logs,
-  daily_attendances,
-  requests,
-  roster_days,
   users,
   eq,
   and,
@@ -29,10 +22,9 @@ import {
 import { pinProblem, type ResolvedScope } from "@biometric/shared";
 import { profileForCreate, profileForUpdate } from "./employee-profile";
 import { DatabaseService } from "../../database/database.service";
-import { RECENT_DAYS, RecalcQueueService } from "../attendance-queue/recalc-queue.service";
 import { DeviceUsersService } from "../device-users/device-users.service";
 import { assertAnotherCompanyAdmin } from "../../common/utils/company-admins";
-import { linkOrphanPunches } from "../pins/pin-punches";
+import { linkOrphanPunches } from "./pin-punches";
 import { employeeWhere } from "../../common/scope/scope-filter";
 import { nameOrCode } from "../reports/report-sql";
 import {
@@ -59,7 +51,6 @@ const OPTIONS_LIMIT = 1000;
 export class EmployeesService {
   constructor(
     private readonly databaseService: DatabaseService,
-    private readonly recalc: RecalcQueueService,
     private readonly deviceUsers: DeviceUsersService
   ) {}
 
@@ -252,7 +243,7 @@ export class EmployeesService {
         .returning();
 
       // 8. Punches that arrived with this PIN before anyone owned it (inside the employment
-      // dates, in the machine's local time) become this person's, and those days recalculate.
+      // dates, in the machine's local time) become this person's.
       await linkOrphanPunches(tx, organizationId, newEmployee.id);
 
       // 9. Put the person on the machines of their branch that receive employees.
@@ -482,13 +473,6 @@ export class EmployeesService {
         .where(eq(employees.id, employeeId))
         .returning();
 
-      // Branch, department, join or end date or status may have changed: work out this
-      // person's recent days again. Days outside the new employment dates are included so
-      // their old results are removed.
-      await this.recalc.queueRange(tx, organizationId, { employeeIds: [employeeId] }, RECENT_DAYS.from, RECENT_DAYS.to, {
-        keepOutsideEmployment: true,
-      });
-
       // Name, branch or status may have changed: add, update or remove them on the machines.
       await this.deviceUsers.planEmployees(tx, organizationId, [employeeId]);
 
@@ -579,9 +563,7 @@ export class EmployeesService {
   }
 
   /**
-   * Deletes an employee who never worked (no attendance days, requests or locked roster days) and
-   * has no login linked. Anyone with history must be ended instead, so payroll records are never
-   * lost. Their punches stay in the log, unmatched. Returns what the caller needs to clean up.
+   * Deletes an employee who has no login linked. Their punches stay in the log, unmatched. Returns what the caller needs to clean up.
    */
   async deleteEmployee(organizationId: string, employeeId: string, actorUserId: string) {
     return this.databaseService.db.transaction(async (tx) => {
@@ -592,29 +574,10 @@ export class EmployeesService {
         .for("update");
       if (!emp) throw new NotFoundException("Employee not found in this organization");
 
-      const countOf = async (table: typeof daily_attendances | typeof requests | typeof roster_days | typeof users, column: unknown) => {
-        const [row] = await tx
-          .select({ n: sql<number>`count(*)::int` })
-          .from(table as typeof daily_attendances)
-          .where(eq(column as typeof daily_attendances.employee_id, employeeId));
-        return row.n;
-      };
-      const days = await countOf(daily_attendances, daily_attendances.employee_id);
-      const reqs = await countOf(requests, requests.employee_id);
-      const roster = await countOf(roster_days, roster_days.employee_id);
-      if (days + reqs + roster > 0) {
-        throw new ConflictException(
-          "This employee has attendance history, so deleting would erase payroll records. Use End employment instead."
-        );
-      }
-      const [pay] = await tx.select({ n: sql<number>`count(*)::int` }).from(employee_salaries).where(eq(employee_salaries.employee_id, employeeId));
-      const [paid] = await tx.select({ n: sql<number>`count(*)::int` }).from(payroll_run_lines).where(eq(payroll_run_lines.employee_id, employeeId));
-      const [oneOff] = await tx.select({ n: sql<number>`count(*)::int` }).from(payroll_entries).where(eq(payroll_entries.employee_id, employeeId));
-      const [loans] = await tx.select({ n: sql<number>`count(*)::int` }).from(payroll_loans).where(eq(payroll_loans.employee_id, employeeId));
-      if (pay.n + paid.n + oneOff.n + loans.n > 0) {
-        throw new ConflictException("This employee has payroll records. Use End employment instead.");
-      }
-      const logins = await countOf(users, users.employee_id);
+      const [{ n: logins }] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(users)
+        .where(eq(users.employee_id, employeeId));
       if (logins > 0) {
         throw new ConflictException("A login account is linked to this employee. Unlink or delete the account first (Settings > Accounts).");
       }

@@ -1,12 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
-import { canReadAny, MY_PAGES, REQUEST_MODULES, usePermissions } from "../hooks/usePermissions";
+import { usePermissions } from "../hooks/usePermissions";
 import { authApi } from "../services/auth.service";
 import { useUiStore } from "../../../stores/useUiStore";
-import { REPORT_GROUPS, RequestType, Role, STRUCTURE_LIST_READERS, reportDefinition, type ReportKind } from "@biometric/shared";
+import { REPORT_GROUPS, Role, STRUCTURE_LIST_READERS, reportDefinition, type ReportKind } from "@biometric/shared";
 import { Button, Card, ConfirmDialog, EmptyState } from "@biometric/ui";
-import { Plus, UserPlus, Building, Search, Lock } from "lucide-react";
+import { Plus, UserPlus, Building, Search, Lock, Fingerprint } from "lucide-react";
 import { pageCopy } from "../../dashboard/page-copy";
 import { FilterChip } from "../../dashboard/components/FilterChip";
 
@@ -18,8 +18,6 @@ import { DashboardSidebar } from "../../dashboard/components/DashboardSidebar";
 import { OverviewView } from "../../dashboard/components/OverviewView";
 import { toLivePunch } from "../../dashboard/lib/live-punch";
 import { useTodayPunches } from "../../punches/hooks/useTodayPunches";
-import { useTodayAttendance } from "../../attendance/hooks/useTodayAttendance";
-import { EmployeeDashboardView } from "../../dashboard/components/EmployeeDashboardView";
 import { PunchesView } from "../../punches/components/PunchesView";
 import { usePunches } from "../../punches/hooks/usePunches";
 import { BranchesView } from "../../organization/components/BranchesView";
@@ -39,24 +37,8 @@ import { TerminateEmployeeModal } from "../../employees/components/TerminateEmpl
 import { CreateGroupModal } from "../../employees/components/CreateGroupModal";
 import { SettingsHubView, type SettingsSubTab } from "../../users/components/SettingsHubView";
 import { ProfileView } from "../components/ProfileView";
-import { ShiftsView } from "../../shifts/components/ShiftsView";
-import { WorkbenchView } from "../../dashboard/components/WorkbenchView";
-import { MyShiftsView } from "../../shifts/components/MyShiftsView";
-import { RulesView } from "../../rules/components/RulesView";
-import { HolidaysView } from "../../rules/components/HolidaysView";
-import { EmployeeLeaveView } from "../../requests/components/EmployeeLeaveView";
-import { AttendanceView } from "../../attendance/components/AttendanceView";
-import { MyAttendanceView } from "../../attendance/components/MyAttendanceView";
-import { MyPayslipsView } from "../../payroll/components/MyPayslipsView";
-import { AlertsView } from "../../alerts/components/AlertsView";
 import { ReportsView } from "../../reports/components/ReportsView";
-import { RequestsView } from "../../requests/components/RequestsView";
-import { RequestTypeView } from "../../requests/components/RequestTypeView";
-import { usePendingCounts } from "../../requests/hooks/useRequests";
-import { NotificationsButton } from "../../requests/components/NotificationsButton";
-import { AssistantWidget } from "../../assistant/components/AssistantWidget";
 import { DevicesView } from "../../devices/components/DevicesView";
-import { PayrollView } from "../../payroll/components/PayrollView";
 import { DeviceFormModal } from "../../devices/components/DeviceFormModal";
 import { DeviceSecretModal } from "../../devices/components/DeviceSecretModal";
 import { DeleteDeviceModal } from "../../devices/components/DeleteDeviceModal";
@@ -71,9 +53,8 @@ import { accountName } from "../../users/lib/account-name";
 
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
-  "dashboard", "workbench", "punches", "branches", "departments", "designations", "employees", "groups",
-  "devices", "shifts", "daily", "my-attendance", "leave", "holidays", "rules", "alerts", "reports", "payroll", "my-payslips",
-  "requests", "manual-logs", "overtime", "training", "shift-change", "my-requests", "settings", "users", "permissions", "audit", "display", "company", "profile",
+  "dashboard", "punches", "branches", "departments", "designations", "employees", "groups",
+  "devices", "reports", "settings", "users", "permissions", "audit", "display", "company", "profile",
 ]);
 
 export const DashboardPage: React.FC = () => {
@@ -206,14 +187,8 @@ export const DashboardPage: React.FC = () => {
 
   // /employees/<id> opens that employee beside the list.
   const openEmployeeId = activeTab === "employees" ? (routeSub ?? null) : null;
-  const canHandleRequests = canReadAny(can, REQUEST_MODULES);
-  const pendingRequestCounts = usePendingCounts(canHandleRequests);
-  const pendingRequests = Object.values(pendingRequestCounts.data ?? {}).reduce((a, b) => a + b, 0);
-
 
   const canViewAllPunches = can("punches", "read");
-  const canAddPunch = canViewAllPunches && can("manual_logs", "create") && can("manual_logs", "update");
-  const [addPunchOpen, setAddPunchOpen] = useState(false);
   const punchLog = usePunches({
     enabled: activeTab === "punches",
     mine: !canViewAllPunches,
@@ -226,12 +201,6 @@ export const DashboardPage: React.FC = () => {
     branchId: selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null,
   });
   const livePunches = useMemo(() => today.recent.map(toLivePunch), [today.recent]);
-  // "Present" comes from the attendance rules: someone who punched in and left early is not present.
-  const todayAttendance = useTodayAttendance({
-    enabled: activeTab === "dashboard" && !employeePortal && can("daily_attendance", "read"),
-    branchId: selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null,
-  });
-
   useEffect(() => {
     authApi.checkHealth().catch(() => {});
   }, []);
@@ -251,11 +220,10 @@ export const DashboardPage: React.FC = () => {
     return {
       totalEmployees,
       present: today.presentCount,
-      attendance: todayAttendance,
       punchCount: today.punchCount,
       branchLabel: branchObj?.name || (selectedBranch !== "ALL" ? selectedBranch : "all branches"),
     };
-  }, [selectedBranch, branchesList, employees.employees.length, today.presentCount, today.punchCount, todayAttendance]);
+  }, [selectedBranch, branchesList, employees.employees.length, today.presentCount, today.punchCount]);
 
   const basePage = pageCopy(activeTab, {
     employeePortal,
@@ -340,11 +308,6 @@ export const DashboardPage: React.FC = () => {
             <Plus className="w-3.5 h-3.5" />
             Add device
           </Button>
-        ) : activeTab === "punches" && canAddPunch ? (
-          <Button variant="primary" onClick={() => setAddPunchOpen(true)} className="gap-1.5">
-            <Plus className="w-3.5 h-3.5" />
-            Add punch
-          </Button>
         ) : activeTab === "dashboard" && !employeePortal ? (
           <>
             {can("employees", "create") && (
@@ -380,7 +343,6 @@ export const DashboardPage: React.FC = () => {
           groupsCount={navCounts.groups}
           usersCount={navCounts.users}
           devicesCount={navCounts.devices}
-          pendingByType={pendingRequestCounts.data}
           branchesList={branchesList}
           onSelectBranch={setSelectedBranch}
           onLogout={logout}
@@ -396,17 +358,14 @@ export const DashboardPage: React.FC = () => {
             search={employeePortal ? undefined : { can, activeTab, pageTitle: page.title, devices: devices.allDevices, onOpen: openFromSearch }}
             soundEnabled={soundEnabled}
             onToggleSound={toggleSound}
-            notifications={
-              !employeePortal && canHandleRequests ? <NotificationsButton count={pendingRequests} can={can} onOpenPage={handleTabChange} /> : undefined
-            }
             actions={pageActions}
           />
           <ExpiryNotice />
 
           <main data-fill-area className="flex-1 min-w-0 overflow-y-auto overscroll-contain px-6 pb-6 pt-2 lg:px-8 lg:pb-8 lg:pt-2 space-y-5">
-              {/* No visible title: the breadcrumb names the page. The dashboard (its greeting), the Workbench (its
-                  headings) and an employee's side view (the person's name) head themselves. */}
-              {!isSettingsTab && activeTab !== "dashboard" && activeTab !== "workbench" && !openEmployeeId && (
+              {/* No visible title: the breadcrumb names the page. The dashboard (its greeting) and an
+                  employee's side view (the person's name) head themselves. */}
+              {!isSettingsTab && activeTab !== "dashboard" && !openEmployeeId && (
                 <>
                   <h1 className="sr-only">{page.title}</h1>
                   {(selectedBranch !== "ALL" || searchQuery.trim()) && (
@@ -438,11 +397,7 @@ export const DashboardPage: React.FC = () => {
                   <EmptyState
                     icon={Lock}
                     title={`You don't have access to ${page.title}`}
-                    description={
-                      MY_PAGES.has(activeTab) && !user?.employeeId
-                        ? "This page shows your own records, and your login is not linked to an employee record."
-                        : "Your role does not include this page. Ask your company admin if you need it."
-                    }
+                    description="Your role does not include this page. Ask your company admin if you need it."
                     action={
                       <Button variant="outline" size="sm" onClick={() => handleTabChange("dashboard")} className="text-xs">
                         Go to dashboard
@@ -454,7 +409,18 @@ export const DashboardPage: React.FC = () => {
                 <>
                   {activeTab === "dashboard" && (
                     employeePortal ? (
-                      <EmployeeDashboardView user={user} onNavigateTab={handleTabChange} />
+                      <Card className="mx-auto my-12 max-w-lg border border-slate-200 bg-white">
+                        <EmptyState
+                          icon={Fingerprint}
+                          title={`Welcome, ${user?.name || accountName(user).split("@")[0]}`}
+                          description="Your check-ins from the gym's machines are listed under Punches."
+                          action={
+                            <Button variant="outline" size="sm" onClick={() => handleTabChange("punches")} className="text-xs">
+                              Open my punches
+                            </Button>
+                          }
+                        />
+                      </Card>
                     ) : (
                       <OverviewView
                         stats={stats}
@@ -465,7 +431,6 @@ export const DashboardPage: React.FC = () => {
                         canViewDevices={can("devices", "read")}
                         canViewPunches={can("punches", "read") || Boolean(user?.employeeId)}
                         onViewAllPunches={() => setActiveTab("punches")}
-                        branchId={selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null}
                         can={can}
                         onNavigate={handleTabChange}
                       />
@@ -474,15 +439,11 @@ export const DashboardPage: React.FC = () => {
 
                   {activeTab === "punches" && (
                     <PunchesView
-                      branchId={selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null}
                       punches={punchLog.punches}
                       total={punchLog.total}
                       isLoading={punchLog.isLoading}
                       mine={!canViewAllPunches}
                       pagination={punchLog.pagination}
-                          canAddPunch={canAddPunch}
-                      addOpen={addPunchOpen}
-                      onAddOpenChange={setAddPunchOpen}
                     />
                   )}
 
@@ -517,11 +478,6 @@ export const DashboardPage: React.FC = () => {
                       onSelect={openEmployee}
                       canUpdate={can("employees", "update")}
                       canDelete={can("employees", "delete")}
-                      attendance={{
-                        read: can("daily_attendance", "read"),
-                        recalculate: can("daily_attendance", "update"),
-                        addPunch: can("manual_logs", "create") && can("manual_logs", "update"),
-                      }}
                     />
                   )}
 
@@ -545,60 +501,12 @@ export const DashboardPage: React.FC = () => {
                     />
                   )}
 
-                  {activeTab === "workbench" && !employeePortal && <WorkbenchView can={can} onOpen={handleTabChange} />}
-
-                  {activeTab === "shifts" && !employeePortal && <ShiftsView can={can} branchId={activeBranchObj?.id ?? null} />}
-
-                  {activeTab === "daily" &&
-                    (employeePortal ? (
-                      <MyAttendanceView />
-                    ) : (
-                      <AttendanceView
-                        can={can}
-                        search={searchQuery}
-                        branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
-                      />
-                    ))}
-
-                  {/* Own days for staff linked to an employee record (the portal uses "daily"). */}
-                  {activeTab === "my-attendance" && user?.employeeId && <MyAttendanceView />}
-                  {activeTab === "my-payslips" && user?.employeeId && <MyPayslipsView />}
-
-                  {activeTab === "alerts" && !employeePortal && can("policy_rules", "read") && (
-                    <AlertsView can={can} userRole={role} />
-                  )}
-
                   {activeTab === "reports" && !employeePortal && can("reports", "read") && (
                     <ReportsView
                       can={can}
                       search={searchQuery}
                       branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
                     />
-                  )}
-
-                  {activeTab === "payroll" && !employeePortal && can("payroll", "read") && (
-                    <PayrollView can={can} onOpen={handleTabChange} />
-                  )}
-
-                  {activeTab === "holidays" && !employeePortal && can("policy_rules", "read") && <HolidaysView can={can} userRole={role} />}
-
-                  {activeTab === "leave" && !employeePortal && can("leave_requests", "read") && <EmployeeLeaveView can={can} />}
-
-                  {activeTab === "rules" && (
-                    <RulesView
-                      can={can}
-                      userRole={role}
-                      branch={activeBranchObj ? { id: activeBranchObj.id, name: activeBranchObj.name } : null}
-                    />
-                  )}
-
-                  {activeTab === "manual-logs" && !employeePortal && can("manual_logs", "read") && <RequestTypeView can={can} type={RequestType.MANUAL_LOG} />}
-                  {activeTab === "overtime" && !employeePortal && can("overtime_requests", "read") && <RequestTypeView can={can} type={RequestType.OVERTIME} />}
-                  {activeTab === "training" && !employeePortal && can("training_requests", "read") && <RequestTypeView can={can} type={RequestType.TRAINING} />}
-                  {activeTab === "shift-change" && !employeePortal && can("shift_change_requests", "read") && <RequestTypeView can={can} type={RequestType.SHIFT_CHANGE} />}
-
-                  {(activeTab === "requests" || activeTab === "my-requests") && (
-                    <RequestsView key={activeTab} can={can} mine={activeTab === "my-requests"} />
                   )}
 
                   {/* 1. SETTINGS & SECURITY HUB (AREA B & G) */}
@@ -623,8 +531,6 @@ export const DashboardPage: React.FC = () => {
                       onOpenPage={handleTabChange}
                     />
                   )}
-
-                  {activeTab === "shifts" && employeePortal && <MyShiftsView />}
 
                   {activeTab === "profile" && user && <ProfileView user={user} />}
                 </>
@@ -656,8 +562,6 @@ export const DashboardPage: React.FC = () => {
       <DeviceSecretModal {...devices.secretModal} />
 
       <CreateUserModal {...users.createModal} />
-
-      <AssistantWidget can={can} hasOwnRecords={Boolean(user?.employeeId)} />
     </div>
   );
 };

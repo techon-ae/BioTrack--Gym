@@ -79,21 +79,11 @@ async function bootstrap() {
     .addTag("Authentication", "Sign-in with email or username, passwords and sessions")
     .addTag("Organization Structure (Area A)", "Multi-branch management, branch-tied department hierarchy, and employee designations")
     .addTag("User & Role Management (Area B)", "Portal user account provisioning, RBAC role feature permission toggles & matrix, and audit logs")
-    .addTag("Workforce Management (Area C)", "Employee directory, biometric device PINs, branch transfers, terminations, and employee groups")
-    .addTag("Shifts & Scheduling (Area E)", "Breaks, time tables, shifts and shift assignments")
-    .addTag("Payroll", "Salaries and how people are paid")
-    .addTag("Rules & Holidays (Area E)", "Global, department and group rule sets: holidays, weekends, overtime, late and early rules, alert limits")
-    .addTag("Alerts (Area E)", "Log of late, early-leave and absence alerts that were sent or tried")
-    .addTag("Approvals (Area G)", "Manual logs, leave, overtime and training: add, approve, reject, revoke, with history")
-    .addTag("Leave balances", "Yearly leave allowance per leave type, balances per person and HR adjustments")
-    .addTag("Attendance", "Daily attendance worked out from punches, shifts, rules and approved requests; recalculation and day check")
-    .addTag("Reports", "Transactional, daily, weekly, monthly and summary reports worked out from existing tables, with CSV export")
-    .addTag("Biometric PINs", "The PIN each employee is known by on the machines, unknown PINs, and sending employees to machines")
+    .addTag("Workforce Management (Area C)", "Employee directory, device User IDs, branch transfers, terminations, and employee groups")
+    .addTag("Reports", "Reports worked out from existing tables, with CSV, Excel and PDF export")
     .addTag("Super Admin Console", "Master company provisioning, tenant lifecycle, and global system administration")
     .addTag("Device Push (ZKTeco)", "Endpoints called by ZKTeco terminals in push mode: handshake, command polling and result reports")
     .addTag("Health", "System and database health telemetry")
-    .addTag("Face Check", "Face check at app punches: company setting, consent and punch pictures")
-    .addTag("AI Assistant", "Read-only chat about the data the signed-in person may see")
     .addCookieAuth("access_token", {
       type: "apiKey",
       in: "cookie",

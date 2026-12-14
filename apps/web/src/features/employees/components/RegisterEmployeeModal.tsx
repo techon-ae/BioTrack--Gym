@@ -2,7 +2,6 @@ import React from "react";
 import { FormDialog, FormField, FormSection, Input, Select, DatePicker } from "@biometric/ui";
 import type { BranchItem, DepartmentItem, DesignationItem } from "../../organization/services/organization.service";
 import { useOnlyBranch } from "@/lib/useOnlyBranch";
-import { DevicePinField } from "../../pins/components/DevicePinField";
 import { EmployeePhotoField } from "./EmployeePhotoField";
 import {
   BirthdayField,
@@ -81,12 +80,17 @@ export const RegisterEmployeeModal: React.FC<RegisterEmployeeModalProps> = ({
       <FormSection title="Identity">
         <EmployeePhotoField photo={photo} onChange={onPhotoChange} />
         {/* One number: the employee code, and the ID the person is enrolled under on the device. */}
-        <DevicePinField
-          open={open}
-          value={employeeData.devicePin}
-          branchId={employeeData.branchId}
-          onChange={(userId) => set({ devicePin: userId, employeeCode: userId })}
-        />
+        <FormField label="User ID" htmlFor="register-user-id" required hint="The ID the person is enrolled under on the device.">
+          <Input
+            id="register-user-id"
+            value={employeeData.devicePin}
+            maxLength={20}
+            onChange={(e) => {
+              const userId = e.target.value.trim();
+              set({ devicePin: userId, employeeCode: userId });
+            }}
+          />
+        </FormField>
       </FormSection>
 
       <FormSection title="Personal">

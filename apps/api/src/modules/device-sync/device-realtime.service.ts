@@ -27,7 +27,7 @@ interface Link {
 /**
  * Live punches: keeps one TCP connection open to every PULL terminal. The terminal sends each
  * punch the moment it happens; it is saved at once (same `storePunches` as everything else),
- * attendance is queued for recalculation, and open browsers are told through the punch stream.
+ * and open browsers are told through the punch stream.
  *
  * The periodic pull stays on as the safety net: a punch missed while a link was down is read
  * later, and a punch seen twice is stored once (unique on device, PIN and time).

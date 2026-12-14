@@ -1,12 +1,6 @@
 import React from "react";
-import { Briefcase, Building2, CalendarDays, Clock, Map as MapIcon, MapPin, Shield, ShieldCheck, Sliders, Smartphone, Users } from "lucide-react";
-import { useAuth } from "../../auth/hooks/useAuth";
+import { Briefcase, Building2, Clock, Shield, ShieldCheck, Users } from "lucide-react";
 import { SettingRow, SettingsPanel } from "@/components/SettingRow";
-import { AttendanceLockSetting } from "../../attendance/components/AttendanceLockSetting";
-import { ApprovalStepsSetting } from "../../requests/components/ApprovalStepsSetting";
-import { RequestEmailsSetting } from "../../requests/components/RequestEmailsSetting";
-import { FaceCheckSetting } from "../../punches/components/FaceCheckSetting";
-import { RemarkRequiredSetting } from "../../punches/components/RemarkRequiredSetting";
 
 interface SettingsOverviewProps {
   /** Company admin: also the settings changed right on this page. */
@@ -14,7 +8,6 @@ interface SettingsOverviewProps {
   canSeeUsers: boolean;
   canSeeRoles: boolean;
   canSeeAudit: boolean;
-  canSeeRules: boolean;
   canSeeBranches: boolean;
   accounts: { total: number; active: number };
   roleCount: number;
@@ -27,33 +20,13 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /** The Settings start page: every setting as one line, grouped, with its current value beside it. */
 export const SettingsOverview: React.FC<SettingsOverviewProps> = (props) => {
-  const { isCompanyAdmin, canSeeUsers, canSeeRoles, canSeeAudit, canSeeRules, canSeeBranches } = props;
+  const { isCompanyAdmin, canSeeUsers, canSeeRoles, canSeeAudit, canSeeBranches } = props;
   const { accounts, roleCount, branchCount, onOpenTab, onOpenPage } = props;
   const off = accounts.total - accounts.active;
-  const hasApp = Boolean(useAuth().user?.mobileApp);
 
   return (
     <div className="grid items-start gap-5 xl:grid-cols-2">
       <div className="space-y-5">
-        {hasApp && isCompanyAdmin && (
-          <SettingsPanel title="Phone app">
-            <SettingRow
-              icon={Smartphone}
-              title="Who can punch from the app"
-              description="Open a rule set, then App punching: off, only at their branch, or anywhere."
-              onOpen={() => onOpenPage("rules")}
-            />
-            <SettingRow
-              icon={MapPin}
-              title="Punching areas"
-              description="Put each branch on the map and choose how close people must be."
-              onOpen={() => onOpenPage("branches")}
-            />
-            <FaceCheckSetting />
-            <RemarkRequiredSetting />
-            <SettingRow icon={MapIcon} title="Punch map" description="Open Punches and choose Map to see where people punched." onOpen={() => onOpenPage("punches")} />
-          </SettingsPanel>
-        )}
         {(canSeeUsers || canSeeRoles || canSeeAudit) && (
           <SettingsPanel title="People and access">
             {canSeeUsers && (
@@ -78,7 +51,7 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = (props) => {
               <SettingRow
                 icon={ShieldCheck}
                 title="Activity log"
-                description="Who signed in, changed a role or approved a request, and when."
+                description="Who signed in or changed something, and when."
                 onOpen={() => onOpenTab("audit")}
               />
             )}
@@ -107,33 +80,6 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = (props) => {
         </SettingsPanel>
       </div>
 
-      {(canSeeRules || isCompanyAdmin) && (
-        <SettingsPanel title="Attendance">
-          {canSeeRules && (
-            <>
-              <SettingRow
-                icon={Sliders}
-                title="Rules"
-                description="Weekends, overtime, late and early limits, and alerts."
-                onOpen={() => onOpenPage("rules")}
-              />
-              <SettingRow
-                icon={CalendarDays}
-                title="Holidays"
-                description="Days off for everyone, or for chosen departments, groups or employees."
-                onOpen={() => onOpenPage("holidays")}
-              />
-            </>
-          )}
-          {isCompanyAdmin && (
-            <>
-              <AttendanceLockSetting />
-              <ApprovalStepsSetting />
-              <RequestEmailsSetting />
-            </>
-          )}
-        </SettingsPanel>
-      )}
     </div>
   );
 };

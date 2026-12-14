@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { device_users, and, eq, sql } from "@biometric/db";
 import { admsFacePhoto, admsUserDelete, admsUserUpsert, pinDeviceProblem } from "@biometric/shared";
-import type { DbOrTx } from "../attendance-queue/recalc-queue.service";
+import type { DbOrTx } from "../../common/utils/db-or-tx";
 
 /** Machines that connect out to us cannot be sent users by our pull library yet (node-zklib 1.3 has no setUser). */
 export const PULL_LIMIT = "This machine type cannot receive employees from the software yet. Add them on the machine.";

@@ -120,11 +120,11 @@ export class EmployeesController {
   @Delete(":id")
   @RequirePermission(["employees", "delete"])
   @ApiOperation({
-    summary: "Delete an employee who never worked",
+    summary: "Delete an employee",
     description:
-      "Only allowed when there are no attendance days, requests or locked roster days and no linked login. Anyone with history is ended instead. Also removes them from the branch's devices.",
+      "Only allowed when no login is linked. Their punches stay in the log, unmatched. Also removes them from the branch's devices.",
   })
-  @ApiResponse({ status: 409, description: "Has history or a linked login" })
+  @ApiResponse({ status: 409, description: "A login is linked" })
   async deleteEmployee(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) id: string) {
     await this.assertVisible(user, id);
     const orgId = this.getOrgId(user);

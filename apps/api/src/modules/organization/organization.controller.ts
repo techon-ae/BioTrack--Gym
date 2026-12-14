@@ -34,7 +34,6 @@ import {
   CreateDepartmentDto,
   CreateDesignationDto,
   UpdateDepartmentDto,
-  UpdateBranchLocationDto,
   UpdateBranchDto,
   UpdateDesignationDto,
 } from "./dto";
@@ -101,18 +100,6 @@ export class OrganizationController {
   @ApiOperation({ summary: "List the branches within the signed-in person's data access" })
   async getBranches(@CurrentUser() user: UserResponseDto) {
     return this.branchesService.getBranches(this.getOrgId(user), scopeOf(user));
-  }
-
-  @RequirePermission(["branches", "update"])
-  @Patch("branches/:id/location")
-  @ApiOperation({ summary: "Set the punching area (point, radius, office IPs) used by web clock-in" })
-  async updateBranchLocation(
-    @CurrentUser() user: UserResponseDto,
-    @Param("id", ParseUUIDPipe) branchId: string,
-    @Body() dto: UpdateBranchLocationDto
-  ) {
-    assertBranchesWritable(scopeOf(user), branchId);
-    return this.branchesService.updateLocation(this.getOrgId(user), branchId, dto);
   }
 
   @RequirePermission(["branches", "update"])

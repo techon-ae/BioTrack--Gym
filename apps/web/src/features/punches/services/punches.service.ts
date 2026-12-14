@@ -14,18 +14,6 @@ export interface PunchItem {
   deviceName: string | null;
   branchId: string | null;
   branchName: string | null;
-  /** MANUAL punches: status of the request behind it. It only counts while APPROVED. */
-  requestStatus: string | null;
-  /** MANUAL punches: the login that added the request behind it. */
-  addedBy: string | null;
-  /** WEB punches: where the phone was when it punched. */
-  location: { lat: number; lng: number; accuracyM: number; distanceM: number | null; address?: string | null } | null;
-  /** WEB punches: the branch's punching area, when it has one. */
-  office: { lat: number; lng: number; radiusM: number } | null;
-  /** A face check picture is still kept for this punch. */
-  hasPicture: boolean;
-  /** App punches: the person's own note. */
-  remark?: string | null;
   timeZone: string | null;
 }
 

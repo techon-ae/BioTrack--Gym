@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { DatePicker, FormDialog, FormField, Input, Select, Switch, toast } from "@biometric/ui";
+import { DatePicker, FormDialog, FormField, Input, Select, toast } from "@biometric/ui";
 import { PASSWORD_HINT } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import { localToday } from "@/lib/local-date";
@@ -17,8 +17,6 @@ const EMPTY = {
   price: "",
   currency: "AED",
   validUntil: "",
-  assistantEnabled: false,
-  mobileAppEnabled: false,
   adminEmail: "",
   adminPassword: "",
 };
@@ -33,13 +31,11 @@ const toForm = (c: CompanyItem): typeof EMPTY => ({
   price: c.price?.toString() ?? "",
   currency: c.currency,
   validUntil: c.validUntil ?? "",
-  assistantEnabled: c.assistantEnabled,
-  mobileAppEnabled: c.mobileAppEnabled,
 });
 
 const numberOrNone = (text: string) => (text.trim() === "" ? null : Number(text));
 
-/** Add a company, or change one: its name, limits, price, how long it may use BioTrack, the phone app and the AI assistant. */
+/** Add a company, or change one: its name, limits, price, and how long it may use BioTrack. */
 export const CompanyDialog: React.FC<{
   /** null: closed; "new": add a company; a company: edit it. */
   company: CompanyItem | "new" | null;
@@ -65,8 +61,6 @@ export const CompanyDialog: React.FC<{
         price: numberOrNone(form.price),
         currency: form.currency.trim().toUpperCase() || "AED",
         validUntil: form.validUntil || null,
-        assistantEnabled: form.assistantEnabled,
-        mobileAppEnabled: form.mobileAppEnabled,
       };
       if (editing) return (await superAdminApi.updateCompany(editing.id, settings)).message;
       await superAdminApi.createCompany({ ...settings, firstAdminEmail: form.adminEmail.trim(), firstAdminPassword: form.adminPassword });
@@ -131,26 +125,6 @@ export const CompanyDialog: React.FC<{
             </FormField>
           </div>
           <p className="mt-1.5 text-xs text-ink-3">The company is suspended the day after this date. Empty: it never ends.</p>
-        </div>
-
-        <div className="flex items-center justify-between gap-4 border-t border-line pt-4">
-          <label htmlFor="company-mobile-app" className="text-sm font-semibold text-ink">
-            Phone app
-            <span className="block text-xs font-normal text-ink-3">
-              Staff can sign in on the phone app and, where the company's rules allow, punch from it with their location. Off: the company sees no app features.
-            </span>
-          </label>
-          <Switch id="company-mobile-app" checked={form.mobileAppEnabled} onCheckedChange={(mobileAppEnabled) => change({ mobileAppEnabled })} />
-        </div>
-
-        <div className="flex items-center justify-between gap-4 border-t border-line pt-4">
-          <label htmlFor="company-assistant" className="text-sm font-semibold text-ink">
-            AI assistant
-            <span className="block text-xs font-normal text-ink-3">
-              Questions and the data needed to answer them, such as employee names and attendance, are sent to an outside AI service. Switch it on only if the company agrees.
-            </span>
-          </label>
-          <Switch id="company-assistant" checked={form.assistantEnabled} onCheckedChange={(assistantEnabled) => change({ assistantEnabled })} />
         </div>
 
         {!editing && (

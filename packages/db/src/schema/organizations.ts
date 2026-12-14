@@ -3,18 +3,14 @@ import {
   uuid,
   varchar,
   integer,
-  doublePrecision,
-  text,
-  check,
-  smallint,
   boolean,
   timestamp,
   numeric,
   date,
   uniqueIndex,
   primaryKey,
-  type AnyPgColumn, jsonb } from "drizzle-orm/pg-core";
-import { sql } from "drizzle-orm";
+  type AnyPgColumn,
+} from "drizzle-orm/pg-core";
 import { organizationStatusEnum } from "./enums";
 import { superAdmins } from "./auth";
 import { employees } from "./employees";
@@ -44,8 +40,6 @@ export const organizations = pgTable("organizations", {
   valid_until: date("valid_until"),
   price: numeric("price", { precision: 10, scale: 2 }),
   currency: varchar("currency", { length: 3 }).default("AED").notNull(),
-  // Currency salaries are in. Null: the same as `currency` (the one the company is billed in).
-  payroll_currency: varchar("payroll_currency", { length: 3 }),
   // Suspended automatically because valid_until passed: moving the date forward reactivates it by itself.
   suspended_for_expiry: boolean("suspended_for_expiry").default(false).notNull(),
   // Each holds the end date it was done for (warning 14 days before, 3 days before, suspension).
@@ -57,25 +51,9 @@ export const organizations = pgTable("organizations", {
     (): AnyPgColumn => superAdmins.id,
     { onDelete: "set null" }
   ),
-  // Attendance lock (BioTime's lock date): from this day of each month the month before is closed. Null: off.
-  attendance_lock_day: smallint("attendance_lock_day"),
-  // Requests need the manager's approval first, then HR's (BioTime-style workflow). Off: one approval.
-  two_step_approval: boolean("two_step_approval").default(false).notNull(),
-  // Email approvers about waiting requests and the employee about the decision (needs SMTP on the server).
-  request_emails: boolean("request_emails").default(true).notNull(),
-  // The company admin allowed the AI assistant, which sends the data it needs to Google Gemini.
-  assistant_enabled: boolean("assistant_enabled").default(false).notNull(),
-  // The Super Admin gave the company the phone app (sign-in on phones and punching from the app).
-  mobile_app_enabled: boolean("mobile_app_enabled").default(false).notNull(),
-    // A note must be written with every app punch (company admin).
-    web_punch_remark_required: boolean("web_punch_remark_required").default(false).notNull(),
-  // Punches from the app need a face check against the employee's HR photo (needs the face service).
-  web_punch_face: boolean("web_punch_face").default(false).notNull(),
   created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
-}, (table) => [
-  check("organizations_lock_day_chk", sql`${table.attendance_lock_day} IS NULL OR ${table.attendance_lock_day} BETWEEN 1 AND 28`),
-]);
+});
 
 // 1b. OrganizationLogo (`organization_logos`): one PNG or JPEG per company, kept apart so company rows stay small.
 export const organization_logos = pgTable("organization_logos", {
@@ -97,13 +75,6 @@ export const branches = pgTable(
       .references(() => organizations.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 150 }).notNull(),
     timezone: varchar("timezone", { length: 64 }).notNull(),
-    // Punching area for web clock-in: a centre point and a radius, plus optional office IPs.
-    latitude: doublePrecision("latitude"),
-    longitude: doublePrecision("longitude"),
-    geofence_radius_m: integer("geofence_radius_m").default(200).notNull(),
-    allowed_ips: text("allowed_ips").array().default(sql`'{}'::text[]`).notNull(),
-    // More places this branch's people may punch at from the app: [{name, lat, lng, radiusM}].
-    punch_places: jsonb("punch_places").$type<{ name: string; lat: number; lng: number; radiusM: number }[]>().default(sql`'[]'::jsonb`).notNull(),
     is_active: boolean("is_active").default(true).notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

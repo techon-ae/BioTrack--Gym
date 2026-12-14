@@ -77,7 +77,7 @@ export const PERMISSION_MODULES = [
   {
     key: "employee_groups",
     label: "Employee Groups",
-    description: "Reusable employee lists used for schedules.",
+    description: "Reusable employee lists.",
     area: "Workforce",
     enforced: true,
     hints: {
@@ -85,19 +85,6 @@ export const PERMISSION_MODULES = [
       create: "Create groups",
       update: "Rename groups and change members",
       delete: "Delete groups",
-    },
-  },
-  {
-    key: "biometric_pins",
-    label: "User IDs on machines",
-    description: "The User ID each employee is known by on the machines, and whether the machines have them.",
-    area: "Workforce",
-    enforced: true,
-    hints: {
-      read: "See User IDs, unknown IDs and machine status",
-      create: "Not used (a User ID is given when an employee is added)",
-      update: "Give an unknown ID to someone",
-      delete: "Not used (a User ID is freed when someone leaves)",
     },
   },
   {
@@ -114,88 +101,10 @@ export const PERMISSION_MODULES = [
     },
   },
   {
-    key: "broadcasts",
-    label: "Terminal Broadcasts",
-    description: "Messages shown on terminal screens.",
-    area: "Devices",
-    enforced: true,
-    hints: {
-      read: "See sent broadcasts",
-      create: "Send new broadcasts",
-      update: "Edit broadcasts",
-      delete: "Delete broadcasts",
-    },
-  },
-  {
-    key: "shifts",
-    label: "Shifts",
-    description: "Work shifts and their grace rules.",
-    area: "Time & Attendance",
-    enforced: true,
-    hints: {
-      read: "See shifts",
-      create: "Create shifts",
-      update: "Edit shifts",
-      delete: "Delete shifts",
-    },
-  },
-  {
-    key: "break_policies",
-    label: "Break Policies",
-    description: "Break intervals that shifts can use.",
-    area: "Time & Attendance",
-    enforced: true,
-    hints: {
-      read: "See break policies",
-      create: "Create break policies",
-      update: "Edit break policies",
-      delete: "Delete break policies",
-    },
-  },
-  {
-    key: "timetables",
-    label: "Timetables",
-    description: "Weekly and monthly shift timetables.",
-    area: "Time & Attendance",
-    enforced: true,
-    hints: {
-      read: "See timetables",
-      create: "Create timetables",
-      update: "Edit timetables",
-      delete: "Delete timetables",
-    },
-  },
-  {
-    key: "shift_assignments",
-    label: "Shift Assignments",
-    description: "Who works which shift, and the schedule preview.",
-    area: "Time & Attendance",
-    enforced: true,
-    hints: {
-      read: "See assignments and the preview",
-      create: "Assign shifts to people or groups",
-      update: "Change assignments",
-      delete: "Remove assignments",
-    },
-  },
-  {
-    key: "daily_attendance",
-    label: "Daily Attendance",
-    description: "Each person's worked-out day: present, late, absent, hours and overtime.",
-    area: "Time & Attendance",
-    enforced: true,
-    hints: {
-      read: "See daily attendance and how each day was worked out",
-      create: "Not used (days are worked out from punches)",
-      update: "Recalculate days",
-      delete: "Not used (days are never deleted by hand)",
-    },
-  },
-  {
     key: "punches",
     label: "Punch Log",
     description: "Raw punches collected from devices.",
-    area: "Time & Attendance",
+    area: "Devices",
     enforced: true,
     hints: {
       read: "See the punch log",
@@ -205,94 +114,16 @@ export const PERMISSION_MODULES = [
     },
   },
   {
-    key: "manual_logs",
-    label: "Manual Logs",
-    description: "Missed-punch requests: an approved one adds a manual punch.",
-    area: "Requests",
-    enforced: true,
-    hints: {
-      read: "See manual log requests",
-      create: "Add manual logs for staff",
-      update: "Approve or reject manual logs",
-      delete: "Revoke approved manual logs",
-    },
-  },
-  {
-    key: "leave_requests",
-    label: "Leave Requests",
-    description: "Employee leave requests and approvals.",
-    area: "Requests",
-    enforced: true,
-    hints: {
-      read: "See leave requests",
-      create: "Add leave for staff",
-      update: "Approve or reject leave",
-      delete: "Revoke approved leave",
-    },
-  },
-  {
-    key: "overtime_requests",
-    label: "Overtime Requests",
-    description: "Overtime claims and approvals.",
-    area: "Requests",
-    enforced: true,
-    hints: {
-      read: "See overtime claims",
-      create: "Add overtime for staff",
-      update: "Approve or reject overtime",
-      delete: "Revoke approved overtime",
-    },
-  },
-  {
-    key: "training_requests",
-    label: "Training Requests",
-    description: "Time spent on training and its approval.",
-    area: "Requests",
-    enforced: true,
-    hints: {
-      read: "See training requests",
-      create: "Add training for staff",
-      update: "Approve or reject training",
-      delete: "Revoke approved training",
-    },
-  },
-  {
-    key: "shift_change_requests",
-    label: "Shift Change Requests",
-    description: "Asking to work another shift for some days, and its approval.",
-    area: "Requests",
-    enforced: true,
-    hints: {
-      read: "See shift change requests",
-      create: "Ask a shift change for staff",
-      update: "Approve or reject shift changes",
-      delete: "Revoke an approved shift change",
-    },
-  },
-  {
     key: "reports",
     label: "Reports & Export",
-    description: "Attendance reports and CSV export (opens in Excel).",
-    area: "Requests",
+    description: "Reports and export (CSV, Excel, PDF).",
+    area: "Reports",
     enforced: true,
     hints: {
       read: "View and export reports",
       create: "Create saved reports",
       update: "Edit saved reports",
       delete: "Delete saved reports",
-    },
-  },
-  {
-    key: "payroll",
-    label: "Payroll",
-    description: "Salaries and pay. Only the Company Admin has it until another role is given it.",
-    area: "Payroll",
-    enforced: true,
-    hints: {
-      read: "See salaries and payroll",
-      create: "Add salaries and payroll entries",
-      update: "Change and finalize payroll",
-      delete: "Remove payroll entries",
     },
   },
   {
@@ -306,19 +137,6 @@ export const PERMISSION_MODULES = [
       create: "Create portal accounts",
       update: "Activate or deactivate accounts",
       delete: "Delete accounts",
-    },
-  },
-  {
-    key: "policy_rules",
-    label: "Rules and holidays",
-    description: "Global, department and group rule sets: holidays, weekends, overtime, late and early rules, alerts.",
-    area: "Settings",
-    enforced: true,
-    hints: {
-      read: "See rule sets and holidays",
-      create: "Add department and group rule sets",
-      update: "Change rule settings and holidays",
-      delete: "Switch rule sets on or off",
     },
   },
   {
@@ -416,15 +234,6 @@ const STRUCTURE_READ: Overrides = {
   designations: readOnly(),
 };
 
-/** The five request kinds (Approvals): see, add for staff, approve or reject, revoke. */
-const ALL_REQUESTS: Overrides = {
-  manual_logs: fullAccess(),
-  leave_requests: fullAccess(),
-  overtime_requests: fullAccess(),
-  training_requests: fullAccess(),
-  shift_change_requests: fullAccess(),
-};
-
 /** Defaults keep today's access: what each role could already see or do. */
 export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
   COMPANY_ADMIN: buildRole({}, fullAccess),
@@ -432,41 +241,25 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
     ...STRUCTURE_READ,
     employees: fullAccess(),
     employee_groups: fullAccess(),
-    biometric_pins: fullAccess(),
-    shifts: fullAccess(),
-    break_policies: fullAccess(),
-    timetables: fullAccess(),
-    shift_assignments: fullAccess(),
-    daily_attendance: fullAccess(),
     punches: readOnly(),
-    ...ALL_REQUESTS,
     reports: readOnly(),
     users: fullAccess(),
-    policy_rules: readOnly(),
   }),
   BRANCH_ADMIN: buildRole({
     ...STRUCTURE_READ,
     employees: fullAccess(),
     employee_groups: fullAccess(),
-    biometric_pins: fullAccess(),
     devices: fullAccess(),
-    broadcasts: fullAccess(),
-    daily_attendance: readOnly(),
     punches: readOnly(),
-    ...ALL_REQUESTS,
     reports: readOnly(),
     users: fullAccess(),
-    policy_rules: readOnly(),
   }),
   MANAGER: buildRole({
     ...STRUCTURE_READ,
     employees: readOnly(),
     employee_groups: readOnly(),
-    // They decide their team's manual logs and leave, so they see the team's days (own-team access limits it).
-    daily_attendance: readOnly(),
-    ...ALL_REQUESTS,
   }),
-  // The employee portal is self-service only: no company lists (own punches and requests use /mine routes).
+  // No company lists by default; give an employee more with a custom role.
   EMPLOYEE: buildRole({}),
 };
 
@@ -491,7 +284,7 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
   const pick = (on: boolean, whenOn: ActionFlags, whenOff: ActionFlags = noAccess()) =>
     on ? whenOn : whenOff;
   const manager = ["COMPANY_ADMIN", "HR_ADMIN", "BRANCH_ADMIN"].includes(role);
-  // The employee portal is self-service only, so employees do not read the company structure.
+  // Employees do not read the company structure by default.
   const structureRead = role === "EMPLOYEE" ? noAccess() : readOnly();
 
   return {
@@ -500,33 +293,13 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
     designations: pick(flags.canManageStructure, fullAccess(), structureRead),
     employees: pick(flags.canManageWorkforce, fullAccess(), pick(flags.canApproveRequests, readOnly())),
     employee_groups: pick(flags.canManageWorkforce, fullAccess(), pick(flags.canApproveRequests, readOnly())),
-    biometric_pins: pick(flags.canManageWorkforce, fullAccess()),
     devices: pick(flags.canManageDevices, fullAccess()),
-    broadcasts: pick(flags.canManageDevices, fullAccess()),
-    shifts: pick(flags.canManageShifts, fullAccess()),
-    break_policies: pick(flags.canManageShifts, fullAccess()),
-    timetables: pick(flags.canManageShifts, fullAccess()),
-    shift_assignments: pick(flags.canManageShifts, fullAccess()),
-    // Approvers decide manual logs and leave from the days they affect, so they read attendance too.
-    daily_attendance: pick(
-      flags.canManageShifts,
-      fullAccess(),
-      pick(flags.canExportReports || flags.canApproveRequests, readOnly())
-    ),
     punches: pick(
       flags.canManageWorkforce || flags.canManageDevices || flags.canViewPunches,
       readOnly(),
     ),
-    manual_logs: pick(flags.canApproveRequests, fullAccess()),
-    leave_requests: pick(flags.canApproveRequests, fullAccess()),
-    overtime_requests: pick(flags.canApproveRequests, fullAccess()),
-    training_requests: pick(flags.canApproveRequests, fullAccess()),
-    shift_change_requests: pick(flags.canApproveRequests, fullAccess()),
     reports: pick(flags.canExportReports, readOnly()),
-    // No old flag covered pay: it is never carried over.
-    payroll: noAccess(),
     users: manager ? defaults.users : noAccess(),
-    policy_rules: manager ? defaults.policy_rules : noAccess(),
     audit_logs: defaults.audit_logs,
   };
 }

@@ -47,7 +47,6 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
   const isMaster = userRole === Role.COMPANY_ADMIN;
   const canSeeUsers = can("users", "read");
   const canSeeAudit = can("audit_logs", "read");
-  const canSeeRules = can("policy_rules", "read");
   // Workspace is the branch list, so it follows the branches read right.
   const canSeeWorkspace = can("branches", "read");
 
@@ -173,7 +172,6 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
           canSeeUsers={canSeeUsers}
           canSeeRoles={isMaster}
           canSeeAudit={canSeeAudit}
-          canSeeRules={canSeeRules}
           canSeeBranches={canSeeWorkspace}
           accounts={{ total: users.length, active: users.filter((u) => u.isActive).length }}
           // Five built-in roles plus the company's own.

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
-import { useDebouncedValue } from "../../attendance/hooks/useAttendance";
+import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { toast } from "@biometric/ui";
 import { MAX_REPORT_EXPORT_ROWS, MAX_REPORT_PDF_ROWS } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";

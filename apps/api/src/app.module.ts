@@ -10,18 +10,7 @@ import { EmployeesModule } from "./modules/employees/employees.module";
 import { UsersModule } from "./modules/users/users.module";
 import { DevicesModule } from "./modules/devices/devices.module";
 import { PunchesModule } from "./modules/punches/punches.module";
-import { ShiftsModule } from "./modules/shifts/shifts.module";
-import { MessagesModule } from "./modules/messages/messages.module";
-import { RulesModule } from "./modules/rules/rules.module";
-import { RequestsModule } from "./modules/requests/requests.module";
-import { LeaveModule } from "./modules/leave/leave.module";
-import { PayrollModule } from "./modules/payroll/payroll.module";
-import { AttendanceModule } from "./modules/attendance/attendance.module";
-import { PinsModule } from "./modules/pins/pins.module";
-import { AlertsModule } from "./modules/alerts/alerts.module";
 import { ReportsModule } from "./modules/reports/reports.module";
-import { AssistantModule } from "./modules/assistant/assistant.module";
-import { FaceModule } from "./modules/face/face.module";
 import { DevicePushModule } from "./modules/device-push/device-push.module";
 import { DeviceSyncModule } from "./modules/device-sync/device-sync.module";
 import { DeviceSyncSignalModule } from "./modules/device-sync/device-sync-signal";
@@ -49,18 +38,7 @@ import { TenantContextInterceptor } from "./common/interceptors/tenant-context.i
     UsersModule,
     DevicesModule,
     PunchesModule,
-    ShiftsModule,
-    MessagesModule,
-    RulesModule,
-    RequestsModule,
-    LeaveModule,
-    PayrollModule,
-    AttendanceModule,
-    PinsModule,
-    AlertsModule,
     ReportsModule,
-    AssistantModule,
-    FaceModule,
     DevicePushModule,
     DeviceSyncSignalModule,
     DeviceSyncModule,

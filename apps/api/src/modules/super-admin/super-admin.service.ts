@@ -13,8 +13,6 @@ import {
   organizations,
   branches,
   departments,
-  rule_sets,
-  defaultGlobalRuleSet,
   users,
   sessions,
   audit_logs,
@@ -182,8 +180,6 @@ export class SuperAdminService {
           maxBranches: org.max_branches,
           maxEmployees: org.max_employees,
           maxDevices: org.max_devices,
-          assistantEnabled: org.assistant_enabled,
-          mobileAppEnabled: org.mobile_app_enabled,
           usage: {
             branches: branchCount.length,
             employees: employeeCount.length,
@@ -213,7 +209,7 @@ export class SuperAdminService {
   /** The company settings as columns, after checking them. */
   private settings(
     dto: CompanySettingsDto,
-    before?: { timeZone: string; validUntil: string | null; assistantEnabled: boolean; mobileAppEnabled: boolean }
+    before?: { timeZone: string; validUntil: string | null }
   ) {
     const timeZone = dto.defaultTimezone || before?.timeZone || "Asia/Dubai";
     try {
@@ -242,8 +238,6 @@ export class SuperAdminService {
       price: dto.price === undefined || dto.price === null ? null : dto.price.toFixed(2),
       currency: dto.currency || "AED",
       valid_until: validUntil,
-      assistant_enabled: dto.assistantEnabled ?? before?.assistantEnabled ?? false,
-      mobile_app_enabled: dto.mobileAppEnabled ?? before?.mobileAppEnabled ?? false,
     };
   }
 
@@ -253,8 +247,6 @@ export class SuperAdminService {
     const values = this.settings(dto, {
       timeZone: org.default_timezone,
       validUntil: org.valid_until,
-      assistantEnabled: org.assistant_enabled,
-      mobileAppEnabled: org.mobile_app_enabled,
     });
 
     await this.databaseService.db.transaction(async (tx) => {
@@ -273,8 +265,6 @@ export class SuperAdminService {
           maxDevices: values.max_devices,
           price: values.price,
           currency: values.currency,
-          aiAssistant: values.assistant_enabled ? "On" : "Off",
-          mobileApp: values.mobile_app_enabled ? "On" : "Off",
         },
       });
     });
@@ -299,10 +289,7 @@ export class SuperAdminService {
         })
         .returning();
 
-      // 2. Create Default Global Rule Set
-      await tx.insert(rule_sets).values(defaultGlobalRuleSet(newOrg.id));
-
-      // 3. Create Default Branch
+      // 2. Create Default Branch
       const [mainBranch] = await tx
         .insert(branches)
         .values({
@@ -313,7 +300,7 @@ export class SuperAdminService {
         })
         .returning();
 
-      // 4. Create Default Department
+      // 3. Create Default Department
       await tx.insert(departments).values({
         organization_id: newOrg.id,
         branch_id: mainBranch.id,
@@ -321,7 +308,7 @@ export class SuperAdminService {
         is_active: true,
       });
 
-      // 5. Create Initial Company Administrator
+      // 4. Create Initial Company Administrator
       const starterPassword = dto.firstAdminPassword || "Admin@123";
       const weak = passwordProblem(starterPassword);
       if (weak) throw new BadRequestException(weak);
@@ -340,7 +327,7 @@ export class SuperAdminService {
         })
         .returning();
 
-      // 6. Audit Log
+      // 5. Audit Log
       await tx.insert(audit_logs).values({
         super_admin_id: adminId,
         organization_id: newOrg.id,

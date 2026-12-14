@@ -1,7 +1,5 @@
 packages:
   - "apps/*"
-  # The phone app installs on its own with npm (Expo pins its own React), so web and API builds stay untouched.
-  - "!apps/mobile"
   - "packages/*"
 allowBuilds:
   esbuild: true

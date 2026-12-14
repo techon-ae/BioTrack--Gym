@@ -1,6 +1,4 @@
 import {
-  enqueueRecalcDays,
-  punchRecalcDates,
   branches,
   devices,
   employees,
@@ -12,7 +10,7 @@ import {
   inArray,
   sql,
 } from "@biometric/db";
-import type { Database, RecalcDay } from "@biometric/db";
+import type { Database } from "@biometric/db";
 import { pickEmployeeForPin, type PinCandidate } from "@biometric/shared";
 import { localToUtc } from "./local-time";
 import type { DeviceContext, DevicePunch, IngestResult, PunchSource } from "./types";
@@ -119,8 +117,7 @@ export async function storePunches(
     let saved = 0;
     let unmatched = 0;
 
-    // The punches and their recalculation are saved together: if queueing failed after the
-    // insert, a resend would skip the punches as duplicates and they would never be counted.
+    // Owners are looked up and the punches saved in one transaction.
     if (parsed.length > 0) await db.transaction(async (tx) => {
       // Everyone who ever held these PINs: a PIN can be reused after someone leaves, so the
       // owner of each punch is chosen by the punch date (pickEmployeeForPin), never at random.
@@ -156,25 +153,10 @@ export async function storePunches(
         )
         // Same device + PIN + second already stored: skip silently (safe resend / overlapping pull).
         .onConflictDoNothing()
-        .returning({ pin: punches.device_pin, at: punches.punched_at, employeeId: punches.employee_id });
+        .returning({ employeeId: punches.employee_id });
 
       saved = inserted.length;
       unmatched = inserted.filter((r) => !r.employeeId).length;
-
-      // Queue each affected employee-day for recalculation. A punch can belong to the day
-      // before (end of a night shift) or the day after (check-in just before a midnight shift),
-      // so those are queued too; the engine decides which day the punch really belongs to.
-      const dateByKey = new Map(parsed.map((p) => [`${p.pin}|${p.at.getTime()}`, p.workDate]));
-      const days: RecalcDay[] = [];
-      for (const r of inserted) {
-        if (!r.employeeId || !r.pin) continue;
-        const workDate = dateByKey.get(`${r.pin}|${r.at.getTime()}`);
-        if (!workDate) continue;
-        for (const date of punchRecalcDates(workDate)) {
-          days.push({ organization_id: device.organizationId, employee_id: r.employeeId, work_date: date });
-        }
-      }
-      await enqueueRecalcDays(tx, days);
     });
 
     // Flag a terminal whose clock is wrong, so the Devices page shows it; a good batch leaves the flag as it is.

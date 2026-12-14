@@ -1,6 +1,5 @@
 import React from "react";
 import { cn } from "@biometric/ui";
-import type { OverviewDay, OverviewDepartment } from "../hooks/useDashboardOverview";
 
 /** A pastel tile with a number: the row of totals at the top of the dashboard. */
 export const KpiTile: React.FC<{
@@ -32,79 +31,6 @@ export const KpiTile: React.FC<{
       <span className="block text-xs text-ink-3">{hint}</span>
     </span>
   </Tile>
-  );
-};
-
-const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-
-/** The next round number at or above `n`, for the top of the chart's scale. */
-const niceMax = (n: number) => {
-  if (n <= 5) return 5;
-  const step = n <= 20 ? 5 : n <= 60 ? 10 : n <= 200 ? 25 : 100;
-  return Math.ceil(n / step) * step;
-};
-
-const SERIES = [
-  { key: "present", label: "Present", color: "#22c55e" },
-  { key: "absent", label: "Absent", color: "#f59e0b" },
-  { key: "late", label: "Late", color: "#ef4444" },
-] as const;
-
-/** Present, absent and late people for each of the last days, as three lines. */
-export const TrendChart: React.FC<{ days: OverviewDay[] }> = ({ days }) => {
-  const W = 640;
-  const H = 230;
-  const pad = { l: 34, r: 14, t: 12, b: 28 };
-  const value = (d: OverviewDay, key: (typeof SERIES)[number]["key"]) => (key === "absent" ? d.absent + d.notIn : d[key]);
-  const max = niceMax(Math.max(1, ...days.flatMap((d) => SERIES.map((s) => value(d, s.key)))));
-  const x = (i: number) => pad.l + (days.length <= 1 ? 0 : (i / (days.length - 1)) * (W - pad.l - pad.r));
-  const y = (v: number) => pad.t + (1 - v / max) * (H - pad.t - pad.b);
-  const ticks = [0, 1, 2, 3].map((t) => Math.round((max / 3) * t));
-
-  if (days.length === 0) return <p className="py-10 text-center text-sm text-ink-2">No attendance saved for these days yet.</p>;
-
-  return (
-    <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Present, absent and late people for each of the last days">
-        {ticks.map((t) => (
-          <g key={t}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="#e5e7eb" strokeDasharray="3 4" />
-            <text x={pad.l - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#6b7280">
-              {t}
-            </text>
-          </g>
-        ))}
-        {days.map((d, i) => (
-          <text key={d.date} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="#6b7280">
-            {shortDate(d.date)}
-          </text>
-        ))}
-        {SERIES.map((s) => {
-          const points = days.map((d, i) => `${x(i)},${y(value(d, s.key))}`);
-          return (
-            <g key={s.key}>
-              {s.key === "present" && (
-                <polygon points={`${x(0)},${y(0)} ${points.join(" ")} ${x(days.length - 1)},${y(0)}`} fill={s.color} opacity="0.1" />
-              )}
-              <polyline points={points.join(" ")} fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-              {days.map((d, i) => (
-                <circle key={d.date} cx={x(i)} cy={y(value(d, s.key))} r="3.5" fill="#fff" stroke={s.color} strokeWidth="2">
-                  <title>{`${shortDate(d.date)}: ${value(d, s.key)} ${s.label.toLowerCase()}`}</title>
-                </circle>
-              ))}
-            </g>
-          );
-        })}
-      </svg>
-      <div className="mt-1 flex flex-wrap justify-center gap-x-5 gap-y-1 text-xs text-ink-2">
-        {SERIES.map((s) => (
-          <span key={s.key} className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
-            {s.label}
-          </span>
-        ))}
-      </div>
-    </div>
   );
 };
 
@@ -167,26 +93,3 @@ export const StatusDonut: React.FC<{ slices: DonutSlice[]; centerLabel: string }
 };
 
 /** One bar per department: how many of its people have punched today. */
-export const DepartmentBars: React.FC<{ rows: OverviewDepartment[] }> = ({ rows }) => {
-  if (rows.length === 0) return <p className="py-6 text-center text-sm text-ink-2">No one has a shift today.</p>;
-  return (
-    <ul className="space-y-4">
-      {rows.slice(0, 6).map((r) => {
-        const pct = r.total > 0 ? (r.present / r.total) * 100 : 0;
-        return (
-          <li key={r.name}>
-            <div className="flex items-baseline justify-between gap-3 text-sm">
-              <span className="truncate font-medium text-ink">{r.name}</span>
-              <span className="shrink-0 tabular-nums text-ink-2">
-                {r.present} / {r.total} ({Math.round(pct)}%)
-              </span>
-            </div>
-            <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-emerald-500 transition-all duration-500" style={{ width: `${pct}%` }} />
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-};

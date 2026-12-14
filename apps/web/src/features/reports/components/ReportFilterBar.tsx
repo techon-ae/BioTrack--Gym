@@ -1,7 +1,7 @@
 import React from "react";
 import { Combobox, Input, Search, Select, DatePicker } from "@biometric/ui";
 import { REPORT_EMPLOYEE_OPTIONS_LIMIT, type ReportDatePreset, type ReportFilterKey } from "@biometric/shared";
-import { PRESET_LABEL, presetRange, today, type RangePreset } from "../../attendance/lib/dates";
+import { PRESET_LABEL, presetRange, today, type RangePreset } from "@/lib/dates";
 import type { ReportOptions } from "../services/reports.service";
 import type { ReportFilterState } from "../hooks/useReportFilters";
 import { useReportEmployeeSearch } from "../hooks/useReports";

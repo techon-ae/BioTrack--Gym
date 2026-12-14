@@ -18,7 +18,7 @@ import {
 import { FULL_SCOPE, type ResolvedScope } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { branchWhere } from "../../common/scope/scope-filter";
-import { CreateBranchDto, UpdateBranchLocationDto } from "./dto";
+import { CreateBranchDto } from "./dto";
 import { assertPasswordAllowed } from "../../common/utils/password-rule";
 import { usernameFor } from "../../common/utils/internal-username";
 
@@ -138,11 +138,6 @@ export class BranchesService {
         id: branches.id,
         name: branches.name,
         timezone: branches.timezone,
-        latitude: branches.latitude,
-        longitude: branches.longitude,
-        geofenceRadiusM: branches.geofence_radius_m,
-        allowedIps: branches.allowed_ips,
-        places: branches.punch_places,
         isActive: branches.is_active,
         createdAt: branches.created_at,
       })
@@ -170,27 +165,6 @@ export class BranchesService {
   }
 
   /** Branch a department belongs to (used to enforce Branch Admin scope). */
-
-  /** Set or clear the punching area used by web clock-in. */
-  async updateLocation(organizationId: string, branchId: string, dto: UpdateBranchLocationDto) {
-    if ((dto.latitude === null) !== (dto.longitude === null)) {
-      throw new BadRequestException("Set both latitude and longitude, or clear both.");
-    }
-    const [updated] = await this.databaseService.db
-      .update(branches)
-      .set({
-        latitude: dto.latitude,
-        longitude: dto.longitude,
-        geofence_radius_m: dto.radiusM,
-        allowed_ips: dto.allowedIps ?? [],
-        ...(dto.places && { punch_places: dto.places.map((p) => ({ name: p.name, lat: p.lat, lng: p.lng, radiusM: p.radiusM })) }),
-        updated_at: new Date(),
-      })
-      .where(and(eq(branches.id, branchId), eq(branches.organization_id, organizationId)))
-      .returning({ name: branches.name });
-    if (!updated) throw new NotFoundException("Branch not found in this organization.");
-    return { message: `Punching area for ${updated.name} saved.` };
-  }
 
   /** Rename a branch. The time zone is not changed here: it decides how every punch is read. */
   async updateBranch(organizationId: string, branchId: string, dto: { name: string }) {

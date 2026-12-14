@@ -1,11 +1,9 @@
 import React, { useCallback, useMemo } from "react";
-import { AvatarChip, Button, DataTable, FilterBar, FilterSelect, RowMenu, SearchField, StatusBadge, type ColumnDef, type ServerPagination, formatClock } from "@biometric/ui";
+import { AvatarChip, Button, DataTable, FilterBar, FilterSelect, RowMenu, SearchField, StatusBadge, type ColumnDef, type ServerPagination } from "@biometric/ui";
 import type { EmployeeRecord } from "@biometric/shared";
-import type { TodayShift } from "../services/employees.service";
 import type { BranchItem, DepartmentItem } from "../../organization/services/organization.service";
 import { employeeActions, type EmployeeActionHandlers } from "../lib/employee-actions";
 import { EMPLOYEE_STATUS_LABEL, employeeName, employeePhotoUrl } from "../lib/employee-display";
-import type { AttendanceRights } from "./EmployeeAttendanceTab";
 import { EmployeeDetailPanel } from "./EmployeeDetailPanel";
 import { EmployeeSideList } from "./EmployeeSideList";
 
@@ -15,7 +13,6 @@ interface EmployeesViewProps extends EmployeeActionHandlers {
   isLoading?: boolean;
   pagination: ServerPagination;
   /** Today's shift of each person on this page (missing until it loads). */
-  shiftsByEmployee: Map<string, TodayShift>;
   branchesList: BranchItem[];
   departmentsList: DepartmentItem[];
   branchFilter: string;
@@ -31,8 +28,6 @@ interface EmployeesViewProps extends EmployeeActionHandlers {
   selectedId: string | null;
   /** Opens an employee, or the table with null. */
   onSelect: (employeeId: string | null) => void;
-  /** What the person may do with an employee's attendance in the side view. */
-  attendance: AttendanceRights;
   /** Edit, transfer, terminate and reactivate need the employees update right; without it there is no actions column. */
   canUpdate: boolean;
   canDelete?: boolean;
@@ -42,7 +37,6 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   employees,
   isLoading,
   pagination,
-  shiftsByEmployee,
   branchesList,
   departmentsList,
   branchFilter,
@@ -61,7 +55,6 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
   onReactivate,
   canUpdate,
   canDelete = false,
-  attendance,
   selectedId,
   onSelect,
 }) => {
@@ -112,28 +105,6 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         cell: ({ row }) => <span className="text-[13px] text-ink-2">{row.original.designationName || "Not set"}</span>,
       },
       {
-        id: "shift",
-        header: "Shift today",
-        enableSorting: false,
-        cell: ({ row }) => {
-          const today = shiftsByEmployee.get(row.original.id);
-          if (!today) return <span className="text-ink-3">-</span>;
-          if (!today.employed) return <span className="text-[13px] text-ink-3">Not employed</span>;
-          if (today.dayType === "WEEKEND") return <span className="text-[13px] text-ink-2">Weekend</span>;
-          if (today.dayType === "HOLIDAY") return <span className="text-[13px] text-ink-2">{today.holidayName ?? "Holiday"}</span>;
-          if (!today.shift) return <span className="text-[13px] font-medium text-warn">No shift</span>;
-          return (
-            <div>
-              <span className="text-[13px] text-ink">{today.shift.name}</span>
-              <span className="block text-[11px] text-ink-3 tabular-nums">
-                {formatClock(today.shift.startTime)} to {formatClock(today.shift.endTime)}
-                {today.conflict && <span className="ml-1 font-medium text-warn">(clash)</span>}
-              </span>
-            </div>
-          );
-        },
-      },
-      {
         accessorKey: "joinDate",
         header: "Joined",
         cell: ({ row }) => (
@@ -166,7 +137,7 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
         ),
       },
     ];
-  }, [shiftsByEmployee, canUpdate, canDelete, actions]);
+  }, [canUpdate, canDelete, actions]);
 
   const branchValue =
     branchesList.find((b) => b.name.toLowerCase() === branchFilter.toLowerCase())?.name ?? branchFilter;
@@ -191,7 +162,6 @@ export const EmployeesView: React.FC<EmployeesViewProps> = ({
           actions={actions}
           canUpdate={canUpdate}
           canDelete={canDelete}
-          attendance={attendance}
         />
       </div>
     );

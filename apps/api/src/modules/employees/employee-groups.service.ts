@@ -8,7 +8,6 @@ import {
   employees,
   employee_groups,
   employee_group_members,
-  rule_sets,
   eq,
   and,
   sql,
@@ -17,7 +16,7 @@ import {
 import type { ResolvedScope } from "@biometric/shared";
 import { employeeWhere } from "../../common/scope/scope-filter";
 import { DatabaseService } from "../../database/database.service";
-import { RECENT_DAYS, RecalcQueueService, type DbOrTx } from "../attendance-queue/recalc-queue.service";
+import type { DbOrTx } from "../../common/utils/db-or-tx";
 import {
   CreateGroupDto,
   UpdateGroupDto,
@@ -28,24 +27,10 @@ const SHARED_GROUP = "This group has people outside your data access, so you can
 
 @Injectable()
 export class EmployeeGroupsService {
-  constructor(
-    private readonly databaseService: DatabaseService,
-    private readonly recalc: RecalcQueueService
-  ) {}
-
-  /** Group membership decides group rule sets and group shifts: recalculate those people. */
-  private queueMembers(tx: DbOrTx, organizationId: string, employeeIds: string[]) {
-    return this.recalc.queueRange(
-      tx,
-      organizationId,
-      { employeeIds: [...new Set(employeeIds)] },
-      RECENT_DAYS.from,
-      RECENT_DAYS.to
-    );
-  }
+  constructor(private readonly databaseService: DatabaseService) {}
 
   /**
-   * Membership decides shifts and rules, so someone limited to part of the company may change a group
+   * Membership is shared, so someone limited to part of the company may change a group
    * only when everyone in it, before and after, is within their data access.
    */
   private async assertAllInScope(tx: DbOrTx, organizationId: string, scope: ResolvedScope, employeeIds: string[], refusal: string) {
@@ -121,7 +106,6 @@ export class EmployeeGroupsService {
               organization_id: organizationId,
             }))
           );
-          await this.queueMembers(tx, organizationId, validMembers.map((m) => m.id));
         }
       }
 
@@ -181,12 +165,7 @@ export class EmployeeGroupsService {
         .returning();
 
       if (dto.memberIds !== undefined) {
-        // Replace members. Everyone who was or now is a member is recalculated.
-        const before = await tx
-          .select({ id: employee_group_members.employee_id })
-          .from(employee_group_members)
-          .where(eq(employee_group_members.employee_group_id, groupId));
-        await this.queueMembers(tx, organizationId, [...before.map((m) => m.id), ...dto.memberIds]);
+        // Replace members.
         await tx
           .delete(employee_group_members)
           .where(eq(employee_group_members.employee_group_id, groupId));
@@ -219,36 +198,7 @@ export class EmployeeGroupsService {
   }
 
   async deleteGroup(organizationId: string, scope: ResolvedScope, groupId: string) {
-    if (employeeWhere(scope)) {
-      // Deleting takes the group's rule set with it, and rules are company-wide.
-      const [anyRuleSet] = await this.databaseService.db
-        .select({ id: rule_sets.id })
-        .from(rule_sets)
-        .where(and(eq(rule_sets.employee_group_id, groupId), eq(rule_sets.organization_id, organizationId)))
-        .limit(1);
-      if (anyRuleSet) throw new ForbiddenException("This group has a rule set. Only accounts that see the whole company can delete it.");
-    }
-    // Deleting a group also deletes its rule set (holidays lose the group from their list), so an
-    // active rule set must be switched off on the Rules page first.
-    const [activeRuleSet] = await this.databaseService.db
-      .select({ name: rule_sets.name })
-      .from(rule_sets)
-      .where(
-        and(
-          eq(rule_sets.employee_group_id, groupId),
-          eq(rule_sets.organization_id, organizationId),
-          eq(rule_sets.is_active, true)
-        )
-      )
-      .limit(1);
-    if (activeRuleSet) {
-      throw new ConflictException(
-        `This group has the active rule set "${activeRuleSet.name}". Switch it off on the Rules page before deleting the group.`
-      );
-    }
-
     await this.databaseService.db.transaction(async (tx) => {
-      // Former members may lose a group shift: recalculate them.
       const members = await tx
         .select({ id: employee_group_members.employee_id })
         .from(employee_group_members)
@@ -268,7 +218,6 @@ export class EmployeeGroupsService {
       if (!deleted) {
         throw new NotFoundException("Employee group not found");
       }
-      await this.queueMembers(tx, organizationId, members.map((m) => m.id));
     });
 
     return { message: "Group deleted successfully", id: groupId };

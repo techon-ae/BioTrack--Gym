@@ -1,7 +1,6 @@
 import * as bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import type { createDbConnection } from "./client";
-import { defaultGlobalRuleSet } from "./rules-defaults";
 import {
   organizations,
   branches,
@@ -10,7 +9,6 @@ import {
   employees,
   users,
   rolePermissions,
-  rule_sets,
 } from "./schema";
 
 /**
@@ -298,19 +296,6 @@ export async function seedDemoCompany(db: ReturnType<typeof createDbConnection>,
       console.log(`✅ Created User [${u.role}]: ${u.username} (Password: ${standardPassword})`);
     }
   }
-
-  // The demo company gets sample late and overtime rules.
-  await db
-    .insert(rule_sets)
-    .values({
-      ...defaultGlobalRuleSet(orgId),
-      late_half_day_from_min: 60,
-      late_full_day_from_min: 120,
-      overtime_mode: "APPROVAL",
-      weekend_ot_enabled: true,
-      holiday_ot_enabled: true,
-    })
-    .onConflictDoNothing();
 
   // =========================================================================
   // DEFAULT ROLE PERMISSIONS (AREA B)

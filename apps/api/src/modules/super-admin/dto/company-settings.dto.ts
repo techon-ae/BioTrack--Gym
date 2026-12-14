@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { IsBoolean, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from "class-validator";
+import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Trimmed } from "../../../common/decorators/field.decorator";
 
@@ -64,14 +64,4 @@ export class CompanySettingsDto {
   @IsOptional()
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "Use a date like 2027-12-31" })
   validUntil?: string | null;
-
-  @ApiPropertyOptional({ description: "Whether the company has the phone app; left out: unchanged (off for a new company)" })
-  @IsOptional()
-  @IsBoolean()
-  mobileAppEnabled?: boolean;
-
-  @ApiPropertyOptional({ description: "Whether the company has the AI assistant; left out: unchanged (off for a new company)" })
-  @IsOptional()
-  @IsBoolean()
-  assistantEnabled?: boolean;
 }

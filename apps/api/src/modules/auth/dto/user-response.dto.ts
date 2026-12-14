@@ -26,9 +26,6 @@ export class UserResponseDto {
   @ApiPropertyOptional({ example: "c2c069eb-4a25-4b06-a4db-1a3b5a88c221" })
   employeeId?: string | null;
 
-  @ApiPropertyOptional({ description: "The company has the phone app" })
-  mobileApp?: boolean;
-
   @ApiPropertyOptional({ description: "Company-made role, when set (role is then its base)" })
   customRoleId?: string | null;
 
@@ -66,7 +63,4 @@ export class AuthResponseDto {
   @ApiProperty({ required: false })
   twoStep?: { ticket: string };
 
-  /** The phone app only (header `X-Client: mobile`): it has no cookie jar to rely on, so it sends this as a Bearer token. */
-  @ApiProperty({ required: false })
-  accessToken?: string;
 }

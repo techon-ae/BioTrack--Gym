@@ -1,9 +1,8 @@
-import { ForbiddenException,
+import {
   Injectable,
   UnauthorizedException,
   Logger,
 } from "@nestjs/common";
-import { MOBILE_APP_OFF_MESSAGE } from "../../common/utils/mobile-app";
 import { randomUUID } from "crypto";
 import { JwtService } from "@nestjs/jwt";
 import {
@@ -45,11 +44,10 @@ export interface AuthResult {
   rememberMe: boolean;
 }
 
-/** Where a sign-in comes from. `mobile`: the phone app. */
+/** Where a sign-in comes from. */
 export interface SignInClient {
   ip?: string;
   userAgent?: string;
-  mobile?: boolean;
 }
 
 @Injectable()
@@ -128,7 +126,6 @@ export class AuthService {
   ): Promise<AuthResult> {
     const orgId = org.id;
     // Checked only after the password, and before a session exists.
-    if (meta?.mobile && !org.mobile_app_enabled) throw new ForbiddenException(MOBILE_APP_OFF_MESSAGE);
 
     // 4. Success: Reset lockout and update login timestamp
     await this.databaseService.db
@@ -143,7 +140,6 @@ export class AuthService {
     // 5. Generate Token and Record Session
     const permissions = await this.getEffectivePermissions(orgId, foundUser.role as Role, foundUser.custom_role_id);
     const user = this.toUserResponse(foundUser, permissions);
-    user.mobileApp = org.mobile_app_enabled;
     if (foundUser.custom_role_id) {
       const [customRole] = await this.databaseService.db
         .select({ name: custom_roles.name })

@@ -1,5 +1,5 @@
 // Scheduled reports: when one is due and which dates it covers. Pure, so it is tested without a database.
-import { addDays } from "./shifts.ts";
+import { addDays } from "./dates.ts";
 
 export const SCHEDULE_FREQUENCIES = ["DAILY", "WEEKLY", "MONTHLY"] as const;
 export type ScheduleFrequency = (typeof SCHEDULE_FREQUENCIES)[number];

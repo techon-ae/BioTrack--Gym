@@ -1,14 +1,11 @@
-import React, { useState } from "react";
+import React from "react";
 import { Pencil, X } from "lucide-react";
-import { Avatar, Button, Card, RowMenu, Skeleton, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger } from "@biometric/ui";
+import { Avatar, Button, Card, RowMenu, Skeleton, StatusBadge } from "@biometric/ui";
 import type { EmployeeRecord } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
-import { MonthSwitcher } from "../../attendance/components/MonthSwitcher";
-import { today } from "../../attendance/lib/dates";
 import { useEmployeeDetail } from "../hooks/useEmployeeDetail";
 import { EDIT_EMPLOYEE_LABEL, employeeActions, type EmployeeActionHandlers } from "../lib/employee-actions";
 import { EMPLOYEE_STATUS_LABEL, employeeName, employeePhotoUrl } from "../lib/employee-display";
-import { EmployeeAttendanceTab, type AttendanceRights } from "./EmployeeAttendanceTab";
 import { EmployeeDetails } from "./EmployeeDetails";
 
 interface EmployeeDetailPanelProps {
@@ -19,16 +16,12 @@ interface EmployeeDetailPanelProps {
   actions: EmployeeActionHandlers;
   canUpdate: boolean;
   canDelete: boolean;
-  attendance: AttendanceRights;
 }
 
-/** The open employee: who they are, what can be done, and their attendance. */
+/** The open employee: who they are and what can be done. */
 export const EmployeeDetailPanel: React.FC<EmployeeDetailPanelProps> = (props) => {
-  const { employeeId, listed, onClose, actions, canUpdate, canDelete, attendance } = props;
+  const { employeeId, listed, onClose, actions, canUpdate, canDelete } = props;
   const { employee, error } = useEmployeeDetail(employeeId, listed, onClose);
-  const [tab, setTab] = useState("attendance");
-  // Kept here so the month stays while going from one person to the next.
-  const [month, setMonth] = useState(() => today());
 
   if (!employee) {
     return error ? (
@@ -64,7 +57,6 @@ export const EmployeeDetailPanel: React.FC<EmployeeDetailPanelProps> = (props) =
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {attendance.read && tab === "attendance" && <MonthSwitcher month={month} onChange={setMonth} compact />}
           {canUpdate && (
             <Button variant="outline" size="sm" onClick={() => actions.onOpenEdit(employee)} className="gap-1.5">
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
@@ -78,22 +70,7 @@ export const EmployeeDetailPanel: React.FC<EmployeeDetailPanelProps> = (props) =
         </div>
       </Card>
 
-      {attendance.read ? (
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList>
-            <TabsTrigger value="attendance">Attendance</TabsTrigger>
-            <TabsTrigger value="details">Details</TabsTrigger>
-          </TabsList>
-          <TabsContent value="attendance" className="mt-4">
-            <EmployeeAttendanceTab employeeId={employee.id} month={month} rights={attendance} />
-          </TabsContent>
-          <TabsContent value="details" className="mt-4">
-            <EmployeeDetails employee={employee} />
-          </TabsContent>
-        </Tabs>
-      ) : (
-        <EmployeeDetails employee={employee} />
-      )}
+      <EmployeeDetails employee={employee} />
     </div>
   );
 };

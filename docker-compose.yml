@@ -73,24 +73,12 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       # The address people open the app at; reset links point there. Empty = no reset by email.
       APP_URL: ${APP_URL:-}
-      # AI assistant (Google Gemini). Empty key = no assistant.
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-}
-      GEMINI_FALLBACK_MODEL: ${GEMINI_FALLBACK_MODEL:-}
-      ASSISTANT_DAILY_LIMIT: ${ASSISTANT_DAILY_LIMIT:-}
       # Encrypts saved FTP/SFTP passwords (empty = derived from JWT_SECRET).
       SECRETS_KEY: ${SECRETS_KEY:-}
       # Seconds between checks of company end dates (warnings and suspension); 0 = off.
       EXPIRY_CHECK_INTERVAL_SECONDS: ${EXPIRY_CHECK_INTERVAL_SECONDS:-300}
       # true allows scheduled reports to FTP/SFTP servers on a private network.
       REPORT_DELIVERY_ALLOW_PRIVATE: ${REPORT_DELIVERY_ALLOW_PRIVATE:-false}
-      # Face check for app punches (service "face" below). A company switches it on in Settings.
-      # Phone notifications about requests (sent through Expo's service). Off unless true.
-      PUSH_NOTIFICATIONS: ${PUSH_NOTIFICATIONS:-false}
-      FACE_URL: ${FACE_URL:-http://face:5000}
-      FACE_SELFIE_DAYS: ${FACE_SELFIE_DAYS:-30}
-      FACE_MATCH_THRESHOLD: ${FACE_MATCH_THRESHOLD:-}
-      FACE_LIVE_THRESHOLD: ${FACE_LIVE_THRESHOLD:-}
     ports:
       - "4000:4000"
       # Timmy terminals connect in here. Nothing listens on 4370: the server connects OUT to ZKTeco terminals on it.
@@ -120,23 +108,12 @@ services:
       PULL_TIMEOUT_MS: ${PULL_TIMEOUT_MS:-15000}
 
   # =========================================================================
-  # 3c. FACE: measures the pictures of app punches (apps/face). It has no published
-  #     port: only the API may reach it. It stores nothing.
-  # =========================================================================
-  face:
-    build:
-      context: apps/face
-    restart: always
-
-  # =========================================================================
   # 4. FRONTEND: React SPA + Nginx Reverse Proxy
   # =========================================================================
   web:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
-      args:
-        VITE_GOOGLE_MAPS_KEY: ${VITE_GOOGLE_MAPS_KEY:-}
     container_name: biometric-web
     restart: always
     depends_on:

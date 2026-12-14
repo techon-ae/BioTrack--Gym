@@ -1,4 +1,4 @@
-import { localDateOf } from "./shifts.ts";
+import { localDateOf } from "./dates.ts";
 
 /**
  * True once the last day of an ended employment is over, by the calendar of the given time zone.

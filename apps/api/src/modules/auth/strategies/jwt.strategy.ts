@@ -10,7 +10,6 @@ import { resolveScope } from "../../../common/scope/resolve-scope";
 import { DatabaseService } from "../../../database/database.service";
 import { getJwtSecret } from "../../../common/config/jwt-secret";
 import { extractToken, hashToken } from "../../../common/utils/extract-token";
-import { MOBILE_APP_OFF_MESSAGE, isMobileClient } from "../../../common/utils/mobile-app";
 import { employmentEnded } from "@biometric/shared";
 import { EMPLOYMENT_ENDED_MESSAGE } from "../../../common/utils/employment";
 import { AuthService } from "../auth.service";
@@ -71,7 +70,6 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
         isActive: users.is_active,
         orgStatus: organizations.status,
         orgTimeZone: organizations.default_timezone,
-        mobileApp: organizations.mobile_app_enabled,
         employment: employees.status,
         employmentEndDate: employees.end_date,
         sessionExpiresAt: sessions.expires_at,
@@ -97,10 +95,6 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
     if (row.orgStatus === "SUSPENDED" || row.orgStatus === "CANCELLED") {
       throw new UnauthorizedException("Your organization account is not active.");
     }
-    // The app may be switched off while someone is signed in on a phone.
-    if (isMobileClient(req) && !row.mobileApp) {
-      throw new UnauthorizedException(MOBILE_APP_OFF_MESSAGE);
-    }
     if (employmentEnded(row.employment, row.employmentEndDate, row.orgTimeZone)) {
       throw new UnauthorizedException(EMPLOYMENT_ENDED_MESSAGE);
     }
@@ -122,7 +116,6 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
       sessionRevokedAt: _revokedAt,
       customRolePermissions,
       accessScope,
-      mobileApp,
       ...user
     } = row;
 
@@ -147,7 +140,6 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
 
     return {
       ...user,
-      mobileApp: Boolean(mobileApp),
       permissions,
       scope,
     };
