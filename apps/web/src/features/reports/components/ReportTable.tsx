@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { DataTable, cn, type ColumnDef, type ServerPagination, formatClock } from "@biometric/ui";
 import { cellText, type ReportColumn, type ReportRow } from "@biometric/shared";
 import { formatDay } from "@/lib/dates";
+import { tr } from "@/i18n";
 
 interface ReportTableProps {
   columns: ReportColumn[];
@@ -58,6 +59,7 @@ function renderCell(column: ReportColumn, row: ReportRow): React.ReactNode {
     );
   }
   let text = cellText(column, value);
+  if (column.type === "status") text = tr(text);
   if (column.type === "time") text = formatClock(text, { seconds: true });
   else if (column.type === "datetime") text = text.replace(/(\d{1,2}:\d{2}(?::\d{2})?)$/, (t) => formatClock(t, { seconds: true }));
   return column.type === "minutes" || column.type === "number" ? (
@@ -73,15 +75,15 @@ export const ReportTable: React.FC<ReportTableProps> = ({ columns, rows, paginat
     () => [
       ...columns.map((column): ColumnDef<ReportRow> => ({
         id: column.key,
-        meta: { label: column.label },
+        meta: { label: tr(column.label) },
         header: () => (
-          <span className={cn(column.type === "minutes" || column.type === "number" ? "block text-right" : undefined)}>{column.label}</span>
+          <span className={cn(column.type === "minutes" || column.type === "number" ? "block text-end" : undefined)}>{tr(column.label)}</span>
         ),
         cell: ({ row }) => (
           <div
             className={cn(
               "text-sm text-slate-800",
-              column.type === "minutes" || column.type === "number" ? "text-right" : undefined
+              column.type === "minutes" || column.type === "number" ? "text-end" : undefined
             )}
           >
             {renderCell(column, row.original)}

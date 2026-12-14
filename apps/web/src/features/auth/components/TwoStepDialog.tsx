@@ -5,6 +5,7 @@ import { Button, FormDialog, Input, Skeleton, toast } from "@biometric/ui";
 import type { TwoStepSetup } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import { twoStepApi } from "../services/two-step.service";
+import { tr } from "@/i18n";
 
 const KEY = ["auth", "two-step"] as const;
 
@@ -34,7 +35,7 @@ export const TwoStepDialog: React.FC<{ open: boolean; onOpenChange: (open: boole
       setSetup(data);
       setPassword("");
     },
-    onError: failed("Could not start two-step sign-in."),
+    onError: failed(tr("Could not start two-step sign-in.")),
   });
   const confirm = useMutation({
     mutationFn: () => twoStepApi.confirm(code),
@@ -42,7 +43,7 @@ export const TwoStepDialog: React.FC<{ open: boolean; onOpenChange: (open: boole
       setRecovery(data.recoveryCodes);
       void queryClient.invalidateQueries({ queryKey: KEY });
     },
-    onError: failed("Could not check the code."),
+    onError: failed(tr("Could not check the code.")),
   });
   const disable = useMutation({
     mutationFn: () => twoStepApi.disable(password),
@@ -51,27 +52,27 @@ export const TwoStepDialog: React.FC<{ open: boolean; onOpenChange: (open: boole
       void queryClient.invalidateQueries({ queryKey: KEY });
       onOpenChange(false);
     },
-    onError: failed("Could not turn it off."),
+    onError: failed(tr("Could not turn it off.")),
   });
 
   const on = status.data?.enabled ?? false;
   const step = recovery ? "codes" : setup ? "scan" : on ? "off" : "start";
-  const submitLabel = { start: "Continue", scan: "Turn on", codes: "I saved the codes", off: "Turn off" }[step];
+  const submitLabel = { start: tr("Continue"), scan: tr("Turn on"), codes: tr("I saved the codes"), off: tr("Turn off") }[step];
 
   return (
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
       size="sm"
-      title="Two-step sign-in"
+      title={tr("Two-step sign-in")}
       description={
         step === "codes"
-          ? "It is on. Keep these codes somewhere safe: each one signs you in once if you lose your phone. They are shown only now."
+          ? tr("It is on. Keep these codes somewhere safe: each one signs you in once if you lose your phone. They are shown only now.")
           : step === "scan"
-            ? "Scan this with Google Authenticator, Microsoft Authenticator or a similar app, then type the code it shows."
+            ? tr("Scan this with Google Authenticator, Microsoft Authenticator or a similar app, then type the code it shows.")
             : step === "off"
-              ? `It is on. Signing in asks for a code from your app. Recovery codes left: ${status.data?.recoveryCodesLeft ?? 0}.`
-              : "Besides your password, signing in asks for a code from an app on your phone."
+              ? tr("It is on. Signing in asks for a code from your app. Recovery codes left: {v}.", { v: status.data?.recoveryCodesLeft ?? 0 })
+              : tr("Besides your password, signing in asks for a code from an app on your phone.")
       }
       onSubmit={(e) => {
         e.preventDefault();
@@ -81,7 +82,7 @@ export const TwoStepDialog: React.FC<{ open: boolean; onOpenChange: (open: boole
         else onOpenChange(false);
       }}
       submitLabel={submitLabel}
-      loadingLabel="Please wait..."
+      loadingLabel={tr("Please wait...")}
       isLoading={start.isPending || confirm.isPending || disable.isPending}
       submitDisabled={status.isLoading || (step === "scan" ? code.trim().length < 6 : step !== "codes" && !password)}
     >
@@ -101,25 +102,25 @@ export const TwoStepDialog: React.FC<{ open: boolean; onOpenChange: (open: boole
             onClick={() => {
               void navigator.clipboard
                 .writeText(recovery!.join("\n"))
-                .then(() => toast.success("Codes copied."))
-                .catch(() => toast.error("Could not copy. Write the codes down."));
+                .then(() => toast.success(tr("Codes copied.")))
+                .catch(() => toast.error(tr("Could not copy. Write the codes down.")));
             }}
           >
-            Copy codes
+            {tr("Copy codes")}
           </Button>
         </div>
       ) : step === "scan" ? (
         <div className="space-y-4">
           <div className="flex justify-center rounded-xl border border-line bg-white p-4">
-            <QRCodeSVG value={setup!.otpauthUrl} size={176} title="QR code for your authenticator app" />
+            <QRCodeSVG value={setup!.otpauthUrl} size={176} title={tr("QR code for your authenticator app")} />
           </div>
           <p className="text-center text-xs text-ink-2">
-            Cannot scan? Type this key into the app:
+            {tr("Cannot scan? Type this key into the app:")}
             <span className="mt-1 block select-all font-mono text-sm text-ink">{grouped(setup!.secret)}</span>
           </p>
           <Input
             id="two-step-confirm"
-            label="Code from the app"
+            label={tr("Code from the app")}
             inputMode="numeric"
             autoComplete="one-time-code"
             value={code}
@@ -131,7 +132,7 @@ export const TwoStepDialog: React.FC<{ open: boolean; onOpenChange: (open: boole
       ) : (
         <Input
           id="two-step-password"
-          label="Your password"
+          label={tr("Your password")}
           type="password"
           autoComplete="current-password"
           value={password}

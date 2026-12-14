@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { cn } from "../utils";
+import { uiText } from "./ui-text";
 
 export interface PaginationProps {
   /** 1-based current page. */
@@ -36,18 +37,18 @@ export const Pagination: React.FC<PaginationProps> = ({ page, pageCount, onPageC
   const from = summary ? (total === 0 ? 0 : (page - 1) * pageSize + 1) : 0;
   const to = summary ? Math.min(total, page * pageSize) : 0;
   return (
-    <nav aria-label="Pagination" className={cn("flex flex-wrap items-center gap-3", summary ? "justify-between" : "justify-center", className)}>
+    <nav aria-label={uiText("Pagination")} className={cn("flex flex-wrap items-center gap-3", summary ? "justify-between" : "justify-center", className)}>
       {summary && (
         <p className="text-[13px] text-ink-2">
-          Showing <strong className="font-semibold text-ink tabular-nums">{from}-{to}</strong> of{" "}
-          <strong className="font-semibold text-ink tabular-nums">{total}</strong> {noun}
+          {uiText("Showing")} <strong className="font-semibold text-ink tabular-nums">{from}-{to}</strong> {uiText("of")}{" "}
+          <strong className="font-semibold text-ink tabular-nums">{total}</strong> {uiText(noun)}
         </p>
       )}
       {(pageCount > 1 || summary) && (
         <div className="flex items-center gap-3">
       <button type="button" className={edge} onClick={() => onPageChange(page - 1)} disabled={page <= 1}>
         <ArrowLeft className="h-3.5 w-3.5" />
-        Previous
+        {uiText("Previous")}
       </button>
       <div className="flex items-center gap-1">
         {pageWindow(page, pageCount).map((entry, i) =>
@@ -72,7 +73,7 @@ export const Pagination: React.FC<PaginationProps> = ({ page, pageCount, onPageC
         )}
       </div>
       <button type="button" className={edge} onClick={() => onPageChange(page + 1)} disabled={page >= pageCount}>
-        Next
+        {uiText("Next")}
         <ArrowRight className="h-3.5 w-3.5" />
       </button>
         </div>

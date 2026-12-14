@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { Cpu, Fingerprint, ScanFace, CreditCard, UserX } from "lucide-react";
 import { AvatarChip, Badge, DataTable, FilterBar, type ColumnDef, type ServerPagination, formatInstantDateTime } from "@biometric/ui";
 import type { PunchItem } from "../services/punches.service";
+import { tr } from "@/i18n";
 
 interface PunchesViewProps {
   punches: PunchItem[];
@@ -29,35 +30,35 @@ export const PunchesView: React.FC<PunchesViewProps> = ({ punches, total, isLoad
     () => [
       {
         id: "member",
-        header: "Member",
+        header: tr("Member"),
         cell: ({ row }) =>
           row.original.memberName ? (
             <div>
               <AvatarChip name={row.original.memberName} />
-              {row.original.pin && <span className="mt-0.5 block pl-1 font-mono text-[11px] text-ink-3">ID {row.original.pin}</span>}
+              {row.original.pin && <span className="mt-0.5 block ps-1 font-mono text-[11px] text-ink-3">{tr("ID {pin}", { pin: row.original.pin })}</span>}
             </div>
           ) : (
-            <div title="No member has this User ID yet. The punch is kept and links when the ID is registered.">
+            <div title={tr("No member has this User ID yet. The punch is kept and links when the ID is registered.")}>
               <span className="inline-flex items-center gap-1 text-[13px] font-medium text-warn">
                 <UserX className="h-3.5 w-3.5" />
-                Unmatched
+                {tr("Unmatched")}
               </span>
-              <span className="block font-mono text-[11px] text-ink-3">ID {row.original.pin}</span>
+              <span className="block font-mono text-[11px] text-ink-3">{tr("ID {pin}", { pin: row.original.pin })}</span>
             </div>
           ),
       },
       {
         id: "branch",
-        header: "Branch",
+        header: tr("Branch"),
         cell: ({ row }) => <span className="text-[13px] text-ink">{row.original.branchName ?? "-"}</span>,
       },
       {
         id: "device",
-        header: "Terminal",
+        header: tr("Terminal"),
         cell: ({ row }) =>
           row.original.source === "MANUAL" ? (
             <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
-              <Badge variant="info">Manual</Badge>
+              <Badge variant="info">{tr("Manual")}</Badge>
             </div>
           ) : (
             <div className="flex items-center gap-1.5 text-[13px] text-ink-2">
@@ -68,7 +69,7 @@ export const PunchesView: React.FC<PunchesViewProps> = ({ punches, total, isLoad
       },
       {
         id: "verify",
-        header: "Verification",
+        header: tr("Verification"),
         cell: ({ row }) => {
           const mode = row.original.verifyMode;
           if (!mode) return <span className="text-ink-3">-</span>;
@@ -83,12 +84,12 @@ export const PunchesView: React.FC<PunchesViewProps> = ({ punches, total, isLoad
       },
       {
         id: "state",
-        header: "Direction",
-        cell: ({ row }) => <Badge variant="neutral">{STATE_LABEL[row.original.state] ?? row.original.state}</Badge>,
+        header: tr("Direction"),
+        cell: ({ row }) => <Badge variant="neutral">{tr(STATE_LABEL[row.original.state] ?? row.original.state)}</Badge>,
       },
       {
         id: "time",
-        header: "Time",
+        header: tr("Time"),
         cell: ({ row }) => <span className="whitespace-nowrap text-[13px] font-semibold text-ink tabular-nums">{formatInstantDateTime(row.original.punchedAt, { seconds: true })}</span>,
       },
     ],
@@ -100,10 +101,10 @@ export const PunchesView: React.FC<PunchesViewProps> = ({ punches, total, isLoad
       <FilterBar>
         <span className="text-[13px] text-ink-2">
           {isLoading ? (
-            "Loading punches..."
+            tr("Loading punches...")
           ) : (
             <>
-              <strong className="font-semibold text-ink">{total}</strong> {mine ? "of your punches" : "punches from devices"}, updating live
+              <strong className="font-semibold text-ink">{total}</strong>{" " + tr("{v}, updating live", { v: mine ? tr("of your punches") : tr("punches from devices") })}
             </>
           )}
         </span>
@@ -114,7 +115,7 @@ export const PunchesView: React.FC<PunchesViewProps> = ({ punches, total, isLoad
           data={punches}
           isLoading={isLoading}
           serverPagination={pagination}
-          emptyMessage="No punches collected yet. They appear here as soon as a registered device sends them."
+          emptyMessage={tr("No punches collected yet. They appear here as soon as a registered device sends them.")}
         />
     </div>
   );

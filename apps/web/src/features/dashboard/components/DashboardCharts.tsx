@@ -1,5 +1,6 @@
 import React from "react";
 import { cn } from "@biometric/ui";
+import { tr } from "@/i18n";
 
 /** A pastel tile with a number: the row of totals at the top of the dashboard. */
 export const KpiTile: React.FC<{
@@ -16,9 +17,9 @@ export const KpiTile: React.FC<{
   const Tile = onClick ? "button" : "div";
   return (
   <Tile
-    {...(onClick ? { type: "button" as const, onClick, title: `Open ${label.toLowerCase()}` } : {})}
+    {...(onClick ? { type: "button" as const, onClick, title: tr("Open {v}", { v: label.toLowerCase() }) } : {})}
     className={cn(
-      "flex w-full items-center gap-4 rounded-3xl border border-white bg-white px-5 py-4 text-left shadow-card",
+      "flex w-full items-center gap-4 rounded-3xl border border-white bg-white px-5 py-4 text-start shadow-card",
       onClick && "transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
     )}
   >
@@ -84,7 +85,7 @@ export const StatusDonut: React.FC<{ slices: DonutSlice[]; centerLabel: string }
           <li key={s.label} className="flex items-center gap-2">
             <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: s.color }} />
             <span className="text-ink-2">{s.label}</span>
-            <span className="ml-auto pl-3 font-semibold tabular-nums text-ink">{s.value}</span>
+            <span className="ms-auto ps-3 font-semibold tabular-nums text-ink">{s.value}</span>
           </li>
         ))}
       </ul>

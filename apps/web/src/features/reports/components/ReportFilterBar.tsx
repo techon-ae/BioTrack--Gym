@@ -5,6 +5,7 @@ import { PRESET_LABEL, presetRange, today, type RangePreset } from "@/lib/dates"
 import type { ReportOptions } from "../services/reports.service";
 import type { ReportFilterState } from "../hooks/useReportFilters";
 import { useReportMemberSearch } from "../hooks/useReports";
+import { tr } from "@/i18n";
 
 interface ReportFilterBarProps {
   value: ReportFilterState;
@@ -28,7 +29,7 @@ const MemberPicker: React.FC<{ value: ReportFilterState; onChange: (patch: Parti
   return (
     <div className="sm:w-72">
       <label htmlFor="report-member" className="sr-only">
-        Member
+        {tr("Member")}
       </label>
       <Combobox
         id="report-member"
@@ -38,11 +39,11 @@ const MemberPicker: React.FC<{ value: ReportFilterState; onChange: (patch: Parti
         onChange={(id, option) => onChange({ memberId: id, memberLabel: option?.label ?? "" })}
         onSearchChange={search.onSearchChange}
         isLoading={search.isLoading}
-        placeholder="Search member by name or code"
-        emptyText="No one you can see matches."
+        placeholder={tr("Search member by name or code")}
+        emptyText={tr("No one you can see matches.")}
         footer={
           search.results.length >= REPORT_MEMBER_OPTIONS_LIMIT
-            ? `Showing the first ${REPORT_MEMBER_OPTIONS_LIMIT}. Type a name or code to narrow the list.`
+            ? tr("Showing the first {n}. Type a name or code to narrow the list.", { n: REPORT_MEMBER_OPTIONS_LIMIT })
             : undefined
         }
       />
@@ -60,7 +61,7 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChang
         {monthly ? (
           <div className="sm:w-44">
             <label htmlFor="report-month" className="sr-only">
-              Month
+              {tr("Month")}
             </label>
             <Input
               id="report-month"
@@ -74,7 +75,7 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChang
           <>
             <div className="sm:w-44">
               <label htmlFor="report-period" className="sr-only">
-                Which days
+                {tr("Which days")}
               </label>
               <Select
                 id="report-period"
@@ -86,7 +87,7 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChang
               >
                 {[...dates, "custom" as const].map((p) => (
                   <option key={p} value={p}>
-                    {PRESET_LABEL[p]}
+                    {tr(PRESET_LABEL[p])}
                   </option>
                 ))}
               </Select>
@@ -95,14 +96,14 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChang
               <div className="flex items-center gap-1.5">
                 <div className="w-40">
                   <label htmlFor="report-from" className="sr-only">
-                    From
+                    {tr("From")}
                   </label>
                   <DatePicker id="report-from" value={value.from} max={max} onChange={(v) => v && onChange({ from: v })} />
                 </div>
-                <span className="text-sm text-slate-500">to</span>
+                <span className="text-sm text-slate-500">{tr("to")}</span>
                 <div className="w-40">
                   <label htmlFor="report-to" className="sr-only">
-                    To
+                    {tr("To")}
                   </label>
                   <DatePicker id="report-to" value={value.to} max={max} onChange={(v) => v && onChange({ to: v })} />
                 </div>
@@ -113,27 +114,27 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChang
         {has("member") && <MemberPicker value={value} onChange={onChange} />}
         {has("search") && (
           <div className="relative sm:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <label htmlFor="report-search" className="sr-only">
-              Search by name or member code
+              {tr("Search by name or member code")}
             </label>
             <Input
               id="report-search"
               type="search"
               value={value.search}
               onChange={(e) => onChange({ search: e.target.value })}
-              placeholder="Search name or code"
-              className="pl-9"
+              placeholder={tr("Search name or code")}
+              className="ps-9"
             />
           </div>
         )}
         {has("department") && (
           <div className="sm:w-56">
             <label htmlFor="report-department" className="sr-only">
-              Department
+              {tr("Department")}
             </label>
             <Select id="report-department" value={value.departmentId} onChange={(e) => onChange({ departmentId: e.target.value })}>
-              <option value="">All departments</option>
+              <option value="">{tr("All departments")}</option>
               {(options?.departments ?? []).map((d) => (
                 <option key={d.value} value={d.value}>
                   {branchPicked ? d.label : `${d.label} (${d.description})`}
@@ -145,10 +146,10 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChang
         {has("group") && (
           <div className="sm:w-56">
             <label htmlFor="report-group" className="sr-only">
-              Member group
+              {tr("Member group")}
             </label>
             <Select id="report-group" value={value.groupId} onChange={(e) => onChange({ groupId: e.target.value })}>
-              <option value="">All groups</option>
+              <option value="">{tr("All groups")}</option>
               {(options?.groups ?? []).map((g) => (
                 <option key={g.value} value={g.value}>
                   {g.label}
@@ -161,7 +162,7 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChang
 
       {problem && (
         <p role="alert" className="text-sm text-rose-700">
-          {problem}
+          {tr(problem)}
         </p>
       )}
     </div>

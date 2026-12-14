@@ -1,6 +1,7 @@
 import type { TodayPunch } from "../../punches/services/punches.service";
 import type { LivePunchItem } from "../components/OverviewView";
 import { formatInstantTime } from "@biometric/ui";
+import { tr } from "@/i18n";
 
 const MODES: Record<string, LivePunchItem["mode"]> = {
   FINGERPRINT: "FINGERPRINT",
@@ -15,9 +16,9 @@ const DIRECTIONS: Record<string, LivePunchItem["type"]> = { CHECK_IN: "IN", CHEC
 export function toLivePunch(p: TodayPunch): LivePunchItem {
   return {
     id: String(p.id),
-    memberName: p.memberName ?? `Unknown (ID ${p.pin ?? "?"})`,
+    memberName: p.memberName ?? tr("Unknown (ID {pin})", { pin: p.pin ?? "?" }),
     memberCode: p.memberCode ?? p.pin ?? "",
-    department: p.departmentName ?? "No department",
+    department: p.departmentName ?? tr("No department"),
     branchName: p.branchName ?? "",
     device: p.deviceName ?? "",
     mode: MODES[p.verifyMode ?? ""] ?? "OTHER",

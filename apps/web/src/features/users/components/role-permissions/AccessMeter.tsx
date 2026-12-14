@@ -1,6 +1,7 @@
 import React from "react";
 import { cn } from "@biometric/ui";
 import { type ActionFlags, type CrudAction } from "@biometric/shared";
+import { tr } from "@/i18n";
 
 const ACTION_LABEL: Record<CrudAction, string> = {
   read: "Read",
@@ -15,12 +16,12 @@ const BAR_HEIGHT = ["h-2", "h-2.5", "h-3", "h-3.5"];
 
 /** Four small bars, one per right, lit when the right is granted. */
 export const AccessMeter: React.FC<{ flags: ActionFlags; className?: string }> = ({ flags, className }) => {
-  const granted = METER_ORDER.filter((action) => flags[action]).map((action) => ACTION_LABEL[action]);
+  const granted = METER_ORDER.filter((action) => flags[action]).map((action) => tr(ACTION_LABEL[action]));
   return (
     <span
       className={cn("inline-flex items-end gap-0.5", className)}
       role="img"
-      aria-label={granted.length ? `Allowed: ${granted.join(", ")}` : "Nothing allowed"}
+      aria-label={granted.length ? tr("Allowed: {v}", { v: granted.join(", ") }) : tr("Nothing allowed")}
     >
       {METER_ORDER.map((action, index) => (
         <span

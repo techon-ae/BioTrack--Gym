@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
+import { uiText } from "./ui-text";
 
 /** The name of a column for the picker: its text header, else `meta.label`. Null: it cannot be hidden. */
 export function columnLabel(columnDef: { header?: unknown; meta?: unknown }): string | null {
@@ -35,12 +36,12 @@ export function ColumnPicker<TData>({ table, dark = false }: { table: Table<TDat
           )}
         >
           <Columns3 className="h-3.5 w-3.5" aria-hidden="true" />
-          Columns
+          {uiText("Columns")}
           {hidden > 0 && <span className="text-ink-3">({hidden} hidden)</span>}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="max-h-80 w-56 overflow-y-auto">
-        <DropdownMenuLabel>Show columns</DropdownMenuLabel>
+        <DropdownMenuLabel>{uiText("Show columns")}</DropdownMenuLabel>
         {hideable.map((column) => (
           <DropdownMenuCheckboxItem
             key={column.id}
@@ -56,7 +57,7 @@ export function ColumnPicker<TData>({ table, dark = false }: { table: Table<TDat
         {hidden > 0 && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => hideable.forEach((c) => c.toggleVisibility(true))}>Show all</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => hideable.forEach((c) => c.toggleVisibility(true))}>{uiText("Show all")}</DropdownMenuItem>
           </>
         )}
       </DropdownMenuContent>

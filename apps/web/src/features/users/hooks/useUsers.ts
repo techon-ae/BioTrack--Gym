@@ -12,6 +12,7 @@ import {
 import type { BranchItem } from "../../organization/services/organization.service";
 import { useCustomRoles } from "./useCustomRoles";
 import { accountName } from "../lib/account-name";
+import { tr } from "@/i18n";
 
 export const usersKeys = {
   all: ["users"] as const,
@@ -77,7 +78,7 @@ export function useUsers({
   });
 
   useEffect(() => {
-    if (query.error) toast.error(errorMessage(query.error, "Failed to load user accounts."));
+    if (query.error) toast.error(errorMessage(query.error, tr("Failed to load user accounts.")));
   }, [query.error]);
 
   const users = useMemo<UserAccountItem[]>(() => query.data ?? [], [query.data]);
@@ -140,7 +141,7 @@ export function useUsers({
       setForm(newForm());
       queryClient.invalidateQueries({ queryKey: usersKeys.all });
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to create user.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Failed to create user."))),
   });
 
   const toggleMutation = useMutation({
@@ -150,22 +151,22 @@ export function useUsers({
       toast.success(res.message);
       queryClient.invalidateQueries({ queryKey: usersKeys.all });
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to update user status.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Failed to update user status."))),
   });
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim()) || !form.password) {
-      toast.error("Please enter an email address and a password.");
+      toast.error(tr("Please enter an email address and a password."));
       return;
     }
     const access = form.access ?? { kind: defaultAccessKind(form.role), ids: [] };
     if (ACCESS_KINDS_WITH_ITEMS.includes(access.kind) && !(access.ids ?? []).length && form.role !== Role.COMPANY_ADMIN) {
-      toast.error("Choose at least one branch, department or group under data access.");
+      toast.error(tr("Choose at least one branch, department or group under data access."));
       return;
     }
     if (form.role === Role.EMPLOYEE && !form.customRoleId && !form.memberId) {
-      toast.error("Please link a member record for this Member login.");
+      toast.error(tr("Please link a member record for this Member login."));
       return;
     }
     createMutation.mutate(form);

@@ -138,7 +138,7 @@ export class PasswordService {
     });
     await this.mailer.send({
       to: [user.email],
-      subject: "Reset your BioTrack password",
+      subject: "Reset your BioTrack Gym password",
       text: [
         "Hello,",
         `This is for your account at ${user.company}.`,

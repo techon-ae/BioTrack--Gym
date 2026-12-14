@@ -142,15 +142,15 @@ export class CompanyExpiryService implements OnModuleInit, OnModuleDestroy {
     const when = daysLeft === 0 ? "today" : `in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`;
     await this.mailer.send({
       to: admins.map((a) => a.email!),
-      subject: `Your BioTrack access ends ${when}`,
+      subject: `Your BioTrack Gym access ends ${when}`,
       text: [
         "Hello,",
         "",
-        `The BioTrack account of ${companyName} ends ${when}, on ${longDate(validUntil)}.`,
+        `The BioTrack Gym account of ${companyName} ends ${when}, on ${longDate(validUntil)}.`,
         "The day after, the account is suspended and nobody in your company can sign in until it is renewed.",
         "Punches from your devices are still saved.",
         "",
-        "Contact your BioTrack provider to renew.",
+        "Contact your BioTrack Gym provider to renew.",
       ].join("\n"),
     });
     // A late warning also settles the early one, so it is not sent afterwards.

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { FolderKanban, Trash2, Pencil, Users, UserX } from "lucide-react";
 import { Avatar, DataTable, FilterBar, FilterSelect, RowMenu, SearchField, type ColumnDef, type RowMenuItem, StatCard } from "@biometric/ui";
 import type { MemberGroupRecord } from "@biometric/shared";
+import { tr } from "@/i18n";
 
 interface MemberGroupsViewProps {
   groups: MemberGroupRecord[];
@@ -12,7 +13,7 @@ interface MemberGroupsViewProps {
 }
 
 const memberCountOf = (g: MemberGroupRecord) => g.memberCount || g.members?.length || 0;
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${tr(n === 1 ? one : many)}`;
 
 export const MemberGroupsView: React.FC<MemberGroupsViewProps> = ({
   groups,
@@ -30,7 +31,7 @@ export const MemberGroupsView: React.FC<MemberGroupsViewProps> = ({
         [
           {
             accessorKey: "name",
-            header: "Group",
+            header: tr("Group"),
             cell: ({ row }) => (
               <div className="flex items-center gap-3">
                 <Avatar name={row.original.name} size="sm" />
@@ -43,7 +44,7 @@ export const MemberGroupsView: React.FC<MemberGroupsViewProps> = ({
           },
           {
             accessorKey: "memberCount",
-            header: "Members",
+            header: tr("Members"),
             cell: ({ row }) => {
               const count = memberCountOf(row.original);
               return <span className="tabular-nums text-ink-2">{plural(count, "person", "people")}</span>;
@@ -51,11 +52,11 @@ export const MemberGroupsView: React.FC<MemberGroupsViewProps> = ({
           },
           {
             id: "membersList",
-            header: "Who is in it",
+            header: tr("Who is in it"),
             enableSorting: false,
             cell: ({ row }) => {
               const members = row.original.members || [];
-              if (members.length === 0) return <span className="text-ink-3">Nobody yet</span>;
+              if (members.length === 0) return <span className="text-ink-3">{tr("Nobody yet")}</span>;
               const shown = members.slice(0, 5);
               return (
                 <div className="flex items-center">
@@ -65,7 +66,7 @@ export const MemberGroupsView: React.FC<MemberGroupsViewProps> = ({
                     ))}
                   </div>
                   {members.length > shown.length && (
-                    <span className="ml-2 rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-primary">+{members.length - shown.length}</span>
+                    <span className="ms-2 rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-semibold text-primary">+{members.length - shown.length}</span>
                   )}
                 </div>
               );
@@ -73,16 +74,16 @@ export const MemberGroupsView: React.FC<MemberGroupsViewProps> = ({
           },
           {
             id: "actions",
-            header: () => <span className="sr-only">Actions</span>,
+            header: () => <span className="sr-only">{tr("Actions")}</span>,
             enableSorting: false,
             cell: ({ row }) => {
               const grp = row.original;
               const items: RowMenuItem[] = [];
-              if (canUpdate) items.push({ label: "Edit", icon: Pencil, onSelect: () => onEditGroup(grp) });
-              if (canDelete) items.push({ label: "Delete", icon: Trash2, tone: "danger", separated: canUpdate, onSelect: () => onDeleteGroup(grp.id, grp.name) });
+              if (canUpdate) items.push({ label: tr("Edit"), icon: Pencil, onSelect: () => onEditGroup(grp) });
+              if (canDelete) items.push({ label: tr("Delete"), icon: Trash2, tone: "danger", separated: canUpdate, onSelect: () => onDeleteGroup(grp.id, grp.name) });
               return (
                 <div className="flex justify-end">
-                  <RowMenu items={items} label={`Actions for ${grp.name}`} />
+                  <RowMenu items={items} label={tr("Actions for {name}", { name: grp.name })} />
                 </div>
               );
             },
@@ -109,28 +110,28 @@ export const MemberGroupsView: React.FC<MemberGroupsViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <StatCard label="Groups" value={groups.length} hint="Used for shifts and rules" icon={FolderKanban} />
+        <StatCard label={tr("Groups")} value={groups.length} hint={tr("Used for shifts and rules")} icon={FolderKanban} />
         <StatCard
-          label="Largest group"
+          label={tr("Largest group")}
           value={largest}
-          hint={largest === 1 ? "person" : "people"}
+          hint={largest === 1 ? tr("person") : tr("people")}
           icon={Users}
           tone="bg-indigo-50 text-indigo-600"
         />
         <StatCard
-          label="Empty groups"
+          label={tr("Empty groups")}
           value={emptyGroups}
-          hint={emptyGroups > 0 ? "Add people or delete them" : "Every group has people"}
+          hint={emptyGroups > 0 ? tr("Add people or delete them") : tr("Every group has people")}
           icon={UserX}
           tone="bg-amber-50 text-amber-600"
         />
       </div>
 
-      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search groups..." />}>
-        <FilterSelect label="Members" value={sizeFilter} onChange={(e) => setSizeFilter(e.target.value)}>
-          <option value="ALL">All groups</option>
-          <option value="WITH">With people</option>
-          <option value="EMPTY">Empty</option>
+      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder={tr("Search groups...")} />}>
+        <FilterSelect label={tr("Members")} value={sizeFilter} onChange={(e) => setSizeFilter(e.target.value)}>
+          <option value="ALL">{tr("All groups")}</option>
+          <option value="WITH">{tr("With people")}</option>
+          <option value="EMPTY">{tr("Empty")}</option>
         </FilterSelect>
       </FilterBar>
 
@@ -139,7 +140,7 @@ export const MemberGroupsView: React.FC<MemberGroupsViewProps> = ({
         data={visible}
         pageSize={10}
         noun="groups"
-        emptyMessage={groups.length ? "No groups match the filters." : "No groups yet. Add one to give a shift or rule to many people at once."}
+        emptyMessage={groups.length ? tr("No groups match the filters.") : tr("No groups yet. Add one to give a shift or rule to many people at once.")}
       />
     </div>
   );

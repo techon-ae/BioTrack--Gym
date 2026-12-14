@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "./dialog";
 import { Button } from "./button";
+import { uiText } from "./ui-text";
 
 export interface ConfirmDialogProps {
   open: boolean;
@@ -30,8 +31,8 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   onOpenChange,
   title,
   description,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel = uiText("Confirm"),
+  cancelLabel = uiText("Cancel"),
   variant = "danger",
   isLoading,
   onConfirm,

@@ -2,6 +2,7 @@ import React from "react";
 import { FormDialog, FormField, FormSection, Input, Select } from "@biometric/ui";
 import { useOnlyBranch } from "@/lib/useOnlyBranch";
 import type { BranchItem } from "../services/organization.service";
+import { tr } from "@/i18n";
 
 interface CreateDepartmentModalProps {
   open: boolean;
@@ -31,28 +32,28 @@ export const CreateDepartmentModal: React.FC<CreateDepartmentModalProps> = ({
     open={open}
     onOpenChange={onOpenChange}
     size="sm"
-    title="Add department"
-    description="Each branch can have one department of each name. You can choose who leads it once it has members."
+    title={tr("Add department")}
+    description={tr("Each branch can have one department of each name. You can choose who leads it once it has members.")}
     onSubmit={onSubmit}
-    submitLabel="Add department"
-    loadingLabel="Adding..."
+    submitLabel={tr("Add department")}
+    loadingLabel={tr("Adding...")}
     isLoading={isLoading}
   >
     <FormSection columns={1}>
-      <Select label="Branch *" value={deptData.branchId} required onChange={(e) => onDataChange({ ...deptData, branchId: e.target.value })}>
-        <option value="">Select target branch...</option>
+      <Select label={tr("Branch *")} value={deptData.branchId} required onChange={(e) => onDataChange({ ...deptData, branchId: e.target.value })}>
+        <option value="">{tr("Select target branch...")}</option>
         {branchesList.map((b) => (
           <option key={b.id} value={b.id}>
             {b.name}
           </option>
         ))}
       </Select>
-      <FormField label="Department Name" htmlFor="department-name" required>
+      <FormField label={tr("Department Name")} htmlFor="department-name" required>
         <Input
           id="department-name"
           value={deptData.name}
           onChange={(e) => onDataChange({ ...deptData, name: e.target.value })}
-          placeholder="e.g. Information Security & Compliance"
+          placeholder={tr("e.g. Information Security & Compliance")}
           required
         />
       </FormField>

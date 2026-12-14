@@ -13,6 +13,8 @@ export interface PermissionModuleDef {
   area: string;
   /** false = stored and shown in the UI, but no API route checks it yet. */
   enforced: boolean;
+  /** true = there is only something to see (a report), so Create, Update and Delete never apply. */
+  viewOnly?: boolean;
   /** Plain-language hint per action, shown in the permissions dropdown. */
   hints: Record<CrudAction, string>;
 }
@@ -152,6 +154,266 @@ export const PERMISSION_MODULES = [
       delete: "Delete audit entries",
     },
   },
+  {
+    key: "memberships",
+    label: "Memberships",
+    description: "Plans sold to members, with freeze and renewal.",
+    area: "Membership",
+    enforced: false,
+    hints: {
+      read: "See memberships",
+      create: "Sell a membership",
+      update: "Edit, stop, activate or renew",
+      delete: "Delete memberships",
+    },
+  },
+  {
+    key: "subscription_plans",
+    label: "Subscription Plans",
+    description: "Plans and plan categories the gym sells.",
+    area: "Membership",
+    enforced: false,
+    hints: {
+      read: "See plans",
+      create: "Add plans",
+      update: "Edit plans",
+      delete: "Delete plans",
+    },
+  },
+  {
+    key: "payments",
+    label: "Payments",
+    description: "Money received and payment methods.",
+    area: "Membership",
+    enforced: false,
+    hints: {
+      read: "See payments",
+      create: "Take payments",
+      update: "Edit payments",
+      delete: "Delete payments",
+    },
+  },
+  {
+    key: "pos",
+    label: "Point of Sale",
+    description: "The cash counter for shop sales.",
+    area: "Shop",
+    enforced: false,
+    hints: {
+      read: "Open the POS",
+      create: "Make sales",
+      update: "Change prices and discounts",
+      delete: "Cancel sales",
+    },
+  },
+  {
+    key: "inventory",
+    label: "Inventory",
+    description: "Products, categories, suppliers and stock.",
+    area: "Shop",
+    enforced: false,
+    hints: {
+      read: "See products and stock",
+      create: "Add products and stock",
+      update: "Edit products",
+      delete: "Delete products",
+    },
+  },
+  {
+    key: "invoices",
+    label: "Invoices",
+    description: "Sales, purchase and opening stock invoices.",
+    area: "Shop",
+    enforced: false,
+    hints: {
+      read: "See invoices",
+      create: "Create invoices",
+      update: "Edit invoices and take payment",
+      delete: "Delete invoices",
+    },
+  },
+  {
+    key: "doors",
+    label: "Doors",
+    description: "Doors and anti-passback.",
+    area: "Devices",
+    enforced: false,
+    hints: {
+      read: "See doors",
+      create: "Add doors",
+      update: "Edit doors and open them",
+      delete: "Delete doors",
+    },
+  },
+  {
+    key: "areas",
+    label: "Areas",
+    description: "Zones inside a gym that group doors and devices.",
+    area: "Devices",
+    enforced: false,
+    hints: {
+      read: "See areas",
+      create: "Add areas",
+      update: "Edit areas",
+      delete: "Delete areas",
+    },
+  },
+  {
+    key: "timezones",
+    label: "Access Timezones",
+    description: "The hours members are allowed in.",
+    area: "Devices",
+    enforced: false,
+    hints: {
+      read: "See timezones",
+      create: "Add timezones",
+      update: "Edit and send to devices",
+      delete: "Delete timezones",
+    },
+  },
+  {
+    key: "settings",
+    label: "Gym Settings",
+    description: "Tax, email, member rules and device options.",
+    area: "Settings",
+    enforced: false,
+    hints: {
+      read: "See settings",
+      create: "Add settings",
+      update: "Change settings",
+      delete: "Remove settings",
+    },
+  },
+  {
+    key: "whatsapp",
+    label: "WhatsApp",
+    description: "WhatsApp connection, reminders and templates.",
+    area: "Settings",
+    enforced: false,
+    hints: {
+      read: "See WhatsApp setup",
+      create: "Add templates",
+      update: "Change the setup and templates",
+      delete: "Remove templates",
+    },
+  },
+  {
+    key: "report_daily",
+    label: "Daily Report",
+    description: "The day's sales and payments.",
+    area: "Gym reports",
+    enforced: false,
+    viewOnly: true,
+    hints: { read: "View and export this report", create: "", update: "", delete: "" },
+  },
+  {
+    key: "report_billing",
+    label: "Billing Report",
+    description: "Invoices and what was billed.",
+    area: "Gym reports",
+    enforced: false,
+    viewOnly: true,
+    hints: { read: "View and export this report", create: "", update: "", delete: "" },
+  },
+  {
+    key: "report_person_balance",
+    label: "Person Balance",
+    description: "Who still owes money.",
+    area: "Gym reports",
+    enforced: false,
+    viewOnly: true,
+    hints: { read: "View and export this report", create: "", update: "", delete: "" },
+  },
+  {
+    key: "report_product",
+    label: "Product Report",
+    description: "Quantity sold, revenue, discount and tax.",
+    area: "Gym reports",
+    enforced: false,
+    viewOnly: true,
+    hints: { read: "View and export this report", create: "", update: "", delete: "" },
+  },
+  {
+    key: "report_sales",
+    label: "Sales Report",
+    description: "Shop sales.",
+    area: "Gym reports",
+    enforced: false,
+    viewOnly: true,
+    hints: { read: "View and export this report", create: "", update: "", delete: "" },
+  },
+  {
+    key: "report_active_subscriptions",
+    label: "Active Subscriptions",
+    description: "Memberships running now.",
+    area: "Gym reports",
+    enforced: false,
+    viewOnly: true,
+    hints: { read: "View and export this report", create: "", update: "", delete: "" },
+  },
+  {
+    key: "report_new_subscriptions",
+    label: "New Subscriptions",
+    description: "Memberships started in a period.",
+    area: "Gym reports",
+    enforced: false,
+    viewOnly: true,
+    hints: { read: "View and export this report", create: "", update: "", delete: "" },
+  },
+  {
+    key: "report_expired_subscriptions",
+    label: "Expired Subscriptions",
+    description: "Memberships that ended.",
+    area: "Gym reports",
+    enforced: false,
+    viewOnly: true,
+    hints: { read: "View and export this report", create: "", update: "", delete: "" },
+  },
+  {
+    key: "report_new_clients",
+    label: "New Clients",
+    description: "Members who joined in a period.",
+    area: "Gym reports",
+    enforced: false,
+    viewOnly: true,
+    hints: { read: "View and export this report", create: "", update: "", delete: "" },
+  },
+  {
+    key: "report_old_renewing_clients",
+    label: "Old Renewing Clients",
+    description: "Older members who renewed.",
+    area: "Gym reports",
+    enforced: false,
+    viewOnly: true,
+    hints: { read: "View and export this report", create: "", update: "", delete: "" },
+  },
+  {
+    key: "report_new_renewing_clients",
+    label: "New and Renewing Clients",
+    description: "Joiners and renewals together.",
+    area: "Gym reports",
+    enforced: false,
+    viewOnly: true,
+    hints: { read: "View and export this report", create: "", update: "", delete: "" },
+  },
+  {
+    key: "report_non_renewing_clients",
+    label: "Non-Renewing Clients",
+    description: "Members who did not come back.",
+    area: "Gym reports",
+    enforced: false,
+    viewOnly: true,
+    hints: { read: "View and export this report", create: "", update: "", delete: "" },
+  },
+  {
+    key: "report_trainer_sessions",
+    label: "Trainers Sessions",
+    description: "Sessions each trainer gave.",
+    area: "Gym reports",
+    enforced: false,
+    viewOnly: true,
+    hints: { read: "View and export this report", create: "", update: "", delete: "" },
+  },
 ] as const satisfies readonly PermissionModuleDef[];
 
 export type ModuleKey = (typeof PERMISSION_MODULES)[number]["key"];
@@ -183,6 +445,15 @@ export function normalizeActionFlags(flags?: Partial<ActionFlags> | null): Actio
   return { create, update, delete: del, read: flags?.read === true || create || update || del };
 }
 
+const VIEW_ONLY: ReadonlySet<string> = new Set(
+  (PERMISSION_MODULES as readonly PermissionModuleDef[]).filter((m) => m.viewOnly).map((m) => m.key),
+);
+
+/** A view-only module keeps Read and nothing else, so "Full access" means "View only" there. */
+export function fitFlagsToModule(module: ModuleKey, flags: ActionFlags): ActionFlags {
+  return VIEW_ONLY.has(module) ? { create: false, read: flags.read, update: false, delete: false } : flags;
+}
+
 /**
  * Builds a full permission map. Unknown modules are ignored, missing modules take
  * the fallback (or no access).
@@ -194,7 +465,8 @@ export function normalizeModulePermissions(
   const result = {} as ModulePermissions;
   for (const key of MODULE_KEYS) {
     const given = input?.[key];
-    result[key] = given ? normalizeActionFlags(given) : fallback ? { ...fallback[key] } : noAccess();
+    const flags = given ? normalizeActionFlags(given) : fallback ? { ...fallback[key] } : noAccess();
+    result[key] = fitFlagsToModule(key, flags);
   }
   return result;
 }
@@ -224,7 +496,7 @@ type Overrides = Partial<Record<ModuleKey, ActionFlags>>;
 
 function buildRole(overrides: Overrides, base: () => ActionFlags = noAccess): ModulePermissions {
   const result = {} as ModulePermissions;
-  for (const key of MODULE_KEYS) result[key] = overrides[key] ?? base();
+  for (const key of MODULE_KEYS) result[key] = fitFlagsToModule(key, overrides[key] ?? base());
   return result;
 }
 
@@ -287,7 +559,9 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
   // Members do not read the company structure by default.
   const structureRead = role === "EMPLOYEE" ? noAccess() : readOnly();
 
+  // Modules newer than the old flags (the gym ones) start with no access.
   return {
+    ...buildRole({}),
     branches: pick(flags.canManageStructure, fullAccess(), structureRead),
     departments: pick(flags.canManageStructure, fullAccess(), structureRead),
     designations: pick(flags.canManageStructure, fullAccess(), structureRead),

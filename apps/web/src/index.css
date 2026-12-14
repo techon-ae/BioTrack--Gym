@@ -207,3 +207,8 @@
   scrollbar-width: auto;
   scrollbar-color: rgb(148 163 184 / 0.8) rgb(241 245 249);
 }
+
+/* Right-to-left (Arabic): arrows that point "forward" or "back" point the other way. */
+[dir="rtl"] :is(.lucide-arrow-left, .lucide-arrow-right, .lucide-chevron-left, .lucide-chevron-right, .lucide-panel-left-close, .lucide-log-out) {
+  scale: -1 1;
+}

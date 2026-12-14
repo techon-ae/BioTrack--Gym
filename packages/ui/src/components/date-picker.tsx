@@ -2,6 +2,7 @@ import * as React from "react";
 import { Calendar, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { cn } from "../utils";
 import { Popover, PopoverAnchor, PopoverContent } from "./popover";
+import { uiText } from "./ui-text";
 
 export interface DatePickerProps {
   /** "YYYY-MM-DD", or "" for no date. */
@@ -87,7 +88,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   min,
   max,
   id,
-  placeholder = "Select date",
+  placeholder = uiText("Select date"),
   required = false,
   clearable,
   disabled = false,
@@ -201,7 +202,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
               }
             }}
             className={cn(
-              "h-10 w-full rounded-xl border px-4 pr-10 text-sm tabular-nums focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60",
+              "h-10 w-full rounded-xl border px-4 pe-10 text-sm tabular-nums focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60",
               dark
                 ? "border-slate-700 bg-slate-950 text-slate-100 placeholder:text-slate-500 focus:border-blue-500 focus:ring-blue-500"
                 : "border-line bg-white text-ink placeholder:text-ink-3 focus:border-primary focus:ring-primary/20",
@@ -209,7 +210,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
               className
             )}
           />
-          <Calendar className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <Calendar className="pointer-events-none absolute end-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           {/* Lets the browser's own "required" check work with the custom box. */}
           <input tabIndex={-1} aria-hidden="true" required={required} value={value} onChange={() => undefined} className="pointer-events-none absolute inset-0 h-full w-full opacity-0" />
         </div>
@@ -225,21 +226,21 @@ export const DatePicker: React.FC<DatePickerProps> = ({
       >
         <div className="mb-2 flex items-center justify-between">
           <div className="flex">
-            <button type="button" className={navButton} aria-label="Previous year" onClick={() => shift(-12)}>
+            <button type="button" className={navButton} aria-label={uiText("Previous year")} onClick={() => shift(-12)}>
               <ChevronsLeft className="h-4 w-4" />
             </button>
-            <button type="button" className={navButton} aria-label="Previous month" onClick={() => shift(-1)}>
+            <button type="button" className={navButton} aria-label={uiText("Previous month")} onClick={() => shift(-1)}>
               <ChevronLeft className="h-4 w-4" />
             </button>
           </div>
           <p className={cn("text-sm font-semibold", dark ? "text-slate-100" : "text-slate-800")} aria-live="polite">
-            {MONTHS[view.m]} {view.y}
+            {uiText(MONTHS[view.m])} {view.y}
           </p>
           <div className="flex">
-            <button type="button" className={navButton} aria-label="Next month" onClick={() => shift(1)}>
+            <button type="button" className={navButton} aria-label={uiText("Next month")} onClick={() => shift(1)}>
               <ChevronRight className="h-4 w-4" />
             </button>
-            <button type="button" className={navButton} aria-label="Next year" onClick={() => shift(12)}>
+            <button type="button" className={navButton} aria-label={uiText("Next year")} onClick={() => shift(12)}>
               <ChevronsRight className="h-4 w-4" />
             </button>
           </div>
@@ -248,7 +249,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
         <div className="grid grid-cols-7 gap-y-0.5 text-center">
           {WEEKDAYS.map((w) => (
             <span key={w} className={cn("py-1 text-[11px] font-semibold uppercase", dark ? "text-slate-400" : "text-slate-400")}>
-              {w}
+              {uiText(w)}
             </span>
           ))}
           {cells.map((day, i) => {
@@ -289,7 +290,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
             onClick={() => pick(now)}
             className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
           >
-            Today
+            {uiText("Today")}
           </button>
           {canClear && value && (
             <button
@@ -301,7 +302,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
               }}
               className={cn("rounded-lg px-2.5 py-1.5 text-xs font-medium", dark ? "text-slate-300 hover:bg-slate-800" : "text-slate-500 hover:bg-slate-100")}
             >
-              Clear
+              {uiText("Clear")}
             </button>
           )}
         </div>

@@ -21,6 +21,7 @@ import {
   type PermissionModuleDef,
 } from "@biometric/shared";
 import { AccessMeter } from "./AccessMeter";
+import { tr } from "@/i18n";
 
 const ACTION_TITLE: Record<CrudAction, string> = {
   read: "Read",
@@ -52,6 +53,9 @@ export const PermissionDropdown: React.FC<PermissionDropdownProps> = ({ module, 
     onChange({ ...flags, [action]: checked });
   };
 
+  const actions = module.viewOnly ? (["read"] as CrudAction[]) : ACTION_ORDER;
+  const choices = module.viewOnly ? QUICK_CHOICES.filter((c) => c.make !== fullAccess) : QUICK_CHOICES;
+
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild disabled={disabled}>
@@ -59,12 +63,12 @@ export const PermissionDropdown: React.FC<PermissionDropdownProps> = ({ module, 
           variant="outline"
           size="sm"
           disabled={disabled}
-          aria-label={`${module.label} access: ${summarizeAccess(flags)}`}
+          aria-label={tr("{label} access: {v}", { label: tr(module.label), v: tr(summarizeAccess(flags)) })}
           className="w-full shrink-0 justify-between gap-3 bg-white text-xs font-semibold text-slate-700 sm:w-56"
         >
           <span className="flex min-w-0 items-center gap-2.5">
             <AccessMeter flags={flags} className="shrink-0" />
-            <span className="truncate">{summarizeAccess(flags)}</span>
+            <span className="truncate">{tr(summarizeAccess(flags))}</span>
           </span>
           <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
         </Button>
@@ -76,41 +80,45 @@ export const PermissionDropdown: React.FC<PermissionDropdownProps> = ({ module, 
         collisionPadding={16}
         className="max-h-(--radix-dropdown-menu-content-available-height) w-72 overflow-y-auto"
       >
-        <DropdownMenuLabel>Quick choice</DropdownMenuLabel>
-        {QUICK_CHOICES.map((choice) => {
+        <DropdownMenuLabel>{tr("Quick choice")}</DropdownMenuLabel>
+        {choices.map((choice) => {
           const next = choice.make();
           const current = summarizeAccess(next) === summarizeAccess(flags);
           return (
             <DropdownMenuItem
-              key={choice.label}
+              key={tr(choice.label)}
               className="justify-between font-medium"
               onSelect={(event) => {
                 event.preventDefault();
                 onChange(next);
               }}
             >
-              {choice.label}
-              {current && <Check className="h-4 w-4 text-blue-600" aria-label="Current choice" />}
+              {tr(choice.label)}
+              {current && <Check className="h-4 w-4 text-blue-600" aria-label={tr("Current choice")} />}
             </DropdownMenuItem>
           );
         })}
         <DropdownMenuSeparator />
-        <DropdownMenuLabel>Or pick exactly what is allowed</DropdownMenuLabel>
-        {ACTION_ORDER.map((action) => (
+        <DropdownMenuLabel>{tr("Or pick exactly what is allowed")}</DropdownMenuLabel>
+        {actions.map((action) => (
           <DropdownMenuCheckboxItem
             key={action}
             checked={flags[action]}
             onSelect={(event) => event.preventDefault()}
             onCheckedChange={(checked) => toggle(action, checked === true)}
           >
-            <span className="block font-semibold text-slate-800">{ACTION_TITLE[action]}</span>
-            <span className="block text-[11px] text-slate-500">{module.hints[action]}</span>
+            <span className="block font-semibold text-slate-800">{tr(ACTION_TITLE[action])}</span>
+            <span className="block text-[11px] text-slate-500">{tr(module.hints[action])}</span>
           </DropdownMenuCheckboxItem>
         ))}
-        <DropdownMenuSeparator />
-        <p className="px-2.5 pb-1.5 pt-0.5 text-[11px] text-slate-500">
-          Create, Update and Delete always include Read.
-        </p>
+        {!module.viewOnly && (
+          <>
+            <DropdownMenuSeparator />
+            <p className="px-2.5 pb-1.5 pt-0.5 text-[11px] text-slate-500">
+              {tr("Create, Update and Delete always include Read.")}
+            </p>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -28,6 +28,7 @@ import { createCan } from "../../auth/lib/permissions";
 import { isMemberPortal } from "../../auth/hooks/usePermissions";
 import { useUiStore } from "../../../stores/useUiStore";
 import { punchesLabel } from "../page-copy";
+import { useDirection, useT } from "../../../i18n";
 import {
   BranchedMenu,
   DropdownMenu,
@@ -42,6 +43,7 @@ import type { BranchItem } from "../../organization/services/organization.servic
 import { useIsNarrowScreen } from "../../../lib/useIsNarrowScreen";
 import { SidebarNavGroup } from "./SidebarNavGroup";
 import { accountName } from "../../users/lib/account-name";
+import { tr } from "@/i18n";
 
 const SETTINGS_CATEGORY = "Settings";
 
@@ -118,6 +120,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   const setNavSectionOpen = useUiStore((state) => state.setNavSectionOpen);
   const openOnlyNavSection = useUiStore((state) => state.openOnlyNavSection);
 
+  const t = useT();
+  const flyoutSide = useDirection() === "rtl" ? "left" : "right";
   const role = (user?.role as Role) || Role.EMPLOYEE;
   const isMaster = role === Role.COMPANY_ADMIN;
   const can = useMemo(() => createCan(user), [user]);
@@ -142,8 +146,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           category: "My work",
           icon: LayoutDashboard,
           items: [
-            { id: "dashboard", label: "My Dashboard", icon: LayoutDashboard },
-            { id: "punches", label: "My Punches", icon: Zap },
+            { id: "dashboard", label: tr("My Dashboard"), icon: LayoutDashboard },
+            { id: "punches", label: tr("My Punches"), icon: Zap },
           ],
         },
       ];
@@ -158,7 +162,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       category: "Overview",
       icon: LayoutDashboard,
       items: [
-        { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+        { id: "dashboard", label: tr("Dashboard"), icon: LayoutDashboard },
         // Without the punches right, a person linked to a member still sees their own.
         ...(canReadPunches || user?.memberId
           ? [
@@ -175,13 +179,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     // 2. ORGANIZATION (AREA A): every item follows its own module
     const organizationItems: NavSection["items"] = [];
     if (can("branches", "read")) {
-      organizationItems.push({ id: "branches", label: "Branches", icon: Building2, count: `${branchesCount}` });
+      organizationItems.push({ id: "branches", label: tr("Branches"), icon: Building2, count: `${branchesCount}` });
     }
     if (can("departments", "read")) {
-      organizationItems.push({ id: "departments", label: "Departments", icon: Users2, count: `${departmentsCount}` });
+      organizationItems.push({ id: "departments", label: tr("Departments"), icon: Users2, count: `${departmentsCount}` });
     }
     if (can("designations", "read")) {
-      organizationItems.push({ id: "designations", label: "Designations", icon: Tag, count: `${designationsCount}` });
+      organizationItems.push({ id: "designations", label: tr("Designations"), icon: Tag, count: `${designationsCount}` });
     }
     if (organizationItems.length > 0) {
       sections.push({ category: "Organization", icon: Building2, items: organizationItems });
@@ -192,13 +196,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     if (can("members", "read")) {
       workforceItems.push({
         id: "members",
-        label: role === Role.MANAGER ? "Department Staff" : "Members",
+        label: role === Role.MANAGER ? tr("Department Staff") : tr("Members"),
         icon: UserCheck,
         count: `${membersCount}`,
       });
     }
     if (can("member_groups", "read")) {
-      workforceItems.push({ id: "groups", label: "Member Groups", icon: FolderKanban, count: `${groupsCount}` });
+      workforceItems.push({ id: "groups", label: tr("Member Groups"), icon: FolderKanban, count: `${groupsCount}` });
     }
     // The Biometric PINs page is not in the menu (the page itself and its permission stay).
     if (workforceItems.length > 0) {
@@ -208,7 +212,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     // 4. DEVICES & HARDWARE (AREA D): every item follows its own module
     const deviceItems: NavSection["items"] = [];
     if (can("devices", "read")) {
-      deviceItems.push({ id: "devices", label: "Devices", icon: Cpu, count: `${devicesCount}` });
+      deviceItems.push({ id: "devices", label: tr("Devices"), icon: Cpu, count: `${devicesCount}` });
     }
     if (deviceItems.length > 0) {
       sections.push({ category: "Devices", icon: Cpu, items: deviceItems });
@@ -216,7 +220,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
     // Reports is one page, so it is its own entry in the menu.
     if (can("reports", "read")) {
-      sections.push({ category: "Reports", icon: BarChart3, items: [{ id: "reports", label: "Reports", icon: BarChart3 }] });
+      sections.push({ category: "Reports", icon: BarChart3, items: [{ id: "reports", label: tr("Reports"), icon: BarChart3 }] });
     }
 
     // 7. SETTINGS & SECURITY (AREA B & G) - Strictly filtered.
@@ -225,7 +229,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       const settingsItems: NavSection["items"] = [
         {
           id: "settings",
-          label: "Settings overview",
+          label: tr("Settings overview"),
           icon: Settings,
         },
       ];
@@ -233,7 +237,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       if (can("users", "read")) {
         settingsItems.push({
           id: "users",
-          label: "Accounts",
+          label: tr("Accounts"),
           icon: Users,
           count: usersCount ? `${usersCount}` : undefined,
         });
@@ -243,7 +247,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       if (isMaster) {
         settingsItems.push({
           id: "permissions",
-          label: "Roles and permissions",
+          label: tr("Roles and permissions"),
           icon: Shield,
         });
       }
@@ -251,7 +255,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       if (can("audit_logs", "read")) {
         settingsItems.push({
           id: "audit",
-          label: "Activity log",
+          label: tr("Activity log"),
           icon: ShieldCheck,
         });
       }
@@ -306,12 +310,12 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     sections.map((sec) =>
       // A section that is just one page (Reports, Devices) is a plain entry, with nothing to open.
       ["Reports", "Devices"].includes(sec.category) && sec.items.length === 1
-        ? { label: sec.category, icon: <sec.icon className="h-[18px] w-[18px]" />, value: sec.items[0].id }
+        ? { label: t(sec.category), icon: <sec.icon className="h-[18px] w-[18px]" />, value: sec.items[0].id }
         : {
-            label: sec.category,
+            label: t(sec.category),
             icon: <sec.icon className="h-[18px] w-[18px]" />,
             // Pages are plain text under their section, like a tree.
-            children: sec.items.map(({ id, label, count }) => ({ value: id, label, badge: count })),
+            children: sec.items.map(({ id, label, count }) => ({ value: id, label: t(label), badge: count })),
           }
     );
 
@@ -324,23 +328,23 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   const initials = (accountName(user) || "AD").slice(0, 2).toUpperCase();
   const builtInDisplay = {
     COMPANY_ADMIN: {
-      label: "Company Admin",
+      label: tr("Company Admin"),
       color: "text-purple-700 bg-purple-50 border-purple-200/60",
     },
     BRANCH_ADMIN: {
-      label: "Branch Admin",
+      label: tr("Branch Admin"),
       color: "text-emerald-700 bg-emerald-50 border-emerald-200/60",
     },
     HR_ADMIN: {
-      label: "HR Admin",
+      label: tr("HR Admin"),
       color: "text-blue-700 bg-blue-50 border-blue-200/60",
     },
     MANAGER: {
-      label: "Dept Manager",
+      label: tr("Dept Manager"),
       color: "text-amber-700 bg-amber-50 border-amber-200/60",
     },
     EMPLOYEE: {
-      label: "Staff Member",
+      label: tr("Staff Member"),
       color: "text-slate-700 bg-slate-100 border-slate-200/60",
     },
   }[role] || {
@@ -355,15 +359,15 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     <button
       type="button"
       onClick={() => onTabChange("settings")}
-      title="Settings"
-      aria-label={isSidebarCollapsed ? "Settings" : undefined}
+      title={t("Settings")}
+      aria-label={isSidebarCollapsed ? t("Settings") : undefined}
       aria-current={isSettingsActive ? "page" : undefined}
       className={`group flex w-full items-center gap-3 rounded-full py-2 text-[13px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
         isSidebarCollapsed ? "justify-center px-0" : "px-2.5"
       } ${isSettingsActive ? "border border-white bg-white text-ink shadow-card" : "border border-transparent text-ink-2 hover:bg-row-hover hover:text-ink"}`}
     >
       <Settings className={`h-[18px] w-[18px] shrink-0 ${isSettingsActive ? "text-ink" : "text-ink-3 group-hover:text-ink-2"}`} />
-      {!isSidebarCollapsed && <span className="flex-1 truncate text-left">Settings</span>}
+      {!isSidebarCollapsed && <span className="flex-1 truncate text-start">{t("Settings")}</span>}
     </button>
   );
 
@@ -378,21 +382,21 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     (selectedBranch !== "ALL" && !isFixedBranch
       ? selectedBranch
       : isFixedBranch
-        ? "My branch"
+        ? t("My branch")
         : user?.scope?.branchIds
-          ? "All my branches"
-          : "All branches");
-  const people = (n: number) => `${n} ${n === 1 ? "member" : "members"}`;
+          ? t("All my branches")
+          : t("All branches"));
+  const people = (n: number) => (n === 1 ? `1 ${t("member")}` : t("{count} members", { count: n }));
   const totalPeople = openBranches.reduce((sum, b) => sum + (b.memberCount ?? 0), 0);
   const switcherHint = pickedBranch
     ? people(pickedBranch.memberCount ?? 0)
     : openBranches.length > 0
-      ? `${openBranches.length} branches, ${people(totalPeople)}`
-      : "No branch yet";
+      ? t("{branches} branches, {members}", { branches: openBranches.length, members: people(totalPeople) })
+      : t("No branch yet");
 
   const switcherCard = (
     <span
-      className={`flex w-full items-center gap-3 text-left ${
+      className={`flex w-full items-center gap-3 text-start ${
         isSidebarCollapsed ? "justify-center" : "rounded-full border border-white bg-white px-2.5 py-2 shadow-card"
       } ${isFixedBranch ? "" : "transition-shadow group-hover:shadow-float"}`}
       title={isFixedBranch ? switcherTitle : undefined}
@@ -425,8 +429,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           <button
             type="button"
             onClick={onToggleSidebar}
-            title="Expand sidebar"
-            aria-label="Expand sidebar"
+            title={t("Expand sidebar")}
+            aria-label={t("Expand sidebar")}
             className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
           >
             {/* 48 px draws the symbol as large as it is inside the full logo at the same height. */}
@@ -441,8 +445,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <button
                 type="button"
                 onClick={onToggleSidebar}
-                title="Collapse sidebar"
-                aria-label="Collapse sidebar"
+                title={t("Collapse sidebar")}
+                aria-label={t("Collapse sidebar")}
                 className="rounded-full bg-white p-1.5 text-ink-2 shadow-card hover:bg-row-hover hover:text-ink transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
               >
                 <PanelLeftClose className="h-[18px] w-[18px]" />
@@ -464,11 +468,11 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                   {switcherCard}
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" side={isSidebarCollapsed ? "right" : "bottom"} className="w-60 p-1.5 max-h-80 overflow-y-auto">
-                <DropdownMenuLabel>Switch branch</DropdownMenuLabel>
+              <DropdownMenuContent align="start" side={isSidebarCollapsed ? flyoutSide : "bottom"} className="w-60 p-1.5 max-h-80 overflow-y-auto">
+                <DropdownMenuLabel>{t("Switch branch")}</DropdownMenuLabel>
                 <DropdownMenuItem onClick={() => onSelectBranch("ALL")} className="cursor-pointer flex items-center gap-2">
                   <Globe className="h-4 w-4 text-ink-3" />
-                  <span className="flex-1">{user?.scope && user.scope.branchIds ? "All my branches" : "All branches"}</span>
+                  <span className="flex-1">{t(user?.scope && user.scope.branchIds ? "All my branches" : "All branches")}</span>
                   {selectedBranch === "ALL" && <Check className="h-4 w-4 text-primary" />}
                 </DropdownMenuItem>
                 {branchesList.length > 0 && <DropdownMenuSeparator />}
@@ -500,13 +504,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               const items = toMenuItems(group.sections);
               return (
                 <div key={group.id}>
-                  <GroupLabel label={group.label} />
+                  <GroupLabel label={t(group.label)} />
                   <BranchedMenu
                     items={items}
                     indent={36}
                     active={activeTab}
-                    open={items.flatMap((sec, i) => (!closedNavSections.includes(sec.label) ? [i] : []))}
-                    onToggle={(i, open) => toggleSection(items[i].label, open)}
+                    open={group.sections.flatMap((sec, i) => (!closedNavSections.includes(sec.category) ? [i] : []))}
+                    onToggle={(i, open) => toggleSection(group.sections[i].category, open)}
                     onSelect={onTabChange}
                   />
                 </div>
@@ -515,7 +519,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
             {canAccessSettings && (
               <div>
-                <GroupLabel label="System options" />
+                <GroupLabel label={t("System options")} />
                 {settingsButton}
               </div>
             )}
@@ -523,7 +527,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         )}
         {isSidebarCollapsed && canAccessSettings && <div className="pt-1">{settingsButton}</div>}
 
-        {filteredNavSections.length === 0 && <div className="p-4 text-center text-xs text-ink-3">No pages available</div>}
+        {filteredNavSections.length === 0 && <div className="p-4 text-center text-xs text-ink-3">{t("No pages available")}</div>}
       </div>
 
       {/* Account */}
@@ -532,17 +536,17 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className={`flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-row-hover transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
+              className={`flex w-full items-center gap-2.5 rounded-lg p-1.5 text-start hover:bg-row-hover transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
                 isSidebarCollapsed ? "justify-center" : ""
               }`}
-              title={`${accountName(user)} (${roleDisplay.label})`}
+              title={`${accountName(user)} (${t(roleDisplay.label)})`}
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white">{initials}</span>
               {!isSidebarCollapsed && (
                 <>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-medium leading-tight text-ink">{accountName(user)}</span>
-                    <span className="block truncate text-[11px] leading-tight text-ink-3">{roleDisplay.label}</span>
+                    <span className="block truncate text-[11px] leading-tight text-ink-3">{t(roleDisplay.label)}</span>
                   </span>
                   <ChevronDown className="h-4 w-4 shrink-0 text-ink-3" />
                 </>
@@ -552,16 +556,16 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           <DropdownMenuContent align="start" side="top" className="w-56 p-1.5">
             <div className="px-2 py-2">
               <p className="truncate text-sm font-semibold text-ink">{accountName(user)}</p>
-                            <p className="mt-0.5 text-xs text-ink-3">{roleDisplay.label}</p>
+                            <p className="mt-0.5 text-xs text-ink-3">{t(roleDisplay.label)}</p>
             </div>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => onTabChange("profile")} className="cursor-pointer font-medium">
-              <CircleUser className="mr-2 h-4 w-4" />
-              My profile
+              <CircleUser className="me-2 h-4 w-4" />
+              {t("My profile")}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={onLogout} className="cursor-pointer font-medium text-bad">
-              <LogOut className="mr-2 h-4 w-4" />
-              Sign out
+              <LogOut className="me-2 h-4 w-4" />
+              {t("Sign out")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

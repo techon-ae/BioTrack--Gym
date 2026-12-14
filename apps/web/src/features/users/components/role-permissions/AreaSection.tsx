@@ -18,6 +18,7 @@ import {
   type PermissionModuleDef,
 } from "@biometric/shared";
 import { ModuleAccessRow } from "./ModuleAccessRow";
+import { tr } from "@/i18n";
 
 interface AreaSectionProps {
   area: string;
@@ -41,21 +42,21 @@ export const AreaSection: React.FC<AreaSectionProps> = ({
 }) => {
   const keys = modules.map((m) => m.key as ModuleKey);
   return (
-    <section aria-label={area}>
+    <section aria-label={tr(area)}>
       <div className="mb-3 flex items-center justify-between px-1">
-        <h3 className="text-base font-semibold text-slate-900">{area}</h3>
+        <h3 className="text-base font-semibold text-slate-900">{tr(area)}</h3>
         {!locked && (
           <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm" className="gap-1 text-xs text-slate-500">
-                Set all in {area}
+                {tr("Set all in {area}", { area: tr(area) })}
                 <ChevronDown className="h-3 w-3" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => onChangeMany(keys, noAccess)}>No access</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onChangeMany(keys, readOnly)}>View only</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => onChangeMany(keys, fullAccess)}>Full access</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onChangeMany(keys, noAccess)}>{tr("No access")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onChangeMany(keys, readOnly)}>{tr("View only")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onChangeMany(keys, fullAccess)}>{tr("Full access")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         )}

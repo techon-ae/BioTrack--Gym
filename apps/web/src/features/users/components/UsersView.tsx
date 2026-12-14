@@ -11,6 +11,7 @@ import { ChangeEmailDialog } from "./ChangeEmailDialog";
 import { accountName } from "../lib/account-name";
 import { ROLE_META } from "./role-permissions/role-meta";
 import { useAuth } from "../../auth/hooks/useAuth";
+import { tr } from "@/i18n";
 
 interface UsersViewProps {
   users: UserAccountItem[];
@@ -43,7 +44,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
       [
       {
         id: "account",
-        header: "Account",
+        header: tr("Account"),
         accessorFn: (u) => accountName(u),
         cell: ({ row }) => (
           <div className="flex items-center gap-2.5">
@@ -52,34 +53,34 @@ export const UsersView: React.FC<UsersViewProps> = ({
             </div>
             <div>
               <span className="block text-sm font-semibold text-ink">{accountName(row.original)}</span>
-              {!row.original.email && <span className="text-[11px] text-amber-700">No email: signs in with this username</span>}
+              {!row.original.email && <span className="text-[11px] text-amber-700">{tr("No email: signs in with this username")}</span>}
             </div>
           </div>
         ),
       },
       {
         accessorKey: "role",
-        header: "Role & Permission Level",
+        header: tr("Role & Permission Level"),
         cell: ({ row }) => (
           <span className="text-xs font-medium text-ink">
-            {row.original.customRoleName ?? ROLE_META.find((r) => r.id === row.original.role)?.label ?? row.original.role}
+            {row.original.customRoleName ?? tr(ROLE_META.find((r) => r.id === row.original.role)?.label ?? row.original.role)}
           </span>
         ),
       },
       {
         id: "access",
-        header: "Sees (data access)",
+        header: tr("Sees (data access)"),
         cell: ({ row }) => {
           const u = row.original;
           return (
             <div className="max-w-56">
               <span className="text-[11px] font-medium text-slate-500">
-                {ACCESS_SCOPE_LABEL[u.access.kind].label}
+                {tr(ACCESS_SCOPE_LABEL[u.access.kind].label)}
               </span>
               <span className="block text-xs font-medium text-slate-800">{describeAccess(u.access)}</span>
               {u.memberName && (
                 <span className="block text-[11px] text-slate-500">
-                  Linked: {u.memberName} ({u.memberCode})
+                  {tr("Linked: {memberName} ({memberCode})", { memberName: u.memberName, memberCode: u.memberCode })}
                 </span>
               )}
             </div>
@@ -88,12 +89,12 @@ export const UsersView: React.FC<UsersViewProps> = ({
       },
       {
         accessorKey: "isActive",
-        header: "Account Status",
+        header: tr("Account Status"),
         cell: ({ row }) => <StatusBadge status={row.original.isActive ? "ACTIVE" : "SUSPENDED"} />,
       },
       {
         accessorKey: "lastLoginAt",
-        header: "Last Sign-In",
+        header: tr("Last Sign-In"),
         cell: ({ row }) =>
           row.original.lastLoginAt ? (
             <div className="flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-ink-2">
@@ -101,7 +102,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
               <span>{formatInstantDateTime(row.original.lastLoginAt)}</span>
             </div>
           ) : (
-            <span className="text-xs text-ink-3">Never signed in</span>
+            <span className="text-xs text-ink-3">{tr("Never signed in")}</span>
           ),
       },
       {
@@ -112,23 +113,23 @@ export const UsersView: React.FC<UsersViewProps> = ({
           const u = row.original;
           // Your own password is changed on your profile page, which asks for the current one.
           const items: RowMenuItem[] = [
-            ...(canChangeRole ? [{ label: "Change role", icon: Shield, onSelect: () => setChanging(u) }] : []),
-            ...(canUpdate && (u.id !== me?.id || canChangeRole) ? [{ label: "Change email", icon: Mail, onSelect: () => setEmailing(u) }] : []),
-            ...(canUpdate && u.id !== me?.id ? [{ label: "Reset password", icon: KeyRound, onSelect: () => setResetting(u) }] : []),
+            ...(canChangeRole ? [{ label: tr("Change role"), icon: Shield, onSelect: () => setChanging(u) }] : []),
+            ...(canUpdate && (u.id !== me?.id || canChangeRole) ? [{ label: tr("Change email"), icon: Mail, onSelect: () => setEmailing(u) }] : []),
+            ...(canUpdate && u.id !== me?.id ? [{ label: tr("Reset password"), icon: KeyRound, onSelect: () => setResetting(u) }] : []),
             ...(canUpdate && u.id !== me?.id && u.twoStepEnabled
-              ? [{ label: "Turn off two-step sign-in", icon: ShieldOff, onSelect: () => setUnlocking(u) }]
+              ? [{ label: tr("Turn off two-step sign-in"), icon: ShieldOff, onSelect: () => setUnlocking(u) }]
               : []),
             ...(canUpdate
               ? [
                   u.isActive
-                    ? { label: "Suspend login", icon: UserX, tone: "danger" as const, separated: true, onSelect: () => onToggleStatus(u.id, u.isActive) }
-                    : { label: "Activate login", icon: UserCheck, separated: true, onSelect: () => onToggleStatus(u.id, u.isActive) },
+                    ? { label: tr("Suspend login"), icon: UserX, tone: "danger" as const, separated: true, onSelect: () => onToggleStatus(u.id, u.isActive) }
+                    : { label: tr("Activate login"), icon: UserCheck, separated: true, onSelect: () => onToggleStatus(u.id, u.isActive) },
                 ]
               : []),
           ];
           return (
             <div className="flex justify-end">
-              <RowMenu label={`Actions for ${accountName(u)}`} items={items} />
+              <RowMenu label={tr("Actions for {v}", { v: accountName(u) })} items={items} />
             </div>
           );
         },
@@ -150,26 +151,26 @@ export const UsersView: React.FC<UsersViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search email or name..." />}>
-        <FilterSelect label="Role" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
-          <option value="ALL">All roles</option>
+      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder={tr("Search email or name...")} />}>
+        <FilterSelect label={tr("Role")} value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+          <option value="ALL">{tr("All roles")}</option>
           {Object.values(Role).map((r) => (
             <option key={r} value={r}>
               {r.replace(/_/g, " ")}
             </option>
           ))}
         </FilterSelect>
-        <FilterSelect label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-          <option value="ALL">All statuses</option>
-          <option value="ACTIVE">Active</option>
-          <option value="SUSPENDED">Suspended</option>
+        <FilterSelect label={tr("Status")} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="ALL">{tr("All statuses")}</option>
+          <option value="ACTIVE">{tr("Active")}</option>
+          <option value="SUSPENDED">{tr("Suspended")}</option>
         </FilterSelect>
       </FilterBar>
       <DataTable
         columns={userColumns}
         data={visible}
         noun="accounts"
-        emptyMessage={users.length ? "No accounts match the filters." : "No portal user accounts found."}
+        emptyMessage={users.length ? tr("No accounts match the filters.") : tr("No portal user accounts found.")}
       />
 
       <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} />

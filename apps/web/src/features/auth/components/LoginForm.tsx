@@ -4,10 +4,12 @@ import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { Button } from "@biometric/ui";
 import { emailProblem, loginSchema, type CompanyChoice, type LoginInput } from "@biometric/shared";
 import { useAuth } from "../hooks/useAuth";
+import { useT } from "@/i18n";
 import { AUTH_BUTTON, AuthError } from "./AuthLayout";
 import { CompanyPicker } from "./CompanyPicker";
 import { LoginField } from "./LoginField";
 import { TwoStepCodeForm } from "./TwoStepCodeForm";
+import { tr } from "@/i18n";
 
 interface LoginFormProps {
   onSuccess?: () => void;
@@ -17,6 +19,7 @@ interface LoginFormProps {
  * Signs in with email and password. When they fit accounts in several companies, the person picks one.
  */
 export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
+  const t = useT();
   const { login, verifyCode, isSigningIn, error, clearError } = useAuth();
   const [ticket, setTicket] = useState<string | null>(null);
   const [identifier, setIdentifier] = useState("");
@@ -108,11 +111,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <LoginField
           id="login-identifier"
-          label="Email"
+          label={t("Email")}
           icon={Mail}
           type="email"
           autoComplete="username"
-          placeholder="Enter your email"
+          placeholder={t("Enter your email")}
           value={identifier}
           onChange={(e) => {
             setIdentifier(e.target.value);
@@ -121,31 +124,31 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
           }}
           // Checked on leaving the box, once something was typed.
           onBlur={() => identifier && setError("identifier", emailProblem(identifier))}
-          error={validationErrors.identifier}
+          error={validationErrors.identifier && t(validationErrors.identifier)}
           disabled={isSigningIn}
           required
         />
 
         <LoginField
           id="login-password"
-          label="Password"
+          label={t("Password")}
           icon={Lock}
           type={showPassword ? "text" : "password"}
           autoComplete="current-password"
-          placeholder="Enter your password"
+          placeholder={t("Enter your password")}
           value={password}
           onChange={(e) => {
             setPassword(e.target.value);
             if (validationErrors.password) setError("password", null);
           }}
-          error={validationErrors.password}
+          error={validationErrors.password && t(validationErrors.password)}
           disabled={isSigningIn}
           required
           trailing={
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-label={t(showPassword ? "Hide password" : "Show password")}
               aria-pressed={showPassword}
               className="flex rounded-full p-1.5 text-ink-3 hover:bg-slate-100 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
             >
@@ -154,14 +157,14 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSuccess }) => {
           }
         />
 
-        <div className="flex justify-end pr-4">
+        <div className="flex justify-end pe-4">
           <Link to="/forgot-password" className="text-xs font-semibold text-primary hover:underline">
-            Forgot password?
+            {t("Forgot password?")}
           </Link>
         </div>
 
         <Button type="submit" variant="primary" isLoading={isSigningIn} className={AUTH_BUTTON}>
-          Sign in
+          {t("Sign in")}
         </Button>
       </form>
     </>

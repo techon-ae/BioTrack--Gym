@@ -12,6 +12,7 @@ import { membersApi } from "../../members/services/members.service";
 import type { ChangeRoleInput, UserAccountItem } from "../services/users.service";
 import { AccessField } from "./AccessField";
 import { accountName } from "../lib/account-name";
+import { tr } from "@/i18n";
 
 const BUILT_IN: { role: Role; label: string }[] = [
   { role: Role.COMPANY_ADMIN, label: "Company Admin (full control)" },
@@ -62,8 +63,8 @@ export const ChangeRoleDialog: React.FC<ChangeRoleDialogProps> = ({ user, custom
       open={user !== null}
       onOpenChange={(open) => !open && onClose()}
       size="md"
-      title={`Role and access of ${accountName(user)}`}
-      description="Changes apply from the account's next request; no new sign-in needed."
+      title={tr("Role and access of {v}", { v: accountName(user) })}
+      description={tr("Changes apply from the account's next request; no new sign-in needed.")}
       onSubmit={(e) => {
         e.preventDefault();
         if (missing) return;
@@ -74,12 +75,12 @@ export const ChangeRoleDialog: React.FC<ChangeRoleDialogProps> = ({ user, custom
           memberId: memberId || undefined,
         });
       }}
-      submitLabel="Save role and access"
+      submitLabel={tr("Save role and access")}
       isLoading={isSaving}
       submitDisabled={missing}
     >
       <FormSection columns={1}>
-        <FormField label="Role (what they can do)" htmlFor="change-role" required>
+        <FormField label={tr("Role (what they can do)")} htmlFor="change-role" required>
           <Select
             id="change-role"
             value={choice}
@@ -93,7 +94,7 @@ export const ChangeRoleDialog: React.FC<ChangeRoleDialogProps> = ({ user, custom
           >
             {BUILT_IN.map((b) => (
               <option key={b.role} value={b.role}>
-                {b.label}
+                {tr(b.label)}
               </option>
             ))}
             {customRoles.map((r) => (
@@ -106,13 +107,13 @@ export const ChangeRoleDialog: React.FC<ChangeRoleDialogProps> = ({ user, custom
 
         {!isCompanyAdmin && (
           <FormField
-            label="Linked member record"
+            label={tr("Linked member record")}
             htmlFor="change-role-member"
             required={needsMember}
-            hint="Needed for a Member login, own team, or only themselves."
+            hint={tr("Needed for a Member login, own team, or only themselves.")}
           >
             <Select id="change-role-member" value={memberId} onChange={(e) => setMemberId(e.target.value)}>
-              <option value="">{needsMember ? "Choose a member" : "Not linked"}</option>
+              <option value="">{needsMember ? tr("Choose a member") : tr("Not linked")}</option>
               {(members.data ?? []).map((emp) => (
                 <option key={emp.id} value={emp.id}>
                   {emp.firstName} {emp.lastName ?? ""} ({emp.memberCode})

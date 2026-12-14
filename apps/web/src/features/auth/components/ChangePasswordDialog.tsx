@@ -4,6 +4,7 @@ import { FormDialog, Input, toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { passwordApi } from "../services/password.service";
 import { EMPTY_NEW_PASSWORD, NewPasswordFields, newPasswordReady } from "./NewPasswordFields";
+import { tr } from "@/i18n";
 
 /** The signed-in person changes their own password. */
 export const ChangePasswordDialog: React.FC<{
@@ -26,7 +27,7 @@ export const ChangePasswordDialog: React.FC<{
       toast.success(res.message);
       close(false);
     },
-    onError: (err) => toast.error(errorMessage(err, "Could not change the password.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Could not change the password."))),
   });
 
   return (
@@ -34,21 +35,21 @@ export const ChangePasswordDialog: React.FC<{
       open={open}
       onOpenChange={close}
       size="sm"
-      title="Change password"
-      description="Other devices signed in to your account will be signed out."
+      title={tr("Change password")}
+      description={tr("Other devices signed in to your account will be signed out.")}
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
       }}
-      submitLabel="Change password"
-      loadingLabel="Saving..."
+      submitLabel={tr("Change password")}
+      loadingLabel={tr("Saving...")}
       isLoading={save.isPending}
       submitDisabled={!current || !newPasswordReady(next)}
     >
       <div className="space-y-3">
         <Input
           id="current-password"
-          label="Current password"
+          label={tr("Current password")}
           type="password"
           autoComplete="current-password"
           value={current}

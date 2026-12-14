@@ -10,6 +10,7 @@ import {
 } from "@biometric/shared";
 import { organizationApi } from "../../organization/services/organization.service";
 import { membersApi } from "../../members/services/members.service";
+import { tr } from "@/i18n";
 
 interface AccessFieldProps {
   value: AccessScopeInput;
@@ -60,7 +61,7 @@ export const AccessField: React.FC<AccessFieldProps> = ({ value, onChange, hasMe
   if (locked) {
     return (
       <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-        A Company Admin always sees everyone in the company.
+        {tr("A Company Admin always sees everyone in the company.")}
       </p>
     );
   }
@@ -68,7 +69,7 @@ export const AccessField: React.FC<AccessFieldProps> = ({ value, onChange, hasMe
   return (
     <div className="space-y-3">
       <p id="access-kind-label" className="text-xs font-semibold text-slate-700">
-        Whose data can this person see? *
+        {tr("Whose data can this person see? *")}
       </p>
       <RadioGroup
         aria-labelledby="access-kind-label"
@@ -90,15 +91,15 @@ export const AccessField: React.FC<AccessFieldProps> = ({ value, onChange, hasMe
               <RadioGroupItem
                 value={kind}
                 disabled={disabled}
-                aria-label={ACCESS_SCOPE_LABEL[kind].label}
+                aria-label={tr(ACCESS_SCOPE_LABEL[kind].label)}
                 className="mt-0.5 h-4 w-4 shrink-0 border border-slate-300 bg-white data-[state=checked]:border-blue-600"
               >
                 <RadioGroupIndicator className="block h-2 w-2 rounded-full bg-blue-600" />
               </RadioGroupItem>
               <span>
-                <span className="block text-xs font-semibold text-slate-900">{ACCESS_SCOPE_LABEL[kind].label}</span>
+                <span className="block text-xs font-semibold text-slate-900">{tr(ACCESS_SCOPE_LABEL[kind].label)}</span>
                 <span className="block text-[11px] leading-snug text-slate-500">
-                  {disabled ? "Link a member record first." : ACCESS_SCOPE_LABEL[kind].hint}
+                  {disabled ? tr("Link a member record first.") : tr(ACCESS_SCOPE_LABEL[kind].hint)}
                 </span>
               </span>
             </label>
@@ -108,15 +109,15 @@ export const AccessField: React.FC<AccessFieldProps> = ({ value, onChange, hasMe
 
       {needsItems && (
         <FormField
-          label={`Choose ${ITEM_LABEL[value.kind]?.toLowerCase()}`}
+          label={tr("Choose {v}", { v: tr(ITEM_LABEL[value.kind] ?? "").toLowerCase() })}
           required
-          error={(value.ids ?? []).length === 0 ? "Pick at least one." : undefined}
+          error={(value.ids ?? []).length === 0 ? tr("Pick at least one.") : undefined}
         >
           <MultiSelect
             options={options}
             value={value.ids ?? []}
             onChange={(ids) => onChange({ ...value, ids })}
-            emptyText={loading ? "Loading..." : "Nothing you can give access to."}
+            emptyText={loading ? tr("Loading...") : tr("Nothing you can give access to.")}
             className="max-h-48"
           />
         </FormField>

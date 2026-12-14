@@ -13,6 +13,7 @@ import {
   PrivilegeField,
   type MemberProfileValues,
 } from "./MemberProfileFields";
+import { tr } from "@/i18n";
 
 export interface EditMemberValues extends MemberProfileValues {
   firstName: string;
@@ -69,21 +70,21 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={member ? `${member.firstName} ${member.lastName ?? ""}`.trim() : "Edit member"}
-      badge={status && <Badge variant={status.variant}>{status.label}</Badge>}
+      title={member ? `${member.firstName} ${member.lastName ?? ""}`.trim() : tr("Edit member")}
+      badge={status && <Badge variant={status.variant}>{tr(status.label)}</Badge>}
       description={
         <>
-          {member?.branchName} · {member?.departmentName}. Use Transfer to change branch or department.
+          {tr("{branchName} · {departmentName}. Use Transfer to change branch or department.", { branchName: member?.branchName, departmentName: member?.departmentName })}
         </>
       }
       size="xl"
       onSubmit={onSubmit}
-      submitLabel="Save changes"
-      loadingLabel="Saving..."
+      submitLabel={tr("Save changes")}
+      loadingLabel={tr("Saving...")}
       isLoading={isLoading}
-      footerNote="Changes apply in the app. People already on a device keep what the device has."
+      footerNote={tr("Changes apply in the app. People already on a device keep what the device has.")}
     >
-      <FormSection title="Identity" hint="Fixed: set when the person was registered">
+      <FormSection title={tr("Identity")} hint={tr("Fixed: set when the person was registered")}>
         <MemberPhotoField
           photo={photo}
           onChange={onPhotoChange}
@@ -92,17 +93,17 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
           onRemoveExisting={onRemovePhoto}
         />
         <div className="space-y-3">
-          <FormField label="User ID" htmlFor="edit-member-code" hint="Set when the member was registered. It cannot be changed.">
+          <FormField label={tr("User ID")} htmlFor="edit-member-code" hint={tr("Set when the member was registered. It cannot be changed.")}>
             <Input id="edit-member-code" value={member?.memberCode ?? ""} disabled readOnly className="font-mono bg-slate-50" />
           </FormField>
         </div>
       </FormSection>
 
-      <FormSection title="Personal">
-        <FormField label="First Name" htmlFor="edit-first-name" required>
+      <FormSection title={tr("Personal")}>
+        <FormField label={tr("First Name")} htmlFor="edit-first-name" required>
           <Input id="edit-first-name" value={values.firstName} onChange={(e) => set({ firstName: e.target.value })} required />
         </FormField>
-        <FormField label="Last Name" htmlFor="edit-last-name">
+        <FormField label={tr("Last Name")} htmlFor="edit-last-name">
           <Input id="edit-last-name" value={values.lastName} onChange={(e) => set({ lastName: e.target.value })} />
         </FormField>
         <GenderField values={values} onChange={set} />
@@ -110,31 +111,31 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
         <PassportField values={values} onChange={set} />
       </FormSection>
 
-      <FormSection title="Contact">
-        <FormField label="Work Email" htmlFor="edit-email">
-          <Input id="edit-email" type="email" value={values.email} onChange={(e) => set({ email: e.target.value })} placeholder="name@company.com" />
+      <FormSection title={tr("Contact")}>
+        <FormField label={tr("Work Email")} htmlFor="edit-email">
+          <Input id="edit-email" type="email" value={values.email} onChange={(e) => set({ email: e.target.value })} placeholder={tr("name@company.com")} />
         </FormField>
-        <FormField label="Phone" htmlFor="edit-phone">
+        <FormField label={tr("Phone")} htmlFor="edit-phone">
           <Input id="edit-phone" value={values.phone} onChange={(e) => set({ phone: e.target.value })} />
         </FormField>
         <MobileField values={values} onChange={set} />
       </FormSection>
 
-      <FormSection title="Work">
-        <Select label="Designation (Job Title)" value={values.designationId} onChange={(e) => set({ designationId: e.target.value })}>
-          <option value="">No designation</option>
+      <FormSection title={tr("Work")}>
+        <Select label={tr("Designation (Job Title)")} value={values.designationId} onChange={(e) => set({ designationId: e.target.value })}>
+          <option value="">{tr("No designation")}</option>
           {designationsList.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
             </option>
           ))}
         </Select>
-        <FormField label="Join Date" htmlFor="edit-join-date">
+        <FormField label={tr("Join Date")} htmlFor="edit-join-date">
           <DatePicker id="edit-join-date" value={values.joinDate} onChange={(v) => set({ joinDate: v })} />
         </FormField>
       </FormSection>
 
-      <FormSection title="Device" hint="Used when the person is added to a terminal">
+      <FormSection title={tr("Device")} hint={tr("Used when the person is added to a terminal")}>
         <CardField values={values} onChange={set} />
         <PrivilegeField values={values} onChange={set} />
       </FormSection>

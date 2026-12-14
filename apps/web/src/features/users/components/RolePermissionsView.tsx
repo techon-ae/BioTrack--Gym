@@ -35,6 +35,7 @@ import { ComparisonMatrix } from "./role-permissions/ComparisonMatrix";
 import { CustomRoleDialog } from "./role-permissions/CustomRoleDialog";
 import { RoleList, type RoleTab } from "./role-permissions/RoleList";
 import { ROLE_META } from "./role-permissions/role-meta";
+import { tr } from "@/i18n";
 
 type ViewMode = "edit" | "compare";
 
@@ -51,7 +52,7 @@ function describeReach(modules?: ModulePermissions): string {
   if (!modules) return "";
   const visible = MODULE_KEYS.filter((key) => modules[key].read).length;
   const editable = MODULE_KEYS.filter((key) => modules[key].create || modules[key].update || modules[key].delete).length;
-  return `Can see ${visible} of ${MODULE_KEYS.length} modules and change ${editable}`;
+  return tr("Can see {visible} of {total} modules and change {editable}", { visible, total: MODULE_KEYS.length, editable });
 }
 
 export const RolePermissionsView: React.FC = () => {
@@ -79,7 +80,7 @@ export const RolePermissionsView: React.FC = () => {
     ? {
         label: customRole.name,
         summary: `${customRole.description ? `${customRole.description}. ` : ""}${customRole.userCount} ${
-          customRole.userCount === 1 ? "account has" : "accounts have"
+          customRole.userCount === 1 ? tr("account has") : tr("accounts have")
         } this role. Whose data each person sees is set on their account.`,
         locked: false,
       }
@@ -94,6 +95,7 @@ export const RolePermissionsView: React.FC = () => {
       ? shown.filter(
           (m) =>
             m.label.toLowerCase().includes(q) ||
+            tr(m.label).toLowerCase().includes(q) ||
             m.description.toLowerCase().includes(q) ||
             m.area.toLowerCase().includes(q),
         )
@@ -113,11 +115,11 @@ export const RolePermissionsView: React.FC = () => {
   if (permissions.loadError || !values) {
     return (
       <EmptyState
-        title="Could not load role permissions"
-        description={permissions.loadError?.message ?? "Try again in a moment."}
+        title={tr("Could not load role permissions")}
+        description={permissions.loadError?.message ?? tr("Try again in a moment.")}
         action={
           <Button variant="outline" size="sm" onClick={() => permissions.reload()}>
-            Try again
+            {tr("Try again")}
           </Button>
         }
       />
@@ -132,15 +134,15 @@ export const RolePermissionsView: React.FC = () => {
     <div className="space-y-6 pb-28">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Who can do what</h2>
+          <h2 className="text-lg font-semibold text-slate-900">{tr("Who can do what")}</h2>
           <p className="mt-1 max-w-prose text-sm leading-relaxed text-slate-500">
-            Pick a role, then choose what it can do in each module. Every module is set on its own.
+            {tr("Pick a role, then choose what it can do in each module. Every module is set on its own.")}
           </p>
         </div>
         <Tabs value={mode} onValueChange={(value) => setMode(value as ViewMode)}>
           <TabsList>
-            <TabsTrigger value="edit">Edit a role</TabsTrigger>
-            <TabsTrigger value="compare">Compare roles</TabsTrigger>
+            <TabsTrigger value="edit">{tr("Edit a role")}</TabsTrigger>
+            <TabsTrigger value="compare">{tr("Compare roles")}</TabsTrigger>
           </TabsList>
         </Tabs>
       </div>
@@ -154,7 +156,7 @@ export const RolePermissionsView: React.FC = () => {
           <Card className="border border-slate-200 bg-white p-0">
             <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm leading-relaxed text-slate-600">
-                <span className="font-semibold text-slate-900">{meta.label}.</span> {meta.summary}{" "}
+                <span className="font-semibold text-slate-900">{tr(meta.label)}.</span> {tr(meta.summary)}{" "}
                 <span className="text-slate-500">{describeReach(values)}.</span>
               </p>
               {!meta.locked && (
@@ -162,7 +164,7 @@ export const RolePermissionsView: React.FC = () => {
                   <DropdownMenu modal={false}>
                     <DropdownMenuTrigger asChild>
                       <Button variant="outline" size="sm" className="gap-1.5 text-xs">
-                        Start from a preset
+                        {tr("Start from a preset")}
                         <ChevronDown className="h-3.5 w-3.5" />
                       </Button>
                     </DropdownMenuTrigger>
@@ -170,8 +172,8 @@ export const RolePermissionsView: React.FC = () => {
                       {PRESET_OPTIONS.map((preset) => (
                         <DropdownMenuItem key={preset.id} onSelect={() => permissions.applyPreset(role, preset.id)}>
                           <span>
-                            <span className="block font-semibold text-slate-800">{preset.label}</span>
-                            <span className="block text-[11px] text-slate-500">{preset.hint}</span>
+                            <span className="block font-semibold text-slate-800">{tr(preset.label)}</span>
+                            <span className="block text-[11px] text-slate-500">{tr(preset.hint)}</span>
                           </span>
                         </DropdownMenuItem>
                       ))}
@@ -181,7 +183,7 @@ export const RolePermissionsView: React.FC = () => {
                     <>
                       <Button variant="ghost" size="sm" className="gap-1.5 text-xs text-slate-600" onClick={() => setDialog("rename")}>
                         <Pencil className="h-3.5 w-3.5" />
-                        Rename
+                        {tr("Rename")}
                       </Button>
                       <Button
                         variant="ghost"
@@ -190,7 +192,7 @@ export const RolePermissionsView: React.FC = () => {
                         onClick={() => setConfirmDelete(true)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
-                        Delete
+                        {tr("Delete")}
                       </Button>
                     </>
                   ) : (
@@ -202,7 +204,7 @@ export const RolePermissionsView: React.FC = () => {
                       onClick={() => permissions.resetRole(role as Role)}
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
-                      Reset to defaults
+                      {tr("Reset to defaults")}
                     </Button>
                   )}
                 </div>
@@ -211,18 +213,18 @@ export const RolePermissionsView: React.FC = () => {
           </Card>
 
           <div className="relative max-w-sm">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Find a module, for example shifts"
-              aria-label="Find a module"
-              className="pl-10"
+              placeholder={tr("Find a module, for example shifts")}
+              aria-label={tr("Find a module")}
+              className="ps-10"
             />
           </div>
 
           {visibleGroups.length === 0 ? (
-            <EmptyState title="No module matches" description="Try a different word, such as shifts or devices." />
+            <EmptyState title={tr("No module matches")} description={tr("Try a different word, such as shifts or devices.")} />
           ) : (
             <div className="space-y-6">
               {visibleGroups.map(([area, modules]) => (
@@ -243,21 +245,20 @@ export const RolePermissionsView: React.FC = () => {
           {changed.size > 0 && (
             <div
               role="region"
-              aria-label="Unsaved changes"
+              aria-label={tr("Unsaved changes")}
               className="sticky bottom-4 z-20 flex flex-col gap-3 rounded-2xl border border-blue-200 bg-white px-5 py-4 shadow-lg sm:flex-row sm:items-center sm:justify-between"
             >
               <p className="text-sm text-slate-700">
                 <span className="font-semibold text-slate-900">
-                  {changed.size} {changed.size === 1 ? "module" : "modules"} changed
-                </span>{" "}
-                for {meta.label}. Nothing applies until you save.
+                  {tr("{size} {v} changed", { size: changed.size, v: changed.size === 1 ? tr("module") : tr("modules") })}
+                </span>{" " + tr("for {label}. Nothing applies until you save.", { label: tr(meta.label) })}
               </p>
               <div className="flex items-center gap-2">
                 <Button variant="ghost" size="sm" onClick={() => permissions.discard(role)}>
-                  Discard changes
+                  {tr("Discard changes")}
                 </Button>
                 <Button size="sm" disabled={permissions.isSaving} onClick={() => permissions.saveRole(role)}>
-                  {permissions.isSaving ? "Saving" : "Save changes"}
+                  {permissions.isSaving ? tr("Saving") : tr("Save changes")}
                 </Button>
               </div>
             </div>
@@ -292,13 +293,13 @@ export const RolePermissionsView: React.FC = () => {
       <ConfirmDialog
         open={confirmDelete && customRole !== null}
         onOpenChange={setConfirmDelete}
-        title={`Delete ${customRole?.name ?? "role"}?`}
+        title={tr("Delete {v}?", { v: customRole?.name ?? tr("role") })}
         description={
           customRole && customRole.userCount > 0
-            ? `${customRole.userCount} ${customRole.userCount === 1 ? "account has" : "accounts have"} this role. Give them another role in Users first; a role in use cannot be deleted.`
-            : "Nobody has this role. It is removed for good."
+            ? tr("{userCount} {v} this role. Give them another role in Users first; a role in use cannot be deleted.", { userCount: customRole.userCount, v: customRole.userCount === 1 ? tr("account has") : tr("accounts have") })
+            : tr("Nobody has this role. It is removed for good.")
         }
-        confirmLabel="Delete role"
+        confirmLabel={tr("Delete role")}
         isLoading={roleMutations.remove.isPending}
         onConfirm={() =>
           customRole &&

@@ -83,3 +83,6 @@ export {
 
 // Re-export Lucide icons for convenience across the monorepo
 export * from "lucide-react";
+
+export { DirectionProvider } from "@radix-ui/react-direction";
+export { setUiTranslator } from "./components/ui-text";

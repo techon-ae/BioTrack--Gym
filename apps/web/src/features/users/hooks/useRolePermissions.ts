@@ -5,6 +5,7 @@ import {
   DEFAULT_ROLE_PERMISSIONS,
   MODULE_KEYS,
   Role,
+  fitFlagsToModule,
   fullAccess,
   noAccess,
   normalizeActionFlags,
@@ -17,6 +18,7 @@ import {
 } from "@biometric/shared";
 import { usersApi } from "../services/users.service";
 import { customRolesKey, useCustomRoles } from "./useCustomRoles";
+import { tr } from "@/i18n";
 
 const QUERY_KEY = ["role-permissions"] as const;
 
@@ -44,7 +46,7 @@ const sameFlags = (a: ActionFlags, b: ActionFlags) =>
 function buildPreset(preset: PresetId, base: Role): ModulePermissions {
   if (preset === "defaults") return structuredClone(DEFAULT_ROLE_PERMISSIONS[base]);
   const make = preset === "full" ? fullAccess : preset === "view-only" ? readOnly : noAccess;
-  return Object.fromEntries(MODULE_KEYS.map((key) => [key, make()])) as ModulePermissions;
+  return Object.fromEntries(MODULE_KEYS.map((key) => [key, fitFlagsToModule(key, make())])) as ModulePermissions;
 }
 
 /** Loads every role's rights (built-in and custom) and keeps unsaved edits per role until saved or discarded. */
@@ -100,7 +102,7 @@ export function useRolePermissions() {
         const current = prev[key] ?? saved[key];
         if (!current) return prev;
         const next = { ...current };
-        for (const m of modules) next[m] = make();
+        for (const m of modules) next[m] = fitFlagsToModule(m, make());
         return { ...prev, [key]: next };
       });
     },
@@ -139,9 +141,9 @@ export function useRolePermissions() {
         );
       }
       discard(result.key);
-      toast.success("Permissions saved. People signed in with this role get them on their next request.");
+      toast.success(tr("Permissions saved. People signed in with this role get them on their next request."));
     },
-    onError: (error: Error) => toast.error(error.message || "Could not save permissions."),
+    onError: (error: Error) => toast.error(error.message || tr("Could not save permissions.")),
   });
 
   const resetMutation = useMutation({
@@ -151,9 +153,9 @@ export function useRolePermissions() {
         (rows ?? []).map((row) => (row.role === result.role ? result : row)),
       );
       discard(result.role);
-      toast.success("Role reset to its defaults.");
+      toast.success(tr("Role reset to its defaults."));
     },
-    onError: (error: Error) => toast.error(error.message || "Could not reset this role."),
+    onError: (error: Error) => toast.error(error.message || tr("Could not reset this role.")),
   });
 
   const saveRole = useCallback(

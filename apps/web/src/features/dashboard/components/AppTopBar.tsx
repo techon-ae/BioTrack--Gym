@@ -3,6 +3,8 @@ import { ArrowLeft, Volume2, VolumeX } from "lucide-react";
 import { Breadcrumb, toast, type BreadcrumbItem } from "@biometric/ui";
 import { LiveClock } from "./LiveClock";
 import { GlobalSearch, type GlobalSearchProps } from "./GlobalSearch";
+import { useT } from "../../../i18n";
+import { LanguageSwitch } from "../../../i18n/LanguageSwitch";
 
 interface AppTopBarProps {
   crumbs: BreadcrumbItem[];
@@ -30,6 +32,7 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
   notifications,
   actions,
 }) => {
+  const t = useT();
   return (
     <header className="flex h-16 shrink-0 items-center gap-3 px-6 lg:px-8">
       {back && (
@@ -51,14 +54,16 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
         <LiveClock />
       </div>
 
+      <LanguageSwitch />
+
       <button
         onClick={() => {
           onToggleSound();
-          toast.info(soundEnabled ? "Punch chime muted" : "Punch chime enabled");
+          toast.info(t(soundEnabled ? "Punch chime muted" : "Punch chime enabled"));
         }}
         className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-ink shadow-card transition-all hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-        title={soundEnabled ? "Mute punch chime" : "Enable punch chime"}
-        aria-label={soundEnabled ? "Mute punch chime" : "Enable punch chime"}
+        title={t(soundEnabled ? "Mute punch chime" : "Enable punch chime")}
+        aria-label={t(soundEnabled ? "Mute punch chime" : "Enable punch chime")}
       >
         {soundEnabled ? <Volume2 className="h-[18px] w-[18px]" /> : <VolumeX className="h-[18px] w-[18px]" />}
       </button>

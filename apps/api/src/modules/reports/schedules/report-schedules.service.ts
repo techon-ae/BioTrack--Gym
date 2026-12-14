@@ -366,7 +366,7 @@ export class ReportSchedulesService {
             `${report.rows} line${report.rows === 1 ? "" : "s"} in the attached file.`,
             report.truncated ? "The report was too long: the file holds only the first part." : "",
             "",
-            "Sent automatically by BioTrack.",
+            "Sent automatically by BioTrack Gym.",
           ].join("\n"),
           file
         );

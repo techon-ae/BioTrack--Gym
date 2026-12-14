@@ -5,6 +5,7 @@ import { Avatar, ConfirmDialog, DataTable, FilterBar, FilterSelect, FormDialog, 
 import { errorMessage } from "@/lib/error-message";
 import { organizationApi, type BranchItem, type DepartmentItem, type DesignationItem } from "../services/organization.service";
 import { organizationKeys } from "../hooks/useOrganization";
+import { tr } from "@/i18n";
 
 interface DesignationsViewProps {
   designations: DesignationItem[];
@@ -15,7 +16,7 @@ interface DesignationsViewProps {
   departments?: DepartmentItem[];
 }
 
-const count = (n: number, one: string, many: string) => (n === 0 ? <span className="text-ink-3">None</span> : `${n} ${n === 1 ? one : many}`);
+const count = (n: number, one: string, many: string) => (n === 0 ? <span className="text-ink-3">{tr("None")}</span> : `${n} ${n === 1 ? one : many}`);
 
 /** Job titles and where they can be used. A title is switched off, never deleted. */
 export const DesignationsView: React.FC<DesignationsViewProps> = ({ designations, canUpdate = false, branches = [], departments = [] }) => {
@@ -46,7 +47,7 @@ export const DesignationsView: React.FC<DesignationsViewProps> = ({ designations
       setEditing(null);
       queryClient.invalidateQueries({ queryKey: organizationKeys.all });
     },
-    onError: (err) => toast.error(errorMessage(err, "Could not save the designation.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Could not save the designation."))),
   });
 
   const deactivate = useMutation({
@@ -56,14 +57,14 @@ export const DesignationsView: React.FC<DesignationsViewProps> = ({ designations
       setDeactivating(null);
       queryClient.invalidateQueries({ queryKey: organizationKeys.all });
     },
-    onError: (err) => toast.error(errorMessage(err, "Could not deactivate the designation.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Could not deactivate the designation."))),
   });
 
   const columns = useMemo<ColumnDef<DesignationItem>[]>(() => {
     const base: ColumnDef<DesignationItem>[] = [
       {
         accessorKey: "name",
-        header: "Designation",
+        header: tr("Designation"),
         cell: ({ row }) => (
           <div className="flex items-center gap-3">
             <Avatar name={row.original.name} size="sm" />
@@ -73,21 +74,21 @@ export const DesignationsView: React.FC<DesignationsViewProps> = ({ designations
       },
       {
         accessorKey: "departmentsCount",
-        header: "Departments",
+        header: tr("Departments"),
         cell: ({ row }) => <span className="text-ink-2">{count(row.original.departmentsCount, "department", "departments")}</span>,
       },
       {
         accessorKey: "branchesCount",
-        header: "Branches",
+        header: tr("Branches"),
         cell: ({ row }) => <span className="text-ink-2">{count(row.original.branchesCount, "branch", "branches")}</span>,
       },
       {
         accessorKey: "isActive",
-        header: "Status",
+        header: tr("Status"),
         cell: ({ row }) => (
           <span className="inline-flex items-center gap-2 text-sm text-ink-2">
             <span className={`h-2 w-2 rounded-full ${row.original.isActive ? "bg-emerald-500" : "bg-slate-300"}`} aria-hidden="true" />
-            {row.original.isActive ? "Active" : "Inactive"}
+            {row.original.isActive ? tr("Active") : tr("Inactive")}
           </span>
         ),
       },
@@ -95,13 +96,13 @@ export const DesignationsView: React.FC<DesignationsViewProps> = ({ designations
     if (canUpdate) {
       base.push({
         id: "actions",
-        header: () => <span className="sr-only">Actions</span>,
+        header: () => <span className="sr-only">{tr("Actions")}</span>,
         enableSorting: false,
         cell: ({ row }) => {
           const d = row.original;
           const items: RowMenuItem[] = [
             {
-              label: "Edit",
+              label: tr("Edit"),
               icon: Pencil,
               onSelect: () => {
                 setEditing(d);
@@ -109,10 +110,10 @@ export const DesignationsView: React.FC<DesignationsViewProps> = ({ designations
               },
             },
           ];
-          if (d.isActive) items.push({ label: "Deactivate", icon: PowerOff, tone: "danger", separated: true, onSelect: () => setDeactivating(d) });
+          if (d.isActive) items.push({ label: tr("Deactivate"), icon: PowerOff, tone: "danger", separated: true, onSelect: () => setDeactivating(d) });
           return (
             <div className="flex justify-end">
-              <RowMenu label={`Actions for ${d.name}`} items={items} />
+              <RowMenu label={tr("Actions for {name}", { name: d.name })} items={items} />
             </div>
           );
         },
@@ -123,69 +124,69 @@ export const DesignationsView: React.FC<DesignationsViewProps> = ({ designations
 
   return (
     <>
-      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search designations..." />}>
-        <FilterSelect label="Branch" value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
-          <option value="ALL">All branches</option>
+      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder={tr("Search designations...")} />}>
+        <FilterSelect label={tr("Branch")} value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
+          <option value="ALL">{tr("All branches")}</option>
           {branches.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
             </option>
           ))}
         </FilterSelect>
-        <FilterSelect label="Department" value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)}>
-          <option value="ALL">All departments</option>
+        <FilterSelect label={tr("Department")} value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)}>
+          <option value="ALL">{tr("All departments")}</option>
           {departments.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name} ({d.branchName})
             </option>
           ))}
         </FilterSelect>
-        <FilterSelect label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="ALL">All statuses</option>
-          <option value="ACTIVE">Active</option>
-          <option value="INACTIVE">Inactive</option>
+        <FilterSelect label={tr("Status")} value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="ALL">{tr("All statuses")}</option>
+          <option value="ACTIVE">{tr("Active")}</option>
+          <option value="INACTIVE">{tr("Inactive")}</option>
         </FilterSelect>
       </FilterBar>
-      <DataTable columns={columns} data={visible} pageSize={10} noun="designations" emptyMessage={designations.length ? "No designations match the filters." : "No designations yet. Add one to get started."} />
+      <DataTable columns={columns} data={visible} pageSize={10} noun="designations" emptyMessage={designations.length ? tr("No designations match the filters.") : tr("No designations yet. Add one to get started.")} />
 
       <FormDialog
         open={Boolean(editing)}
         onOpenChange={(o) => !o && setEditing(null)}
         size="md"
-        title="Edit designation"
-        description="Rename the job title, or change where it can be used. People who already have it keep it, so a place they use cannot be removed."
+        title={tr("Edit designation")}
+        description={tr("Rename the job title, or change where it can be used. People who already have it keep it, so a place they use cannot be removed.")}
         onSubmit={(e) => {
           e.preventDefault();
           if (!editing || !form.name.trim()) return;
           if (form.departmentIds.length === 0 || form.branchIds.length === 0) {
-            toast.error("Choose at least one branch and one department.");
+            toast.error(tr("Choose at least one branch and one department."));
             return;
           }
           save.mutate({ id: editing.id, name: form.name.trim(), departmentIds: form.departmentIds, branchIds: form.branchIds });
         }}
-        submitLabel="Save changes"
-        loadingLabel="Saving..."
+        submitLabel={tr("Save changes")}
+        loadingLabel={tr("Saving...")}
         isLoading={save.isPending}
       >
         <div className="space-y-4">
-          <FormField label="Designation name" htmlFor="edit-designation-name" required>
+          <FormField label={tr("Designation name")} htmlFor="edit-designation-name" required>
             <Input id="edit-designation-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required autoFocus />
           </FormField>
-          <FormField label="Usable branches" htmlFor="edit-designation-branches" required>
+          <FormField label={tr("Usable branches")} htmlFor="edit-designation-branches" required>
             <MultiDropdown
               id="edit-designation-branches"
-              placeholder="Choose branches"
-              aria-label="Branches that can use this designation"
+              placeholder={tr("Choose branches")}
+              aria-label={tr("Branches that can use this designation")}
               value={form.branchIds}
               onChange={(branchIds) => setForm({ ...form, branchIds })}
               options={branches.map((b) => ({ value: b.id, label: b.name }))}
             />
           </FormField>
-          <FormField label="Usable departments" htmlFor="edit-designation-departments" required>
+          <FormField label={tr("Usable departments")} htmlFor="edit-designation-departments" required>
             <MultiDropdown
               id="edit-designation-departments"
-              placeholder="Choose departments"
-              aria-label="Departments that can use this designation"
+              placeholder={tr("Choose departments")}
+              aria-label={tr("Departments that can use this designation")}
               value={form.departmentIds}
               onChange={(departmentIds) => setForm({ ...form, departmentIds })}
               options={departments.map((d) => ({ value: d.id, label: d.name, description: d.branchName }))}
@@ -197,13 +198,13 @@ export const DesignationsView: React.FC<DesignationsViewProps> = ({ designations
       <ConfirmDialog
         open={Boolean(deactivating)}
         onOpenChange={(o) => !o && setDeactivating(null)}
-        title="Deactivate designation?"
+        title={tr("Deactivate designation?")}
         description={
           <>
-            <strong className="text-ink">{deactivating?.name}</strong> stops being offered for new members. People who already have it keep it.
+            <strong className="text-ink">{deactivating?.name}</strong>{" " + tr("stops being offered for new members. People who already have it keep it.")}
           </>
         }
-        confirmLabel="Deactivate"
+        confirmLabel={tr("Deactivate")}
         isLoading={deactivate.isPending}
         onConfirm={() => deactivating && deactivate.mutate(deactivating.id)}
       />

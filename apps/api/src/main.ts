@@ -71,7 +71,7 @@ async function bootstrap() {
 
   // OpenAPI / Swagger Documentation
   const swaggerConfig = new DocumentBuilder()
-    .setTitle("BioTrack API")
+    .setTitle("BioTrack Gym API")
     .setDescription(
       "Enterprise Multi-Tenant Workforce Management & Biometric Attendance System API documentation with PostgreSQL Row-Level Security."
     )
@@ -112,7 +112,7 @@ async function bootstrap() {
       swaggerOptions: {
         persistAuthorization: true,
       },
-      customSiteTitle: "BioTrack API Documentation",
+      customSiteTitle: "BioTrack Gym API Documentation",
     });
   }
 

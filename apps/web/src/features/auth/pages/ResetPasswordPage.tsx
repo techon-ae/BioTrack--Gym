@@ -7,9 +7,11 @@ import { errorMessage } from "@/lib/error-message";
 import { AUTH_BUTTON, AuthHeading, AuthLayout } from "../components/AuthLayout";
 import { EMPTY_NEW_PASSWORD, NewPasswordFields, newPasswordReady } from "../components/NewPasswordFields";
 import { passwordApi } from "../services/password.service";
+import { useT } from "@/i18n";
 
 /** Opened from the emailed link (`/reset-password#token=...`): choose the new password. */
 export const ResetPasswordPage: React.FC = () => {
+  const t = useT();
   const token = new URLSearchParams(useLocation().hash.slice(1)).get("token") ?? "";
   const [next, setNext] = useState(EMPTY_NEW_PASSWORD);
   const link = useQuery({
@@ -23,7 +25,7 @@ export const ResetPasswordPage: React.FC = () => {
 
   return (
     <AuthLayout backToSignIn>
-      <AuthHeading title="Choose a new password" description={link.data ? `For ${link.data.email}.` : "Reset your password."} />
+      <AuthHeading title={t("Choose a new password")} description={link.data ? t("For {email}.", { email: link.data.email }) : t("Reset your password.")} />
       {save.data ? (
         <div className="space-y-4" role="status">
           <p className="flex items-start gap-3 text-sm text-ink-2">
@@ -32,7 +34,7 @@ export const ResetPasswordPage: React.FC = () => {
           </p>
           <Link to="/login" className="block">
             <Button type="button" variant="primary" className={AUTH_BUTTON}>
-              Sign in
+              {t("Sign in")}
             </Button>
           </Link>
         </div>
@@ -40,9 +42,9 @@ export const ResetPasswordPage: React.FC = () => {
         <Skeleton className="h-32 w-full" />
       ) : !link.data ? (
         <p role="alert" className="rounded-3xl bg-white px-5 py-4 text-center text-sm text-slate-600 shadow-card">
-          {token ? errorMessage(link.error, "This link does not work.") : "This link is not complete."}{" "}
+          {token ? errorMessage(link.error, t("This link does not work.")) : t("This link is not complete.")}{" "}
           <Link to="/forgot-password" className="font-semibold text-primary">
-            Ask for a new link
+            {t("Ask for a new link")}
           </Link>
         </p>
       ) : (
@@ -56,7 +58,7 @@ export const ResetPasswordPage: React.FC = () => {
           <NewPasswordFields value={next} onChange={setNext} signIn />
           {save.isError && (
             <p role="alert" className="text-xs font-medium text-rose-600">
-              {errorMessage(save.error, "Could not change the password.")}
+              {errorMessage(save.error, t("Could not change the password."))}
             </p>
           )}
           <Button
@@ -66,7 +68,7 @@ export const ResetPasswordPage: React.FC = () => {
             isLoading={save.isPending}
             disabled={!newPasswordReady(next)}
           >
-            Save new password
+            {t("Save new password")}
           </Button>
         </form>
       )}

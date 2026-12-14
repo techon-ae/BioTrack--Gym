@@ -3,6 +3,7 @@ import { Button, FormField, User, toast } from "@biometric/ui";
 import { MEMBER_PHOTO_TYPES } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import { resizeToJpeg } from "../lib/resize-image";
+import { tr } from "@/i18n";
 
 interface MemberPhotoFieldProps {
   /** The newly chosen photo (already shrunk), or null. */
@@ -42,7 +43,7 @@ export const MemberPhotoField: React.FC<MemberPhotoFieldProps> = ({
       onChange(await resizeToJpeg(file));
       onRemoveExisting?.(false);
     } catch (err) {
-      toast.error(errorMessage(err, "Could not use this photo."));
+      toast.error(errorMessage(err, tr("Could not use this photo.")));
     }
   };
 
@@ -50,14 +51,14 @@ export const MemberPhotoField: React.FC<MemberPhotoFieldProps> = ({
   const hasPhoto = Boolean(photo) || (Boolean(existingUrl) && !removeExisting);
 
   return (
-    <FormField label="Photo" htmlFor="member-photo" hint="Shown as the member picture in the app.">
+    <FormField label={tr("Photo")} htmlFor="member-photo" hint={tr("Shown as the member picture in the app.")}>
       <div className="flex items-center gap-3">
         <div className="w-16 h-16 rounded-full bg-slate-50 border border-dashed border-slate-300 overflow-hidden flex items-center justify-center shrink-0">
-          {shown ? <img src={shown} alt="Member" className="w-full h-full object-cover" /> : <User className="w-7 h-7 text-slate-400" />}
+          {shown ? <img src={shown} alt={tr("Member")} className="w-full h-full object-cover" /> : <User className="w-7 h-7 text-slate-400" />}
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" type="button" onClick={() => input.current?.click()}>
-            {hasPhoto ? "Change" : "Upload photo"}
+            {hasPhoto ? tr("Change") : tr("Upload photo")}
           </Button>
           {hasPhoto && (
             <Button
@@ -69,7 +70,7 @@ export const MemberPhotoField: React.FC<MemberPhotoFieldProps> = ({
                 if (existingUrl) onRemoveExisting?.(true);
               }}
             >
-              Remove
+              {tr("Remove")}
             </Button>
           )}
         </div>

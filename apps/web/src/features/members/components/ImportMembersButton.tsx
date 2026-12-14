@@ -5,6 +5,7 @@ import { ExcelIcon } from "@/components/ExcelIcon";
 import { ExcelImportDialog, type ExcelImportResult } from "@/components/ExcelImportDialog";
 import { apiClient } from "@/lib/api-client";
 import { downloadFile } from "@/lib/download-file";
+import { tr } from "@/i18n";
 
 const importFile = (file: File, check: boolean) => {
   const body = new FormData();
@@ -22,18 +23,18 @@ export const ImportMembersButton: React.FC = () => {
     <>
       <Button variant="outline" onClick={() => setOpen(true)} className="gap-1.5">
         <ExcelIcon className="h-4 w-4" />
-        Import from Excel
+        {tr("Import from Excel")}
       </Button>
       <ExcelImportDialog
         open={open}
         onOpenChange={setOpen}
-        title="Add members from Excel"
-        description="One line per new member. Existing members are not changed."
-        templateHint="It lists your branches, departments and designations."
+        title={tr("Add members from Excel")}
+        description={tr("One line per new member. Existing members are not changed.")}
+        templateHint={tr("It lists your branches, departments and designations.")}
         onDownloadTemplate={() => downloadFile("/members/import/template", "members-template.xlsx")}
         onImport={importFile}
-        submitLabel={(n) => `Add ${n} ${memberWord(n)}`}
-        savedText={(n) => `${n} ${memberWord(n)} added.`}
+        submitLabel={(n) => tr("Add {n} {word}", { n, word: tr(memberWord(n)) })}
+        savedText={(n) => tr("{n} {word} added.", { n, word: tr(memberWord(n)) })}
         // New people change the lists, pickers and counts in several places.
         onDone={() => void queryClient.invalidateQueries()}
       />

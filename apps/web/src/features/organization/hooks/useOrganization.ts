@@ -8,6 +8,7 @@ import {
   type DepartmentItem,
   type DesignationItem,
 } from "../services/organization.service";
+import { tr } from "@/i18n";
 
 export const organizationKeys = {
   all: ["organization"] as const,
@@ -58,7 +59,7 @@ export function useOrganization({ selectedBranch, searchQuery, canRead }: UseOrg
   const loadError =
     branchesQuery.error || departmentsQuery.error || designationsQuery.error;
   useEffect(() => {
-    if (loadError) toast.error(errorMessage(loadError, "Failed to load organization structure."));
+    if (loadError) toast.error(errorMessage(loadError, tr("Failed to load organization structure.")));
   }, [loadError]);
 
   const branches = useMemo<BranchItem[]>(() => branchesQuery.data ?? [], [branchesQuery.data]);
@@ -137,12 +138,12 @@ export function useOrganization({ selectedBranch, searchQuery, canRead }: UseOrg
       setBranchForm(EMPTY_BRANCH_FORM);
       queryClient.invalidateQueries({ queryKey: organizationKeys.all });
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to create branch.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Failed to create branch."))),
   });
   const submitBranch = (e: FormEvent) => {
     e.preventDefault();
     if (!branchForm.name.trim() || !branchForm.email.trim() || !branchForm.password) {
-      toast.error("Please fill in all branch and administrator fields.");
+      toast.error(tr("Please fill in all branch and administrator fields."));
       return;
     }
     branchMutation.mutate(branchForm);
@@ -159,12 +160,12 @@ export function useOrganization({ selectedBranch, searchQuery, canRead }: UseOrg
       setDeptForm(EMPTY_DEPT_FORM);
       queryClient.invalidateQueries({ queryKey: organizationKeys.all });
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to create department.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Failed to create department."))),
   });
   const submitDept = (e: FormEvent) => {
     e.preventDefault();
     if (!deptForm.name.trim() || !deptForm.branchId) {
-      toast.error("Please provide department name and select a parent branch.");
+      toast.error(tr("Please provide department name and select a parent branch."));
       return;
     }
     deptMutation.mutate({ name: deptForm.name.trim(), branchId: deptForm.branchId });
@@ -181,16 +182,16 @@ export function useOrganization({ selectedBranch, searchQuery, canRead }: UseOrg
       setDesigForm(EMPTY_DESIG_FORM);
       queryClient.invalidateQueries({ queryKey: organizationKeys.all });
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to create designation.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Failed to create designation."))),
   });
   const submitDesig = (e: FormEvent) => {
     e.preventDefault();
     if (!desigForm.name.trim()) {
-      toast.error("Designation name is required");
+      toast.error(tr("Designation name is required"));
       return;
     }
     if (desigForm.branchIds.length === 0 || desigForm.departmentIds.length === 0) {
-      toast.error("Safety Rule: Link to at least 1 branch and 1 department.");
+      toast.error(tr("Safety Rule: Link to at least 1 branch and 1 department."));
       return;
     }
     desigMutation.mutate({

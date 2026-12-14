@@ -2,6 +2,7 @@ import React from "react";
 import { FormDialog, FormField, FormSection, Input, Select, ToggleGroup, ToggleGroupItem } from "@biometric/ui";
 import type { DeviceBrand, DevicePayload } from "../services/devices.service";
 import type { BranchItem } from "../../organization/services/organization.service";
+import { tr } from "@/i18n";
 
 interface DeviceFormModalProps {
   open: boolean;
@@ -33,45 +34,45 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
       open={open}
       onOpenChange={onOpenChange}
       size="md"
-      title={isEdit ? "Edit device" : "Add device"}
-      description="The serial number is printed on the device. Give each device a name your team will recognise."
+      title={isEdit ? tr("Edit device") : tr("Add device")}
+      description={tr("The serial number is printed on the device. Give each device a name your team will recognise.")}
       onSubmit={onSubmit}
-      submitLabel={isEdit ? "Save changes" : "Add device"}
-      loadingLabel={isEdit ? "Saving..." : "Adding..."}
+      submitLabel={isEdit ? tr("Save changes") : tr("Add device")}
+      loadingLabel={isEdit ? tr("Saving...") : tr("Adding...")}
       isLoading={isLoading}
     >
-      <FormSection title="Device">
+      <FormSection title={tr("Device")}>
         <div className="sm:col-span-2">
-          <FormField label="Device Name" htmlFor="device-name" required>
+          <FormField label={tr("Device Name")} htmlFor="device-name" required>
             <Input
               id="device-name"
               value={deviceData.name}
               onChange={(e) => set({ name: e.target.value })}
-              placeholder="e.g. Main Entrance Terminal"
+              placeholder={tr("e.g. Main Entrance Terminal")}
               required
               minLength={2}
               maxLength={150}
             />
           </FormField>
         </div>
-        <FormField label="Serial Number" htmlFor="device-serial" required>
+        <FormField label={tr("Serial Number")} htmlFor="device-serial" required>
           <Input
             id="device-serial"
             value={deviceData.serialNumber}
             onChange={(e) => set({ serialNumber: e.target.value })}
-            placeholder="e.g. ZK-A1B2C3D4E5"
+            placeholder={tr("e.g. ZK-A1B2C3D4E5")}
             className="font-mono"
             required
             maxLength={100}
           />
         </FormField>
         {deviceData.connectionMode === "PULL" && (
-          <FormField label="Device IP" htmlFor="device-ip" required hint="The server connects to this address.">
+          <FormField label={tr("Device IP")} htmlFor="device-ip" required hint={tr("The server connects to this address.")}>
             <Input id="device-ip" value={deviceData.ipAddress ?? ""} onChange={(e) => set({ ipAddress: e.target.value })} placeholder="192.168.1.201" className="font-mono" required />
           </FormField>
         )}
-        <Select label="Branch *" value={deviceData.branchId} required onChange={(e) => set({ branchId: e.target.value })}>
-          <option value="">Select branch...</option>
+        <Select label={tr("Branch *")} value={deviceData.branchId} required onChange={(e) => set({ branchId: e.target.value })}>
+          <option value="">{tr("Select branch...")}</option>
           {activeBranches.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
@@ -80,9 +81,9 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
         </Select>
       </FormSection>
 
-      <FormSection title="Connection" columns={1}>
+      <FormSection title={tr("Connection")} columns={1}>
         {(
-          <FormField label="Terminal brand" htmlFor="device-brand" hint={deviceData.brand === "TIMMY" ? "Face terminals with a web page (AI Biometric Device Management System)." : "ZKTeco terminals (fingerprint, face and card readers)."}>
+          <FormField label={tr("Terminal brand")} htmlFor="device-brand" hint={deviceData.brand === "TIMMY" ? tr("Face terminals with a web page (AI Biometric Device Management System).") : tr("ZKTeco terminals (fingerprint, face and card readers).")}>
             <Select
               id="device-brand"
               value={deviceData.brand}
@@ -93,42 +94,41 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
                 set({ brand, ...(usual && { port: brand === "TIMMY" ? 80 : 4370 }) });
               }}
             >
-              <option value="ZKTECO">ZKTeco</option>
-              <option value="TIMMY">Timmy (AI Biometric)</option>
+              <option value="ZKTECO">{tr("ZKTeco")}</option>
+              <option value="TIMMY">{tr("Timmy (AI Biometric)")}</option>
             </Select>
           </FormField>
         )}
         {deviceData.connectionMode === "PUSH" && (
           <div className="space-y-2 rounded-lg bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
             <p className="font-semibold text-slate-700">
-              {deviceData.brand === "TIMMY" ? "How to connect a Timmy terminal" : "How to connect a ZKTeco terminal"}
+              {deviceData.brand === "TIMMY" ? tr("How to connect a Timmy terminal") : tr("How to connect a ZKTeco terminal")}
             </p>
             {deviceData.brand === "TIMMY" ? (
-              <ol className="list-decimal space-y-1 pl-4">
-                <li>Open the terminal's web page, then System &gt; Device setup.</li>
-                <li>Turn on Server Req and Use domainNm.</li>
-                <li>Set DomainNm to your server's device address (ask your administrator), SerPortNo to 80 and Heartbeat to 3.</li>
-                <li>Save and restart the terminal.</li>
+              <ol className="list-decimal space-y-1 ps-4">
+                <li>{tr("Open the terminal's web page, then System > Device setup.")}</li>
+                <li>{tr("Turn on Server Req and Use domainNm.")}</li>
+                <li>{tr("Set DomainNm to your server's device address (ask your administrator), SerPortNo to 80 and Heartbeat to 3.")}</li>
+                <li>{tr("Save and restart the terminal.")}</li>
               </ol>
             ) : (
-              <ol className="list-decimal space-y-1 pl-4">
-                <li>On the terminal, open Menu &gt; Comm. &gt; Cloud Server Setting.</li>
-                <li>Enter your server's device address as Server Address and 80 as Server Port. Turn on the domain name option.</li>
-                <li>Save and restart the terminal.</li>
+              <ol className="list-decimal space-y-1 ps-4">
+                <li>{tr("On the terminal, open Menu > Comm. > Cloud Server Setting.")}</li>
+                <li>{tr("Enter your server's device address as Server Address and 80 as Server Port. Turn on the domain name option.")}</li>
+                <li>{tr("Save and restart the terminal.")}</li>
               </ol>
             )}
             <p>
-              Enter the serial number above exactly as printed on the terminal. Only registered terminals are accepted. People and punches
-              sync by themselves. A person is removed from the terminal only when you delete them in the app, or after their last working day.
+              {tr("Enter the serial number above exactly as printed on the terminal. Only registered terminals are accepted. People and punches sync by themselves. A person is removed from the terminal only when you delete them in the app, or after their last working day.")}
             </p>
           </div>
         )}
         {deviceData.connectionMode === "PULL" && deviceData.brand === "TIMMY" && (
           <FormField
-            label="Device web password"
+            label={tr("Device web password")}
             htmlFor="device-password"
             required={!isEdit}
-            hint={isEdit ? "Leave empty to keep the saved password. The server only reads punches; it never deletes anything on the device." : "The admin password of the device's web page. The server only reads punches; it never deletes anything on the device."}
+            hint={isEdit ? tr("Leave empty to keep the saved password. The server only reads punches; it never deletes anything on the device.") : tr("The admin password of the device's web page. The server only reads punches; it never deletes anything on the device.")}
           >
             <Input
               id="device-password"
@@ -142,7 +142,7 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
           </FormField>
         )}
         {deviceData.connectionMode === "PULL" && (
-          <FormField label="Device port" htmlFor="device-port" hint="The server must be able to reach this IP and port (VPN or public IP).">
+          <FormField label={tr("Device port")} htmlFor="device-port" hint={tr("The server must be able to reach this IP and port (VPN or public IP).")}>
             <Input
               id="device-port"
               type="number"
@@ -156,11 +156,11 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
         )}
         {(
           <FormField
-            label="Sync data from this device"
+            label={tr("Sync data from this device")}
             hint={
               deviceData.importUsers
-                ? "Everything the device holds is brought in: its people (added as members in the Unassigned department when they are new), their punches and the punch history."
-                : "Nothing is brought in from this device: no people and no punches are saved. Use this for a device you only want to send members to."
+                ? tr("Everything the device holds is brought in: its people (added as members in the Unassigned department when they are new), their punches and the punch history.")
+                : tr("Nothing is brought in from this device: no people and no punches are saved. Use this for a device you only want to send members to.")
             }
           >
             <ToggleGroup
@@ -169,8 +169,8 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
               value={deviceData.importUsers ? "yes" : "no"}
               onValueChange={(v) => v && set({ importUsers: v === "yes" })}
             >
-              <ToggleGroupItem value="yes">Sync</ToggleGroupItem>
-              <ToggleGroupItem value="no">Do not sync</ToggleGroupItem>
+              <ToggleGroupItem value="yes">{tr("Sync")}</ToggleGroupItem>
+              <ToggleGroupItem value="no">{tr("Do not sync")}</ToggleGroupItem>
             </ToggleGroup>
           </FormField>
         )}

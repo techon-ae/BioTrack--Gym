@@ -32,7 +32,7 @@ export class AppController {
 
     return {
       status: dbStatus === "connected" ? "ok" : "error",
-      service: "BioTrack API (NestJS)",
+      service: "BioTrack Gym API (NestJS)",
       timestamp: new Date().toISOString(),
       database: {
         status: dbStatus,

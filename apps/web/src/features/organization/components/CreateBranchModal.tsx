@@ -1,6 +1,7 @@
 import React from "react";
 import { FormDialog, FormField, FormSection, Input } from "@biometric/ui";
 import { PASSWORD_HINT } from "@biometric/shared";
+import { tr } from "@/i18n";
 
 interface CreateBranchModalProps {
   open: boolean;
@@ -20,43 +21,43 @@ export const CreateBranchModal: React.FC<CreateBranchModalProps> = ({ open, onOp
     open={open}
     onOpenChange={onOpenChange}
     size="sm"
-    title="Add branch"
-    description="The branch uses your company's time zone. A Branch Admin login for it is created at the same time."
+    title={tr("Add branch")}
+    description={tr("The branch uses your company's time zone. A Branch Admin login for it is created at the same time.")}
     onSubmit={onSubmit}
-    submitLabel="Add branch"
-    loadingLabel="Adding..."
+    submitLabel={tr("Add branch")}
+    loadingLabel={tr("Adding...")}
     isLoading={isLoading}
   >
-    <FormSection title="Branch" columns={1}>
-      <FormField label="Branch Name" htmlFor="branch-name" required>
+    <FormSection title={tr("Branch")} columns={1}>
+      <FormField label={tr("Branch Name")} htmlFor="branch-name" required>
         <Input
           id="branch-name"
           value={branchData.name}
           onChange={(e) => onDataChange({ ...branchData, name: e.target.value })}
-          placeholder="e.g. Dubai Internet City Hub"
+          placeholder={tr("e.g. Dubai Internet City Hub")}
           required
         />
       </FormField>
     </FormSection>
 
-    <FormSection title="Branch Admin login" columns={1}>
-      <FormField label="Admin Email" htmlFor="branch-admin-email" hint="They sign in with this address." required>
+    <FormSection title={tr("Branch Admin login")} columns={1}>
+      <FormField label={tr("Admin Email")} htmlFor="branch-admin-email" hint={tr("They sign in with this address.")} required>
         <Input
           id="branch-admin-email"
           type="email"
           value={branchData.email}
           onChange={(e) => onDataChange({ ...branchData, email: e.target.value })}
-          placeholder="e.g. dubai.admin@company.com"
+          placeholder={tr("e.g. dubai.admin@company.com")}
           required
         />
       </FormField>
-      <FormField label="Admin Password" htmlFor="branch-admin-password" hint={PASSWORD_HINT} required>
+      <FormField label={tr("Admin Password")} htmlFor="branch-admin-password" hint={tr(PASSWORD_HINT)} required>
         <Input
           id="branch-admin-password"
           type="password"
           value={branchData.password}
           onChange={(e) => onDataChange({ ...branchData, password: e.target.value })}
-          placeholder="Secure Branch Password"
+          placeholder={tr("Secure Branch Password")}
           required
         />
       </FormField>

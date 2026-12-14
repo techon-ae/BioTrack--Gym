@@ -1,4 +1,5 @@
 import React from "react";
+import { tr } from "@/i18n";
 
 // The files come from the BioTrack logo kit (public/brand). `dark` picks the version made for dark backgrounds.
 
@@ -6,7 +7,7 @@ import React from "react";
 export const BrandMark: React.FC<{ className?: string }> = ({ className = "h-9 w-9" }) => (
   <img
     src="/brand/biotrack-symbol-on-dark.svg"
-    alt="BioTrack"
+    alt={tr("BioTrack Gym")}
     className={className}
     draggable={false}
   />
@@ -16,7 +17,7 @@ export const BrandMark: React.FC<{ className?: string }> = ({ className = "h-9 w
 export const BrandLogo: React.FC<{ className?: string; dark?: boolean }> = ({ className = "h-10 w-auto", dark = false }) => (
   <img
     src={dark ? "/brand/biotrack-horizontal-on-dark.svg" : "/brand/biotrack-horizontal-color.svg"}
-    alt="BioTrack"
+    alt={tr("BioTrack Gym")}
     width={1526}
     height={436}
     className={className}

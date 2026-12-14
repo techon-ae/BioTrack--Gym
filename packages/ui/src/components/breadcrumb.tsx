@@ -1,6 +1,7 @@
 import React from "react";
 import { ChevronRight, Home } from "lucide-react";
 import { cn } from "../utils";
+import { uiText } from "./ui-text";
 
 export interface BreadcrumbItem {
   label: string;
@@ -17,11 +18,11 @@ export interface BreadcrumbProps {
 
 /** "Home / Section / Page": the current page (last) is in the accent colour. */
 export const Breadcrumb: React.FC<BreadcrumbProps> = ({ items, onHome, className }) => (
-  <nav aria-label="Breadcrumb" className={cn("flex items-center gap-2 text-[13px] min-w-0", className)}>
+  <nav aria-label={uiText("Breadcrumb")} className={cn("flex items-center gap-2 text-[13px] min-w-0", className)}>
     <button
       type="button"
       onClick={onHome}
-      aria-label="Home"
+      aria-label={uiText("Home")}
       className="text-ink-3 hover:text-ink transition-colors shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 rounded"
     >
       <Home className="h-4 w-4" />

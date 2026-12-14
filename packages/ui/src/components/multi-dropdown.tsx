@@ -3,6 +3,7 @@ import { Check, ChevronDown, X } from "lucide-react";
 import { cn } from "../utils";
 import { ListSearch, matchOptions } from "./list-search";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
+import { uiText } from "./ui-text";
 
 export interface MultiDropdownOption {
   value: string;
@@ -41,8 +42,8 @@ export const MultiDropdown: React.FC<MultiDropdownProps> = ({
   value,
   onChange,
   id,
-  placeholder = "Select",
-  emptyText = "Nothing to select.",
+  placeholder = uiText("Select"),
+  emptyText = uiText("Nothing to select."),
   disabled = false,
   dark = false,
   className,
@@ -64,7 +65,7 @@ export const MultiDropdown: React.FC<MultiDropdownProps> = ({
           disabled={disabled}
           aria-label={ariaLabel}
           className={cn(
-            "flex min-h-[2.75rem] w-full items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-left text-sm focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60",
+            "flex min-h-[2.75rem] w-full items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-start text-sm focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60",
             dark
               ? "border-slate-700 bg-slate-950 text-slate-100 focus:border-blue-500 focus:ring-blue-500"
               : "border-line bg-white text-ink focus:border-primary focus:ring-primary/20",
@@ -77,7 +78,7 @@ export const MultiDropdown: React.FC<MultiDropdownProps> = ({
               <span
                 key={o.value}
                 className={cn(
-                  "inline-flex max-w-full items-center gap-1 rounded-lg py-0.5 pl-2 pr-1 text-xs font-medium",
+                  "inline-flex max-w-full items-center gap-1 rounded-lg py-0.5 ps-2 pe-1 text-xs font-medium",
                   dark ? "bg-slate-800 text-slate-100" : "bg-primary/10 text-primary"
                 )}
               >
@@ -85,7 +86,7 @@ export const MultiDropdown: React.FC<MultiDropdownProps> = ({
                 <span
                   role="button"
                   tabIndex={-1}
-                  aria-label={`Remove ${o.label}`}
+                  aria-label={`${uiText("Remove")} ${o.label}`}
                   className="rounded p-0.5 hover:bg-black/10"
                   onClick={(e) => {
                     e.stopPropagation();
@@ -108,7 +109,7 @@ export const MultiDropdown: React.FC<MultiDropdownProps> = ({
               <div className="flex items-center justify-between px-1 text-xs">
                 <span className={dark ? "text-slate-400" : "text-slate-500"}>{value.length} selected</span>
                 <button type="button" onClick={() => onChange([])} className="font-medium text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
-                  Clear
+                  {uiText("Clear")}
                 </button>
               </div>
             )}
@@ -129,7 +130,7 @@ export const MultiDropdown: React.FC<MultiDropdownProps> = ({
                 disabled={blocked}
                 onClick={() => toggle(o.value)}
                 className={cn(
-                  "flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                  "flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-start text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                   blocked
                     ? "cursor-not-allowed opacity-50"
                     : dark

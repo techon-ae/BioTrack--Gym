@@ -49,6 +49,8 @@ import { useMembers } from "../../members/hooks/useMembers";
 import { useUsers } from "../../users/hooks/useUsers";
 import { CreateUserModal } from "../../users/components/CreateUserModal";
 import { accountName } from "../../users/lib/account-name";
+import { useT } from "../../../i18n";
+import { tr } from "@/i18n";
 
 
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
@@ -58,6 +60,7 @@ const PAGE_IDS = new Set([
 ]);
 
 export const DashboardPage: React.FC = () => {
+  const t = useT();
   const { user, logout } = useAuth();
   // The page is chosen by the URL (/members, /devices, ...), so every page has its own link,
   // and the browser back/forward buttons and a refresh keep you where you were.
@@ -221,7 +224,7 @@ export const DashboardPage: React.FC = () => {
       totalMembers,
       present: today.presentCount,
       punchCount: today.punchCount,
-      branchLabel: branchObj?.name || (selectedBranch !== "ALL" ? selectedBranch : "all branches"),
+      branchLabel: branchObj?.name || (selectedBranch !== "ALL" ? selectedBranch : tr("all branches")),
     };
   }, [selectedBranch, branchesList, members.members.length, today.presentCount, today.punchCount]);
 
@@ -243,11 +246,12 @@ export const DashboardPage: React.FC = () => {
   const meta = PAGE_META[activeTab] ?? FALLBACK_META;
   const crumbs = openedReport
     ? [
-        { label: "Reports", onClick: () => navigate("/reports") },
+        { label: tr("Reports"), onClick: () => navigate("/reports") },
         { label: REPORT_GROUPS.find((g) => g.key === openedReport.group)?.label ?? "", onClick: () => navigate(`/reports/${openedReport.group}`) },
         { label: openedReport.label },
       ]
     : [{ label: meta.section }, ...(page.title !== meta.section ? [{ label: page.title }] : [])];
+  const translatedCrumbs = crumbs.map((crumb) => ({ ...crumb, label: t(crumb.label) }));
   // The page's main action sits in the top bar, beside the breadcrumb.
   const pageActions = !isSettingsTab ? (
       isTabPermitted && (<>
@@ -258,7 +262,7 @@ export const DashboardPage: React.FC = () => {
             className="gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add branch
+            {tr("Add branch")}
           </Button>
         ) : activeTab === "departments" && can("departments", "create") ? (
           <Button
@@ -267,7 +271,7 @@ export const DashboardPage: React.FC = () => {
             className="gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add department
+            {tr("Add department")}
           </Button>
         ) : activeTab === "designations" && can("designations", "create") ? (
           <Button
@@ -276,7 +280,7 @@ export const DashboardPage: React.FC = () => {
             className="gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add designation
+            {tr("Add designation")}
           </Button>
         ) : activeTab === "members" && can("members", "create") ? (
           <>
@@ -287,7 +291,7 @@ export const DashboardPage: React.FC = () => {
               className="gap-1.5"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              Register member
+              {tr("Register member")}
             </Button>
           </>
         ) : activeTab === "groups" && can("member_groups", "create") ? (
@@ -297,7 +301,7 @@ export const DashboardPage: React.FC = () => {
             className="gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add group
+            {tr("Add group")}
           </Button>
         ) : activeTab === "devices" && can("devices", "create") ? (
           <Button
@@ -306,7 +310,7 @@ export const DashboardPage: React.FC = () => {
             className="gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add device
+            {tr("Add device")}
           </Button>
         ) : activeTab === "dashboard" && !memberPortal ? (
           <>
@@ -317,7 +321,7 @@ export const DashboardPage: React.FC = () => {
                 className="gap-1.5"
               >
                 <UserPlus className="w-3.5 h-3.5" />
-                Register member
+                {tr("Register member")}
               </Button>
             )}
           </>
@@ -352,9 +356,9 @@ export const DashboardPage: React.FC = () => {
       <div className="flex-1 min-w-0 p-3 lg:p-4">
         <div className="h-full flex flex-col overflow-hidden rounded-[32px] border border-white/70 bg-panel shadow-float">
           <AppTopBar
-            crumbs={crumbs}
+            crumbs={translatedCrumbs}
             onHome={() => handleTabChange("dashboard")}
-            back={openedReport ? { label: "Back to reports", onClick: () => navigate(`/reports/${openedReport.group}`) } : undefined}
+            back={openedReport ? { label: t("Back to reports"), onClick: () => navigate(`/reports/${openedReport.group}`) } : undefined}
             search={memberPortal ? undefined : { can, activeTab, pageTitle: page.title, devices: devices.allDevices, onOpen: openFromSearch }}
             soundEnabled={soundEnabled}
             onToggleSound={toggleSound}
@@ -373,16 +377,16 @@ export const DashboardPage: React.FC = () => {
                       {selectedBranch !== "ALL" && (
                         <FilterChip
                           icon={Building}
-                          label={`Branch: ${selectedBranch}`}
-                          clearLabel="Show all branches"
+                          label={tr("Branch: {selectedBranch}", { selectedBranch })}
+                          clearLabel={tr("Show all branches")}
                           onClear={() => setSelectedBranch("ALL")}
                         />
                       )}
                       {searchQuery.trim() && (
                         <FilterChip
                           icon={Search}
-                          label={`Search: "${searchQuery.trim()}"`}
-                          clearLabel="Clear search"
+                          label={tr("Search: \"{v}\"", { v: searchQuery.trim() })}
+                          clearLabel={tr("Clear search")}
                           onClear={() => setSearchQuery("")}
                         />
                       )}
@@ -396,11 +400,11 @@ export const DashboardPage: React.FC = () => {
                 <Card className="mx-auto my-12 max-w-lg border border-slate-200 bg-white">
                   <EmptyState
                     icon={Lock}
-                    title={`You don't have access to ${page.title}`}
-                    description="Your role does not include this page. Ask your company admin if you need it."
+                    title={tr("You don't have access to {title}", { title: page.title })}
+                    description={tr("Your role does not include this page. Ask your company admin if you need it.")}
                     action={
                       <Button variant="outline" size="sm" onClick={() => handleTabChange("dashboard")} className="text-xs">
-                        Go to dashboard
+                        {tr("Go to dashboard")}
                       </Button>
                     }
                   />
@@ -412,11 +416,11 @@ export const DashboardPage: React.FC = () => {
                       <Card className="mx-auto my-12 max-w-lg border border-slate-200 bg-white">
                         <EmptyState
                           icon={Fingerprint}
-                          title={`Welcome, ${user?.name || accountName(user).split("@")[0]}`}
-                          description="Your check-ins from the gym's machines are listed under Punches."
+                          title={tr("Welcome, {v}", { v: user?.name || accountName(user).split("@")[0] })}
+                          description={tr("Your check-ins from the gym's machines are listed under Punches.")}
                           action={
                             <Button variant="outline" size="sm" onClick={() => handleTabChange("punches")} className="text-xs">
-                              Open my punches
+                              {tr("Open my punches")}
                             </Button>
                           }
                         />

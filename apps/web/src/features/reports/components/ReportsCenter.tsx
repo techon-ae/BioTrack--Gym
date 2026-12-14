@@ -9,6 +9,7 @@ import {
   type ReportGroup,
   type ReportKind,
 } from "@biometric/shared";
+import { tr } from "@/i18n";
 
 export type CenterSection = "home" | "favorites" | ReportGroup;
 type Section = CenterSection;
@@ -37,7 +38,7 @@ export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, 
     return REPORT_DEFINITIONS.filter((d) => {
       if (section === "favorites" && !favorites.includes(d.kind)) return false;
       if (section !== "home" && section !== "favorites" && d.group !== section) return false;
-      return !q || d.label.toLowerCase().includes(q) || d.description.toLowerCase().includes(q);
+      return !q || [d.label, tr(d.label), d.description, tr(d.description)].some((text) => text.toLowerCase().includes(q));
     });
   }, [section, search, favorites]);
 
@@ -45,7 +46,7 @@ export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, 
     () => [
       {
         id: "name",
-        header: "Report",
+        header: tr("Report"),
         enableSorting: false,
         cell: ({ row }) => {
           const d = row.original;
@@ -56,7 +57,7 @@ export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, 
                 type="button"
                 onClick={() => onToggleFavorite(d.kind)}
                 aria-pressed={starred}
-                aria-label={starred ? `Remove ${d.label} from favorites` : `Add ${d.label} to favorites`}
+                aria-label={starred ? tr("Remove {label} from favorites", { label: tr(d.label) }) : tr("Add {label} to favorites", { label: tr(d.label) })}
                 className="shrink-0 rounded-full p-1 text-slate-300 transition-colors hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 <Star className={cn("h-4 w-4", starred && "fill-amber-400 text-amber-500")} />
@@ -64,9 +65,9 @@ export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, 
               <button
                 type="button"
                 onClick={() => onOpen(d.kind)}
-                className="min-w-0 text-left font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="min-w-0 text-start font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
-                <span className="block truncate">{d.label}</span>
+                <span className="block truncate">{tr(d.label)}</span>
               </button>
             </div>
           );
@@ -74,19 +75,19 @@ export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, 
       },
       {
         id: "category",
-        header: "Category",
+        header: tr("Category"),
         enableSorting: false,
-        cell: ({ row }) => groupLabel(row.original.group),
+        cell: ({ row }) => tr(groupLabel(row.original.group)),
       },
       {
         id: "about",
-        header: "What it shows",
+        header: tr("What it shows"),
         enableSorting: false,
-        cell: ({ row }) => <span className="text-ink-2">{row.original.description}</span>,
+        cell: ({ row }) => <span className="text-ink-2">{tr(row.original.description)}</span>,
       },
       {
         id: "visited",
-        header: "Last opened",
+        header: tr("Last opened"),
         enableSorting: false,
         cell: ({ row }) => {
           const at = visited[row.original.kind];
@@ -97,7 +98,7 @@ export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, 
     [favorites, visited, onToggleFavorite, onOpen]
   );
 
-  const title = section === "home" ? "All reports" : section === "favorites" ? "Favorites" : groupLabel(section);
+  const title = section === "home" ? tr("All reports") : section === "favorites" ? tr("Favorites") : tr(groupLabel(section));
   const count = (g: ReportGroup) => REPORT_DEFINITIONS.filter((d) => d.group === g).length;
 
   const navItem = (key: Section, label: string, Icon: React.ComponentType<{ className?: string }>, badge?: number) => (
@@ -107,7 +108,7 @@ export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, 
       onClick={() => onSection(key)}
       aria-current={section === key ? "page" : undefined}
       className={cn(
-        "flex w-full items-center gap-3 rounded-full px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+        "flex w-full items-center gap-3 rounded-full px-3 py-2 text-start text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
         section === key ? "bg-primary font-medium text-white" : "text-ink-2 hover:bg-row-hover hover:text-ink"
       )}
     >
@@ -121,12 +122,12 @@ export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, 
     <div className="grid gap-5 lg:grid-cols-[16rem_minmax(0,1fr)]">
       <Card className="h-fit space-y-4 p-3 lg:sticky lg:top-4">
         <div className="space-y-1">
-          {navItem("home", "Home", Home)}
-          {navItem("favorites", "Favorites", Star, favorites.length)}
+          {navItem("home", tr("Home"), Home)}
+          {navItem("favorites", tr("Favorites"), Star, favorites.length)}
         </div>
         <div>
-          <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-3">Report category</p>
-          <div className="space-y-1">{REPORT_GROUPS.map((g) => navItem(g.key, g.label, Folder, count(g.key)))}</div>
+          <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-3">{tr("Report category")}</p>
+          <div className="space-y-1">{REPORT_GROUPS.map((g) => navItem(g.key, tr(g.label), Folder, count(g.key)))}</div>
         </div>
       </Card>
 
@@ -137,20 +138,20 @@ export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, 
             <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-primary">{rows.length}</span>
           </h2>
           <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-2" aria-hidden="true" />
+            <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-2" aria-hidden="true" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search reports"
-              aria-label="Search reports"
-              className="h-10 w-full rounded-full border border-transparent bg-white pl-10 pr-4 text-sm shadow-card placeholder:text-ink-2 focus:outline-none focus:ring-2 focus:ring-primary/15"
+              placeholder={tr("Search reports")}
+              aria-label={tr("Search reports")}
+              className="h-10 w-full rounded-full border border-transparent bg-white ps-10 pe-4 text-sm shadow-card placeholder:text-ink-2 focus:outline-none focus:ring-2 focus:ring-primary/15"
             />
           </div>
         </div>
         {section === "home" && !search ? (
           <p className="flex flex-wrap items-center gap-x-1 gap-y-1 text-sm text-ink-2">
-            <span className="mr-1">Most used:</span>
+            <span className="me-1">{tr("Most used:")}</span>
             {MOST_USED_REPORTS.map((kind, i) => (
               <React.Fragment key={kind}>
                 {i > 0 && <span aria-hidden="true" className="text-ink-3">·</span>}
@@ -159,20 +160,20 @@ export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, 
                   onClick={() => onOpen(kind)}
                   className="rounded font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
-                  {reportDefinition(kind)?.label}
+                  {tr(reportDefinition(kind)?.label ?? "")}
                 </button>
               </React.Fragment>
             ))}
           </p>
         ) : section !== "home" && section !== "favorites" ? (
-          <p className="text-sm text-ink-2">{REPORT_GROUPS.find((g) => g.key === section)?.description}</p>
+          <p className="text-sm text-ink-2">{REPORT_GROUPS.find((g) => g.key === section)?.description && tr(REPORT_GROUPS.find((g) => g.key === section)!.description)}</p>
         ) : null}
         <DataTable
           columns={columns}
           data={rows}
           pageSize={25}
           noun="reports"
-          emptyMessage={section === "favorites" && !search ? "No favorites yet. Click the star next to a report to add it here." : "No reports match."}
+          emptyMessage={section === "favorites" && !search ? tr("No favorites yet. Click the star next to a report to add it here.") : tr("No reports match.")}
         />
       </div>
     </div>

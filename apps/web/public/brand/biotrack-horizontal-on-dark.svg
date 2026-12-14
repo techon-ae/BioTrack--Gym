@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1526" height="436" viewBox="0 0 1526 436">
-  <title>BioTrack</title>
+  <title>BioTrack Gym</title>
   <defs><linearGradient id="brand" gradientUnits="userSpaceOnUse" x1="370" y1="100" x2="1187" y2="850"><stop offset="0" stop-color="#8A5CFF"/><stop offset="0.3" stop-color="#6F5BFF"/><stop offset="0.46" stop-color="#4B7BFF"/><stop offset="0.6" stop-color="#12AFFF"/><stop offset="0.78" stop-color="#14D6FF"/><stop offset="1" stop-color="#33FAFF"/></linearGradient></defs>
   <g id="symbol" fill="url(#brand)" transform="translate(-118.152 4.492) scale(0.451)">
     <path id="sweep-top" d="M492.3 215C521.5 203.2 631.3 145.8 655.1 180.2C661.7 189.8 657.5 201.5 651.4 210.1C631.2 238.7 599.4 260.9 576 287.2C512 359.1 437.8 490.6 474.1 589.7C485.5 620.7 511.6 645.3 546.2 644.1C651.5 640.5 699.9 425.1 795.9 459C864.5 483.2 827.1 596.7 803.7 641.1C796 655.7 788 668 776 685A14 14 0 0 0 798 702C808 692 818 671 824.5 658.9C832.5 644 839.7 628.6 845.6 612.7C862.1 568.8 873.8 510.6 848.3 467.8C837.7 450.1 821 436.8 800.7 432C711.2 410.4 651.6 555.6 596.9 532.4C585.9 527.8 580.3 517.1 578.1 505.8C569.7 462.7 597.8 412.3 621.6 378.4C686.5 286.2 800.9 231.2 913.5 243.9C943.7 247.3 971.1 259.1 1000.6 264.8C1010.3 266.7 1020.6 266.9 1029.7 262.5C1042.7 256 1048.6 241.7 1046.7 227.8C1042.7 199.5 1016.2 178.6 994.5 163.1C868.8 73.3 691.5 76.8 562.6 157.9C537.7 173.6 511 192.3 492.3 215Z"/>
@@ -19,5 +19,10 @@
     <path id="letter-6-a" transform="translate(647.05 0)" d="M73 52V170A14 14 0 0 1 45 170V169.75A74 74 0 1 1 45 52.25V52A14 14 0 0 1 73 52ZM-45 111A45 45 0 1 0 45 111A45 45 0 1 0 -45 111Z"/>
     <path id="letter-7-c" transform="translate(809.05 0)" d="M31.95 144.09A46 46 0 1 1 31.95 77.91A14 14 0 0 0 51.4 57.77A74 74 0 1 0 51.4 164.23A14 14 0 0 0 31.95 144.09Z"/>
     <path id="letter-8-k" transform="translate(891.73 0)" d="M-14 170V0A14 14 0 0 1 14 0L14 94.2L66.1 42.1A14 14 0 0 1 85.9 61.9L48.33 99.47L93.35 161.8A14 14 0 0 1 70.65 178.2L28.28 119.52L14 133.8V170A14 14 0 0 1 -14 170Z"/>
+  </g>
+  <g id="gym" fill="none" stroke="url(#brand)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" transform="translate(1156 344)">
+    <path d="M66 12C58 4 48 0 38 0C17 0 0 18 0 40C0 62 17 80 38 80C57 80 70 68 70 46H42"/>
+    <path d="M122 0L154 40L186 0M154 40V80"/>
+    <path d="M238 80V0L277 46L316 0V80"/>
   </g>
 </svg>

@@ -1,6 +1,7 @@
 import React from "react";
 import { cn } from "../utils";
 import { ListSearch, matchOptions } from "./list-search";
+import { uiText } from "./ui-text";
 
 export interface MultiSelectOption {
   value: string;
@@ -27,7 +28,7 @@ export const MultiSelect: React.FC<MultiSelectProps> = ({
   options,
   value,
   onChange,
-  emptyText = "Nothing to select.",
+  emptyText = uiText("Nothing to select."),
   disabled,
   dark = false,
   className,

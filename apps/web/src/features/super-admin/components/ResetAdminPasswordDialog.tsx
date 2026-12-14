@@ -3,6 +3,7 @@ import { FormDialog, Select, Switch, toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { EMPTY_NEW_PASSWORD, NewPasswordFields, newPasswordReady } from "../../auth/components/NewPasswordFields";
 import { superAdminApi, type CompanyItem } from "../services/super-admin.service";
+import { tr } from "@/i18n";
 
 /** Sets a new password for one of a company's admins, for a customer who is locked out. */
 export const ResetAdminPasswordDialog: React.FC<{ company: CompanyItem | null; onClose: () => void }> = ({ company, onClose }) => {
@@ -26,7 +27,7 @@ export const ResetAdminPasswordDialog: React.FC<{ company: CompanyItem | null; o
       toast.success(res.message);
       onClose();
     } catch (err) {
-      toast.error(errorMessage(err, "Could not set the password."));
+      toast.error(errorMessage(err, tr("Could not set the password.")));
     } finally {
       setSaving(false);
     }
@@ -37,16 +38,16 @@ export const ResetAdminPasswordDialog: React.FC<{ company: CompanyItem | null; o
       open={company !== null}
       onOpenChange={(open) => !open && onClose()}
       size="sm"
-      title="Reset admin password"
-      description={`${company?.name ?? ""}: the account is signed out everywhere. Give the new password to the person safely.`}
+      title={tr("Reset admin password")}
+      description={tr("{v}: the account is signed out everywhere. Give the new password to the person safely.", { v: company?.name ?? "" })}
       onSubmit={submit}
-      submitLabel="Set password"
-      loadingLabel="Saving..."
+      submitLabel={tr("Set password")}
+      loadingLabel={tr("Saving...")}
       isLoading={saving}
       submitDisabled={!userId || !newPasswordReady(next)}
     >
       <div className="space-y-3">
-        <Select id="reset-admin" label="Company admin" value={userId} onChange={(e) => setUserId(e.target.value)} required>
+        <Select id="reset-admin" label={tr("Company admin")} value={userId} onChange={(e) => setUserId(e.target.value)} required>
           {company?.admins.map((a) => (
             <option key={a.id} value={a.id}>
               {a.email}
@@ -56,8 +57,8 @@ export const ResetAdminPasswordDialog: React.FC<{ company: CompanyItem | null; o
         <NewPasswordFields value={next} onChange={setNext} />
         <div className="flex items-center justify-between gap-4">
           <label htmlFor="reset-two-step" className="text-sm text-ink">
-            Also turn off two-step sign-in
-            <span className="block text-xs text-ink-2">Only if the person lost their phone.</span>
+            {tr("Also turn off two-step sign-in")}
+            <span className="block text-xs text-ink-2">{tr("Only if the person lost their phone.")}</span>
           </label>
           <Switch id="reset-two-step" checked={turnOffTwoStep} onCheckedChange={setTurnOffTwoStep} />
         </div>

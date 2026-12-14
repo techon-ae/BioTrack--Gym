@@ -2,6 +2,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "../utils";
+import { uiText } from "./ui-text";
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -43,9 +44,9 @@ export const DialogContent = React.forwardRef<
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-full p-1.5 opacity-70 transition-opacity hover:opacity-100 focus:outline-none text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+        <DialogPrimitive.Close className="absolute end-4 top-4 rounded-full p-1.5 opacity-70 transition-opacity hover:opacity-100 focus:outline-none text-slate-400 hover:text-slate-600 hover:bg-slate-100">
           <X className="w-4 h-4" />
-          <span className="sr-only">Close</span>
+          <span className="sr-only">{uiText("Close")}</span>
         </DialogPrimitive.Close>
       </DialogPrimitive.Content>
     </div>
@@ -59,7 +60,7 @@ export const DialogHeader = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col space-y-1.5 text-center sm:text-left",
+      "flex flex-col space-y-1.5 text-center sm:text-start",
       className
     )}
     {...props}

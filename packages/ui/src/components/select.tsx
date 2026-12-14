@@ -3,6 +3,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { cn } from "../utils";
 import { ListSearch } from "./list-search";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
+import { uiText } from "./ui-text";
 
 type Item =
   | { kind: "option"; value: string; label: React.ReactNode; text: string; disabled: boolean }
@@ -100,14 +101,14 @@ export const SelectBase: React.FC<SelectBaseProps> = ({
 
   const compact = variant === "compact";
   const trigger = cn(
-    "flex items-center justify-between gap-2 border text-left transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60",
-    compact ? "h-8 rounded-xl pl-4 pr-3 text-[13px] font-medium" : "h-10 w-full rounded-xl px-4 text-sm",
+    "flex items-center justify-between gap-2 border text-start transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:opacity-60",
+    compact ? "h-8 rounded-xl ps-4 pe-3 text-[13px] font-medium" : "h-10 w-full rounded-xl px-4 text-sm",
     dark
       ? "border-slate-700 bg-slate-950 text-slate-100 focus:border-blue-500 focus:ring-blue-500"
       : "border-line bg-white text-ink focus:border-primary focus:ring-primary/20" + (compact ? " hover:bg-row-hover" : ""),
     className
   );
-  const rowBase = "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+  const rowBase = "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 
   return (
     <Popover open={open && !disabled} onOpenChange={setOpen}>
@@ -194,7 +195,7 @@ export const SelectBase: React.FC<SelectBaseProps> = ({
               </button>
             )
           )}
-          {visible.every((i) => i.kind === "group") && <p className="px-3 py-3 text-center text-xs text-slate-400">{options.length === 0 ? "Nothing to choose." : "No matches."}</p>}
+          {visible.every((i) => i.kind === "group") && <p className="px-3 py-3 text-center text-xs text-slate-400">{uiText(options.length === 0 ? "Nothing to choose." : "No matches.")}</p>}
         </div>
       </PopoverContent>
     </Popover>

@@ -43,7 +43,7 @@ export const DropdownMenuItem = React.forwardRef<
       dark
         ? "focus:bg-slate-800 focus:text-white"
         : "focus:bg-slate-100 focus:text-slate-900",
-      inset && "pl-8",
+      inset && "ps-8",
       className
     )}
     {...props}
@@ -73,7 +73,7 @@ export const DropdownMenuLabel = React.forwardRef<
     ref={ref}
     className={cn(
       "px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400",
-      inset && "pl-8",
+      inset && "ps-8",
       className
     )}
     {...props}
