@@ -1,11 +1,13 @@
 import React, { useMemo } from "react";
 import { FormSection, Input, Select, type ColumnDef } from "@biometric/ui";
-import { DURATION_UNITS, DURATION_UNIT_LABEL, durationText, permittedDaysText, type DurationUnit } from "@biometric/shared";
+import { DURATION_UNITS, DURATION_UNIT_LABEL, type DurationUnit } from "@biometric/shared";
 import { useSetupList } from "../hooks/useSetupList";
 import type { PlanInput, PlanItem } from "../services/gym-setup.service";
 import { SetupListShell } from "./SetupListShell";
 import { WeekdayPicker } from "./WeekdayPicker";
 import type { SetupViewProps } from "./setup-view-props";
+import { tr } from "@/i18n";
+import { daysLabel, durationLabel } from "./duration";
 
 interface PlanForm {
   name: string;
@@ -58,13 +60,13 @@ export const PlansView: React.FC<SetupViewProps> = ({ can, branches }) => {
 
   const columns = useMemo<ColumnDef<PlanItem, unknown>[]>(
     () => [
-      { accessorKey: "name", header: "Plan", cell: ({ row }) => <span className="font-medium text-ink">{row.original.name}</span> },
-      { id: "category", header: "Group", cell: ({ row }) => row.original.categoryName ?? <span className="text-ink-3">None</span> },
-      { id: "length", header: "Length", cell: ({ row }) => durationText(row.original.durationValue, row.original.durationUnit) },
-      { accessorKey: "price", header: "Price" },
-      { id: "days", header: "Days", meta: { label: "Permitted days" }, cell: ({ row }) => permittedDaysText(row.original.permittedDays) },
-      { id: "branch", header: "Branch", cell: ({ row }) => row.original.branchName ?? "All branches" },
-      { accessorKey: "membershipsCount", header: "Memberships" },
+      { accessorKey: "name", header: tr("Plan"), cell: ({ row }) => <span className="font-medium text-ink">{row.original.name}</span> },
+      { id: "category", header: tr("Group"), cell: ({ row }) => row.original.categoryName ?? <span className="text-ink-3">{tr("None")}</span> },
+      { id: "length", header: tr("Length"), cell: ({ row }) => durationLabel(row.original.durationValue, row.original.durationUnit) },
+      { accessorKey: "price", header: tr("Price") },
+      { id: "days", header: tr("Days"), meta: { label: tr("Permitted days") }, cell: ({ row }) => daysLabel(row.original.permittedDays) },
+      { id: "branch", header: tr("Branch"), cell: ({ row }) => row.original.branchName ?? tr("All branches") },
+      { accessorKey: "membershipsCount", header: tr("Memberships") },
     ],
     []
   );
@@ -88,24 +90,24 @@ export const PlansView: React.FC<SetupViewProps> = ({ can, branches }) => {
       dialogSize="md"
       renderForm={(f, set) => (
         <FormSection columns={2}>
-          <Input label="Name" required value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />
-          <Select label="Group" value={f.categoryId} onChange={(e) => set({ ...f, categoryId: e.target.value })}>
-            <option value="">None</option>
+          <Input label={tr("Name")} required value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />
+          <Select label={tr("Group")} value={f.categoryId} onChange={(e) => set({ ...f, categoryId: e.target.value })}>
+            <option value="">{tr("None")}</option>
             {categories.items.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </Select>
-          <Input label="Length" required inputMode="numeric" value={f.durationValue} onChange={(e) => set({ ...f, durationValue: e.target.value })} />
-          <Select label="Unit" value={f.durationUnit} onChange={(e) => set({ ...f, durationUnit: e.target.value as DurationUnit })}>
+          <Input label={tr("Length")} required inputMode="numeric" value={f.durationValue} onChange={(e) => set({ ...f, durationValue: e.target.value })} />
+          <Select label={tr("Unit")} value={f.durationUnit} onChange={(e) => set({ ...f, durationUnit: e.target.value as DurationUnit })}>
             {DURATION_UNITS.map((u) => (
-              <option key={u} value={u}>{DURATION_UNIT_LABEL[u][1]}</option>
+              <option key={u} value={u}>{tr(DURATION_UNIT_LABEL[u][1])}</option>
             ))}
           </Select>
-          <Input label="Price" required inputMode="decimal" value={f.price} onChange={(e) => set({ ...f, price: e.target.value })} />
-          <Input label="Visit limit" inputMode="numeric" placeholder="No limit" value={f.visitLimit} onChange={(e) => set({ ...f, visitLimit: e.target.value })} />
-          <Input label="Stop days allowed" inputMode="numeric" value={f.maxStopDays} onChange={(e) => set({ ...f, maxStopDays: e.target.value })} />
-          <Select label="Branch" value={f.branchId} onChange={(e) => set({ ...f, branchId: e.target.value })}>
-            <option value="">All branches</option>
+          <Input label={tr("Price")} required inputMode="decimal" value={f.price} onChange={(e) => set({ ...f, price: e.target.value })} />
+          <Input label={tr("Visit limit")} inputMode="numeric" placeholder={tr("No limit")} value={f.visitLimit} onChange={(e) => set({ ...f, visitLimit: e.target.value })} />
+          <Input label={tr("Stop days allowed")} inputMode="numeric" value={f.maxStopDays} onChange={(e) => set({ ...f, maxStopDays: e.target.value })} />
+          <Select label={tr("Branch")} value={f.branchId} onChange={(e) => set({ ...f, branchId: e.target.value })}>
+            <option value="">{tr("All branches")}</option>
             {branches.map((b) => (
               <option key={b.id} value={b.id}>{b.name}</option>
             ))}
@@ -114,7 +116,7 @@ export const PlansView: React.FC<SetupViewProps> = ({ can, branches }) => {
             <WeekdayPicker value={f.permittedDays} onChange={(d) => set({ ...f, permittedDays: d })} />
           </div>
           <div className="sm:col-span-2">
-            <Input label="Description" value={f.description} onChange={(e) => set({ ...f, description: e.target.value })} />
+            <Input label={tr("Description")} value={f.description} onChange={(e) => set({ ...f, description: e.target.value })} />
           </div>
         </FormSection>
       )}

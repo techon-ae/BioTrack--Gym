@@ -13,6 +13,7 @@ import { MembershipDialog, type MembershipDialogMode } from "./MembershipDialog"
 import { PaymentDialog, ReasonDialog, type ReasonAction } from "./MembershipActionDialogs";
 import { MembershipDetailDialog } from "./MembershipDetailDialog";
 import { MembershipFiltersPopover } from "./MembershipFiltersPopover";
+import { tr } from "@/i18n";
 
 interface MembershipsViewProps {
   can: CanFn;
@@ -27,7 +28,7 @@ function endText(m: MembershipRow, today: string) {
   return (
     <span>
       {m.endDate}
-      <span className={`block text-xs ${left <= 7 ? "text-danger" : "text-ink-3"}`}>{left === 1 ? "last day" : `${left} days left`}</span>
+      <span className={`block text-xs ${left <= 7 ? "text-danger" : "text-ink-3"}`}>{left === 1 ? tr("last day") : tr("{left} days left", { left })}</span>
     </span>
   );
 }
@@ -40,28 +41,28 @@ export const MembershipsView: React.FC<MembershipsViewProps> = ({ can, branches 
   const [reason, setReason] = useState<{ kind: ReasonAction; row: MembershipRow } | null>(null);
   const [paying, setPaying] = useState<MembershipRow | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
-  const activate = useMembershipAction(membershipsApi.activate, "Could not activate it.");
+  const activate = useMembershipAction(membershipsApi.activate, tr("Could not activate it."));
 
   const canCreate = can("memberships", "create");
   const canUpdate = can("memberships", "update");
   const canDelete = can("memberships", "delete");
 
   const invoice = useCallback((id: string, size: "full" | "small") => {
-    membershipsApi.openInvoice(id, size).catch((err) => toast.error(errorMessage(err, "Could not open the invoice.")));
+    membershipsApi.openInvoice(id, size).catch((err) => toast.error(errorMessage(err, tr("Could not open the invoice."))));
   }, []);
 
   const menu = useCallback(
     (m: MembershipRow): RowMenuItem[] => {
       const open = m.status !== "CANCELLED";
-      const items: RowMenuItem[] = [{ label: "Details and history", icon: Eye, onSelect: () => setViewing(m.id) }];
-      if (canUpdate && open) items.push({ label: "Edit", icon: Pencil, onSelect: () => setDialog({ kind: "edit", row: m }) });
-      if (canUpdate && m.status === "ACTIVE") items.push({ label: "Stop (freeze)", icon: Pause, onSelect: () => setReason({ kind: "stop", row: m }) });
-      if (canUpdate && m.status === "STOPPED") items.push({ label: "Activate", icon: Play, onSelect: () => activate.mutate(m.id) });
-      if (canCreate && open) items.push({ label: "Renew", icon: RefreshCw, onSelect: () => setDialog({ kind: "renew", row: m }) });
-      if (canUpdate && open && owedCents(m) > 0) items.push({ label: "Take payment", icon: Banknote, onSelect: () => setPaying(m) });
-      items.push({ label: "Invoice (A4)", icon: FileText, separated: true, onSelect: () => invoice(m.id, "full") });
-      items.push({ label: "Receipt (small)", icon: Receipt, onSelect: () => invoice(m.id, "small") });
-      if (canDelete && open) items.push({ label: "Cancel", icon: Ban, tone: "danger", separated: true, onSelect: () => setReason({ kind: "cancel", row: m }) });
+      const items: RowMenuItem[] = [{ label: tr("Details and history"), icon: Eye, onSelect: () => setViewing(m.id) }];
+      if (canUpdate && open) items.push({ label: tr("Edit"), icon: Pencil, onSelect: () => setDialog({ kind: "edit", row: m }) });
+      if (canUpdate && m.status === "ACTIVE") items.push({ label: tr("Stop (freeze)"), icon: Pause, onSelect: () => setReason({ kind: "stop", row: m }) });
+      if (canUpdate && m.status === "STOPPED") items.push({ label: tr("Activate"), icon: Play, onSelect: () => activate.mutate(m.id) });
+      if (canCreate && open) items.push({ label: tr("Renew"), icon: RefreshCw, onSelect: () => setDialog({ kind: "renew", row: m }) });
+      if (canUpdate && open && owedCents(m) > 0) items.push({ label: tr("Take payment"), icon: Banknote, onSelect: () => setPaying(m) });
+      items.push({ label: tr("Invoice (A4)"), icon: FileText, separated: true, onSelect: () => invoice(m.id, "full") });
+      items.push({ label: tr("Receipt (small)"), icon: Receipt, onSelect: () => invoice(m.id, "small") });
+      if (canDelete && open) items.push({ label: tr("Cancel"), icon: Ban, tone: "danger", separated: true, onSelect: () => setReason({ kind: "cancel", row: m }) });
       return items;
     },
     [canCreate, canUpdate, canDelete, activate, invoice]
@@ -69,10 +70,10 @@ export const MembershipsView: React.FC<MembershipsViewProps> = ({ can, branches 
 
   const columns = useMemo<ColumnDef<MembershipRow, unknown>[]>(
     () => [
-      { accessorKey: "invoiceNumber", header: "No.", meta: { label: "Invoice number" } },
+      { accessorKey: "invoiceNumber", header: tr("No."), meta: { label: tr("Invoice number") } },
       {
         id: "member",
-        header: "Member",
+        header: tr("Member"),
         cell: ({ row }) => (
           <span>
             <span className="font-medium text-ink">{row.original.memberName}</span>
@@ -80,15 +81,15 @@ export const MembershipsView: React.FC<MembershipsViewProps> = ({ can, branches 
           </span>
         ),
       },
-      { accessorKey: "planName", header: "Plan" },
-      { id: "branch", header: "Branch", cell: ({ row }) => row.original.branchName },
-      { id: "trainer", header: "Trainer", cell: ({ row }) => row.original.trainerName ?? "" },
-      { accessorKey: "startDate", header: "Start" },
-      { id: "end", header: "End", cell: ({ row }) => endText(row.original, today) },
-      { accessorKey: "totalAmount", header: "Price", meta: { label: "Final price" } },
+      { accessorKey: "planName", header: tr("Plan") },
+      { id: "branch", header: tr("Branch"), cell: ({ row }) => row.original.branchName },
+      { id: "trainer", header: tr("Trainer"), cell: ({ row }) => row.original.trainerName ?? "" },
+      { accessorKey: "startDate", header: tr("Start") },
+      { id: "end", header: tr("End"), cell: ({ row }) => endText(row.original, today) },
+      { accessorKey: "totalAmount", header: tr("Price"), meta: { label: tr("Final price") } },
       {
         id: "paid",
-        header: "Paid",
+        header: tr("Paid"),
         cell: ({ row }) => {
           const owed = owedCents(row.original);
           return owed > 0 ? <span className="text-danger">{row.original.paidAmount}</span> : row.original.paidAmount;
@@ -96,10 +97,10 @@ export const MembershipsView: React.FC<MembershipsViewProps> = ({ can, branches 
       },
       {
         id: "status",
-        header: "Status",
-        cell: ({ row }) => <StatusBadge status={row.original.status} label={SUBSCRIPTION_STATUS_LABEL[row.original.status]} />,
+        header: tr("Status"),
+        cell: ({ row }) => <StatusBadge status={row.original.status} label={tr(SUBSCRIPTION_STATUS_LABEL[row.original.status])} />,
       },
-      { id: "actions", header: "", enableHiding: false, cell: ({ row }) => <RowMenu items={menu(row.original)} label={`Actions for ${row.original.invoiceNumber}`} /> },
+      { id: "actions", header: "", enableHiding: false, cell: ({ row }) => <RowMenu items={menu(row.original)} label={tr("Actions for {invoiceNumber}", { invoiceNumber: row.original.invoiceNumber })} /> },
     ],
     [menu, today]
   );
@@ -114,29 +115,29 @@ export const MembershipsView: React.FC<MembershipsViewProps> = ({ can, branches 
             <Button
               variant="secondary"
               className="gap-1.5"
-              onClick={() => membershipsApi.exportExcel(list.filters).catch((err) => toast.error(errorMessage(err, "Could not export.")))}
+              onClick={() => membershipsApi.exportExcel(list.filters).catch((err) => toast.error(errorMessage(err, tr("Could not export."))))}
             >
               <FileDown className="w-3.5 h-3.5" />
-              Excel
+              {tr("Excel")}
             </Button>
             {canCreate && (
               <Button variant="primary" className="gap-1.5" onClick={() => setDialog({ kind: "new" })}>
                 <Plus className="w-3.5 h-3.5" />
-                Sell membership
+                {tr("Sell membership")}
               </Button>
             )}
           </>
         }
       >
-        <ToggleGroup type="single" value={list.filters.expiry} onValueChange={(v: string) => v && list.setFilters({ expiry: v as ExpiryFilter })}>
+        <ToggleGroup variant="segmented" type="single" value={list.filters.expiry} onValueChange={(v: string) => v && list.setFilters({ expiry: v as ExpiryFilter })}>
           {EXPIRY_FILTERS.map((e) => (
             <ToggleGroupItem key={e} value={e}>
-              {EXPIRY_FILTER_LABEL[e]}
-              {counts && <span className="ml-1.5 text-xs opacity-70">{counts[e]}</span>}
+              {tr(EXPIRY_FILTER_LABEL[e])}
+              {counts && <span className="ms-1.5 opacity-70">{counts[e]}</span>}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <SearchField value={list.filters.search} onValueChange={(v) => list.setFilters({ search: v })} placeholder="Name, code, phone or number" />
+        <SearchField value={list.filters.search} onValueChange={(v) => list.setFilters({ search: v })} placeholder={tr("Name, code, phone or number")} className="[&>input]:w-72" />
       </FilterBar>
 
       <DataTable
@@ -144,7 +145,7 @@ export const MembershipsView: React.FC<MembershipsViewProps> = ({ can, branches 
         data={list.data?.items ?? []}
         isLoading={list.isLoading}
         noun="membership"
-        emptyMessage="No memberships match."
+        emptyMessage={tr("No memberships match.")}
         columnsKey="memberships"
         onRowClick={(m) => setViewing(m.id)}
         serverPagination={{ page: list.page, pageSize: list.pageSize, total: list.data?.total ?? 0, onPageChange: list.setPage }}
