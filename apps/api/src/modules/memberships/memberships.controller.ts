@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Query, Res, StreamableFile, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { Response } from "express";
+import { isUUID } from "class-validator";
 import { JwtAuthGuard } from "../../common/guards/jwt-auth.guard";
 import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
@@ -57,6 +58,14 @@ export class MembershipsController {
   @ApiOperation({ summary: "Members to sell to (search by name, code or phone, at most 50)" })
   memberOptions(@CurrentUser() user: UserResponseDto, @Query("search") search?: string) {
     return this.memberships.memberOptions(user, search);
+  }
+
+  @Get("member-summary")
+  @RequirePermission(["memberships", "read"])
+  @ApiOperation({ summary: "Current membership and balance of each member (at most 200 ids, comma separated)" })
+  memberSummary(@CurrentUser() user: UserResponseDto, @Query("ids") ids?: string) {
+    const list = (ids ?? "").split(",").filter((id) => isUUID(id)).slice(0, 200);
+    return this.memberships.memberSummary(user, list);
   }
 
   @Get("trainer-options")

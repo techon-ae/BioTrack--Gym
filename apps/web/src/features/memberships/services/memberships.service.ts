@@ -36,6 +36,17 @@ export interface MembershipRow {
   createdAt: string;
 }
 
+export interface MemberSummary {
+  memberId: string;
+  planName: string;
+  endDate: string;
+  status: SubscriptionStatus;
+  /** Only while running: days including today. */
+  daysLeft: number | null;
+  /** Owed on all their memberships. */
+  balance: string;
+}
+
 export interface MembershipPayment {
   id: string;
   amount: string;
@@ -85,6 +96,8 @@ export interface MembershipFilters {
   endFrom: string;
   endTo: string;
   unpaid: boolean;
+  /** Only this member's memberships. */
+  memberId?: string;
 }
 
 export interface Option {
@@ -149,6 +162,8 @@ export const membershipsApi = {
   list: (f: MembershipFilters, page: number, pageSize: number) =>
     apiClient<MembershipPage>(`/memberships${filterQuery(f, { page, pageSize })}`),
   detail: (id: string) => apiClient<MembershipDetail>(`/memberships/${id}`),
+  /** Current membership and balance of the members on one page. */
+  memberSummary: (ids: string[]) => apiClient<MemberSummary[]>(`/memberships/member-summary?ids=${ids.join(",")}`),
   memberOptions: (search: string) => apiClient<Option[]>(`/memberships/member-options?search=${encodeURIComponent(search)}`),
   trainerOptions: () => apiClient<Option[]>("/memberships/trainer-options"),
   create: (input: CreateMembershipInput) => post<Saved & { invoiceNumber: string }>("/memberships", input),

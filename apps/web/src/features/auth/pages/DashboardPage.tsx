@@ -49,6 +49,7 @@ import { useMembers } from "../../members/hooks/useMembers";
 import { useUsers } from "../../users/hooks/useUsers";
 import { CreateUserModal } from "../../users/components/CreateUserModal";
 import { MembershipsView } from "../../memberships/components/MembershipsView";
+import { PaymentsView } from "../../payments/components/PaymentsView";
 import { PlansView } from "../../gym-setup/components/PlansView";
 import { PlanCategoriesView } from "../../gym-setup/components/PlanCategoriesView";
 import { PaymentMethodsView } from "../../gym-setup/components/PaymentMethodsView";
@@ -61,7 +62,7 @@ import { tr } from "@/i18n";
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
   "dashboard", "punches", "branches", "departments", "designations", "members", "groups",
-  "devices", "reports", "memberships", "plans", "plan-groups", "payment-methods", "discounts", "settings", "users", "permissions", "audit", "display", "company", "profile",
+  "devices", "reports", "memberships", "payments", "plans", "plan-groups", "payment-methods", "discounts", "settings", "users", "permissions", "audit", "display", "company", "profile",
 ]);
 
 export const DashboardPage: React.FC = () => {
@@ -511,6 +512,7 @@ export const DashboardPage: React.FC = () => {
                   )}
 
                   {activeTab === "memberships" && can("memberships", "read") && <MembershipsView can={can} branches={org.branches} />}
+                  {activeTab === "payments" && can("payments", "read") && <PaymentsView can={can} branches={org.branches} />}
                   {activeTab === "plans" && can("subscription_plans", "read") && <PlansView can={can} branches={org.branches} />}
                   {activeTab === "plan-groups" && can("subscription_plans", "read") && <PlanCategoriesView can={can} branches={org.branches} />}
                   {activeTab === "payment-methods" && can("payment_methods", "read") && <PaymentMethodsView can={can} branches={org.branches} />}

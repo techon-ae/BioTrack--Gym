@@ -140,7 +140,7 @@ export function SetupListShell<Item extends Base, Form>(props: SetupListShellPro
         onSubmit={submit}
         submitLabel={tr("Save")}
         isLoading={save.isPending}
-        footerNote={formError ? <span className="text-danger">{formError}</span> : undefined}
+        footerNote={formError ? <span className="text-bad">{formError}</span> : undefined}
       >
         {props.renderForm(form, setForm)}
       </FormDialog>

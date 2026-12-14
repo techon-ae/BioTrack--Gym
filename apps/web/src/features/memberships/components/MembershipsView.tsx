@@ -28,7 +28,7 @@ function endText(m: MembershipRow, today: string) {
   return (
     <span>
       {m.endDate}
-      <span className={`block text-xs ${left <= 7 ? "text-danger" : "text-ink-3"}`}>{left === 1 ? tr("last day") : tr("{left} days left", { left })}</span>
+      <span className={`block text-xs ${left <= 7 ? "text-bad" : "text-ink-3"}`}>{left === 1 ? tr("last day") : tr("{left} days left", { left })}</span>
     </span>
   );
 }
@@ -92,7 +92,7 @@ export const MembershipsView: React.FC<MembershipsViewProps> = ({ can, branches 
         header: tr("Paid"),
         cell: ({ row }) => {
           const owed = owedCents(row.original);
-          return owed > 0 ? <span className="text-danger">{row.original.paidAmount}</span> : row.original.paidAmount;
+          return owed > 0 ? <span className="text-bad">{row.original.paidAmount}</span> : row.original.paidAmount;
         },
       },
       {

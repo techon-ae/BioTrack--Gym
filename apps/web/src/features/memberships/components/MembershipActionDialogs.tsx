@@ -86,7 +86,7 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({ row, onClose }) =>
       submitLabel={tr("Save payment")}
       isLoading={pay.isPending}
       onSubmit={submit}
-      footerNote={error ? <span className="text-danger">{error}</span> : undefined}
+      footerNote={error ? <span className="text-bad">{error}</span> : undefined}
     >
       <FormSection>
         <Select label={tr("Paid by")} required value={form.paymentMethodId} onChange={(e) => setForm({ ...form, paymentMethodId: e.target.value })}>
