@@ -5,7 +5,10 @@ import {
   text,
   date,
   timestamp,
+  boolean,
+  numeric,
   uniqueIndex,
+  type AnyPgColumn,
   primaryKey,
   check,
 } from "drizzle-orm/pg-core";
@@ -48,6 +51,25 @@ export const members = pgTable(
     join_date: date("join_date"),
     end_date: date("end_date"),
     status: memberStatusEnum("status").default("ACTIVE").notNull(),
+    // Gym fields (BioTrack Gym phase 2).
+    national_id: varchar("national_id", { length: 50 }),
+    nationality: varchar("nationality", { length: 60 }),
+    address: text("address"),
+    city: varchar("city", { length: 100 }),
+    emergency_contact_name: varchar("emergency_contact_name", { length: 100 }),
+    emergency_contact_phone: varchar("emergency_contact_phone", { length: 40 }),
+    blood_group: varchar("blood_group", { length: 3 }),
+    height_cm: numeric("height_cm", { precision: 5, scale: 1 }),
+    weight_kg: numeric("weight_kg", { precision: 5, scale: 1 }),
+    medical_notes: text("medical_notes"),
+    notes: text("notes"),
+    // Who brought them (another member).
+    referred_by_member_id: uuid("referred_by_member_id").references((): AnyPgColumn => members.id, {
+      onDelete: "set null",
+    }),
+    whatsapp_opt_in: boolean("whatsapp_opt_in").default(true).notNull(),
+    // en or ar: the language of messages sent to them.
+    preferred_language: varchar("preferred_language", { length: 2 }).default("en").notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
@@ -61,6 +83,9 @@ export const members = pgTable(
     check("members_pin_format_chk", sql`${table.device_pin} ~ '^[A-Za-z0-9]{1,20}$'`),
     check("members_gender_chk", sql`${table.gender} IS NULL OR ${table.gender} IN ('MALE', 'FEMALE', 'OTHER')`),
     check("members_card_no_chk", sql`${table.card_no} IS NULL OR ${table.card_no} ~ '^[0-9]{1,10}$'`),
+    check("members_blood_group_chk", sql`${table.blood_group} IS NULL OR ${table.blood_group} IN ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')`),
+    check("members_language_chk", sql`${table.preferred_language} IN ('en', 'ar')`),
+    check("members_body_chk", sql`(${table.height_cm} IS NULL OR ${table.height_cm} BETWEEN 50 AND 260) AND (${table.weight_kg} IS NULL OR ${table.weight_kg} BETWEEN 10 AND 400)`),
     check("members_device_privilege_chk", sql`${table.device_privilege} IN ('USER', 'ADMIN')`),
   ]
 );

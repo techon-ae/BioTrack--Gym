@@ -10,6 +10,7 @@ import {
   users,
   rolePermissions,
 } from "./schema";
+import { seedGymDemo } from "./seed-gym-demo";
 
 /**
  * The demo company with its branches, two members and one login for each role, all with the
@@ -323,6 +324,8 @@ export async function seedDemoCompany(db: ReturnType<typeof createDbConnection>,
     }
   }
   console.log(`✅ Role Permissions verified`);
+
+  await seedGymDemo(db, { orgId, branchId: abuDhabiBranchId, johnId: johnMemberId, sarahId: sarahMemberId });
 
   console.log("\n=======================================================");
   console.log("🎉 ALL ROLES SEEDED SUCCESSFULLY WITH SIMPLE CREDENTIALS");
