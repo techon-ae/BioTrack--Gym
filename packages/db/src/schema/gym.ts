@@ -132,6 +132,8 @@ export const subscription_plans = pgTable(
     visit_limit: integer("visit_limit"),
     // Days a subscription of this plan may be stopped (frozen) in total.
     max_stop_days: integer("max_stop_days").default(0).notNull(),
+    // Weekdays (0 = Sunday) the plan lets people in; null = every day.
+    permitted_days: jsonb("permitted_days").$type<number[]>(),
     access_timezone_id: uuid("access_timezone_id").references(() => access_timezones.id, { onDelete: "set null" }),
     is_active: boolean("is_active").default(true).notNull(),
     created_at: createdAt(),
@@ -210,6 +212,12 @@ export const member_subscriptions = pgTable(
       .notNull()
       .references(() => branches.id, { onDelete: "restrict" }),
     plan_name: varchar("plan_name", { length: 120 }).notNull(),
+    // Printed on the invoice, e.g. MS-000012 (per company).
+    invoice_number: varchar("invoice_number", { length: 40 }).notNull(),
+    // The account of the trainer looking after the member, if any.
+    trainer_user_id: uuid("trainer_user_id").references(() => users.id, { onDelete: "set null" }),
+    // Weekdays (0 = Sunday) the member may come; null = every day. Copied from the plan.
+    permitted_days: jsonb("permitted_days").$type<number[]>(),
     start_date: date("start_date").notNull(),
     end_date: date("end_date").notNull(),
     status: subscriptionStatusEnum("status").default("ACTIVE").notNull(),
@@ -234,6 +242,7 @@ export const member_subscriptions = pgTable(
   },
   (t) => [
     index("member_subscriptions_org_member_idx").on(t.organization_id, t.member_id),
+    uniqueIndex("member_subscriptions_org_invoice_idx").on(t.organization_id, t.invoice_number),
     index("member_subscriptions_org_end_idx").on(t.organization_id, t.status, t.end_date),
     check("member_subscriptions_dates_chk", sql`${t.end_date} >= ${t.start_date}`),
     check(

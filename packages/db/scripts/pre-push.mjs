@@ -94,6 +94,13 @@ try {
       ).catch((err) => { if (err.code !== "42P01" && err.code !== "42703") throw err; });
     }
   }
+  // Phase 3: member_subscriptions.invoice_number is required. Give older rows a number first,
+  // so push can add the NOT NULL without asking to empty the table.
+  const { rows: subs } = await client.query("SELECT to_regclass('public.member_subscriptions') AS t");
+  if (subs[0].t) {
+    await client.query(`ALTER TABLE public.member_subscriptions ADD COLUMN IF NOT EXISTS invoice_number varchar(40)`);
+    await client.query(`UPDATE public.member_subscriptions s SET "invoice_number" = 'MS-' || lpad(x.n::text, 6, '0') FROM (SELECT "id", row_number() OVER (PARTITION BY "organization_id" ORDER BY "created_at", "id") AS n FROM public.member_subscriptions) x WHERE s."id" = x."id" AND s."invoice_number" IS NULL`);
+  }
   // Removed settings. Dropped here because push would stop to ask about losing data.
   for (const { table, column } of REMOVED_COLUMNS) {
     await client.query(`ALTER TABLE IF EXISTS public."${table}" DROP COLUMN IF EXISTS "${column}"`);

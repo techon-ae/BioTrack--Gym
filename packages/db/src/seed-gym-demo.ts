@@ -113,7 +113,7 @@ export async function seedGymDemo(
     const [monthly, quarterly] = await tx
       .insert(subscription_plans)
       .values([
-        { organization_id: orgId, category_id: general.id, name: "Monthly", duration_value: 1, duration_unit: "MONTH", price: "300.00", max_stop_days: 0, access_timezone_id: opening.id },
+        { organization_id: orgId, category_id: general.id, name: "Monthly", duration_value: 1, duration_unit: "MONTH", price: "300.00", max_stop_days: 0, permitted_days: [0, 1, 2, 3, 4, 6], access_timezone_id: opening.id },
         { organization_id: orgId, category_id: general.id, name: "Quarterly", duration_value: 3, duration_unit: "MONTH", price: "800.00", max_stop_days: 14, access_timezone_id: opening.id },
         { organization_id: orgId, category_id: general.id, name: "Annual", duration_value: 1, duration_unit: "YEAR", price: "2800.00", max_stop_days: 30, access_timezone_id: opening.id },
         { organization_id: orgId, category_id: general.id, name: "10-visit pass", duration_value: 30, duration_unit: "DAY", price: "250.00", visit_limit: 10 },
@@ -143,6 +143,8 @@ export async function seedGymDemo(
         plan_id: quarterly.id,
         branch_id: branchId,
         plan_name: quarterly.name,
+        invoice_number: "MS-000001",
+        trainer_user_id: by,
         start_date: johnStart,
         end_date: johnEnd,
         status: "ACTIVE",
@@ -169,14 +171,14 @@ export async function seedGymDemo(
     const [sarahOld] = await tx
       .insert(member_subscriptions)
       .values({
-        organization_id: orgId, member_id: sarahId, plan_id: monthly.id, branch_id: branchId, plan_name: monthly.name,
+        organization_id: orgId, member_id: sarahId, plan_id: monthly.id, branch_id: branchId, plan_name: monthly.name, invoice_number: "MS-000002",
         start_date: sarahOldStart, end_date: sarahOldEnd, status: "EXPIRED", price: "300.00", total_amount: "300.00", created_by_user_id: by,
       })
       .returning();
     const [sarahNew] = await tx
       .insert(member_subscriptions)
       .values({
-        organization_id: orgId, member_id: sarahId, plan_id: monthly.id, branch_id: branchId, plan_name: monthly.name,
+        organization_id: orgId, member_id: sarahId, plan_id: monthly.id, branch_id: branchId, plan_name: monthly.name, invoice_number: "MS-000003",
         start_date: sarahNewStart, end_date: sarahNewEnd, status: "ACTIVE", price: "300.00", total_amount: "300.00",
         renewed_from_id: sarahOld.id, created_by_user_id: by,
       })

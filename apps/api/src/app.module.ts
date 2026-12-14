@@ -11,6 +11,8 @@ import { UsersModule } from "./modules/users/users.module";
 import { DevicesModule } from "./modules/devices/devices.module";
 import { PunchesModule } from "./modules/punches/punches.module";
 import { ReportsModule } from "./modules/reports/reports.module";
+import { GymSetupModule } from "./modules/gym-setup/gym-setup.module";
+import { MembershipsModule } from "./modules/memberships/memberships.module";
 import { DevicePushModule } from "./modules/device-push/device-push.module";
 import { DeviceSyncModule } from "./modules/device-sync/device-sync.module";
 import { DeviceSyncSignalModule } from "./modules/device-sync/device-sync-signal";
@@ -38,6 +40,8 @@ import { TenantContextInterceptor } from "./common/interceptors/tenant-context.i
     UsersModule,
     DevicesModule,
     PunchesModule,
+    GymSetupModule,
+    MembershipsModule,
     ReportsModule,
     DevicePushModule,
     DeviceSyncSignalModule,

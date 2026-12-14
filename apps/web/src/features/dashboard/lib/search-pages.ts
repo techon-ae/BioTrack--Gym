@@ -15,6 +15,11 @@ export interface SearchPage {
 export const SEARCH_PAGES: SearchPage[] = [
   { to: "dashboard", title: "Dashboard", keywords: "home overview today", modules: [] },
   { to: "punches", title: "Punches", keywords: "clock log in out transactions", modules: ["punches"] },
+  { to: "memberships", title: "Memberships", keywords: "subscription renew freeze stop invoice expiry", modules: ["memberships"] },
+  { to: "plans", title: "Plans", keywords: "subscription plan price package", modules: ["subscription_plans"] },
+  { to: "plan-groups", title: "Plan groups", keywords: "subscription category", modules: ["subscription_plans"] },
+  { to: "payment-methods", title: "Payment methods", keywords: "cash card transfer", modules: ["payment_methods"] },
+  { to: "discounts", title: "Discounts", keywords: "discount code offer", modules: ["discounts"] },
   { to: "reports", title: "Reports", keywords: "export excel csv pdf punch log", modules: ["reports"] },
   { to: "members", title: "Members", keywords: "staff people workforce register user id", modules: ["members"] },
   { to: "groups", title: "Member Groups", keywords: "team", modules: ["member_groups"] },

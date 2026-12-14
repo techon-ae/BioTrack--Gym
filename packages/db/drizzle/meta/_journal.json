@@ -8,6 +8,13 @@
       "when": 1797240283303,
       "tag": "0000_gym_baseline",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797240750700,
+      "tag": "0001_membership_fields",
+      "breakpoints": true
     }
   ]
 }

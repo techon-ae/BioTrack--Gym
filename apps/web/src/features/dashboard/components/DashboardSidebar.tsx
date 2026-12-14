@@ -14,6 +14,11 @@ import {
   Users,
   Shield,
   BarChart3,
+  IdCard,
+  ClipboardList,
+  Layers,
+  Wallet,
+  Percent,
   PanelLeftClose,
   ChevronDown,
   ChevronsUpDown,
@@ -48,9 +53,9 @@ const SETTINGS_CATEGORY = "Settings";
 /** The sidebar's labelled groups. Each section of the menu belongs to one; the order inside a group follows the menu. */
 // Daily work first, then the one-time setup.
 const NAV_GROUPS: { id: string; label: string; categories: string[] }[] = [
-  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Reports"] },
+  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Gym", "Reports"] },
   { id: "people", label: "People and devices", categories: ["Workforce", "My Department", "Devices"] },
-  { id: "setup", label: "Setup", categories: ["Organization"] },
+  { id: "setup", label: "Setup", categories: ["Gym setup", "Organization"] },
 ];
 
 /** "DAILY OPERATION  -": a muted heading that folds its group of pages. */
@@ -171,6 +176,20 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           : []),
       ],
     });
+
+    // Gym: memberships sold at the desk.
+    if (can("memberships", "read")) {
+      sections.push({ category: "Gym", icon: IdCard, items: [{ id: "memberships", label: "Memberships", icon: IdCard }] });
+    }
+    // Gym setup lists, each following its own module.
+    const gymSetupItems: NavSection["items"] = [];
+    if (can("subscription_plans", "read")) {
+      gymSetupItems.push({ id: "plans", label: "Plans", icon: ClipboardList });
+      gymSetupItems.push({ id: "plan-groups", label: "Plan groups", icon: Layers });
+    }
+    if (can("payment_methods", "read")) gymSetupItems.push({ id: "payment-methods", label: "Payment methods", icon: Wallet });
+    if (can("discounts", "read")) gymSetupItems.push({ id: "discounts", label: "Discounts", icon: Percent });
+    if (gymSetupItems.length > 0) sections.push({ category: "Gym setup", icon: ClipboardList, items: gymSetupItems });
 
     // 2. ORGANIZATION (AREA A): every item follows its own module
     const organizationItems: NavSection["items"] = [];

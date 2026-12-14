@@ -15,6 +15,11 @@ import {
   UserCog,
   Zap,
   type LucideIcon,
+  IdCard,
+  ClipboardList,
+  Layers,
+  Wallet,
+  Percent,
 } from "lucide-react";
 
 export interface PageMeta {
@@ -31,6 +36,11 @@ export const PAGE_META: Record<string, PageMeta> = {
   branches: { section: "Organization", icon: Building2 },
   departments: { section: "Organization", icon: Users2 },
   designations: { section: "Organization", icon: Tag },
+  memberships: { section: "Gym", icon: IdCard },
+  plans: { section: "Gym", icon: ClipboardList },
+  "plan-groups": { section: "Gym", icon: Layers },
+  "payment-methods": { section: "Gym", icon: Wallet },
+  discounts: { section: "Gym", icon: Percent },
   members: { section: "Workforce", icon: Users },
   groups: { section: "Workforce", icon: FolderKanban },
   pins: { section: "Workforce", icon: Binary },
