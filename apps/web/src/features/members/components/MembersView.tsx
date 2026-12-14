@@ -1,6 +1,10 @@
 import React, { useCallback, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/features/auth/context/AuthContext";
+import { usePermissions } from "@/features/auth/hooks/usePermissions";
+import { membershipsApi } from "@/features/memberships/services/memberships.service";
 import { AvatarChip, Button, DataTable, FilterBar, FilterSelect, RowMenu, SearchField, StatusBadge, type ColumnDef, type ServerPagination } from "@biometric/ui";
-import type { MemberRecord } from "@biometric/shared";
+import { GENDER_LABEL, SUBSCRIPTION_STATUS_LABEL, toCents, type MemberRecord } from "@biometric/shared";
 import type { BranchItem, DepartmentItem } from "../../organization/services/organization.service";
 import { memberActions, type MemberActionHandlers } from "../lib/member-actions";
 import { MEMBER_STATUS_LABEL, memberName, memberPhotoUrl } from "../lib/member-display";
@@ -66,7 +70,50 @@ export const MembersView: React.FC<MembersViewProps> = ({
     [onOpenEdit, onRequestDelete, onOpenTransfer, onOpenTerminate, onReactivate]
   );
 
+  const { user } = useAuth();
+  const canSeeMemberships = usePermissions(user, "members").can("memberships", "read");
+  const ids = members.map((m) => m.id);
+  const summaries = useQuery({
+    // Under the memberships key, so selling or paying refreshes it.
+    queryKey: ["memberships", "member-summary", ids],
+    queryFn: () => membershipsApi.memberSummary(ids),
+    enabled: canSeeMemberships && ids.length > 0,
+  });
+  const byMember = useMemo(() => new Map((summaries.data ?? []).map((s) => [s.memberId, s])), [summaries.data]);
+
   const columns = useMemo<ColumnDef<MemberRecord>[]>(() => {
+    const membershipColumns: ColumnDef<MemberRecord>[] = canSeeMemberships
+      ? [
+          {
+            id: "membership",
+            header: tr("Membership"),
+            cell: ({ row }) => {
+              const m = byMember.get(row.original.id);
+              if (!m) return <span className="text-[13px] text-ink-3">{tr("None")}</span>;
+              return (
+                <div>
+                  <span className="text-[13px] text-ink">{m.planName}</span>
+                  <span className={`block text-[11px] ${m.status === "EXPIRED" || (m.daysLeft !== null && m.daysLeft <= 7) ? "text-bad" : "text-ink-3"}`}>
+                    {m.daysLeft === null
+                      ? `${tr(SUBSCRIPTION_STATUS_LABEL[m.status])} . ${m.endDate}`
+                      : m.daysLeft === 1
+                        ? tr("last day")
+                        : tr("{left} days left", { left: m.daysLeft })}
+                  </span>
+                </div>
+              );
+            },
+          },
+          {
+            id: "balance",
+            header: tr("Balance"),
+            cell: ({ row }) => {
+              const balance = byMember.get(row.original.id)?.balance ?? "0.00";
+              return <span className={`text-[13px] ${toCents(balance) > 0 ? "font-semibold text-bad" : "text-ink-3"}`}>{balance}</span>;
+            },
+          },
+        ]
+      : [];
     const base: ColumnDef<MemberRecord>[] = [
       {
         accessorKey: "memberCode",
@@ -85,10 +132,15 @@ export const MembersView: React.FC<MembersViewProps> = ({
           return (
             <div className="min-w-0">
               <AvatarChip name={memberName(emp)} src={memberPhotoUrl(emp)} />
-              <span className="mt-0.5 block truncate ps-1 text-[11px] text-ink-3">{emp.email || emp.mobile || emp.phone || tr("No contact")}</span>
+              <span className="mt-0.5 block truncate ps-1 text-[11px] text-ink-3">{[emp.mobile || emp.phone, emp.email].filter(Boolean).join(" . ") || tr("No contact")}</span>
             </div>
           );
         },
+      },
+      {
+        accessorKey: "gender",
+        header: tr("Gender"),
+        cell: ({ row }) => <span className="text-[13px] text-ink-2">{row.original.gender ? tr(GENDER_LABEL[row.original.gender]) : ""}</span>,
       },
       {
         accessorKey: "departmentName",
@@ -105,6 +157,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
         header: tr("Designation"),
         cell: ({ row }) => <span className="text-[13px] text-ink-2">{row.original.designationName || tr("Not set")}</span>,
       },
+      ...membershipColumns,
       {
         accessorKey: "joinDate",
         header: tr("Joined"),
@@ -138,7 +191,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
         ),
       },
     ];
-  }, [canUpdate, canDelete, actions]);
+  }, [canUpdate, canDelete, actions, canSeeMemberships, byMember]);
 
   const branchValue =
     branchesList.find((b) => b.name.toLowerCase() === branchFilter.toLowerCase())?.name ?? branchFilter;

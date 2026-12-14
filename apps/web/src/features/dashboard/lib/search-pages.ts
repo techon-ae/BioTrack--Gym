@@ -15,6 +15,7 @@ export interface SearchPage {
 export const SEARCH_PAGES: SearchPage[] = [
   { to: "dashboard", title: "Dashboard", keywords: "home overview today", modules: [] },
   { to: "punches", title: "Punches", keywords: "clock log in out transactions", modules: ["punches"] },
+  { to: "payments", title: "Payments", keywords: "money received receipt cash card totals", modules: ["payments"] },
   { to: "memberships", title: "Memberships", keywords: "subscription renew freeze stop invoice expiry", modules: ["memberships"] },
   { to: "plans", title: "Plans", keywords: "subscription plan price package", modules: ["subscription_plans"] },
   { to: "plan-groups", title: "Plan groups", keywords: "subscription category", modules: ["subscription_plans"] },

@@ -1,5 +1,6 @@
-import React from "react";
-import { Badge, FormDialog, FormField, FormSection, Input, Select, DatePicker } from "@biometric/ui";
+import React, { useEffect, useState } from "react";
+import { Badge, FormDialog, FormField, FormSection, Input, Select, DatePicker, Tabs, TabsContent, TabsList, TabsTrigger } from "@biometric/ui";
+import { MemberMemberships } from "./MemberMemberships";
 import type { MemberRecord } from "@biometric/shared";
 import { API_BASE_URL } from "@/lib/api-client";
 import type { DesignationItem } from "../../organization/services/organization.service";
@@ -66,6 +67,11 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
     : null;
   const status = member ? STATUS_BADGE[member.status] : null;
 
+  const [tab, setTab] = useState("profile");
+  useEffect(() => {
+    if (open) setTab("profile");
+  }, [open]);
+
   return (
     <FormDialog
       open={open}
@@ -84,6 +90,13 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
       isLoading={isLoading}
       footerNote={tr("Changes apply in the app. People already on a device keep what the device has.")}
     >
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList>
+          <TabsTrigger value="profile">{tr("Profile")}</TabsTrigger>
+          <TabsTrigger value="subscription">{tr("Subscription")}</TabsTrigger>
+          <TabsTrigger value="device">{tr("Device settings")}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="profile" className="space-y-5">
       <FormSection title={tr("Identity")} hint={tr("Fixed: set when the person was registered")}>
         <MemberPhotoField
           photo={photo}
@@ -135,10 +148,17 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
         </FormField>
       </FormSection>
 
-      <FormSection title={tr("Device")} hint={tr("Used when the person is added to a terminal")}>
-        <CardField values={values} onChange={set} />
-        <PrivilegeField values={values} onChange={set} />
-      </FormSection>
+        </TabsContent>
+        <TabsContent value="subscription">
+          {member && <MemberMemberships memberId={member.id} memberLabel={`${member.firstName} ${member.lastName ?? ""} (${member.memberCode})`} />}
+        </TabsContent>
+        <TabsContent value="device">
+          <FormSection title={tr("Device")} hint={tr("Active members are sent to the branch's devices automatically; making someone inactive or ending them takes them off.")}>
+            <CardField values={values} onChange={set} />
+            <PrivilegeField values={values} onChange={set} />
+          </FormSection>
+        </TabsContent>
+      </Tabs>
     </FormDialog>
   );
 };

@@ -6,6 +6,7 @@ import {
   desc,
   eq,
   ilike,
+  inArray,
   member_subscription_events,
   member_subscriptions as s,
   members,
@@ -19,7 +20,10 @@ import {
   users,
 } from "@biometric/db";
 import {
+  daysLeft,
   expiryRange,
+  fromCents,
+  toCents,
   localDateOf,
   type ReportColumn,
   type ReportRow,
@@ -85,6 +89,17 @@ export interface MembershipEvent {
   reason: string | null;
   by: string | null;
   createdAt: Date;
+}
+
+export interface MemberSummary {
+  memberId: string;
+  planName: string;
+  endDate: string;
+  status: string;
+  /** Only while running: days including today. */
+  daysLeft: number | null;
+  /** Owed on all their memberships. */
+  balance: string;
 }
 
 export interface Option {
@@ -259,6 +274,54 @@ export class MembershipsService {
       })
     );
     return Object.fromEntries(entries) as Record<"ALL" | "WEEK" | "MONTH" | "EXPIRED", number>;
+  }
+
+  /**
+   * For the members list: each person's current membership (running or stopped, else the next
+   * one, else the last one) and what they still owe on all of them. Cancelled ones are left out.
+   */
+  async memberSummary(user: UserResponseDto, ids: string[]): Promise<MemberSummary[]> {
+    if (ids.length === 0) return [];
+    const today = await this.today(orgOf(user));
+    const scope = scopeOf(user);
+    const rows = await this.db
+      .select({
+        memberId: s.member_id,
+        planName: s.plan_name,
+        endDate: s.end_date,
+        status: statusSql(today),
+        total: s.total_amount,
+        paid: paidSql,
+      })
+      .from(s)
+      .innerJoin(members, eq(members.id, s.member_id))
+      .where(
+        and(
+          eq(s.organization_id, orgOf(user)),
+          memberWhere(scope),
+          branchWhere(scope, s.branch_id),
+          inArray(s.member_id, ids),
+          sql`${s.status} <> 'CANCELLED'`
+        )
+      )
+      .orderBy(desc(s.end_date));
+    const rank = (status: string) => (status === "ACTIVE" || status === "STOPPED" ? 0 : status === "PENDING" ? 1 : 2);
+    const best = new Map<string, (typeof rows)[number]>();
+    const owed = new Map<string, number>();
+    for (const r of rows) {
+      owed.set(r.memberId, (owed.get(r.memberId) ?? 0) + toCents(r.total) - toCents(r.paid));
+      const found = best.get(r.memberId);
+      // Rows come latest end first, so among equals the latest one stays.
+      if (!found || rank(r.status) < rank(found.status)) best.set(r.memberId, r);
+    }
+    return [...best.values()].map((r) => ({
+      memberId: r.memberId,
+      planName: r.planName,
+      endDate: r.endDate,
+      status: r.status,
+      daysLeft: r.status === "ACTIVE" ? daysLeft(r.endDate, today) : null,
+      balance: fromCents(owed.get(r.memberId) ?? 0),
+    }));
   }
 
   /** One membership the person may see, else 404. */

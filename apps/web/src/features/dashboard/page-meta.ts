@@ -1,4 +1,4 @@
-import {
+import { Banknote,
   BarChart3,
   Binary,
   Building2,
@@ -37,6 +37,7 @@ export const PAGE_META: Record<string, PageMeta> = {
   departments: { section: "Organization", icon: Users2 },
   designations: { section: "Organization", icon: Tag },
   memberships: { section: "Gym", icon: IdCard },
+  payments: { section: "Gym", icon: Banknote },
   plans: { section: "Gym", icon: ClipboardList },
   "plan-groups": { section: "Gym", icon: Layers },
   "payment-methods": { section: "Gym", icon: Wallet },

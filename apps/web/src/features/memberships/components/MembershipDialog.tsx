@@ -13,7 +13,7 @@ import { tr } from "@/i18n";
 import { durationLabel } from "../../gym-setup/components/duration";
 
 /** new: sell one; edit: change terms and dates; renew: sell the next one after `row`. */
-export type MembershipDialogMode = { kind: "new" } | { kind: "edit"; row: MembershipRow } | { kind: "renew"; row: MembershipRow };
+export type MembershipDialogMode = { kind: "new"; member?: { id: string; label: string } } | { kind: "edit"; row: MembershipRow } | { kind: "renew"; row: MembershipRow };
 
 interface MembershipDialogProps {
   mode: MembershipDialogMode | null;
@@ -45,7 +45,7 @@ function initialForm(mode: MembershipDialogMode, today: string, discounts: Disco
     memberId: "", memberLabel: "", planId: "", trainerUserId: "", price: "", discountId: "", extraDiscount: "",
     startDate: today, endDate: "", permittedDays: null, notes: "", paymentMethodId: "", payAmount: "", reference: "",
   };
-  if (mode.kind === "new") return blank;
+  if (mode.kind === "new") return { ...blank, memberId: mode.member?.id ?? "", memberLabel: mode.member?.label ?? "" };
   const r = mode.row;
   const shared = { ...blank, memberId: r.memberId, memberLabel: `${r.memberName} (${r.memberCode})`, planId: r.planId, trainerUserId: r.trainerUserId ?? "", permittedDays: r.permittedDays };
   if (mode.kind === "renew") return { ...shared, startDate: renewalStart(r.endDate, today) };
@@ -78,7 +78,7 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
   const members = useQuery({
     queryKey: ["memberships", "member-options", memberSearch],
     queryFn: () => membershipsApi.memberOptions(memberSearch),
-    enabled: mode?.kind === "new",
+    enabled: mode?.kind === "new" && !mode.member,
   });
 
   const plan = plans.items.find((p) => p.id === form?.planId);
@@ -107,6 +107,8 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    // This dialog can sit on top of the member form, which must not be sent with it.
+    e.stopPropagation();
     if (mode.kind === "new" && !form.memberId) return setError(tr("Pick a member."));
     if (!form.planId) return setError(tr("Pick a plan."));
     if (form.price && !MONEY.test(form.price)) return setError(tr("Enter a price such as 250 or 250.50."));
@@ -143,11 +145,11 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
       onSubmit={submit}
       submitLabel={mode.kind === "renew" ? tr("Renew") : tr("Save")}
       isLoading={create.isPending || update.isPending || renew.isPending}
-      footerNote={error ? <span className="text-danger">{error}</span> : <span>{tr("Final price:") + " "}<strong className="text-ink">{fromCents(Math.max(totalCents, 0))}</strong></span>}
+      footerNote={error ? <span className="text-bad">{error}</span> : <span>{tr("Final price:") + " "}<strong className="text-ink">{fromCents(Math.max(totalCents, 0))}</strong></span>}
     >
       <FormSection columns={2}>
         <FormField label={tr("Member")} required>
-          {mode.kind === "new" ? (
+          {mode.kind === "new" && !mode.member ? (
             <Combobox
               options={(members.data ?? []).map((m) => ({ value: m.id, label: m.name }))}
               value={form.memberId}

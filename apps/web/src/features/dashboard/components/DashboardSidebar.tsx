@@ -1,6 +1,6 @@
 import { BrandLogo, BrandMark } from "@/components/BrandMark";
 import React, { useEffect, useMemo } from "react";
-import {
+import { Banknote,
   LayoutDashboard,
   Zap,
   Building2,
@@ -182,9 +182,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     });
 
     // Gym: memberships sold at the desk.
-    if (can("memberships", "read")) {
-      sections.push({ category: "Gym", icon: IdCard, items: [{ id: "memberships", label: "Memberships", icon: IdCard }] });
-    }
+    const deskItems: NavSection["items"] = [];
+    if (can("memberships", "read")) deskItems.push({ id: "memberships", label: "Memberships", icon: IdCard });
+    if (can("payments", "read")) deskItems.push({ id: "payments", label: "Payments", icon: Banknote });
+    if (deskItems.length > 0) sections.push({ category: "Gym", icon: IdCard, items: deskItems });
     // Gym setup lists, each following its own module.
     const gymSetupItems: NavSection["items"] = [];
     if (can("subscription_plans", "read")) {

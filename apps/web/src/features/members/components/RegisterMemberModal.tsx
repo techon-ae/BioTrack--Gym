@@ -1,5 +1,8 @@
-import React from "react";
-import { FormDialog, FormField, FormSection, Input, Select, DatePicker } from "@biometric/ui";
+import React, { useEffect, useState } from "react";
+import { FormDialog, FormField, FormSection, Input, Select, DatePicker, Tabs, TabsContent, TabsList, TabsTrigger } from "@biometric/ui";
+import { useAuth } from "@/features/auth/context/AuthContext";
+import { usePermissions } from "@/features/auth/hooks/usePermissions";
+import { SaleFields, type FirstSale } from "./SaleFields";
 import type { BranchItem, DepartmentItem, DesignationItem } from "../../organization/services/organization.service";
 import { useOnlyBranch } from "@/lib/useOnlyBranch";
 import { MemberPhotoField } from "./MemberPhotoField";
@@ -34,6 +37,8 @@ interface RegisterMemberModalProps {
   /** The chosen photo (already shrunk), or null. */
   photo: Blob | null;
   onPhotoChange: (photo: Blob | null) => void;
+  sale: FirstSale;
+  onSaleChange: (sale: FirstSale) => void;
   branchesList: BranchItem[];
   departmentsList: DepartmentItem[];
   designationsList: DesignationItem[];
@@ -48,6 +53,8 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
   onDataChange,
   photo,
   onPhotoChange,
+  sale,
+  onSaleChange,
   branchesList,
   departmentsList,
   designationsList,
@@ -59,6 +66,13 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
     const firstDepartment = departmentsList.find((d) => d.branchId === branchId);
     set({ branchId, departmentId: firstDepartment?.id ?? "" });
   });
+
+  const { user } = useAuth();
+  const canSell = usePermissions(user, "members").can("memberships", "create");
+  const [tab, setTab] = useState("profile");
+  useEffect(() => {
+    if (open) setTab("profile");
+  }, [open]);
 
   return (
     <FormDialog
@@ -77,6 +91,13 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
         </>
       }
     >
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList>
+          <TabsTrigger value="profile">{tr("Profile")}</TabsTrigger>
+          {canSell && <TabsTrigger value="subscription">{tr("Subscription")}</TabsTrigger>}
+          <TabsTrigger value="device">{tr("Device settings")}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="profile" className="space-y-5">
       <FormSection title={tr("Identity")}>
         <MemberPhotoField photo={photo} onChange={onPhotoChange} />
         {/* One number: the member code, and the ID the person is enrolled under on the device. */}
@@ -174,10 +195,19 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
         </FormField>
       </FormSection>
 
-      <FormSection title={tr("Device")} hint={tr("Used when the person is added to a terminal")}>
-        <CardField values={memberData} onChange={set} />
-        <PrivilegeField values={memberData} onChange={set} />
-      </FormSection>
+        </TabsContent>
+        {canSell && (
+          <TabsContent value="subscription">
+            <SaleFields sale={sale} onChange={onSaleChange} branchId={memberData.branchId} />
+          </TabsContent>
+        )}
+        <TabsContent value="device">
+          <FormSection title={tr("Device")} hint={tr("Active members are sent to the branch's devices automatically; making someone inactive or ending them takes them off.")}>
+            <CardField values={memberData} onChange={set} />
+            <PrivilegeField values={memberData} onChange={set} />
+          </FormSection>
+        </TabsContent>
+      </Tabs>
     </FormDialog>
   );
 };

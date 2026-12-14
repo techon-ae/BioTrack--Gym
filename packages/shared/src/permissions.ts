@@ -211,7 +211,7 @@ export const PERMISSION_MODULES = [
     label: "Payments",
     description: "Money received from members.",
     area: "Gym",
-    enforced: false,
+    enforced: true,
     hints: {
       read: "See payments",
       create: "Take payments",
@@ -454,7 +454,7 @@ export const MODULE_KEYS: readonly ModuleKey[] = PERMISSION_MODULES.map((m) => m
  * devices or accounts is never stuck with empty choices. Data access still limits the lists.
  */
 export const STRUCTURE_LIST_READERS = {
-  branches: ["branches", "members", "devices", "users", "memberships", "subscription_plans"],
+  branches: ["branches", "members", "devices", "users", "memberships", "subscription_plans", "payments"],
   departments: ["departments", "members", "users"],
   designations: ["designations", "members"],
 } as const satisfies Record<"branches" | "departments" | "designations", readonly ModuleKey[]>;
@@ -538,6 +538,7 @@ const GYM_DESK: Overrides = {
   subscription_plans: readOnly(),
   payment_methods: readOnly(),
   discounts: readOnly(),
+  payments: fullAccess(),
 };
 
 /** Defaults keep today's access: what each role could already see or do. */
@@ -565,6 +566,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
   MANAGER: buildRole({
     ...STRUCTURE_READ,
     memberships: readOnly(),
+    payments: readOnly(),
     members: readOnly(),
     member_groups: readOnly(),
   }),
@@ -616,5 +618,6 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
     subscription_plans: defaults.subscription_plans,
     payment_methods: defaults.payment_methods,
     discounts: defaults.discounts,
+    payments: defaults.payments,
   };
 }

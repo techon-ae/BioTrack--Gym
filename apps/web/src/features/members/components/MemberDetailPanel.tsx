@@ -7,6 +7,7 @@ import { useMemberDetail } from "../hooks/useMemberDetail";
 import { EDIT_MEMBER_LABEL, memberActions, type MemberActionHandlers } from "../lib/member-actions";
 import { MEMBER_STATUS_LABEL, memberName, memberPhotoUrl } from "../lib/member-display";
 import { MemberDetails } from "./MemberDetails";
+import { MemberMemberships } from "./MemberMemberships";
 import { tr } from "@/i18n";
 
 interface MemberDetailPanelProps {
@@ -69,6 +70,10 @@ export const MemberDetailPanel: React.FC<MemberDetailPanelProps> = (props) => {
             <X className="h-4 w-4" />
           </Button>
         </div>
+      </Card>
+
+      <Card className="border border-slate-200 bg-white p-5">
+        <MemberMemberships memberId={member.id} memberLabel={`${name} (${member.memberCode})`} />
       </Card>
 
       <MemberDetails member={member} />

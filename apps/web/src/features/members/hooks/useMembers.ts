@@ -13,7 +13,8 @@ import type {
 import { localToday } from "@/lib/local-date";
 import type { EditMemberValues } from "../components/EditMemberModal";
 import { tr } from "@/i18n";
-
+import { membershipsApi } from "@/features/memberships/services/memberships.service";
+import { EMPTY_SALE, type FirstSale } from "../components/SaleFields";
 export const membersKeys = {
   members: ["members", "list"] as const,
   options: ["members", "options"] as const,
@@ -195,18 +196,39 @@ export function useMembers({
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
   const [registerForm, setRegisterForm] = useState(emptyMemberForm);
   const [registerPhoto, setRegisterPhoto] = useState<Blob | null>(null);
+  const [registerSale, setRegisterSale] = useState<FirstSale>(EMPTY_SALE);
   const registerMutation = useMutation({
     // The photo goes up right after the member exists; a failed upload never undoes the registration.
     mutationFn: async (payload: Parameters<typeof membersApi.createMember>[0]) => {
       const created = await membersApi.createMember(payload);
       let photoFailed = false;
       if (registerPhoto) await membersApi.uploadPhoto(created.id, registerPhoto).catch(() => (photoFailed = true));
-      return { created, photoFailed };
+      // The membership is sold after the member exists; a refusal never undoes the registration.
+      let saleError = "";
+      if (registerSale.planId) {
+        const paid = registerSale.payAmount.trim();
+        await membershipsApi
+          .create({
+            memberId: created.id,
+            planId: registerSale.planId,
+            startDate: registerSale.startDate || new Date().toLocaleDateString("en-CA"),
+            trainerUserId: null,
+            discountId: null,
+            permittedDays: registerSale.permittedDays,
+            notes: null,
+            payment: paid ? { paymentMethodId: registerSale.paymentMethodId, amount: paid } : undefined,
+          })
+          .catch((err) => (saleError = errorMessage(err, tr("Could not save the membership."))));
+      }
+      return { created, photoFailed, saleError };
     },
-    onSuccess: ({ created, photoFailed }) => {
+    onSuccess: ({ created, photoFailed, saleError }) => {
       toast.success(tr("Member {firstName} ({memberCode}) registered!", { firstName: created.firstName, memberCode: created.memberCode }));
       if (photoFailed) toast.warning(tr("The photo could not be uploaded."));
+      if (saleError) toast.error(tr("The member was saved, but not the membership: {reason}", { reason: saleError }));
+      queryClient.invalidateQueries({ queryKey: ["memberships"] });
       setIsRegisterOpen(false);
+      setRegisterSale(EMPTY_SALE);
       setRegisterForm(emptyMemberForm());
       setRegisterPhoto(null);
       refreshMembers();
@@ -225,6 +247,15 @@ export function useMembers({
     }
     if (!registerForm.branchId || !registerForm.departmentId) {
       toast.error(tr("Branch and Department are required"));
+      return;
+    }
+    const paid = registerSale.planId ? registerSale.payAmount.trim() : "";
+    if (paid && !/^\d+(\.\d{1,2})?$/.test(paid)) {
+      toast.error(tr("Enter the amount paid."));
+      return;
+    }
+    if (paid && !registerSale.paymentMethodId) {
+      toast.error(tr("Pick how the member paid."));
       return;
     }
     registerMutation.mutate({
@@ -468,6 +499,8 @@ export function useMembers({
       onDataChange: setRegisterForm,
       photo: registerPhoto,
       onPhotoChange: setRegisterPhoto,
+      sale: registerSale,
+      onSaleChange: setRegisterSale,
       branchesList: branches,
       departmentsList: departments,
       designationsList: designations,
