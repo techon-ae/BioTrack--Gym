@@ -19,6 +19,10 @@ import { Banknote,
   Layers,
   Wallet,
   Percent,
+  Package,
+  Boxes,
+  Truck,
+  PackagePlus,
   PanelLeftClose,
   ChevronDown,
   ChevronsUpDown,
@@ -55,7 +59,7 @@ const SETTINGS_CATEGORY = "Settings";
 /** The sidebar's labelled groups. Each section of the menu belongs to one; the order inside a group follows the menu. */
 // Daily work first, then the one-time setup.
 const NAV_GROUPS: { id: string; label: string; categories: string[] }[] = [
-  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Gym", "Reports"] },
+  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Gym", "Inventory", "Reports"] },
   { id: "people", label: "People and devices", categories: ["Workforce", "My Department", "Devices"] },
   { id: "setup", label: "Setup", categories: ["Gym setup", "Organization"] },
 ];
@@ -186,6 +190,15 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     if (can("memberships", "read")) deskItems.push({ id: "memberships", label: "Memberships", icon: IdCard });
     if (can("payments", "read")) deskItems.push({ id: "payments", label: "Payments", icon: Banknote });
     if (deskItems.length > 0) sections.push({ category: "Gym", icon: IdCard, items: deskItems });
+    // Inventory: products, suppliers and the invoices that add stock.
+    const inventoryItems: NavSection["items"] = [];
+    if (can("products", "read")) {
+      inventoryItems.push({ id: "products", label: "Products", icon: Package });
+      inventoryItems.push({ id: "product-groups", label: "Product groups", icon: Boxes });
+    }
+    if (can("suppliers", "read")) inventoryItems.push({ id: "suppliers", label: "Suppliers", icon: Truck });
+    if (can("stock_invoices", "read")) inventoryItems.push({ id: "stock-invoices", label: "Purchases", icon: PackagePlus });
+    if (inventoryItems.length > 0) sections.push({ category: "Inventory", icon: Package, items: inventoryItems });
     // Gym setup lists, each following its own module.
     const gymSetupItems: NavSection["items"] = [];
     if (can("subscription_plans", "read")) {

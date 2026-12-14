@@ -168,6 +168,45 @@ export const PERMISSION_MODULES = [
     },
   },
   {
+    key: "products",
+    label: "Products",
+    description: "Shop items and their groups, prices, minimum stock and pictures.",
+    area: "Inventory",
+    enforced: true,
+    hints: {
+      read: "See products and stock",
+      create: "Add products and product groups",
+      update: "Edit or switch off products",
+      delete: "Delete unused products",
+    },
+  },
+  {
+    key: "suppliers",
+    label: "Suppliers",
+    description: "Companies the gym buys stock from.",
+    area: "Inventory",
+    enforced: true,
+    hints: {
+      read: "See suppliers",
+      create: "Add suppliers",
+      update: "Edit or switch off suppliers",
+      delete: "Delete unused suppliers",
+    },
+  },
+  {
+    key: "stock_invoices",
+    label: "Purchases and opening stock",
+    description: "Invoices that add stock: purchases from suppliers and opening stock.",
+    area: "Inventory",
+    enforced: true,
+    hints: {
+      read: "See purchase and opening-stock invoices",
+      create: "Enter invoices",
+      update: "Edit drafts, post and void invoices",
+      delete: "Delete draft invoices",
+    },
+  },
+  {
     key: "reports",
     label: "Reports & Export",
     description: "Reports and export (CSV, Excel, PDF).",
@@ -454,7 +493,7 @@ export const MODULE_KEYS: readonly ModuleKey[] = PERMISSION_MODULES.map((m) => m
  * devices or accounts is never stuck with empty choices. Data access still limits the lists.
  */
 export const STRUCTURE_LIST_READERS = {
-  branches: ["branches", "members", "devices", "users", "memberships", "subscription_plans", "payments"],
+  branches: ["branches", "members", "devices", "users", "memberships", "subscription_plans", "payments", "stock_invoices", "products"],
   departments: ["departments", "members", "users"],
   designations: ["designations", "members"],
 } as const satisfies Record<"branches" | "departments" | "designations", readonly ModuleKey[]>;
@@ -539,6 +578,14 @@ const GYM_DESK: Overrides = {
   payment_methods: readOnly(),
   discounts: readOnly(),
   payments: fullAccess(),
+  products: readOnly(),
+};
+
+/** Stock work at a branch: enter the invoices that add stock; products and suppliers are company-wide lists, read here. */
+const STOCK_KEEPER: Overrides = {
+  products: readOnly(),
+  suppliers: readOnly(),
+  stock_invoices: fullAccess(),
 };
 
 /** Defaults keep today's access: what each role could already see or do. */
@@ -556,6 +603,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
   BRANCH_ADMIN: buildRole({
     ...STRUCTURE_READ,
     ...GYM_DESK,
+    ...STOCK_KEEPER,
     members: fullAccess(),
     member_groups: fullAccess(),
     devices: fullAccess(),
@@ -619,5 +667,8 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
     payment_methods: defaults.payment_methods,
     discounts: defaults.discounts,
     payments: defaults.payments,
+    products: defaults.products,
+    suppliers: defaults.suppliers,
+    stock_invoices: defaults.stock_invoices,
   };
 }

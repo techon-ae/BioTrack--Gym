@@ -265,17 +265,17 @@ export async function seedGymDemo(
       return { inv, total: subtotal + tax };
     };
 
-    await invoice("OPENING_STOCK", "OB-0001", addDays(today, -60), [
+    await invoice("OPENING_STOCK", "OB-000001", addDays(today, -60), [
       { product: whey, qty: 10, price: 170 },
       { product: water, qty: 96, price: 1 },
       { product: energy, qty: 48, price: 6.5 },
       { product: towel, qty: 20, price: 15 },
     ]);
-    await invoice("PURCHASE", "PUR-0001", addDays(today, -20), [
+    await invoice("PURCHASE", "PUR-000001", addDays(today, -20), [
       { product: whey, qty: 6, price: 170 },
       { product: water, qty: 48, price: 1 },
     ], { supplier_id: supplier.id, supplier_ref: "FS-2291" });
-    const sale = await invoice("SALE", "INV-0001", addDays(today, -3), [
+    const sale = await invoice("SALE", "INV-000001", addDays(today, -3), [
       { product: whey, qty: 1, price: 250 },
       { product: water, qty: 2, price: 3 },
     ], { member_id: johnId });

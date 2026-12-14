@@ -1,5 +1,5 @@
 import PDFDocument from "pdfkit";
-import { cellText, type ReportColumn, type ReportRow } from "@biometric/shared";
+import { cellText, isNumericColumn, type ReportColumn, type ReportRow } from "@biometric/shared";
 
 const INK = "#0f172a";
 const MUTED = "#64748b";
@@ -92,7 +92,7 @@ export function reportToPdf(input: ReportPdfInput): Promise<Buffer> {
   const fontSize = columns.length > 14 ? 6.5 : columns.length > 9 ? 7.5 : 8.5;
   const rowH = fontSize + 10;
   const widths = columnWidths(columns, rows, inner, fontSize, wide);
-  const right = columns.map((c) => c.type === "minutes" || c.type === "number");
+  const right = columns.map(isNumericColumn);
   const cellPad = wide ? 3 : 6;
 
   // Title band (first page only)

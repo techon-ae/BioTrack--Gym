@@ -20,6 +20,10 @@ const TAB_MODULE: Record<string, ModuleKey> = {
   "plan-groups": "subscription_plans",
   "payment-methods": "payment_methods",
   discounts: "discounts",
+  products: "products",
+  "product-groups": "products",
+  suppliers: "suppliers",
+  "stock-invoices": "stock_invoices",
 };
 
 export const canReadAny = (can: CanFn, modules: readonly ModuleKey[]) => modules.some((m) => can(m, "read"));

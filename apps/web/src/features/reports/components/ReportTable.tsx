@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { DataTable, cn, type ColumnDef, type ServerPagination, formatClock } from "@biometric/ui";
-import { cellText, type ReportColumn, type ReportRow } from "@biometric/shared";
+import { cellText, isNumericColumn, type ReportColumn, type ReportRow } from "@biometric/shared";
 import { formatDay } from "@/lib/dates";
 import { tr } from "@/i18n";
 
@@ -62,7 +62,7 @@ function renderCell(column: ReportColumn, row: ReportRow): React.ReactNode {
   if (column.type === "status") text = tr(text);
   if (column.type === "time") text = formatClock(text, { seconds: true });
   else if (column.type === "datetime") text = text.replace(/(\d{1,2}:\d{2}(?::\d{2})?)$/, (t) => formatClock(t, { seconds: true }));
-  return column.type === "minutes" || column.type === "number" ? (
+  return isNumericColumn(column) ? (
     <span className="tabular-nums">{text}</span>
   ) : (
     <span className={column.type === "time" || column.type === "datetime" ? "whitespace-nowrap tabular-nums" : undefined}>{text}</span>

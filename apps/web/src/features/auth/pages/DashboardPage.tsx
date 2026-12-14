@@ -54,6 +54,10 @@ import { PlansView } from "../../gym-setup/components/PlansView";
 import { PlanCategoriesView } from "../../gym-setup/components/PlanCategoriesView";
 import { PaymentMethodsView } from "../../gym-setup/components/PaymentMethodsView";
 import { DiscountsView } from "../../gym-setup/components/DiscountsView";
+import { ProductsView } from "../../inventory/components/ProductsView";
+import { ProductCategoriesView } from "../../inventory/components/ProductCategoriesView";
+import { SuppliersView } from "../../inventory/components/SuppliersView";
+import { StockInvoicesView } from "../../inventory/components/StockInvoicesView";
 import { accountName } from "../../users/lib/account-name";
 import { useT } from "../../../i18n";
 import { tr } from "@/i18n";
@@ -62,7 +66,7 @@ import { tr } from "@/i18n";
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
   "dashboard", "punches", "branches", "departments", "designations", "members", "groups",
-  "devices", "reports", "memberships", "payments", "plans", "plan-groups", "payment-methods", "discounts", "settings", "users", "permissions", "audit", "display", "company", "profile",
+  "devices", "reports", "memberships", "payments", "plans", "plan-groups", "payment-methods", "discounts", "products", "product-groups", "suppliers", "stock-invoices", "settings", "users", "permissions", "audit", "display", "company", "profile",
 ]);
 
 export const DashboardPage: React.FC = () => {
@@ -517,6 +521,11 @@ export const DashboardPage: React.FC = () => {
                   {activeTab === "plan-groups" && can("subscription_plans", "read") && <PlanCategoriesView can={can} branches={org.branches} />}
                   {activeTab === "payment-methods" && can("payment_methods", "read") && <PaymentMethodsView can={can} branches={org.branches} />}
                   {activeTab === "discounts" && can("discounts", "read") && <DiscountsView can={can} branches={org.branches} />}
+
+                  {activeTab === "products" && can("products", "read") && <ProductsView can={can} branches={org.branches} />}
+                  {activeTab === "product-groups" && can("products", "read") && <ProductCategoriesView can={can} branches={org.branches} />}
+                  {activeTab === "suppliers" && can("suppliers", "read") && <SuppliersView can={can} branches={org.branches} />}
+                  {activeTab === "stock-invoices" && can("stock_invoices", "read") && <StockInvoicesView can={can} branches={org.branches} />}
 
                   {activeTab === "reports" && !memberPortal && can("reports", "read") && (
                     <ReportsView

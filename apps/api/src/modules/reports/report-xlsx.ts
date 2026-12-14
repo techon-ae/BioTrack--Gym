@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { cellText, type ReportColumn, type ReportRow } from "@biometric/shared";
+import { cellText, isNumericColumn, type ReportColumn, type ReportRow } from "@biometric/shared";
 
 const MINUTES_PER_DAY = 1440;
 const MAX_COLUMN_WIDTH = 40;
@@ -26,7 +26,7 @@ export async function reportToXlsx(title: string, columns: ReportColumn[], rows:
           const value = row[column.key];
           if (value === null || value === undefined) return [column.key, null];
           if (column.type === "minutes" && typeof value === "number") return [column.key, value / MINUTES_PER_DAY];
-          if (column.type === "number" && typeof value === "number") return [column.key, value];
+          if ((column.type === "number" || column.type === "money") && typeof value === "number") return [column.key, value];
           return [column.key, cellText(column, value)];
         })
       )
@@ -34,7 +34,8 @@ export async function reportToXlsx(title: string, columns: ReportColumn[], rows:
   }
   columns.forEach((column, index) => {
     if (column.type === "minutes") sheet.getColumn(index + 1).numFmt = "[h]:mm";
-    if (column.type === "number" || column.type === "minutes") sheet.getColumn(index + 1).alignment = { horizontal: "right" };
+    if (column.type === "money") sheet.getColumn(index + 1).numFmt = "0.00";
+    if (isNumericColumn(column)) sheet.getColumn(index + 1).alignment = { horizontal: "right" };
   });
 
   return Buffer.from(await workbook.xlsx.writeBuffer());

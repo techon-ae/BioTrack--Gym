@@ -13,6 +13,7 @@ import {
   check,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import { bytea } from "./columns";
 import { organizations, branches } from "./organizations";
 import { members } from "./members";
 import { users } from "./auth";
@@ -90,6 +91,17 @@ export const products = pgTable(
     check("products_tax_rate_chk", sql`${t.tax_rate} >= 0 AND ${t.tax_rate} <= 100`),
   ]
 );
+
+/** One PNG or JPEG picture per product, kept apart so product rows stay small. */
+export const product_images = pgTable("product_images", {
+  product_id: uuid("product_id")
+    .primaryKey()
+    .references(() => products.id, { onDelete: "cascade" }),
+  organization_id: org(),
+  content_type: varchar("content_type", { length: 20 }).notNull(),
+  data: bytea("data").notNull(),
+  updated_at: updatedAt(),
+});
 
 /**
  * A sale (to a member or a walk-in), a purchase from a supplier, or the opening stock of a

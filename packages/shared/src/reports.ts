@@ -7,10 +7,11 @@
 import { formatMinutes } from "./dates.ts";
 
 /** Report categories, by what they are for. */
-export type ReportGroup = "punches";
+export type ReportGroup = "punches" | "inventory";
 
 export const REPORT_GROUPS: { key: ReportGroup; label: string; description: string }[] = [
   { key: "punches", label: "Punch logs", description: "Raw punches from the machines." },
+  { key: "inventory", label: "Shop and stock", description: "What the shop sold." },
 ];
 
 /** Category addresses from before the regrouping, still accepted. */
@@ -21,7 +22,10 @@ export const OLD_REPORT_GROUP: Record<string, ReportGroup> = {
 /** The reports the reports home offers first. */
 export const MOST_USED_REPORTS = ["transaction"] as const;
 
-export type ReportColumnType = "text" | "date" | "time" | "datetime" | "minutes" | "number" | "status";
+export type ReportColumnType = "text" | "date" | "time" | "datetime" | "minutes" | "number" | "money" | "status";
+
+/** Columns shown as numbers: right-aligned, stored as numbers in Excel. */
+export const isNumericColumn = (c: ReportColumn) => c.type === "number" || c.type === "minutes" || c.type === "money";
 
 export interface ReportColumn {
   key: string;
@@ -32,7 +36,7 @@ export interface ReportColumn {
 export type ReportCell = string | number | null;
 export type ReportRow = Record<string, ReportCell>;
 
-export const REPORT_KINDS = ["transaction"] as const;
+export const REPORT_KINDS = ["transaction", "product_sales"] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
 export interface ReportDefinition {
@@ -58,6 +62,9 @@ export type ReportDatePreset = "today" | "yesterday" | "week" | "this_week" | "l
 
 /** The filters that narrow down who a report covers. */
 export type ReportFilterKey = "search" | "department" | "group" | "member";
+
+/** Dates for business reports: a whole month by default. */
+const SALES_DATES: ReportDatePreset[] = ["month", "last_month", "today", "week"];
 
 const PEOPLE_FILTERS: ReportFilterKey[] = ["search", "department", "group"];
 
@@ -93,6 +100,27 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
       col("pin", "User ID"),
       col("state", "State"),
       col("source", "Source"),
+    ],
+  },
+  {
+    kind: "product_sales",
+    group: "inventory",
+    label: "Product sales",
+    description: "What each product sold: quantity, sales, discount and tax. Best sellers first.",
+    period: "range",
+    dates: SALES_DATES,
+    filters: ["search"],
+    columns: [
+      col("product", "Product"),
+      col("sku", "SKU"),
+      col("category", "Group"),
+      col("sold", "Qty sold", "number"),
+      col("invoices", "Invoices", "number"),
+      col("gross", "Gross sales", "money"),
+      col("discount", "Discount", "money"),
+      col("revenue", "Revenue", "money"),
+      col("tax", "Tax", "money"),
+      col("total", "Total", "money"),
     ],
   },
 ];
@@ -172,6 +200,8 @@ export function cellText(column: ReportColumn, value: ReportCell | undefined, st
   switch (column.type) {
     case "minutes":
       return typeof value === "number" ? (style === "clock" ? clockMinutes(value) : formatMinutes(value)) : String(value);
+    case "money":
+      return Number(value).toFixed(2);
     default:
       return String(value);
   }

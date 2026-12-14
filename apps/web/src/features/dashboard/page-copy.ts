@@ -51,6 +51,14 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
       return { title: "Payment methods", description: "Ways members can pay." };
     case "discounts":
       return { title: "Discounts", description: "Discounts and codes for memberships and sales." };
+    case "products":
+      return { title: "Products", description: "Shop items with price, stock on hand and minimum stock." };
+    case "product-groups":
+      return { title: "Product groups", description: "Groups that sort the shop items." };
+    case "suppliers":
+      return { title: "Suppliers", description: "Companies the gym buys stock from." };
+    case "stock-invoices":
+      return { title: "Purchases and opening stock", description: "Invoices that add stock to a branch." };
     case "designations":
       return { title: "Designations", description: "Job titles, and the branches and departments that use them." };
     case "members":

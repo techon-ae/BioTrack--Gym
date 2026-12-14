@@ -20,12 +20,14 @@ import { departmentWhere, memberWhere } from "../../common/scope/scope-filter";
 import { fullName, nameOrCode, type ReportContext, type ReportQuery } from "./report-sql";
 import type { ReportQueryDto } from "./dto";
 import * as punchReports from "./queries/punch-reports";
+import * as inventoryReports from "./queries/inventory-reports";
 
 type Builder = (ctx: ReportContext) => ReportQuery;
 
 /** Each report is one SQL query. */
 const QUERIES: Record<ReportKind, Builder> = {
   transaction: punchReports.transaction,
+  product_sales: inventoryReports.productSales,
 };
 
 const DEFAULT_PAGE_SIZE = 50;

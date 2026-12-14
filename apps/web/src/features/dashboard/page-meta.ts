@@ -20,6 +20,10 @@ import { Banknote,
   Layers,
   Wallet,
   Percent,
+  Package,
+  Boxes,
+  Truck,
+  PackagePlus,
 } from "lucide-react";
 
 export interface PageMeta {
@@ -42,6 +46,10 @@ export const PAGE_META: Record<string, PageMeta> = {
   "plan-groups": { section: "Gym", icon: Layers },
   "payment-methods": { section: "Gym", icon: Wallet },
   discounts: { section: "Gym", icon: Percent },
+  products: { section: "Inventory", icon: Package },
+  "product-groups": { section: "Inventory", icon: Boxes },
+  suppliers: { section: "Inventory", icon: Truck },
+  "stock-invoices": { section: "Inventory", icon: PackagePlus },
   members: { section: "Workforce", icon: Users },
   groups: { section: "Workforce", icon: FolderKanban },
   pins: { section: "Workforce", icon: Binary },

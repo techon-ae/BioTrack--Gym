@@ -15,6 +15,13 @@
       "when": 1797240750700,
       "tag": "0001_membership_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797249846310,
+      "tag": "0002_product_images",
+      "breakpoints": true
     }
   ]
 }
