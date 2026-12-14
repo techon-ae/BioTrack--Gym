@@ -2,6 +2,7 @@ import React from "react";
 import { FormDialog, FormSection, Select } from "@biometric/ui";
 import type { MemberRecord } from "@biometric/shared";
 import type { BranchItem, DepartmentItem, DesignationItem } from "../../organization/services/organization.service";
+import { tr } from "@/i18n";
 
 interface TransferMemberModalProps {
   open: boolean;
@@ -36,24 +37,23 @@ export const TransferMemberModal: React.FC<TransferMemberModalProps> = ({
     open={open}
     onOpenChange={onOpenChange}
     size="sm"
-    title="Transfer member"
+    title={tr("Transfer member")}
     description={
       <>
-        Transferring{" "}
+        {tr("Transferring") + " "}
         <strong>
           {member?.firstName} {member?.lastName}
-        </strong>{" "}
-        ({member?.memberCode}). Past attendance stays under the old branch and department.
+        </strong>{" " + tr("({memberCode}). Past attendance stays under the old branch and department.", { memberCode: member?.memberCode })}
       </>
     }
     onSubmit={onSubmit}
-    submitLabel="Transfer member"
-    loadingLabel="Transferring..."
+    submitLabel={tr("Transfer member")}
+    loadingLabel={tr("Transferring...")}
     isLoading={isLoading}
   >
     <FormSection columns={1}>
       <Select
-        label="Target Branch *"
+        label={tr("Target Branch *")}
         value={transferData.branchId}
         required
         onChange={(e) => {
@@ -70,7 +70,7 @@ export const TransferMemberModal: React.FC<TransferMemberModalProps> = ({
       </Select>
 
       <Select
-        label="Target Department *"
+        label={tr("Target Department *")}
         value={transferData.departmentId}
         required
         onChange={(e) => onDataChange({ ...transferData, departmentId: e.target.value })}
@@ -85,11 +85,11 @@ export const TransferMemberModal: React.FC<TransferMemberModalProps> = ({
       </Select>
 
       <Select
-        label="Target Designation"
+        label={tr("Target Designation")}
         value={transferData.designationId}
         onChange={(e) => onDataChange({ ...transferData, designationId: e.target.value })}
       >
-        <option value="">Keep / No Designation</option>
+        <option value="">{tr("Keep / No Designation")}</option>
         {designationsList.map((des) => (
           <option key={des.id} value={des.id}>
             {des.name}
@@ -98,8 +98,7 @@ export const TransferMemberModal: React.FC<TransferMemberModalProps> = ({
       </Select>
 
       <p className="text-[11px] text-amber-800 bg-amber-50 p-2.5 rounded-lg border border-amber-200/80 leading-relaxed">
-        <strong>HOD Safety Rule:</strong> If this member is currently a Department Head (HOD), the transfer will be refused until the HOD role is
-        reassigned.
+        <strong>{tr("HOD Safety Rule:")}</strong>{" " + tr("If this member is currently a Department Head (HOD), the transfer will be refused until the HOD role is reassigned.")}
       </p>
     </FormSection>
   </FormDialog>

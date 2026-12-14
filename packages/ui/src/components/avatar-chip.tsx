@@ -11,7 +11,7 @@ export interface AvatarChipProps extends React.HTMLAttributes<HTMLSpanElement> {
 /** A person as a small bordered chip: round picture, then the name. */
 export const AvatarChip: React.FC<AvatarChipProps> = ({ name, src, className, ...props }) => (
   <span
-    className={cn("inline-flex items-center gap-2 rounded-full border border-line bg-white py-0.5 pl-0.5 pr-3 text-[13px] font-medium text-ink max-w-full", className)}
+    className={cn("inline-flex items-center gap-2 rounded-full border border-line bg-white py-0.5 ps-0.5 pe-3 text-[13px] font-medium text-ink max-w-full", className)}
     {...props}
   >
     {src ? (

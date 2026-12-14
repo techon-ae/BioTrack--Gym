@@ -5,6 +5,7 @@ import { PASSWORD_HINT } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import { localToday } from "@/lib/local-date";
 import { superAdminApi, type CompanyItem, type CompanySettings } from "../services/super-admin.service";
+import { tr } from "@/i18n";
 
 const TIME_ZONES = ["Asia/Dubai", "Asia/Riyadh", "Asia/Qatar", "Asia/Kolkata", "Europe/London", "America/New_York", "UTC"];
 
@@ -64,20 +65,20 @@ export const CompanyDialog: React.FC<{
       };
       if (editing) return (await superAdminApi.updateCompany(editing.id, settings)).message;
       await superAdminApi.createCompany({ ...settings, firstAdminEmail: form.adminEmail.trim(), firstAdminPassword: form.adminPassword });
-      return `Company created. Its administrator signs in with ${form.adminEmail.trim()}.`;
+      return tr("Company created. Its administrator signs in with {email}.", { email: form.adminEmail.trim() });
     },
     onSuccess: (message) => {
       toast.success(message);
       onSaved();
       onClose();
     },
-    onError: (err) => toast.error(errorMessage(err, "Could not save the company.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Could not save the company."))),
   });
 
   // A company's own time zone stays pickable even when it is not in the short list.
   const zones = TIME_ZONES.includes(form.defaultTimezone) ? TIME_ZONES : [form.defaultTimezone, ...TIME_ZONES];
   const limit = (key: "maxBranches" | "maxMembers" | "maxDevices", label: string) => (
-    <Input id={`company-${key}`} label={label} type="number" min={1} step={1} placeholder="No limit" value={form[key]} onChange={(e) => change({ [key]: e.target.value })} />
+    <Input id={`company-${key}`} label={label} type="number" min={1} step={1} placeholder={tr("No limit")} value={form[key]} onChange={(e) => change({ [key]: e.target.value })} />
   );
 
   return (
@@ -85,19 +86,19 @@ export const CompanyDialog: React.FC<{
       open={company !== null}
       onOpenChange={(open) => !open && onClose()}
       size="md"
-      title={editing ? `Edit ${editing.name}` : "Add company"}
-      description={editing ? "Changes apply as soon as you save." : "Creates the company with its default rules and first administrator."}
+      title={editing ? tr("Edit {name}", { name: editing.name }) : tr("Add company")}
+      description={editing ? tr("Changes apply as soon as you save.") : tr("Creates the company with its default rules and first administrator.")}
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
       }}
-      submitLabel={editing ? "Save" : "Add company"}
-      loadingLabel="Saving..."
+      submitLabel={editing ? tr("Save") : tr("Add company")}
+      loadingLabel={tr("Saving...")}
       isLoading={save.isPending}
     >
       <div className="space-y-4">
-        <Input id="company-name" label="Company name" value={form.name} maxLength={200} onChange={(e) => change({ name: e.target.value })} placeholder="e.g. Acme Trading" required />
-        <Select id="company-timezone" label="Time zone" value={form.defaultTimezone} onChange={(e) => change({ defaultTimezone: e.target.value })}>
+        <Input id="company-name" label={tr("Company name")} value={form.name} maxLength={200} onChange={(e) => change({ name: e.target.value })} placeholder={tr("e.g. Acme Trading")} required />
+        <Select id="company-timezone" label={tr("Time zone")} value={form.defaultTimezone} onChange={(e) => change({ defaultTimezone: e.target.value })}>
           {zones.map((zone) => (
             <option key={zone} value={zone}>
               {zone}
@@ -106,32 +107,32 @@ export const CompanyDialog: React.FC<{
         </Select>
 
         <div>
-          <p className="mb-2 text-sm font-semibold text-ink">Limits</p>
+          <p className="mb-2 text-sm font-semibold text-ink">{tr("Limits")}</p>
           <div className="grid grid-cols-3 gap-3">
-            {limit("maxBranches", "Branches")}
-            {limit("maxMembers", "Members")}
-            {limit("maxDevices", "Devices")}
+            {limit("maxBranches", tr("Branches"))}
+            {limit("maxMembers", tr("Members"))}
+            {limit("maxDevices", tr("Devices"))}
           </div>
-          <p className="mt-1.5 text-xs text-ink-3">Leave a box empty for no limit.</p>
+          <p className="mt-1.5 text-xs text-ink-3">{tr("Leave a box empty for no limit.")}</p>
         </div>
 
         <div>
-          <p className="mb-2 text-sm font-semibold text-ink">Payment and validity</p>
+          <p className="mb-2 text-sm font-semibold text-ink">{tr("Payment and validity")}</p>
           <div className="grid grid-cols-3 gap-3">
-            <Input id="company-price" label="Price (optional)" type="number" min={0} step="0.01" value={form.price} onChange={(e) => change({ price: e.target.value })} />
-            <Input id="company-currency" label="Currency" maxLength={3} value={form.currency} onChange={(e) => change({ currency: e.target.value.toUpperCase() })} />
-            <FormField label="Valid until" htmlFor="company-valid-until">
-              <DatePicker id="company-valid-until" value={form.validUntil} min={localToday()} clearable placeholder="No end date" onChange={(validUntil) => change({ validUntil })} />
+            <Input id="company-price" label={tr("Price (optional)")} type="number" min={0} step="0.01" value={form.price} onChange={(e) => change({ price: e.target.value })} />
+            <Input id="company-currency" label={tr("Currency")} maxLength={3} value={form.currency} onChange={(e) => change({ currency: e.target.value.toUpperCase() })} />
+            <FormField label={tr("Valid until")} htmlFor="company-valid-until">
+              <DatePicker id="company-valid-until" value={form.validUntil} min={localToday()} clearable placeholder={tr("No end date")} onChange={(validUntil) => change({ validUntil })} />
             </FormField>
           </div>
-          <p className="mt-1.5 text-xs text-ink-3">The company is suspended the day after this date. Empty: it never ends.</p>
+          <p className="mt-1.5 text-xs text-ink-3">{tr("The company is suspended the day after this date. Empty: it never ends.")}</p>
         </div>
 
         {!editing && (
           <div className="space-y-3 border-t border-line pt-4">
-            <p className="text-sm font-semibold text-ink">First administrator</p>
-            <Input id="company-admin-email" label="Email" type="email" value={form.adminEmail} onChange={(e) => change({ adminEmail: e.target.value })} placeholder="admin@company.com" required />
-            <Input id="company-admin-password" label="Starter password" type="text" autoComplete="off" value={form.adminPassword} onChange={(e) => change({ adminPassword: e.target.value })} helperText={PASSWORD_HINT} required />
+            <p className="text-sm font-semibold text-ink">{tr("First administrator")}</p>
+            <Input id="company-admin-email" label={tr("Email")} type="email" value={form.adminEmail} onChange={(e) => change({ adminEmail: e.target.value })} placeholder={tr("admin@company.com")} required />
+            <Input id="company-admin-password" label={tr("Starter password")} type="text" autoComplete="off" value={form.adminPassword} onChange={(e) => change({ adminPassword: e.target.value })} helperText={tr(PASSWORD_HINT)} required />
           </div>
         )}
       </div>

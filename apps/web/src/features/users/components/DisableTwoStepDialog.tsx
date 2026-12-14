@@ -4,6 +4,7 @@ import { ConfirmDialog, toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { usersApi, type UserAccountItem } from "../services/users.service";
 import { accountName } from "../lib/account-name";
+import { tr } from "@/i18n";
 
 /** For a person who lost their phone: their account then signs in with the password only. */
 export const DisableTwoStepDialog: React.FC<{ user: UserAccountItem | null; onClose: () => void }> = ({ user, onClose }) => {
@@ -15,16 +16,16 @@ export const DisableTwoStepDialog: React.FC<{ user: UserAccountItem | null; onCl
       void queryClient.invalidateQueries({ queryKey: ["users"] });
       onClose();
     },
-    onError: (err) => toast.error(errorMessage(err, "Could not turn off two-step sign-in.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Could not turn off two-step sign-in."))),
   });
 
   return (
     <ConfirmDialog
       open={user !== null}
       onOpenChange={(open) => !open && onClose()}
-      title="Turn off two-step sign-in?"
-      description={user ? `${accountName(user)} will sign in with the password only. Check it is really them asking.` : ""}
-      confirmLabel="Turn off"
+      title={tr("Turn off two-step sign-in?")}
+      description={user ? tr("{v} will sign in with the password only. Check it is really them asking.", { v: accountName(user) }) : ""}
+      confirmLabel={tr("Turn off")}
       variant="danger"
       isLoading={disable.isPending}
       onConfirm={() => user && disable.mutate(user.id)}

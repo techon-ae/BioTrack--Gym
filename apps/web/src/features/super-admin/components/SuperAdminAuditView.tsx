@@ -4,8 +4,9 @@ import { DataTable, FilterBar, SearchField, formatInstantDateTime, type ColumnDe
 import { errorMessage } from "@/lib/error-message";
 import { actionLabel, targetName } from "../../users/lib/audit-labels";
 import { superAdminApi, superAdminKeys, type PlatformAuditLog } from "../services/super-admin.service";
+import { tr } from "@/i18n";
 
-const who = (log: PlatformAuditLog) => (log.superAdminName ? `${log.superAdminName} (super admin)` : (log.username ?? "System"));
+const who = (log: PlatformAuditLog) => (log.superAdminName ? tr("{name} (super admin)", { name: log.superAdminName }) : (log.username ?? tr("System")));
 
 /** The platform's real activity: the latest 200 events of every company and of the console. */
 export const SuperAdminAuditView: React.FC = () => {
@@ -23,13 +24,13 @@ export const SuperAdminAuditView: React.FC = () => {
     () => [
       {
         accessorKey: "createdAt",
-        header: "When",
+        header: tr("When"),
         cell: ({ row }) => <span className="whitespace-nowrap text-xs text-ink-2">{formatInstantDateTime(row.original.createdAt)}</span>,
       },
-      { id: "who", header: "Who", accessorFn: who, cell: ({ row }) => <span className="text-sm text-ink">{who(row.original)}</span> },
+      { id: "who", header: tr("Who"), accessorFn: who, cell: ({ row }) => <span className="text-sm text-ink">{who(row.original)}</span> },
       {
         accessorKey: "action",
-        header: "What happened",
+        header: tr("What happened"),
         cell: ({ row }) => (
           <div>
             <span className="block text-sm font-medium text-ink">{actionLabel(row.original.action)}</span>
@@ -39,12 +40,12 @@ export const SuperAdminAuditView: React.FC = () => {
       },
       {
         accessorKey: "companyName",
-        header: "Company",
+        header: tr("Company"),
         cell: ({ row }) => <span className="text-xs text-ink-2">{row.original.companyName ?? "-"}</span>,
       },
       {
         accessorKey: "ipAddress",
-        header: "From",
+        header: tr("From"),
         cell: ({ row }) => <span className="font-mono text-[11px] text-ink-3">{row.original.ipAddress ?? "-"}</span>,
       },
     ],
@@ -54,16 +55,16 @@ export const SuperAdminAuditView: React.FC = () => {
   if (query.isError) {
     return (
       <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-        {errorMessage(query.error, "Could not load the activity log.")}
+        {errorMessage(query.error, tr("Could not load the activity log."))}
       </p>
     );
   }
 
   return (
     <div className="space-y-6">
-      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search person, action, company..." />}>
+      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder={tr("Search person, action, company...")} />}>
         <span className="text-sm text-ink-2">
-          {visible.length} {visible.length === 1 ? "event" : "events"}
+          {visible.length} {visible.length === 1 ? tr("event") : tr("events")}
         </span>
       </FilterBar>
       <DataTable
@@ -72,7 +73,7 @@ export const SuperAdminAuditView: React.FC = () => {
         pageSize={15}
         noun="events"
         isLoading={query.isLoading}
-        emptyMessage={logs.length ? "No event matches the search." : "Nothing has happened yet."}
+        emptyMessage={logs.length ? tr("No event matches the search.") : tr("Nothing has happened yet.")}
       />
     </div>
   );

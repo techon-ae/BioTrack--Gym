@@ -5,6 +5,7 @@ import { useSetupList } from "../hooks/useSetupList";
 import type { PaymentMethodInput, PaymentMethodItem } from "../services/gym-setup.service";
 import { SetupListShell } from "./SetupListShell";
 import type { SetupViewProps } from "./setup-view-props";
+import { tr } from "@/i18n";
 
 interface MethodForm {
   name: string;
@@ -22,14 +23,18 @@ function toInput(f: MethodForm): { input: PaymentMethodInput } | { error: string
 }
 
 /** Ways members pay (cash, card, transfer...). Lower order shows first in pickers. */
+// "Online" alone already means a connected device in Arabic, so the payment kind says more.
+const kindLabel = (kind: keyof typeof PAYMENT_METHOD_KIND_LABEL) =>
+  kind === "ONLINE" ? tr("Online payment") : tr(PAYMENT_METHOD_KIND_LABEL[kind]);
+
 export const PaymentMethodsView: React.FC<SetupViewProps> = ({ can }) => {
   const list = useSetupList("paymentMethods");
   const columns = useMemo<ColumnDef<PaymentMethodItem, unknown>[]>(
     () => [
-      { accessorKey: "name", header: "Method", cell: ({ row }) => <span className="font-medium text-ink">{row.original.name}</span> },
-      { id: "kind", header: "Kind", cell: ({ row }) => PAYMENT_METHOD_KIND_LABEL[row.original.kind] },
-      { accessorKey: "sortOrder", header: "Order" },
-      { accessorKey: "paymentsCount", header: "Payments" },
+      { accessorKey: "name", header: tr("Method"), cell: ({ row }) => <span className="font-medium text-ink">{row.original.name}</span> },
+      { id: "kind", header: tr("Kind"), cell: ({ row }) => kindLabel(row.original.kind) },
+      { accessorKey: "sortOrder", header: tr("Order") },
+      { accessorKey: "paymentsCount", header: tr("Payments") },
     ],
     []
   );
@@ -40,7 +45,7 @@ export const PaymentMethodsView: React.FC<SetupViewProps> = ({ can }) => {
       items={list.items}
       isLoading={list.isLoading}
       columns={columns}
-      searchText={(m) => PAYMENT_METHOD_KIND_LABEL[m.kind]}
+      searchText={(m) => kindLabel(m.kind)}
       emptyForm={{ name: "", kind: "CASH", sortOrder: "0", isActive: true }}
       toForm={toForm}
       toInput={toInput}
@@ -52,13 +57,13 @@ export const PaymentMethodsView: React.FC<SetupViewProps> = ({ can }) => {
       canDelete={can("payment_methods", "delete")}
       renderForm={(f, set) => (
         <FormSection>
-          <Input label="Name" required value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />
-          <Select label="Kind" value={f.kind} onChange={(e) => set({ ...f, kind: e.target.value as PaymentMethodKind })}>
+          <Input label={tr("Name")} required value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />
+          <Select label={tr("Kind")} value={f.kind} onChange={(e) => set({ ...f, kind: e.target.value as PaymentMethodKind })}>
             {PAYMENT_METHOD_KINDS.map((k) => (
-              <option key={k} value={k}>{PAYMENT_METHOD_KIND_LABEL[k]}</option>
+              <option key={k} value={k}>{kindLabel(k)}</option>
             ))}
           </Select>
-          <Input label="Order" inputMode="numeric" value={f.sortOrder} onChange={(e) => set({ ...f, sortOrder: e.target.value })} />
+          <Input label={tr("Order")} inputMode="numeric" value={f.sortOrder} onChange={(e) => set({ ...f, sortOrder: e.target.value })} />
         </FormSection>
       )}
     />

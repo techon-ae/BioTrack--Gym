@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Combobox, DatePicker, FormDialog, FormField, FormSection, Input, Select } from "@biometric/ui";
 import {
-  discountCents, discountUsable, durationText, fromCents, planEndDate, renewalStart, toCents,
+  discountCents, discountUsable, fromCents, planEndDate, renewalStart, toCents,
 } from "@biometric/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useSetupList } from "@/features/gym-setup/hooks/useSetupList";
@@ -9,6 +9,8 @@ import { WeekdayPicker } from "@/features/gym-setup/components/WeekdayPicker";
 import { useMembershipAction, useTrainerOptions } from "../hooks/useMemberships";
 import type { DiscountItem } from "@/features/gym-setup/services/gym-setup.service";
 import { membershipsApi, type MembershipRow, type MembershipTerms, type PaymentInput } from "../services/memberships.service";
+import { tr } from "@/i18n";
+import { durationLabel } from "../../gym-setup/components/duration";
 
 /** new: sell one; edit: change terms and dates; renew: sell the next one after `row`. */
 export type MembershipDialogMode = { kind: "new" } | { kind: "edit"; row: MembershipRow } | { kind: "renew"; row: MembershipRow };
@@ -90,9 +92,9 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
   const offCents = discountCents(priceCents, discount) + (form && MONEY.test(form.extraDiscount) ? toCents(form.extraDiscount) : 0);
   const totalCents = priceCents - offCents;
 
-  const create = useMembershipAction(membershipsApi.create, "Could not save the membership.");
-  const update = useMembershipAction(({ id, input }: { id: string; input: Parameters<typeof membershipsApi.update>[1] }) => membershipsApi.update(id, input), "Could not save the membership.");
-  const renew = useMembershipAction(({ id, input }: { id: string; input: Parameters<typeof membershipsApi.renew>[1] }) => membershipsApi.renew(id, input), "Could not renew.");
+  const create = useMembershipAction(membershipsApi.create, tr("Could not save the membership."));
+  const update = useMembershipAction(({ id, input }: { id: string; input: Parameters<typeof membershipsApi.update>[1] }) => membershipsApi.update(id, input), tr("Could not save the membership."));
+  const renew = useMembershipAction(({ id, input }: { id: string; input: Parameters<typeof membershipsApi.renew>[1] }) => membershipsApi.renew(id, input), tr("Could not renew."));
 
   if (!mode || !form) return null;
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });
@@ -105,18 +107,18 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (mode.kind === "new" && !form.memberId) return setError("Pick a member.");
-    if (!form.planId) return setError("Pick a plan.");
-    if (form.price && !MONEY.test(form.price)) return setError("Enter a price such as 250 or 250.50.");
-    if (form.extraDiscount && !MONEY.test(form.extraDiscount)) return setError("Enter the extra discount as an amount.");
-    if (totalCents < 0) return setError("The discount is more than the price.");
+    if (mode.kind === "new" && !form.memberId) return setError(tr("Pick a member."));
+    if (!form.planId) return setError(tr("Pick a plan."));
+    if (form.price && !MONEY.test(form.price)) return setError(tr("Enter a price such as 250 or 250.50."));
+    if (form.extraDiscount && !MONEY.test(form.extraDiscount)) return setError(tr("Enter the extra discount as an amount."));
+    if (totalCents < 0) return setError(tr("The discount is more than the price."));
     const endDate = form.endDate || autoEnd;
-    if (endDate && endDate < form.startDate) return setError("The end date is before the start date.");
+    if (endDate && endDate < form.startDate) return setError(tr("The end date is before the start date."));
     let payment: PaymentInput | undefined;
     if (form.payAmount) {
-      if (!MONEY.test(form.payAmount) || toCents(form.payAmount) <= 0) return setError("Enter the amount paid.");
-      if (!form.paymentMethodId) return setError("Pick how the member paid.");
-      if (toCents(form.payAmount) > totalCents) return setError("The payment is more than the final price.");
+      if (!MONEY.test(form.payAmount) || toCents(form.payAmount) <= 0) return setError(tr("Enter the amount paid."));
+      if (!form.paymentMethodId) return setError(tr("Pick how the member paid."));
+      if (toCents(form.payAmount) > totalCents) return setError(tr("The payment is more than the final price."));
       payment = { paymentMethodId: form.paymentMethodId, amount: form.payAmount, reference: form.reference.trim() || undefined };
     }
     const terms: MembershipTerms = {
@@ -129,7 +131,7 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
     else renew.mutate({ id: mode.row.id, input: { ...terms, planId: form.planId, startDate: form.startDate, payment } }, done);
   };
 
-  const title = mode.kind === "new" ? "Sell membership" : mode.kind === "edit" ? `Edit ${mode.row.invoiceNumber}` : `Renew ${mode.row.invoiceNumber}`;
+  const title = mode.kind === "new" ? tr("Sell membership") : mode.kind === "edit" ? tr("Edit {noun}", { noun: mode.row.invoiceNumber }) : tr("Renew {noun}", { noun: mode.row.invoiceNumber });
   const planOptions = plans.items.filter((p) => p.isActive || p.id === form.planId);
 
   return (
@@ -139,12 +141,12 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
       title={title}
       size="md"
       onSubmit={submit}
-      submitLabel={mode.kind === "renew" ? "Renew" : "Save"}
+      submitLabel={mode.kind === "renew" ? tr("Renew") : tr("Save")}
       isLoading={create.isPending || update.isPending || renew.isPending}
-      footerNote={error ? <span className="text-danger">{error}</span> : <span>Final price: <strong className="text-ink">{fromCents(Math.max(totalCents, 0))}</strong></span>}
+      footerNote={error ? <span className="text-danger">{error}</span> : <span>{tr("Final price:") + " "}<strong className="text-ink">{fromCents(Math.max(totalCents, 0))}</strong></span>}
     >
       <FormSection columns={2}>
-        <FormField label="Member" required>
+        <FormField label={tr("Member")} required>
           {mode.kind === "new" ? (
             <Combobox
               options={(members.data ?? []).map((m) => ({ value: m.id, label: m.name }))}
@@ -153,36 +155,36 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
               onChange={(value, option) => set({ memberId: value, memberLabel: option?.label ?? "" })}
               onSearchChange={setMemberSearch}
               isLoading={members.isFetching}
-              placeholder="Search name, code or phone"
+              placeholder={tr("Search name, code or phone")}
             />
           ) : (
             <div className="py-2 text-sm text-ink">{form.memberLabel}</div>
           )}
         </FormField>
-        <Select label="Plan" required value={form.planId} onChange={(e) => pickPlan(e.target.value)} disabled={mode.kind === "edit"}>
-          <option value="">Pick a plan</option>
+        <Select label={tr("Plan")} required value={form.planId} onChange={(e) => pickPlan(e.target.value)} disabled={mode.kind === "edit"}>
+          <option value="">{tr("Pick a plan")}</option>
           {planOptions.map((p) => (
-            <option key={p.id} value={p.id}>{`${p.name} - ${durationText(p.durationValue, p.durationUnit)} - ${p.price}`}</option>
+            <option key={p.id} value={p.id}>{`${p.name} - ${durationLabel(p.durationValue, p.durationUnit)} - ${p.price}`}</option>
           ))}
         </Select>
-        <Select label="Trainer" value={form.trainerUserId} onChange={(e) => set({ trainerUserId: e.target.value })}>
-          <option value="">None</option>
+        <Select label={tr("Trainer")} value={form.trainerUserId} onChange={(e) => set({ trainerUserId: e.target.value })}>
+          <option value="">{tr("None")}</option>
           {(trainers.data ?? []).map((t) => (
             <option key={t.id} value={t.id}>{t.name}</option>
           ))}
         </Select>
-        <Input label="Price" inputMode="decimal" placeholder={plan?.price ?? ""} value={form.price} onChange={(e) => set({ price: e.target.value })} />
-        <Select label="Discount" value={form.discountId} onChange={(e) => set({ discountId: e.target.value })}>
-          <option value="">None</option>
+        <Input label={tr("Price")} inputMode="decimal" placeholder={plan?.price ?? ""} value={form.price} onChange={(e) => set({ price: e.target.value })} />
+        <Select label={tr("Discount")} value={form.discountId} onChange={(e) => set({ discountId: e.target.value })}>
+          <option value="">{tr("None")}</option>
           {usableDiscounts.map((d) => (
             <option key={d.id} value={d.id}>{`${d.name} (${d.type === "PERCENT" ? `${Number(d.value)}%` : d.value})`}</option>
           ))}
         </Select>
-        <Input label="Extra discount" inputMode="decimal" placeholder="0.00" value={form.extraDiscount} onChange={(e) => set({ extraDiscount: e.target.value })} />
-        <FormField label="Start date" required>
+        <Input label={tr("Extra discount")} inputMode="decimal" placeholder="0.00" value={form.extraDiscount} onChange={(e) => set({ extraDiscount: e.target.value })} />
+        <FormField label={tr("Start date")} required>
           <DatePicker value={form.startDate} onChange={(v) => set({ startDate: v })} />
         </FormField>
-        <FormField label="End date" hint={mode.kind === "renew" ? "Worked out from the plan." : "Empty: worked out from the plan."}>
+        <FormField label={tr("End date")} hint={mode.kind === "renew" ? tr("Worked out from the plan.") : tr("Empty: worked out from the plan.")}>
           <DatePicker value={form.endDate || autoEnd} onChange={(v) => set({ endDate: v })} min={form.startDate} disabled={mode.kind === "renew"} />
         </FormField>
         <div className="sm:col-span-2">
@@ -190,18 +192,18 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
         </div>
         {mode.kind !== "edit" && (
           <>
-            <Select label="Paid by" value={form.paymentMethodId} onChange={(e) => set({ paymentMethodId: e.target.value })}>
-              <option value="">Not paid now</option>
+            <Select label={tr("Paid by")} value={form.paymentMethodId} onChange={(e) => set({ paymentMethodId: e.target.value })}>
+              <option value="">{tr("Not paid now")}</option>
               {methods.items.filter((m) => m.isActive).map((m) => (
                 <option key={m.id} value={m.id}>{m.name}</option>
               ))}
             </Select>
-            <Input label="Amount paid" inputMode="decimal" placeholder={fromCents(Math.max(totalCents, 0))} value={form.payAmount} onChange={(e) => set({ payAmount: e.target.value })} />
-            <Input label="Reference" placeholder="Card slip or transfer number" value={form.reference} onChange={(e) => set({ reference: e.target.value })} />
+            <Input label={tr("Amount paid")} inputMode="decimal" placeholder={fromCents(Math.max(totalCents, 0))} value={form.payAmount} onChange={(e) => set({ payAmount: e.target.value })} />
+            <Input label={tr("Reference")} placeholder={tr("Card slip or transfer number")} value={form.reference} onChange={(e) => set({ reference: e.target.value })} />
           </>
         )}
         <div className="sm:col-span-2">
-          <Input label="Notes" value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
+          <Input label={tr("Notes")} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
         </div>
       </FormSection>
     </FormDialog>

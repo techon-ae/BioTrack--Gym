@@ -3,6 +3,9 @@ import { Link } from "react-router-dom";
 import { AlertCircle, ArrowLeft } from "lucide-react";
 import { BrandLogo } from "@/components/BrandMark";
 import { LoginShowcase } from "./LoginShowcase";
+import { useT } from "@/i18n";
+import { LanguageSwitch } from "@/i18n/LanguageSwitch";
+import { tr } from "@/i18n";
 
 /** The main button of the signed-out pages. */
 export const AUTH_BUTTON = "h-12 w-full bg-gradient-to-b from-[#5b8cff] to-primary text-sm font-semibold shadow-glow";
@@ -33,7 +36,9 @@ export const AuthError: React.FC<{ message?: string | null }> = ({ message }) =>
 );
 
 /** The frame of every signed-out page: the form on the left, the product picture on the right (wide screens). */
-export const AuthLayout: React.FC<{ children: React.ReactNode; backToSignIn?: boolean }> = ({ children, backToSignIn = false }) => (
+export const AuthLayout: React.FC<{ children: React.ReactNode; backToSignIn?: boolean }> = ({ children, backToSignIn = false }) => {
+  const t = useT();
+  return (
   // One flat colour: the cut corner of the picture is painted in it, so they must match.
   <main className="flex h-dvh overflow-hidden bg-[#edf0f8] font-sans">
     <section className="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 py-6 sm:px-8 lg:max-w-[44%] lg:px-12 lg:py-8">
@@ -46,15 +51,19 @@ export const AuthLayout: React.FC<{ children: React.ReactNode; backToSignIn?: bo
           <p className="mt-6 text-center">
             <Link to="/login" className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline">
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Back to sign in
+              {t("Back to sign in")}
             </Link>
           </p>
         )}
       </div>
 
-      <p className="text-xs text-slate-600">&copy; {new Date().getFullYear()} BioTrack. All rights reserved.</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs text-slate-600">{tr("© {v} BioTrack Gym. {v2}", { v: new Date().getFullYear(), v2: t("All rights reserved.") })}</p>
+        <LanguageSwitch />
+      </div>
     </section>
 
     <LoginShowcase />
   </main>
-);
+  );
+};

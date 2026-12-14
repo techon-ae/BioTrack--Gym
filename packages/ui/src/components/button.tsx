@@ -1,5 +1,6 @@
 import React from "react";
 import { cn } from "../utils";
+import { uiText } from "./ui-text";
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -69,7 +70,7 @@ export const Button: React.FC<ButtonProps> = ({
               d="M4 12a8 8 0 018-8v8H4z"
             ></path>
           </svg>
-          Processing...
+          {uiText("Processing...")}
         </span>
       ) : (
         children

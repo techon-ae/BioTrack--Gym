@@ -1,6 +1,7 @@
 import React from "react";
 import { FormDialog, FormField, FormSection, Input, MultiDropdown } from "@biometric/ui";
 import type { MemberRecord } from "@biometric/shared";
+import { tr } from "@/i18n";
 
 interface CreateGroupModalProps {
   open: boolean;
@@ -33,38 +34,38 @@ export const CreateGroupModal: React.FC<CreateGroupModalProps> = ({
       open={open}
       onOpenChange={onOpenChange}
       size="md"
-      title={isEdit ? "Edit group" : "Add group"}
-      description="A named list of people from any department. Use it to give a shift or rule to everyone in it at once."
+      title={isEdit ? tr("Edit group") : tr("Add group")}
+      description={tr("A named list of people from any department. Use it to give a shift or rule to everyone in it at once.")}
       onSubmit={onSubmit}
-      submitLabel={isEdit ? "Save changes" : "Add group"}
-      loadingLabel="Saving..."
+      submitLabel={isEdit ? tr("Save changes") : tr("Add group")}
+      loadingLabel={tr("Saving...")}
       isLoading={isLoading}
     >
       <FormSection columns={1}>
-        <FormField label="Group Name" htmlFor="group-name" required>
+        <FormField label={tr("Group Name")} htmlFor="group-name" required>
           <Input
             id="group-name"
             value={groupData.name}
             onChange={(e) => onDataChange({ ...groupData, name: e.target.value })}
-            placeholder="e.g. Weekend Support Roster"
+            placeholder={tr("e.g. Weekend Support Roster")}
             required
           />
         </FormField>
 
-        <FormField label="Description" htmlFor="group-description">
+        <FormField label={tr("Description")} htmlFor="group-description">
           <Input
             id="group-description"
             value={groupData.description}
             onChange={(e) => onDataChange({ ...groupData, description: e.target.value })}
-            placeholder="Brief summary of group purpose..."
+            placeholder={tr("Brief summary of group purpose...")}
           />
         </FormField>
 
-        <FormField label={`Members (${groupData.memberIds.length} selected)`} htmlFor="group-members">
+        <FormField label={tr("Members ({length} selected)", { length: groupData.memberIds.length })} htmlFor="group-members">
           <MultiDropdown
             id="group-members"
-            placeholder="Choose people"
-            aria-label="Members of this group"
+            placeholder={tr("Choose people")}
+            aria-label={tr("Members of this group")}
             value={groupData.memberIds}
             onChange={(memberIds) => onDataChange({ ...groupData, memberIds })}
             options={membersList

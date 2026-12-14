@@ -33,6 +33,7 @@ import { ReportFilterBar } from "./ReportFilterBar";
 import { ReportsCenter, type CenterSection } from "./ReportsCenter";
 import { useReportsMeta } from "../hooks/useReportsMeta";
 import { ReportTable } from "./ReportTable";
+import { tr } from "@/i18n";
 
 const PAGE_SIZE = 50;
 
@@ -159,27 +160,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
                   disabled={Boolean(problem) || download.isPending || (report.data?.total ?? 0) === 0}
                 >
                   <Download className="h-4 w-4" aria-hidden="true" />
-                  {download.isPending ? "Preparing..." : "Export"}
+                  {download.isPending ? tr("Preparing...") : tr("Export")}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="bottom" align="end" sideOffset={6}>
-                <DropdownMenuItem onSelect={() => download.mutate({ params, format: "pdf", hide: hiddenColumns })}>PDF (.pdf)</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => download.mutate({ params, format: "xlsx", hide: hiddenColumns })}>Excel (.xlsx)</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => download.mutate({ params, format: "csv", hide: hiddenColumns })}>CSV</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => download.mutate({ params, format: "pdf", hide: hiddenColumns })}>{tr("PDF (.pdf)")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => download.mutate({ params, format: "xlsx", hide: hiddenColumns })}>{tr("Excel (.xlsx)")}</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => download.mutate({ params, format: "csv", hide: hiddenColumns })}>{tr("CSV")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
 
           {filtered && (
             <button type="button" onClick={clear} className="text-sm text-blue-700 hover:underline">
-              Clear filters
+              {tr("Clear filters")}
             </button>
           )}
         </Card>
 
         {report.isError ? (
           <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-            {errorMessage(report.error, "Could not load this report. Check your connection and try again.")}
+            {errorMessage(report.error, tr("Could not load this report. Check your connection and try again."))}
           </p>
         ) : (
           <ReportTable
@@ -190,14 +191,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
             pagination={{ page, pageSize: PAGE_SIZE, total: problem || waitingForMember ? 0 : (report.data?.total ?? 0), onPageChange: setPage }}
             emptyMessage={
               problem
-                ? "Fix the dates above to see this report."
+                ? tr("Fix the dates above to see this report.")
                 : waitingForMember
-                  ? "Pick a member above to see their days."
+                  ? tr("Pick a member above to see their days.")
                   : report.isLoading || report.data?.kind !== kind
-                    ? "Loading report..."
+                    ? tr("Loading report...")
                     : filtered
-                      ? "Nothing matches these filters. Remove one to see more."
-                      : "Nothing to report for these dates."
+                      ? tr("Nothing matches these filters. Remove one to see more.")
+                      : tr("Nothing to report for these dates.")
             }
           />
         )}

@@ -68,7 +68,7 @@ export function matchTotp(secret: string, code: string, now: Date, lastStep: num
 }
 
 /** The address an authenticator app reads from the QR code. */
-export function otpauthUrl(account: string, secret: string, issuer = "BioTrack"): string {
+export function otpauthUrl(account: string, secret: string, issuer = "BioTrack Gym"): string {
   const label = `${encodeURIComponent(issuer)}:${encodeURIComponent(account)}`;
   return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&digits=${DIGITS}&period=${TOTP_STEP_SECONDS}`;
 }

@@ -3,6 +3,7 @@ import { authApi, type AuthApiResponse } from "../services/auth.service";
 import { ApiError } from "@/lib/api-client";
 import type { AuthUser, CompanyChoice, LoginInput } from "@biometric/shared";
 import { setTimeFormat } from "@biometric/ui";
+import { tr } from "@/i18n";
 
 /** How often the signed-in person's permissions are re-read while the tab is open. */
 const PROFILE_REFRESH_MS = 2 * 60_000;
@@ -100,7 +101,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       setUser(response.user);
       return null;
     } catch (err) {
-      setError(err instanceof Error && err.message ? err.message : "Failed to log in");
+      setError(err instanceof Error && err.message ? err.message : tr("Failed to log in"));
       throw err;
     } finally {
       setIsSigningIn(false);
@@ -119,7 +120,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       await authApi.logout();
       setUser(null);
     } catch (err: any) {
-      setError(err.message || "Failed to log out");
+      setError(err.message || tr("Failed to log out"));
     } finally {
       setIsLoading(false);
     }

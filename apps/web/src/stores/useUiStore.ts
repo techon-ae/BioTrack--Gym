@@ -3,7 +3,12 @@ import { persist } from "zustand/middleware";
 
 export type BranchFilter = "ALL" | string;
 
+export type Language = "en" | "ar";
+
 interface UiState {
+  language: Language;
+  setLanguage: (language: Language) => void;
+
   // Active branch selection (Bangalore vs Abu Dhabi vs All)
   selectedBranch: BranchFilter;
   setSelectedBranch: (branch: BranchFilter) => void;
@@ -37,6 +42,9 @@ interface UiState {
 export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
+      language: "en",
+      setLanguage: (language) => set({ language }),
+
       selectedBranch: "ALL",
       setSelectedBranch: (branch) => set({ selectedBranch: branch }),
 
@@ -74,6 +82,7 @@ export const useUiStore = create<UiState>()(
       // v2: the sidebar starts as the slim icon rail for everyone once; people can still expand it.
       migrate: (state) => ({ ...(state as object), isSidebarCollapsed: true }),
       partialize: (state) => ({
+        language: state.language,
         selectedBranch: state.selectedBranch,
         isSidebarCollapsed: state.isSidebarCollapsed,
         closedNavSections: state.closedNavSections,

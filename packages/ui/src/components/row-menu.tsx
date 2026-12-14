@@ -2,6 +2,7 @@ import React from "react";
 import { MoreHorizontal } from "lucide-react";
 import { cn } from "../utils";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./dropdown-menu";
+import { uiText } from "./ui-text";
 
 export interface RowMenuItem {
   label: string;
@@ -21,7 +22,7 @@ export interface RowMenuProps {
 }
 
 /** The "..." button at the end of a table row, opening a short menu of what can be done to it. */
-export const RowMenu: React.FC<RowMenuProps> = ({ items, label = "Row actions", className }) => {
+export const RowMenu: React.FC<RowMenuProps> = ({ items, label = uiText("Row actions"), className }) => {
   if (items.length === 0) return null;
   return (
     <DropdownMenu>

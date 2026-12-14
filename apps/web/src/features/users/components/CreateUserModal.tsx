@@ -5,6 +5,7 @@ import { Shield, User, Sparkles } from "lucide-react";
 import { AccessField } from "./AccessField";
 import type { BranchItem } from "../../organization/services/organization.service";
 import type { CreateUserInput } from "../services/users.service";
+import { tr } from "@/i18n";
 
 interface CreateUserModalProps {
   open: boolean;
@@ -50,24 +51,24 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
       title={
         <span className="flex items-center gap-2">
           <Shield className="w-5 h-5 text-blue-600" />
-          Add account
+          {tr("Add account")}
         </span>
       }
-      description="The role says what the person can do; data access says whose data they can do it on."
+      description={tr("The role says what the person can do; data access says whose data they can do it on.")}
       onSubmit={onSubmit}
-      submitLabel="Add account"
+      submitLabel={tr("Add account")}
       isLoading={isLoading}
     >
       <FormSection columns={1}>
       {/* 1. Email: what the person signs in with */}
       <Input
         id="create-user-email"
-        label="Email *"
+        label={tr("Email *")}
         type="email"
         value={userData.email}
         onChange={(e) => onDataChange({ ...userData, email: e.target.value })}
-        placeholder="e.g. john.doe@company.com"
-        helperText="The person signs in with this address."
+        placeholder={tr("e.g. john.doe@company.com")}
+        helperText={tr("The person signs in with this address.")}
         required
       />
 
@@ -75,7 +76,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
       <div>
         <div className="flex justify-between items-center mb-1">
           <label className="text-xs font-semibold text-slate-700">
-            Initial Password *
+            {tr("Initial Password *")}
           </label>
           <button
             type="button"
@@ -83,7 +84,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             className="text-[11px] text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1 cursor-pointer"
           >
             <Sparkles className="w-3 h-3 text-amber-500" />
-            Generate
+            {tr("Generate")}
           </button>
         </div>
         <div className="relative">
@@ -91,25 +92,25 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             type={showPassword ? "text" : "password"}
             value={userData.password}
             onChange={(e) => onDataChange({ ...userData, password: e.target.value })}
-            placeholder="Type or generate one"
+            placeholder={tr("Type or generate one")}
             required
-            className="font-mono text-xs pr-16"
+            className="font-mono text-xs pe-16"
           />
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-2.5 top-2.5 text-[11px] font-semibold text-slate-400 hover:text-slate-600 cursor-pointer"
+            className="absolute end-2.5 top-2.5 text-[11px] font-semibold text-slate-400 hover:text-slate-600 cursor-pointer"
           >
-            {showPassword ? "Hide" : "Show"}
+            {showPassword ? tr("Hide") : tr("Show")}
           </button>
         </div>
-        <p className="mt-1 text-[11px] text-slate-500">{PASSWORD_HINT}</p>
+        <p className="mt-1 text-[11px] text-slate-500">{tr(PASSWORD_HINT)}</p>
       </div>
 
       {/* 4. Role: what the person may do */}
       <div>
         <label htmlFor="create-user-role" className="text-xs font-semibold text-slate-700 block mb-1">
-          Role (what they can do) *
+          {tr("Role (what they can do) *")}
         </label>
         <Select
           id="create-user-role"
@@ -128,11 +129,11 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
           }}
           required
         >
-          {canAssign(Role.COMPANY_ADMIN) && <option value={Role.COMPANY_ADMIN}>Company Admin (full control)</option>}
-          {canAssign(Role.HR_ADMIN) && <option value={Role.HR_ADMIN}>HR Admin (people and attendance)</option>}
-          {canAssign(Role.BRANCH_ADMIN) && <option value={Role.BRANCH_ADMIN}>Branch Admin (runs branches)</option>}
-          {canAssign(Role.MANAGER) && <option value={Role.MANAGER}>Department Manager (approves requests)</option>}
-          {canAssign(Role.EMPLOYEE) && <option value={Role.EMPLOYEE}>Member (self-service only)</option>}
+          {canAssign(Role.COMPANY_ADMIN) && <option value={Role.COMPANY_ADMIN}>{tr("Company Admin (full control)")}</option>}
+          {canAssign(Role.HR_ADMIN) && <option value={Role.HR_ADMIN}>{tr("HR Admin (people and attendance)")}</option>}
+          {canAssign(Role.BRANCH_ADMIN) && <option value={Role.BRANCH_ADMIN}>{tr("Branch Admin (runs branches)")}</option>}
+          {canAssign(Role.MANAGER) && <option value={Role.MANAGER}>{tr("Department Manager (approves requests)")}</option>}
+          {canAssign(Role.EMPLOYEE) && <option value={Role.EMPLOYEE}>{tr("Member (self-service only)")}</option>}
                             {customRoles.map((r) => (
                 <option key={r.id} value={`custom:${r.id}`}>
                   {r.name}
@@ -146,7 +147,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
         <div>
           <label htmlFor="create-user-member" className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 mb-1">
             <User className="w-3.5 h-3.5 text-slate-500" />
-            Linked member record{isMemberLogin ? " *" : " (optional)"}
+            {tr("Linked member record{v}", { v: isMemberLogin ? " *" : tr(" (optional)") })}
           </label>
           <Select
             id="create-user-member"
@@ -154,7 +155,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             onChange={(e) => onDataChange({ ...userData, memberId: e.target.value || undefined })}
             required={isMemberLogin}
           >
-            <option value="">{isMemberLogin ? "Select member record..." : "Not linked"}</option>
+            <option value="">{isMemberLogin ? tr("Select member record...") : tr("Not linked")}</option>
             {membersList.map((emp) => (
               <option key={emp.id} value={emp.id}>
                 {emp.firstName} {emp.lastName || ""} ({emp.memberCode})
@@ -162,7 +163,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
             ))}
           </Select>
           <p className="text-[11px] text-slate-400 mt-1">
-            Links the login to the person's punches, shifts and requests.
+            {tr("Links the login to the person's punches, shifts and requests.")}
           </p>
         </div>
       )}

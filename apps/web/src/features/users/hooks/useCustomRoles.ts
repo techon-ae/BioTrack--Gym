@@ -3,6 +3,7 @@ import { toast } from "@biometric/ui";
 import type { CustomRoleItem } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import { usersApi, type ChangeRoleInput, type CustomRoleInput } from "../services/users.service";
+import { tr } from "@/i18n";
 
 export const customRolesKey = ["custom-roles"] as const;
 /** Same key as usersKeys.all in useUsers (not imported, to avoid a circular import). */
@@ -28,9 +29,9 @@ export function useCustomRoleMutations() {
     mutationFn: (data: CustomRoleInput) => usersApi.createCustomRole(data),
     onSuccess: (role) => {
       store(role);
-      toast.success(`Role "${role.name}" added. Adjust what it can do below, then save.`);
+      toast.success(tr("Role \"{name}\" added. Adjust what it can do below, then save.", { name: role.name }));
     },
-    onError: onError("Could not add the role."),
+    onError: onError(tr("Could not add the role.")),
   });
 
   const rename = useMutation({
@@ -38,9 +39,9 @@ export function useCustomRoleMutations() {
     onSuccess: (role) => {
       store(role);
       queryClient.invalidateQueries({ queryKey: usersListKey });
-      toast.success(`Role saved as "${role.name}".`);
+      toast.success(tr("Role saved as \"{name}\".", { name: role.name }));
     },
-    onError: onError("Could not rename the role."),
+    onError: onError(tr("Could not rename the role.")),
   });
 
   const remove = useMutation({
@@ -49,7 +50,7 @@ export function useCustomRoleMutations() {
       refresh();
       toast.success(res.message);
     },
-    onError: onError("Could not delete the role."),
+    onError: onError(tr("Could not delete the role.")),
   });
 
   const changeUserRole = useMutation({
@@ -59,7 +60,7 @@ export function useCustomRoleMutations() {
       queryClient.invalidateQueries({ queryKey: usersListKey });
       toast.success(res.message);
     },
-    onError: onError("Could not change the role."),
+    onError: onError(tr("Could not change the role.")),
   });
 
   return { create, rename, remove, changeUserRole, store };

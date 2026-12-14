@@ -2,6 +2,7 @@ import React from "react";
 import { cn } from "../utils";
 import { Button } from "./button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./dialog";
+import { uiText } from "./ui-text";
 
 const SIZES = {
   sm: "max-w-lg",
@@ -53,12 +54,12 @@ export const FormDialog: React.FC<FormDialogProps> = ({
   size = "md",
   dark = false,
   onSubmit,
-  submitLabel = "Save",
+  submitLabel = uiText("Save"),
   loadingLabel,
   isLoading = false,
   submitDisabled = false,
   submitVariant = "primary",
-  cancelLabel = onSubmit ? "Cancel" : "Close",
+  cancelLabel = uiText(onSubmit ? "Cancel" : "Close"),
   footer,
   hideFooter = false,
   footerNote,
@@ -99,7 +100,7 @@ export const FormDialog: React.FC<FormDialogProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent dark={dark} className={cn("w-[94vw] p-0 gap-0 flex flex-col max-h-[90vh] overflow-hidden", SIZES[size], className)}>
         <DialogHeader
-          className={cn("px-6 pt-5 pb-4 border-b pr-12", dark ? "border-slate-800 bg-slate-900/60" : "border-slate-200 bg-slate-50/70")}
+          className={cn("px-6 pt-5 pb-4 border-b pe-12", dark ? "border-slate-800 bg-slate-900/60" : "border-slate-200 bg-slate-50/70")}
         >
           <div className="flex items-center gap-2.5">
             <DialogTitle className={cn("text-lg font-semibold", dark ? "text-slate-100" : "text-slate-900")}>{title}</DialogTitle>

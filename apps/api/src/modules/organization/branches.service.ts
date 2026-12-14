@@ -59,7 +59,7 @@ export class BranchesService {
 
       if (org.maxBranches && activeBranches.count >= org.maxBranches) {
         throw new BadRequestException(
-          `Your company allows ${org.maxBranches} ${org.maxBranches === 1 ? "branch" : "branches"}. Ask your BioTrack provider to raise the limit.`
+          `Your company allows ${org.maxBranches} ${org.maxBranches === 1 ? "branch" : "branches"}. Ask your BioTrack Gym provider to raise the limit.`
         );
       }
 

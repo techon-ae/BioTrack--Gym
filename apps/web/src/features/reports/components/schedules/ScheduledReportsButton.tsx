@@ -7,13 +7,14 @@ import { errorMessage } from "@/lib/error-message";
 import { schedulesApi, schedulesKey, useSchedules, type ScheduleItem } from "../../services/schedules.service";
 import type { SchedulePreset } from "../../lib/schedule-form";
 import { ScheduleFormDialog } from "./ScheduleFormDialog";
+import { tr } from "@/i18n";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const whenText = (s: ScheduleItem) => {
-  if (s.frequency === "WEEKLY") return `Every ${WEEKDAYS[s.weekday ?? 0]} at ${s.sendTime}`;
-  if (s.frequency === "MONTHLY") return `Day ${s.monthDay} of each month at ${s.sendTime}`;
-  return `Every day at ${s.sendTime}`;
+  if (s.frequency === "WEEKLY") return tr("Every {day} at {time}", { day: tr(WEEKDAYS[s.weekday ?? 0]), time: s.sendTime });
+  if (s.frequency === "MONTHLY") return tr("Day {day} of each month at {time}", { day: s.monthDay, time: s.sendTime });
+  return tr("Every day at {time}", { time: s.sendTime });
 };
 const whereText = (s: ScheduleItem) =>
   s.destination === "EMAIL" ? s.emails.join(", ") : `${s.destination} ${s.host}:${s.port}${s.directory ? ` ${s.directory}` : ""}`;
@@ -41,12 +42,12 @@ export const ScheduledReportsButton: React.FC<{ preset?: SchedulePreset }> = ({ 
       toast.success(res.message);
       void refresh();
     },
-    onError: failed("The report was not sent."),
+    onError: failed(tr("The report was not sent.")),
   });
   const toggle = useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => schedulesApi.setActive(id, isActive),
     onSuccess: () => void refresh(),
-    onError: failed("Could not change the schedule."),
+    onError: failed(tr("Could not change the schedule.")),
   });
   const remove = useMutation({
     mutationFn: schedulesApi.remove,
@@ -55,7 +56,7 @@ export const ScheduledReportsButton: React.FC<{ preset?: SchedulePreset }> = ({ 
       setDeleting(null);
       void refresh();
     },
-    onError: failed("Could not delete the schedule."),
+    onError: failed(tr("Could not delete the schedule.")),
   });
 
   const openForm = (item: ScheduleItem | null) => {
@@ -67,29 +68,29 @@ export const ScheduledReportsButton: React.FC<{ preset?: SchedulePreset }> = ({ 
     <>
       <Button type="button" variant="outline" className="shrink-0 gap-2" onClick={() => (preset ? openForm(null) : setListOpen(true))}>
         <CalendarClock className="h-4 w-4" aria-hidden="true" />
-        {preset ? "Schedule" : "Scheduled reports"}
+        {preset ? tr("Schedule") : tr("Scheduled reports")}
       </Button>
 
       <FormDialog
         open={listOpen}
         onOpenChange={setListOpen}
         size="xl"
-        title="Scheduled reports"
-        description="Reports sent by themselves by email, FTP or SFTP."
+        title={tr("Scheduled reports")}
+        description={tr("Reports sent by themselves by email, FTP or SFTP.")}
       >
         <div className="space-y-3">
           <Button type="button" variant="primary" size="sm" className="gap-1.5" onClick={() => openForm(null)}>
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            New schedule
+            {tr("New schedule")}
           </Button>
           {schedules.isLoading ? (
             <Skeleton className="h-24 w-full" />
           ) : schedules.isError ? (
             <p role="alert" className="text-sm text-rose-700">
-              {errorMessage(schedules.error, "Could not load the schedules.")}
+              {errorMessage(schedules.error, tr("Could not load the schedules."))}
             </p>
           ) : (schedules.data?.items.length ?? 0) === 0 ? (
-            <EmptyState icon={CalendarClock} title="Nothing is scheduled" description="Add a schedule to send a report every day, week or month." />
+            <EmptyState icon={CalendarClock} title={tr("Nothing is scheduled")} description={tr("Add a schedule to send a report every day, week or month.")} />
           ) : (
             <ul className="divide-y divide-line rounded-xl border border-line">
               {schedules.data!.items.map((s) => (
@@ -97,15 +98,15 @@ export const ScheduledReportsButton: React.FC<{ preset?: SchedulePreset }> = ({ 
                   <Switch
                     checked={s.isActive}
                     disabled={toggle.isPending}
-                    aria-label={`${s.name} is on`}
+                    aria-label={tr("{name} is on", { name: s.name })}
                     onCheckedChange={(isActive) => toggle.mutate({ id: s.id, isActive })}
                   />
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-ink">{s.name}</p>
                     <p className="text-xs text-ink-2">
-                      {reportDefinition(s.reportKind as ReportKind)?.label ?? s.reportKind} ({s.format.toUpperCase()}). {whenText(s)}.
+                      {tr(reportDefinition(s.reportKind as ReportKind)?.label ?? s.reportKind)} ({s.format.toUpperCase()}). {whenText(s)}.
                     </p>
-                    <p className="truncate text-xs text-ink-3">To {whereText(s)}</p>
+                    <p className="truncate text-xs text-ink-3">{tr("To {v}", { v: whereText(s) })}</p>
                     {s.lastStatus && (
                       <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-2">
                         <StatusBadge status={s.lastStatus} />
@@ -115,18 +116,18 @@ export const ScheduledReportsButton: React.FC<{ preset?: SchedulePreset }> = ({ 
                     {s.lastError && <p className="mt-1 break-words text-xs text-rose-700">{s.lastError}</p>}
                   </div>
                   <RowMenu
-                    label={`Actions for ${s.name}`}
+                    label={tr("Actions for {name}", { name: s.name })}
                     items={[
-                      { label: "Send now", icon: Send, onSelect: () => send.mutate(s.id) },
-                      { label: "Change", icon: Pencil, onSelect: () => openForm(s) },
-                      { label: "Delete", icon: Trash2, tone: "danger", separated: true, onSelect: () => setDeleting(s) },
+                      { label: tr("Send now"), icon: Send, onSelect: () => send.mutate(s.id) },
+                      { label: tr("Change"), icon: Pencil, onSelect: () => openForm(s) },
+                      { label: tr("Delete"), icon: Trash2, tone: "danger", separated: true, onSelect: () => setDeleting(s) },
                     ]}
                   />
                 </li>
               ))}
             </ul>
           )}
-          {send.isPending && <p className="text-xs text-ink-2" role="status">Sending...</p>}
+          {send.isPending && <p className="text-xs text-ink-2" role="status">{tr("Sending...")}</p>}
         </div>
       </FormDialog>
 
@@ -142,9 +143,9 @@ export const ScheduledReportsButton: React.FC<{ preset?: SchedulePreset }> = ({ 
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
-        title="Delete this schedule?"
-        description={`"${deleting?.name ?? ""}" will no longer be sent.`}
-        confirmLabel="Delete"
+        title={tr("Delete this schedule?")}
+        description={tr("\"{v}\" will no longer be sent.", { v: deleting?.name ?? "" })}
+        confirmLabel={tr("Delete")}
         variant="danger"
         isLoading={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting.id)}

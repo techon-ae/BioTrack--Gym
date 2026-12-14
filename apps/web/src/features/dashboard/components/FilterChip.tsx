@@ -11,7 +11,7 @@ interface FilterChipProps {
 
 /** An active filter beside the page title, with one button to remove it. */
 export const FilterChip: React.FC<FilterChipProps> = ({ icon: Icon, label, clearLabel, onClear }) => (
-  <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 py-0.5 pl-2.5 pr-1 text-xs font-medium text-blue-800">
+  <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 py-0.5 ps-2.5 pe-1 text-xs font-medium text-blue-800">
     <Icon className="h-3 w-3 shrink-0 text-blue-600" aria-hidden="true" />
     <span className="truncate">{label}</span>
     <button

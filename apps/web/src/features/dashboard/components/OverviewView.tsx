@@ -19,6 +19,7 @@ import type { DeviceItem } from "../../devices/services/devices.service";
 import { getConnectionStatus } from "../../devices/components/DevicesView";
 import type { CanFn } from "../../auth/lib/permissions";
 import { KpiTile, StatusDonut } from "./DashboardCharts";
+import { tr } from "@/i18n";
 
 export interface LivePunchItem {
   id: string;
@@ -99,9 +100,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   const attended = stats.present;
   const notIn = Math.max(0, total - attended);
   const quickLinks = [
-    { tab: "punches", label: "Punches", icon: Fingerprint, color: "text-amber-600", module: "punches" },
-    { tab: "reports", label: "Reports", icon: BarChart3, color: "text-rose-600", module: "reports" },
-    { tab: "devices", label: "Devices", icon: Cpu, color: "text-violet-600", module: "devices" },
+    { tab: "punches", label: tr("Punches"), icon: Fingerprint, color: "text-amber-600", module: "punches" },
+    { tab: "reports", label: tr("Reports"), icon: BarChart3, color: "text-rose-600", module: "reports" },
+    { tab: "devices", label: tr("Devices"), icon: Cpu, color: "text-violet-600", module: "devices" },
   ].filter((l) => !can || can(l.module as never, "read"));
   const opens = (module: "members" | "punches", to: string) => (can?.(module, "read") ? () => onNavigate?.(to) : undefined);
 
@@ -110,21 +111,21 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* Greeting */}
       <div>
         <h2 className="text-xl font-semibold text-slate-900">
-          {greeting()}
+          {tr(greeting())}
           {userName ? `, ${userName}` : ""}
         </h2>
         <p className="text-sm text-slate-500 mt-0.5">
-          Here is today's activity for <span className="font-medium text-slate-700">{stats.branchLabel}</span>.
+          {tr("Here is today's activity for") + " "}<span className="font-medium text-slate-700">{stats.branchLabel}</span>.
         </p>
       </div>
 
       {/* Totals */}
       <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${canViewDevices ? "xl:grid-cols-3" : ""}`}>
-        <KpiTile label="Total members" value={total} hint="Registered workforce" icon={Users} tone="bg-emerald-50" iconTone="text-emerald-600" onClick={opens("members", "members")} />
+        <KpiTile label={tr("Total members")} value={total} hint={tr("Registered workforce")} icon={Users} tone="bg-emerald-50" iconTone="text-emerald-600" onClick={opens("members", "members")} />
         <KpiTile
-          label="Checked in today"
+          label={tr("Checked in today")}
           value={attended}
-          hint={total > 0 ? `${Math.round((attended / total) * 100)}% of total, ${notIn} not in yet` : "No members yet"}
+          hint={total > 0 ? tr("{v}% of total, {notIn} not in yet", { v: Math.round((attended / total) * 100), notIn }) : tr("No members yet")}
           icon={UserCheck}
           tone="bg-sky-100"
           iconTone="text-sky-600"
@@ -132,12 +133,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         />
         {canViewDevices && (
           <KpiTile
-            label="Devices online"
-            value={`${onlineDevices} of ${devices.length}`}
+            label={tr("Devices online")}
+            value={tr("{online} of {total}", { online: onlineDevices, total: devices.length })}
             hint={
               devices.length === 0
-                ? "No devices registered"
-                : [offlineDevices > 0 && `${offlineDevices} offline`, neverConnected > 0 && `${neverConnected} never seen`].filter(Boolean).join(", ") || "All connected"
+                ? tr("No devices registered")
+                : [offlineDevices > 0 && tr("{n} offline", { n: offlineDevices }), neverConnected > 0 && tr("{n} never seen", { n: neverConnected })].filter(Boolean).join(", ") || tr("All connected")
             }
             icon={Cpu}
             tone={offlineDevices > 0 ? "bg-rose-50" : "bg-emerald-50"}
@@ -151,7 +152,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {quickLinks.length > 0 && (
           <Card className="border border-white bg-white p-5 shadow-card">
-            <h3 className="mb-3 text-sm font-semibold text-ink">Quick access</h3>
+            <h3 className="mb-3 text-sm font-semibold text-ink">{tr("Quick access")}</h3>
             <div className="grid grid-cols-2 gap-3">
               {quickLinks.map((l) => (
                 <button
@@ -161,19 +162,19 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                   className="flex flex-col items-center gap-1.5 rounded-2xl bg-slate-50 px-3 py-3 text-xs font-medium text-ink transition-all hover:-translate-y-0.5 hover:bg-white hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   <l.icon className={`h-6 w-6 ${l.color}`} />
-                  {l.label}
+                  {tr(l.label)}
                 </button>
               ))}
             </div>
           </Card>
         )}
         <Card className="border border-white bg-white p-5 shadow-card">
-          <h3 className="mb-3 text-sm font-semibold text-ink">Today's status</h3>
+          <h3 className="mb-3 text-sm font-semibold text-ink">{tr("Today's status")}</h3>
           <StatusDonut
-            centerLabel="people"
+            centerLabel={tr("people")}
             slices={[
-              { label: "Checked in", value: attended, color: "#22c55e" },
-              { label: "Not in yet", value: notIn, color: "#f59e0b" },
+              { label: tr("Checked in"), value: attended, color: "#22c55e" },
+              { label: tr("Not in yet"), value: notIn, color: "#f59e0b" },
             ]}
           />
         </Card>
@@ -188,7 +189,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
-              <h3 className="font-semibold text-slate-900 text-sm">Live activity</h3>
+              <h3 className="font-semibold text-slate-900 text-sm">{tr("Live activity")}</h3>
             </div>
             {canViewPunches && (
               <Button
@@ -197,7 +198,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                 onClick={onViewAllPunches}
                 className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-1"
               >
-                View all <ArrowRight className="w-3.5 h-3.5" />
+                {tr("View all") + " "}<ArrowRight className="w-3.5 h-3.5" />
               </Button>
             )}
           </div>
@@ -205,8 +206,8 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           {punches.length === 0 ? (
             <EmptyState
               icon={Fingerprint}
-              title="No punches yet today"
-              description="Punches appear here as soon as members clock in on a device."
+              title={tr("No punches yet today")}
+              description={tr("Punches appear here as soon as members clock in on a device.")}
               className="py-14"
             />
           ) : (
@@ -225,7 +226,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-slate-900 truncate">
                         {punch.memberName}
-                        <span className="ml-2 text-xs font-normal text-slate-400">
+                        <span className="ms-2 text-xs font-normal text-slate-400">
                           {punch.memberCode}
                         </span>
                       </p>
@@ -235,10 +236,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     </div>
                     <span
                       className="hidden sm:flex items-center gap-1 text-xs text-slate-500 shrink-0"
-                      title={mode.label}
+                      title={tr(mode.label)}
                     >
                       <ModeIcon className="w-4 h-4 text-slate-400" />
-                      {mode.label}
+                      {tr(mode.label)}
                     </span>
                     <span
                       className={`inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full shrink-0 ${
@@ -251,9 +252,9 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     >
                       {isIn && <ArrowDownLeft className="w-3 h-3" />}
                       {isOut && <ArrowUpRight className="w-3 h-3" />}
-                      {isIn ? "In" : isOut ? "Out" : "Punch"}
+                      {isIn ? tr("In") : isOut ? tr("Out") : tr("Punch")}
                     </span>
-                    <span className="text-xs text-slate-500 tabular-nums w-20 text-right shrink-0">
+                    <span className="text-xs text-slate-500 tabular-nums w-20 text-end shrink-0">
                       {punch.time}
                     </span>
                   </li>

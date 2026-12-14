@@ -13,6 +13,7 @@ import {
   targetName,
   type AuditCategory,
 } from "../lib/audit-labels";
+import { tr } from "@/i18n";
 
 interface AuditLogsViewProps {
   onBackToSettings?: () => void;
@@ -51,7 +52,7 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
       if (category !== "ALL" && categoryOf(log) !== category) return false;
       if (!q) return true;
       return (
-        actionLabel(log.action).toLowerCase().includes(q) ||
+        tr(actionLabel(log.action)).toLowerCase().includes(q) ||
         (log.username ?? "").toLowerCase().includes(q) ||
         (targetName(log) ?? "").toLowerCase().includes(q) ||
         (log.ipAddress ?? "").toLowerCase().includes(q)
@@ -62,12 +63,12 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
   const exportCsv = () => {
     if (filtered.length === 0) return;
     const rows = [
-      ["When", "Who", "Role", "What happened", "About", "From"],
+      ["When", "Who", "Role", "What happened", "About", "From"].map((h) => tr(h)),
       ...filtered.map((l) => [
         new Date(l.createdAt).toISOString(),
         l.username || "System",
         ROLE_LABELS[String(l.userRole)] ?? l.userRole ?? "",
-        actionLabel(l.action),
+        tr(actionLabel(l.action)),
         targetName(l) ?? "",
         l.ipAddress ?? "",
       ]),
@@ -87,7 +88,7 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
     () => [
       {
         id: "when",
-        header: "When",
+        header: tr("When"),
         accessorFn: (l) => l.createdAt,
         cell: ({ row }) => (
           <div className="flex items-center gap-2 whitespace-nowrap text-xs font-medium text-ink-2">
@@ -98,28 +99,28 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
       },
       {
         id: "who",
-        header: "Who",
+        header: tr("Who"),
         accessorFn: (l) => l.username ?? "",
         cell: ({ row }) => (
           <div>
-            <span className="block text-sm font-semibold text-ink">{row.original.username || "System"}</span>
+            <span className="block text-sm font-semibold text-ink">{row.original.username || tr("System")}</span>
             {row.original.userRole ? (
               <span className="text-[11px] text-ink-3">{ROLE_LABELS[String(row.original.userRole)] ?? row.original.userRole}</span>
             ) : (
-              <span className="text-[11px] text-ink-3">Automatic</span>
+              <span className="text-[11px] text-ink-3">{tr("Automatic")}</span>
             )}
           </div>
         ),
       },
       {
         id: "what",
-        header: "What happened",
-        accessorFn: (l) => actionLabel(l.action),
+        header: tr("What happened"),
+        accessorFn: (l) => tr(actionLabel(l.action)),
         cell: ({ row }) => {
           const name = targetName(row.original);
           return (
             <div>
-              <span className="block text-sm font-medium text-ink">{actionLabel(row.original.action)}</span>
+              <span className="block text-sm font-medium text-ink">{tr(actionLabel(row.original.action))}</span>
               {name && <span className="text-xs text-ink-2">{name}</span>}
             </div>
           );
@@ -127,19 +128,19 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
       },
       {
         id: "type",
-        header: "Area",
+        header: tr("Area"),
         accessorFn: (l) => categoryOf(l),
         cell: ({ row }) => (
           <Badge variant="neutral" size="sm">
-            {AUDIT_CATEGORIES.find((c) => c.id === categoryOf(row.original))?.label ?? "Other"}
+            {tr(AUDIT_CATEGORIES.find((c) => c.id === categoryOf(row.original))?.label ?? "Other")}
           </Badge>
         ),
       },
       {
         id: "from",
-        header: "From",
+        header: tr("From"),
         accessorFn: (l) => l.ipAddress ?? "",
-        cell: ({ row }) => <span className="whitespace-nowrap text-xs text-ink-2">{row.original.ipAddress || "The system"}</span>,
+        cell: ({ row }) => <span className="whitespace-nowrap text-xs text-ink-2">{row.original.ipAddress || tr("The system")}</span>,
       },
       {
         id: "details",
@@ -148,7 +149,7 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
         cell: ({ row }) =>
           detailRows(row.original.details).length > 0 ? (
             <Button variant="ghost" size="sm" onClick={() => setSelectedLog(row.original)} className="text-xs">
-              Details
+              {tr("Details")}
             </Button>
           ) : null,
       },
@@ -161,37 +162,37 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
       <Card className="p-4">
         <div className="flex flex-col items-stretch justify-between gap-3 md:flex-row md:items-center">
           <div className="relative max-w-md flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-ink-3" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-ink-3" />
             <Input
-              placeholder="Search by person, action or name..."
+              placeholder={tr("Search by person, action or name...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 pr-8 text-xs"
+              className="ps-9 pe-8 text-xs"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery("")} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink">
+              <button onClick={() => setSearchQuery("")} aria-label={tr("Clear search")} className="absolute end-3 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink">
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2 self-end md:self-auto">
-            <FilterSelect label="Area" value={category} onChange={(e) => setCategory(e.target.value as "ALL" | AuditCategory)}>
+            <FilterSelect label={tr("Area")} value={category} onChange={(e) => setCategory(e.target.value as "ALL" | AuditCategory)}>
               {AUDIT_CATEGORIES.map((cat) => {
                 const count = cat.id === "ALL" ? logs.length : logs.filter((l) => categoryOf(l) === cat.id).length;
                 return (
                   <option key={cat.id} value={cat.id} disabled={cat.id !== "ALL" && count === 0}>
-                    {cat.label} ({count})
+                    {tr(cat.label)} ({count})
                   </option>
                 );
               })}
             </FilterSelect>
             <Button variant="outline" size="sm" onClick={loadLogs} isLoading={isLoading} className="gap-1.5 text-xs">
               <RefreshCw className="h-3.5 w-3.5" />
-              Refresh
+              {tr("Refresh")}
             </Button>
             <Button variant="secondary" size="sm" onClick={exportCsv} disabled={filtered.length === 0} className="gap-1.5 text-xs">
               <Download className="h-3.5 w-3.5" />
-              Export CSV
+              {tr("Export CSV")}
             </Button>
           </div>
         </div>
@@ -202,9 +203,9 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
         <Card>
           <EmptyState
             icon={ShieldCheck}
-            title="Could not load the activity log"
-            description="Check your connection and try again."
-            action={<Button size="sm" variant="outline" onClick={loadLogs}>Try again</Button>}
+            title={tr("Could not load the activity log")}
+            description={tr("Check your connection and try again.")}
+            action={<Button size="sm" variant="outline" onClick={loadLogs}>{tr("Try again")}</Button>}
           />
         </Card>
       ) : (
@@ -212,7 +213,7 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
           columns={columns}
           data={filtered}
           pageSize={25}
-          emptyMessage={logs.length === 0 && !isLoading ? "Nothing has been recorded yet." : "No events match. Clear the search or pick another area."}
+          emptyMessage={logs.length === 0 && !isLoading ? tr("Nothing has been recorded yet.") : tr("No events match. Clear the search or pick another area.")}
         />
       )}
 
@@ -221,15 +222,15 @@ export const AuditLogsView: React.FC<AuditLogsViewProps> = () => {
           open
           onOpenChange={() => setSelectedLog(null)}
           size="md"
-          title={actionLabel(selectedLog.action)}
-          description={`${selectedLog.username || "System"} · ${formatInstantDateTime(selectedLog.createdAt)}`}
-          cancelLabel="Close"
+          title={tr(actionLabel(selectedLog.action))}
+          description={`${selectedLog.username || tr("System")} · ${formatInstantDateTime(selectedLog.createdAt)}`}
+          cancelLabel={tr("Close")}
         >
           <dl className="my-2 divide-y divide-line rounded-xl border border-line text-sm">
             {detailRows(selectedLog.details).map((r) => (
               <div key={r.label} className="flex items-start justify-between gap-4 px-3 py-2">
-                <dt className="text-ink-3">{r.label}</dt>
-                <dd className="break-all text-right font-medium text-ink">{r.value}</dd>
+                <dt className="text-ink-3">{tr(r.label)}</dt>
+                <dd className="break-all text-end font-medium text-ink">{r.value}</dd>
               </div>
             ))}
           </dl>

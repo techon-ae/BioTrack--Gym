@@ -2,6 +2,7 @@ import React from "react";
 import { Button, Card, ChevronLeft, ChevronRight, SearchField, Skeleton, StatusBadge, cn, type ServerPagination } from "@biometric/ui";
 import type { MemberRecord } from "@biometric/shared";
 import { MEMBER_STATUS_LABEL, memberName } from "../lib/member-display";
+import { tr } from "@/i18n";
 
 interface MemberSideListProps {
   members: MemberRecord[];
@@ -23,14 +24,14 @@ export const MemberSideList: React.FC<MemberSideListProps> = (props) => {
     <Card className="sticky top-0 hidden max-h-[calc(100dvh-9rem)] flex-col overflow-hidden border border-slate-200 bg-white p-0 lg:flex">
       <div className="space-y-2 border-b border-line p-3">
         <div className="flex items-center justify-between px-1">
-          <h2 className="text-sm font-semibold text-ink">Members</h2>
+          <h2 className="text-sm font-semibold text-ink">{tr("Members")}</h2>
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs tabular-nums text-ink-2">{total}</span>
         </div>
         <SearchField
           value={searchText}
           onValueChange={onSearchTextChange}
-          placeholder="Search name or ID"
-          aria-label="Search members"
+          placeholder={tr("Search name or ID")}
+          aria-label={tr("Search members")}
           className="[&>input]:w-full"
         />
       </div>
@@ -50,7 +51,7 @@ export const MemberSideList: React.FC<MemberSideListProps> = (props) => {
                   onClick={() => onSelect(emp)}
                   aria-current={emp.id === selectedId}
                   className={cn(
-                    "block w-full border-l-[3px] px-4 py-3 text-left transition-colors focus:outline-none focus-visible:bg-primary-soft",
+                    "block w-full border-s-[3px] px-4 py-3 text-start transition-colors focus:outline-none focus-visible:bg-primary-soft",
                     emp.id === selectedId ? "border-primary bg-primary-soft" : "border-transparent hover:bg-slate-50"
                   )}
                 >
@@ -59,24 +60,24 @@ export const MemberSideList: React.FC<MemberSideListProps> = (props) => {
                     <span className="shrink-0 font-mono text-xs text-ink-2">{emp.memberCode}</span>
                   </span>
                   <span className="mt-0.5 flex items-center justify-between gap-2">
-                    <span className="truncate text-xs text-ink-3">{emp.departmentName || "Unassigned"}</span>
-                    <StatusBadge status={emp.status} label={MEMBER_STATUS_LABEL[emp.status]} />
+                    <span className="truncate text-xs text-ink-3">{emp.departmentName || tr("Unassigned")}</span>
+                    <StatusBadge status={emp.status} label={tr(MEMBER_STATUS_LABEL[emp.status])} />
                   </span>
                 </button>
               </li>
             ))}
-        {!isLoading && members.length === 0 && <li className="px-4 py-6 text-center text-sm text-ink-3">No member matches.</li>}
+        {!isLoading && members.length === 0 && <li className="px-4 py-6 text-center text-sm text-ink-3">{tr("No member matches.")}</li>}
       </ul>
 
       {pages > 1 && (
         <div className="flex items-center justify-between gap-2 border-t border-line px-3 py-2">
-          <Button variant="ghost" size="sm" onClick={() => onPageChange(page - 1)} disabled={page <= 1} aria-label="Previous page">
+          <Button variant="ghost" size="sm" onClick={() => onPageChange(page - 1)} disabled={page <= 1} aria-label={tr("Previous page")}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <span className="text-xs tabular-nums text-ink-2">
-            Page {page} of {pages}
+            {tr("Page {page} of {pages}", { page, pages })}
           </span>
-          <Button variant="ghost" size="sm" onClick={() => onPageChange(page + 1)} disabled={page >= pages} aria-label="Next page">
+          <Button variant="ghost" size="sm" onClick={() => onPageChange(page + 1)} disabled={page >= pages} aria-label={tr("Next page")}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>

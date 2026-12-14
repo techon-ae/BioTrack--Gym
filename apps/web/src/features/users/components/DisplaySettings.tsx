@@ -2,6 +2,7 @@ import React from "react";
 import { Clock } from "lucide-react";
 import { Card, ToggleGroup, ToggleGroupItem, formatClock, getTimeFormat, setTimeFormat, toast, useTimeFormat, type TimeFormat } from "@biometric/ui";
 import { authApi } from "../../auth/services/auth.service";
+import { tr } from "@/i18n";
 
 const OPTIONS: { value: TimeFormat; label: string; example: string }[] = [
   { value: "12h", label: "12-hour", example: "1:30 PM" },
@@ -18,9 +19,9 @@ export const DisplaySettings: React.FC = () => {
           <Clock className="h-5 w-5" />
         </div>
         <div>
-          <h2 className="text-base font-semibold text-slate-900">Time format</h2>
+          <h2 className="text-base font-semibold text-slate-900">{tr("Time format")}</h2>
           <p className="mt-0.5 text-sm text-slate-500">
-            Choose how times are shown across the app: punches, attendance, shifts, reports and the time boxes in forms. Stored data does not change.
+            {tr("Choose how times are shown across the app: punches, attendance, shifts, reports and the time boxes in forms. Stored data does not change.")}
           </p>
         </div>
       </div>
@@ -36,24 +37,24 @@ export const DisplaySettings: React.FC = () => {
           // Saved on the account, so it follows this person to every device.
           authApi.setTimeFormat(v as TimeFormat).catch(() => {
             setTimeFormat(before);
-            toast.error("Could not save the time format. Try again.");
+            toast.error(tr("Could not save the time format. Try again."));
           });
         }}
-        aria-label="Time format"
+        aria-label={tr("Time format")}
       >
         {OPTIONS.map((o) => (
           <ToggleGroupItem key={o.value} value={o.value} className="gap-2 px-4">
-            {o.label}
+            {tr(o.label)}
             <span className="text-xs font-normal opacity-70">{o.example}</span>
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
 
       <div className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
-        Example: a shift of <strong className="text-slate-900">{formatClock("09:00")}</strong> to <strong className="text-slate-900">{formatClock("18:00")}</strong>, with the first punch at{" "}
+        {tr("Example: a shift of") + " "}<strong className="text-slate-900">{formatClock("09:00")}</strong>{" " + tr("to") + " "}<strong className="text-slate-900">{formatClock("18:00")}</strong>{tr(", with the first punch at") + " "}
         <strong className="text-slate-900">{formatClock("08:58", { seconds: true })}</strong>.
       </div>
-      <p className="text-xs text-slate-400">Saved on your account, so it follows you to every device. Each person picks their own.</p>
+      <p className="text-xs text-slate-400">{tr("Saved on your account, so it follows you to every device. Each person picks their own.")}</p>
     </Card>
   );
 };

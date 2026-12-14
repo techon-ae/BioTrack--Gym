@@ -10,6 +10,7 @@ import {
 import type { DeviceSecretReveal } from "../components/DeviceSecretModal";
 import { useDevicesLive } from "./useDevicesLive";
 import type { BranchItem } from "../../organization/services/organization.service";
+import { tr } from "@/i18n";
 
 export const devicesKeys = {
   all: ["devices"] as const,
@@ -67,7 +68,7 @@ export function useDevices({
   useDevicesLive(enabled, devicesKeys.all);
 
   useEffect(() => {
-    if (query.error) toast.error(errorMessage(query.error, "Failed to load devices."));
+    if (query.error) toast.error(errorMessage(query.error, tr("Failed to load devices.")));
   }, [query.error]);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -91,7 +92,7 @@ export function useDevices({
       }
       queryClient.invalidateQueries({ queryKey: devicesKeys.all });
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to save device.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Failed to save device."))),
   });
 
   const deleteMutation = useMutation({
@@ -101,7 +102,7 @@ export function useDevices({
       setDeletingDevice(null);
       queryClient.invalidateQueries({ queryKey: devicesKeys.all });
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to delete device.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Failed to delete device."))),
   });
 
   const rotateMutation = useMutation({
@@ -115,7 +116,7 @@ export function useDevices({
         secret: res.secret,
       });
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to issue a new secret.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Failed to issue a new secret."))),
   });
 
   const allDevices = useMemo(() => query.data ?? [], [query.data]);
@@ -180,11 +181,11 @@ export function useDevices({
       !formData.serialNumber.trim() ||
       !formData.branchId
     ) {
-      toast.error("Device name, serial number and branch are required.");
+      toast.error(tr("Device name, serial number and branch are required."));
       return;
     }
     if (formData.connectionMode === "PULL" && !formData.ipAddress?.trim()) {
-      toast.error("A device the server reads needs its IP address.");
+      toast.error(tr("A device the server reads needs its IP address."));
       return;
     }
     saveMutation.mutate({

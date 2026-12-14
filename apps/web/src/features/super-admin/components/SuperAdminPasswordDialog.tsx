@@ -3,6 +3,7 @@ import { FormDialog, Input, toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { EMPTY_NEW_PASSWORD, NewPasswordFields, newPasswordReady } from "../../auth/components/NewPasswordFields";
 import { superAdminApi } from "../services/super-admin.service";
+import { tr } from "@/i18n";
 
 /** The Super Admin changes their own password. */
 export const SuperAdminPasswordDialog: React.FC<{ open: boolean; onOpenChange: (open: boolean) => void }> = ({ open, onOpenChange }) => {
@@ -23,7 +24,7 @@ export const SuperAdminPasswordDialog: React.FC<{ open: boolean; onOpenChange: (
       toast.success(res.message);
       onOpenChange(false);
     } catch (err) {
-      toast.error(errorMessage(err, "Could not change the password."));
+      toast.error(errorMessage(err, tr("Could not change the password.")));
     } finally {
       setSaving(false);
     }
@@ -34,18 +35,18 @@ export const SuperAdminPasswordDialog: React.FC<{ open: boolean; onOpenChange: (
       open={open}
       onOpenChange={onOpenChange}
       size="sm"
-      title="Change password"
-      description="Other devices signed in as Super Admin will be signed out."
+      title={tr("Change password")}
+      description={tr("Other devices signed in as Super Admin will be signed out.")}
       onSubmit={submit}
-      submitLabel="Change password"
-      loadingLabel="Saving..."
+      submitLabel={tr("Change password")}
+      loadingLabel={tr("Saving...")}
       isLoading={saving}
       submitDisabled={!current || !newPasswordReady(next)}
     >
       <div className="space-y-3">
         <Input
           id="sa-current-password"
-          label="Current password"
+          label={tr("Current password")}
           type="password"
           autoComplete="current-password"
           value={current}

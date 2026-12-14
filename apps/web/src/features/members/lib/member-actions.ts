@@ -1,6 +1,7 @@
 import { ArrowRightLeft, Pencil, RefreshCw, Trash2, UserX } from "lucide-react";
 import type { RowMenuItem } from "@biometric/ui";
 import type { MemberRecord } from "@biometric/shared";
+import { tr } from "@/i18n";
 
 export interface MemberActionHandlers {
   onOpenEdit: (emp: MemberRecord) => void;
@@ -23,15 +24,15 @@ export function memberActions(
   const items: RowMenuItem[] = [];
   if (canUpdate) {
     items.push(
-      { label: EDIT_MEMBER_LABEL, icon: Pencil, onSelect: () => handlers.onOpenEdit(emp) },
-      { label: "Transfer", icon: ArrowRightLeft, onSelect: () => handlers.onOpenTransfer(emp) },
+      { label: tr(EDIT_MEMBER_LABEL), icon: Pencil, onSelect: () => handlers.onOpenEdit(emp) },
+      { label: tr("Transfer"), icon: ArrowRightLeft, onSelect: () => handlers.onOpenTransfer(emp) },
       emp.status !== "TERMINATED"
-        ? { label: "End employment", icon: UserX, tone: "danger", separated: true, onSelect: () => handlers.onOpenTerminate(emp) }
-        : { label: "Reactivate", icon: RefreshCw, separated: true, onSelect: () => handlers.onReactivate(emp) }
+        ? { label: tr("End employment"), icon: UserX, tone: "danger", separated: true, onSelect: () => handlers.onOpenTerminate(emp) }
+        : { label: tr("Reactivate"), icon: RefreshCw, separated: true, onSelect: () => handlers.onReactivate(emp) }
     );
   }
   if (canDelete) {
-    items.push({ label: "Delete member", icon: Trash2, tone: "danger", separated: canUpdate, onSelect: () => handlers.onRequestDelete(emp) });
+    items.push({ label: tr("Delete member"), icon: Trash2, tone: "danger", separated: canUpdate, onSelect: () => handlers.onRequestDelete(emp) });
   }
   return items;
 }

@@ -1,6 +1,7 @@
 import React from "react";
 import { FormField, ToggleGroup, ToggleGroupItem } from "@biometric/ui";
 import { WEEKDAY_SHORT } from "@biometric/shared";
+import { tr } from "@/i18n";
 
 interface WeekdayPickerProps {
   /** Days the member may come (0 = Sunday); null means every day. */
@@ -13,7 +14,7 @@ interface WeekdayPickerProps {
 export const WeekdayPicker: React.FC<WeekdayPickerProps> = ({ value, onChange, label = "Permitted days" }) => {
   const days = value ?? [0, 1, 2, 3, 4, 5, 6];
   return (
-    <FormField label={label} hint="Days the member may come in. Leave all on for every day.">
+    <FormField label={tr(label)} hint={tr("Days the member may come in. Leave all on for every day.")}>
       <ToggleGroup
         type="multiple"
         value={days.map(String)}
@@ -23,8 +24,8 @@ export const WeekdayPicker: React.FC<WeekdayPickerProps> = ({ value, onChange, l
         }}
       >
         {WEEKDAY_SHORT.map((day, i) => (
-          <ToggleGroupItem key={day} value={String(i)} aria-label={day}>
-            {day}
+          <ToggleGroupItem key={day} value={String(i)} aria-label={tr(day)} className="h-8 min-w-12 px-3">
+            {tr(day)}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>

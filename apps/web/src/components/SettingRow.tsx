@@ -57,7 +57,7 @@ export const SettingRow: React.FC<SettingRowProps> = ({ icon: RowIcon, title, de
     <button
       type="button"
       onClick={onOpen}
-      className="group flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-row-hover focus:outline-none focus-visible:bg-primary-soft"
+      className="group flex w-full items-center gap-4 px-5 py-4 text-start transition-colors hover:bg-row-hover focus:outline-none focus-visible:bg-primary-soft"
     >
       {body}
       {value && <span className="shrink-0 text-xs font-medium tabular-nums text-ink-2">{value}</span>}

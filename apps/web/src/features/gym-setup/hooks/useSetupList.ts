@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { gymSetupApi, type SetupListKey } from "../services/gym-setup.service";
+import { tr } from "@/i18n";
 
 export const gymSetupKeys = {
   all: ["gym-setup"] as const,
@@ -33,7 +34,7 @@ export function useSetupList<K extends SetupListKey>(key: K, enabled = true) {
       toast.success(res.message);
       refresh();
     },
-    onError: (err) => toast.error(errorMessage(err, "Could not save.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Could not save."))),
   });
 
   const remove = useMutation({
@@ -42,7 +43,7 @@ export function useSetupList<K extends SetupListKey>(key: K, enabled = true) {
       toast.success(res.message);
       refresh();
     },
-    onError: (err) => toast.error(errorMessage(err, "Could not delete.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Could not delete."))),
   });
 
   return { items: query.data ?? [], isLoading: query.isLoading, save, remove };

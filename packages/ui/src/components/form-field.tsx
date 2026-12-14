@@ -35,7 +35,7 @@ export const FormField: React.FC<FormFieldProps> = ({
       )}
     >
       {label}
-      {required && <span className="text-rose-500 ml-0.5">*</span>}
+      {required && <span className="text-rose-500 ms-0.5">*</span>}
     </label>
     {children}
     {error ? (

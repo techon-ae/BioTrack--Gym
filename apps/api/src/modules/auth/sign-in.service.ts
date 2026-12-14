@@ -92,7 +92,7 @@ export class SignInService {
       if (ended(first)) throw new UnauthorizedException(EMPLOYMENT_ENDED_MESSAGE);
       throw new UnauthorizedException(
         org.status === "SUSPENDED" && org.suspended_for_expiry
-          ? "Your company's access has ended. Contact your BioTrack provider to renew."
+          ? "Your company's access has ended. Contact your BioTrack Gym provider to renew."
           : org.status === "SUSPENDED"
           ? "Your organization account is suspended. Please contact your billing administrator."
           : "This organization account has been closed."

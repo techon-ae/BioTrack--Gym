@@ -5,6 +5,7 @@ import { formatDate } from "@biometric/ui";
 import { Role } from "@biometric/shared";
 import { apiClient } from "@/lib/api-client";
 import { useAuth } from "../../auth/hooks/useAuth";
+import { tr } from "@/i18n";
 
 interface Notice {
   validUntil: string;
@@ -34,8 +35,7 @@ export const ExpiryNotice: React.FC = () => {
     >
       <CalendarClock className="h-5 w-5 shrink-0" aria-hidden="true" />
       <p>
-        <span className="font-semibold">Your BioTrack access ends {when}</span> ({formatDate(notice.validUntil)}). The day after, nobody
-        can sign in until it is renewed. Contact your BioTrack provider.
+        <span className="font-semibold">{tr("Your BioTrack Gym access ends {when}", { when })}</span>{" " + tr("({v}). The day after, nobody can sign in until it is renewed. Contact your BioTrack Gym provider.", { v: formatDate(notice.validUntil) })}
       </p>
     </div>
   );

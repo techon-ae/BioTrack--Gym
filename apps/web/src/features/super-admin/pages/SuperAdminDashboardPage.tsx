@@ -13,6 +13,7 @@ import { SuperAdminSidebar } from "../components/SuperAdminSidebar";
 import { ResetAdminPasswordDialog } from "../components/ResetAdminPasswordDialog";
 import { SuperAdminPasswordDialog } from "../components/SuperAdminPasswordDialog";
 import { PAGE_TEXT, type SuperAdminTab } from "../lib/pages";
+import { tr } from "@/i18n";
 
 
 /** The Super Admin console, in the same frame as the client app: menu on the grey page, content in one panel. */
@@ -36,7 +37,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
       setSuspending(null);
       void refresh();
     },
-    onError: (err) => toast.error(errorMessage(err, "Could not suspend the company.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Could not suspend the company."))),
   });
   const { mutate: reactivate } = useMutation({
     mutationFn: (company: CompanyItem) => superAdminApi.reactivateCompany(company.id),
@@ -44,7 +45,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
       toast.success(res.message);
       void refresh();
     },
-    onError: (err) => toast.error(errorMessage(err, "Could not reactivate the company.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Could not reactivate the company."))),
   });
 
   const page = PAGE_TEXT[activeTab];
@@ -63,21 +64,21 @@ export const SuperAdminDashboardPage: React.FC = () => {
       <div className="min-w-0 flex-1 p-3 lg:p-4">
         <div className="flex h-full flex-col overflow-hidden rounded-[32px] border border-white/70 bg-panel shadow-float">
           <header className="flex h-16 shrink-0 items-center gap-3 px-6 lg:px-8">
-            <Breadcrumb items={[{ label: "Super Admin" }, { label: page.title }]} onHome={() => setActiveTab("companies")} className="flex-1" />
+            <Breadcrumb items={[{ label: tr("Super Admin") }, { label: tr(page.title) }]} onHome={() => setActiveTab("companies")} className="flex-1" />
             <Button variant="outline" onClick={() => void refresh()} disabled={isFetching} className="gap-1.5">
               <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
-              Refresh
+              {tr("Refresh")}
             </Button>
             {activeTab === "companies" && (
               <Button variant="primary" onClick={() => setEditing("new")} className="gap-1.5">
                 <Plus className="h-3.5 w-3.5" />
-                Add company
+                {tr("Add company")}
               </Button>
             )}
           </header>
 
           <main data-fill-area className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 pb-8 pt-2 lg:px-8">
-            <h1 className="sr-only">{page.title}</h1>
+            <h1 className="sr-only">{tr(page.title)}</h1>
 
             {activeTab === "devices" ? (
               <SuperAdminDevicesView />
@@ -85,7 +86,7 @@ export const SuperAdminDashboardPage: React.FC = () => {
               <SuperAdminAuditView />
             ) : companies.isError ? (
               <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-                {errorMessage(companies.error, "Could not load the companies.")}
+                {errorMessage(companies.error, tr("Could not load the companies."))}
               </p>
             ) : (
               <CompaniesView
@@ -107,9 +108,9 @@ export const SuperAdminDashboardPage: React.FC = () => {
       <ConfirmDialog
         open={suspending !== null}
         onOpenChange={(open) => !open && setSuspending(null)}
-        title="Suspend this company?"
-        description={`Everyone at "${suspending?.name ?? ""}" is signed out at once and cannot sign in until you reactivate it.`}
-        confirmLabel="Suspend"
+        title={tr("Suspend this company?")}
+        description={tr("Everyone at \"{v}\" is signed out at once and cannot sign in until you reactivate it.", { v: suspending?.name ?? "" })}
+        confirmLabel={tr("Suspend")}
         variant="danger"
         isLoading={suspend.isPending}
         onConfirm={() => suspending && suspend.mutate(suspending)}

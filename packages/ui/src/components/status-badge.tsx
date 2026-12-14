@@ -1,5 +1,6 @@
 import React from "react";
 import { Badge, type BadgeProps } from "./badge";
+import { uiText } from "./ui-text";
 
 type Tone = NonNullable<BadgeProps["variant"]>;
 
@@ -60,6 +61,6 @@ export interface StatusBadgeProps extends Omit<BadgeProps, "variant" | "children
 /** A status as a soft pill: pale background, coloured text, thin border. */
 export const StatusBadge: React.FC<StatusBadgeProps> = ({ status, label, tone, ...props }) => (
   <Badge variant={tone ?? TONES[toKey(status)] ?? "neutral"} {...props}>
-    {label ?? toLabel(status)}
+    {label ?? uiText(toLabel(status))}
   </Badge>
 );

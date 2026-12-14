@@ -2,6 +2,7 @@ import React from "react";
 import { Search } from "lucide-react";
 import { cn } from "../utils";
 import { SelectBase, type SelectBaseProps } from "./select";
+import { uiText } from "./ui-text";
 
 export interface FilterBarProps {
   /** Dropdown filters, on the left. */
@@ -37,15 +38,15 @@ export interface SearchFieldProps extends Omit<React.InputHTMLAttributes<HTMLInp
 }
 
 /** A search box with a magnifier. */
-export const SearchField: React.FC<SearchFieldProps> = ({ value, onValueChange, placeholder = "Search...", className, ...props }) => (
+export const SearchField: React.FC<SearchFieldProps> = ({ value, onValueChange, placeholder = uiText("Search..."), className, ...props }) => (
   <div className={cn("relative", className)}>
-    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+    <Search className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
     <input
       type="search"
       value={value}
       onChange={(e) => onValueChange(e.target.value)}
       placeholder={placeholder}
-      className="h-9 w-52 rounded-xl border border-line bg-white pl-9 pr-3 text-[13px] text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+      className="h-9 w-52 rounded-xl border border-line bg-white ps-9 pe-3 text-[13px] text-ink placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
       {...props}
     />
   </div>

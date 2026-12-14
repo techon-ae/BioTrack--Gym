@@ -1,6 +1,7 @@
 import { API_BASE_URL, ApiError, apiClient } from "@/lib/api-client";
 import { downloadFile } from "@/lib/download-file";
 import type { ExpiryFilter, SubscriptionStatus } from "@biometric/shared";
+import { tr } from "@/i18n";
 
 export interface MembershipRow {
   id: string;
@@ -165,7 +166,7 @@ export const membershipsApi = {
     const res = await fetch(`${API_BASE_URL}/memberships/${id}/invoice?size=${size}`, { credentials: "include" });
     if (!res.ok) {
       tab?.close();
-      throw new ApiError("Could not open the invoice.", res.status);
+      throw new ApiError(tr("Could not open the invoice."), res.status);
     }
     const url = URL.createObjectURL(await res.blob());
     if (tab) tab.location.href = url;

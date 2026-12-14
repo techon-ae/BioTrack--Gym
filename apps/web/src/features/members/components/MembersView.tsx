@@ -6,6 +6,7 @@ import { memberActions, type MemberActionHandlers } from "../lib/member-actions"
 import { MEMBER_STATUS_LABEL, memberName, memberPhotoUrl } from "../lib/member-display";
 import { MemberDetailPanel } from "./MemberDetailPanel";
 import { MemberSideList } from "./MemberSideList";
+import { tr } from "@/i18n";
 
 interface MembersViewProps extends MemberActionHandlers {
   /** The current page of members (filtering and paging happen on the server). */
@@ -69,7 +70,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
     const base: ColumnDef<MemberRecord>[] = [
       {
         accessorKey: "memberCode",
-        header: "User ID",
+        header: tr("User ID"),
         cell: ({ row }) => (
           <div>
             <span className="font-mono text-[13px] font-semibold text-ink">{row.original.memberCode}</span>
@@ -78,46 +79,46 @@ export const MembersView: React.FC<MembersViewProps> = ({
       },
       {
         accessorKey: "firstName",
-        header: "Member",
+        header: tr("Member"),
         cell: ({ row }) => {
           const emp = row.original;
           return (
             <div className="min-w-0">
               <AvatarChip name={memberName(emp)} src={memberPhotoUrl(emp)} />
-              <span className="mt-0.5 block truncate pl-1 text-[11px] text-ink-3">{emp.email || emp.mobile || emp.phone || "No contact"}</span>
+              <span className="mt-0.5 block truncate ps-1 text-[11px] text-ink-3">{emp.email || emp.mobile || emp.phone || tr("No contact")}</span>
             </div>
           );
         },
       },
       {
         accessorKey: "departmentName",
-        header: "Department",
+        header: tr("Department"),
         cell: ({ row }) => (
           <div>
-            <span className="text-[13px] text-ink">{row.original.departmentName || "Unassigned"}</span>
-            <span className="block text-[11px] text-ink-3">{row.original.branchName || "No branch"}</span>
+            <span className="text-[13px] text-ink">{row.original.departmentName || tr("Unassigned")}</span>
+            <span className="block text-[11px] text-ink-3">{row.original.branchName || tr("No branch")}</span>
           </div>
         ),
       },
       {
         accessorKey: "designationName",
-        header: "Designation",
-        cell: ({ row }) => <span className="text-[13px] text-ink-2">{row.original.designationName || "Not set"}</span>,
+        header: tr("Designation"),
+        cell: ({ row }) => <span className="text-[13px] text-ink-2">{row.original.designationName || tr("Not set")}</span>,
       },
       {
         accessorKey: "joinDate",
-        header: "Joined",
+        header: tr("Joined"),
         cell: ({ row }) => (
           <div className="text-[13px] text-ink-2">
             {row.original.joinDate || "N/A"}
-            {row.original.endDate && <span className="block text-[11px] text-bad">Ended {row.original.endDate}</span>}
+            {row.original.endDate && <span className="block text-[11px] text-bad">{tr("Ended {endDate}", { endDate: row.original.endDate })}</span>}
           </div>
         ),
       },
       {
         accessorKey: "status",
-        header: "Status",
-        cell: ({ row }) => <StatusBadge status={row.original.status} label={MEMBER_STATUS_LABEL[row.original.status]} />,
+        header: tr("Status"),
+        cell: ({ row }) => <StatusBadge status={row.original.status} label={tr(MEMBER_STATUS_LABEL[row.original.status])} />,
       },
     ];
     if (!canUpdate && !canDelete) return base;
@@ -131,7 +132,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
           <div className="flex justify-end">
             <RowMenu
               items={memberActions(row.original, actions, canUpdate, canDelete)}
-              label={`Actions for ${row.original.firstName}`}
+              label={tr("Actions for {firstName}", { firstName: row.original.firstName })}
             />
           </div>
         ),
@@ -173,27 +174,27 @@ export const MembersView: React.FC<MembersViewProps> = ({
         right={
           <>
             <span className="text-[13px] text-ink-2">
-              <strong className="font-semibold text-ink">{pagination.total}</strong> members
+              <strong className="font-semibold text-ink">{pagination.total}</strong>{" " + tr("members")}
             </span>
             {filtered && (
               <Button variant="ghost" size="sm" onClick={onResetFilters}>
-                Reset
+                {tr("Reset")}
               </Button>
             )}
-            <SearchField value={searchText} onValueChange={onSearchTextChange} placeholder="Search code, name, ID..." />
+            <SearchField value={searchText} onValueChange={onSearchTextChange} placeholder={tr("Search code, name, ID...")} />
           </>
         }
       >
-        <FilterSelect label="Branch" value={branchValue} onChange={(e) => onBranchFilterChange(e.target.value)}>
-          <option value="ALL">All branches</option>
+        <FilterSelect label={tr("Branch")} value={branchValue} onChange={(e) => onBranchFilterChange(e.target.value)}>
+          <option value="ALL">{tr("All branches")}</option>
           {branchesList.map((b) => (
             <option key={b.id} value={b.name}>
               {b.name}
             </option>
           ))}
         </FilterSelect>
-        <FilterSelect label="Department" value={deptFilter} onChange={(e) => onDeptFilterChange(e.target.value)}>
-          <option value="ALL">All departments</option>
+        <FilterSelect label={tr("Department")} value={deptFilter} onChange={(e) => onDeptFilterChange(e.target.value)}>
+          <option value="ALL">{tr("All departments")}</option>
           {departmentsList
             .filter((d) => branchFilter === "ALL" || d.branchId === branchFilter || d.branchName.toLowerCase() === branchFilter.toLowerCase())
             .map((d) => (
@@ -202,11 +203,11 @@ export const MembersView: React.FC<MembersViewProps> = ({
               </option>
             ))}
         </FilterSelect>
-        <FilterSelect label="Status" value={statusFilter} onChange={(e) => onStatusFilterChange(e.target.value)}>
-          <option value="ALL">All statuses</option>
-          <option value="ACTIVE">Active</option>
-          <option value="INACTIVE">Inactive</option>
-          <option value="TERMINATED">Ended</option>
+        <FilterSelect label={tr("Status")} value={statusFilter} onChange={(e) => onStatusFilterChange(e.target.value)}>
+          <option value="ALL">{tr("All statuses")}</option>
+          <option value="ACTIVE">{tr("Active")}</option>
+          <option value="INACTIVE">{tr("Inactive")}</option>
+          <option value="TERMINATED">{tr("Ended")}</option>
         </FilterSelect>
       </FilterBar>
 
@@ -216,7 +217,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
         isLoading={isLoading}
         serverPagination={pagination}
         onRowClick={open}
-        emptyMessage="No members found matching filter criteria."
+        emptyMessage={tr("No members found matching filter criteria.")}
       />
     </div>
   );

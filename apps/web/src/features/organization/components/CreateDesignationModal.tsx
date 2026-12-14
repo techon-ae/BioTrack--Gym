@@ -2,6 +2,7 @@ import React from "react";
 import { FormDialog, FormField, FormSection, Input, MultiDropdown } from "@biometric/ui";
 import { useOnlyBranch } from "@/lib/useOnlyBranch";
 import type { BranchItem, DepartmentItem } from "../services/organization.service";
+import { tr } from "@/i18n";
 
 interface CreateDesignationModalProps {
   open: boolean;
@@ -38,41 +39,41 @@ export const CreateDesignationModal: React.FC<CreateDesignationModalProps> = ({
     open={open}
     onOpenChange={onOpenChange}
     size="md"
-    title="Add designation"
-    description="A job title. Choose the branches and departments that can use it; without any, nobody can be given it."
+    title={tr("Add designation")}
+    description={tr("A job title. Choose the branches and departments that can use it; without any, nobody can be given it.")}
     onSubmit={onSubmit}
-    submitLabel="Add designation"
-    loadingLabel="Adding..."
+    submitLabel={tr("Add designation")}
+    loadingLabel={tr("Adding...")}
     isLoading={isLoading}
   >
     <FormSection columns={1}>
-      <FormField label="Designation Name" htmlFor="designation-name" required>
+      <FormField label={tr("Designation Name")} htmlFor="designation-name" required>
         <Input
           id="designation-name"
           value={desigData.name}
           onChange={(e) => onDataChange({ ...desigData, name: e.target.value })}
-          placeholder="e.g. Lead Network Systems Architect"
+          placeholder={tr("e.g. Lead Network Systems Architect")}
           required
         />
       </FormField>
     </FormSection>
 
-    <FormSection title="Where it can be used" columns={1}>
-      <FormField label="Usable branches" htmlFor="designation-branches" required>
+    <FormSection title={tr("Where it can be used")} columns={1}>
+      <FormField label={tr("Usable branches")} htmlFor="designation-branches" required>
         <MultiDropdown
           id="designation-branches"
-          placeholder="Choose branches"
-          aria-label="Branches that can use this designation"
+          placeholder={tr("Choose branches")}
+          aria-label={tr("Branches that can use this designation")}
           value={desigData.branchIds}
           onChange={(branchIds) => onDataChange({ ...desigData, branchIds })}
           options={branchesList.map((b) => ({ value: b.id, label: b.name }))}
         />
       </FormField>
-      <FormField label="Usable departments" htmlFor="designation-departments" required>
+      <FormField label={tr("Usable departments")} htmlFor="designation-departments" required>
         <MultiDropdown
           id="designation-departments"
-          placeholder="Choose departments"
-          aria-label="Departments that can use this designation"
+          placeholder={tr("Choose departments")}
+          aria-label={tr("Departments that can use this designation")}
           value={desigData.departmentIds}
           onChange={(departmentIds) => onDataChange({ ...desigData, departmentIds })}
           options={departmentsList.map((d) => ({ value: d.id, label: d.name, description: d.branchName }))}

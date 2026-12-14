@@ -8,6 +8,7 @@ import type { CanFn } from "../../auth/lib/permissions";
 import { membersApi } from "../../members/services/members.service";
 import type { DeviceItem } from "../../devices/services/devices.service";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
+import { useT } from "../../../i18n";
 import { FILTERABLE_PAGES, SEARCH_PAGES, matchPages } from "../lib/search-pages";
 
 const MEMBER_RESULTS = 6;
@@ -38,6 +39,7 @@ export interface GlobalSearchProps {
  * Enter. On list pages the last result narrows the open list to the text instead.
  */
 export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, pageTitle, devices, onOpen }) => {
+  const t = useT();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(0);
@@ -73,19 +75,20 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
   const results = useMemo<Result[]>(() => {
     if (!query) return [];
     const q = query.toLowerCase();
+    // Pages are found by their name in either language.
     const pages = SEARCH_PAGES.filter(
       (p) => (!p.companyAdminOnly || isCompanyAdmin) && (p.modules.length === 0 || p.modules.some((m) => can(m, "read")))
-    );
-    const found: Result[] = matchPages(pages, query).map((p) => ({ key: `page:${p.to}`, group: "Pages", icon: FileText, title: p.title, to: p.to, filter: "" }));
+    ).map((p) => ({ ...p, title: t(p.title), keywords: `${p.title} ${p.keywords}` }));
+    const found: Result[] = matchPages(pages, query).map((p) => ({ key: `page:${p.to}`, group: t("Pages"), icon: FileText, title: p.title, to: p.to, filter: "" }));
     // Only the answer for the text now typed, never an older one.
     if (canMembers && debounced === query) {
       for (const e of people.data?.items ?? []) {
         found.push({
           key: `member:${e.id}`,
-          group: "Members",
+          group: t("Members"),
           icon: User,
           title: [e.firstName, e.lastName].filter(Boolean).join(" "),
-          detail: `${e.memberCode}, User ID ${e.devicePin}`,
+          detail: `${e.memberCode}, ${t("User ID")} ${e.devicePin}`,
           to: "members",
           filter: e.memberCode,
         });
@@ -94,14 +97,14 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
     if (can("devices", "read")) {
       const matching = devices.filter((d) => [d.name, d.serialNumber, d.ipAddress ?? "", d.branchName].some((v) => v.toLowerCase().includes(q)));
       for (const d of matching.slice(0, DEVICE_RESULTS)) {
-        found.push({ key: `device:${d.id}`, group: "Devices", icon: Cpu, title: d.name, detail: `${d.serialNumber}, ${d.branchName}`, to: "devices", filter: d.serialNumber });
+        found.push({ key: `device:${d.id}`, group: t("Devices"), icon: Cpu, title: d.name, detail: `${d.serialNumber}, ${d.branchName}`, to: "devices", filter: d.serialNumber });
       }
     }
     if (FILTERABLE_PAGES.has(activeTab)) {
-      found.push({ key: "filter", group: "This page", icon: Filter, title: `Filter ${pageTitle} by "${query}"`, to: activeTab, filter: query });
+      found.push({ key: "filter", group: t("This page"), icon: Filter, title: t('Filter {page} by "{query}"', { page: t(pageTitle), query }), to: activeTab, filter: query });
     }
     return found;
-  }, [query, debounced, people.data, canMembers, isCompanyAdmin, can, devices, activeTab, pageTitle]);
+  }, [query, debounced, people.data, canMembers, isCompanyAdmin, can, devices, activeTab, pageTitle, t]);
 
   useEffect(() => setHighlighted(0), [query]);
   const index = Math.min(highlighted, Math.max(0, results.length - 1));
@@ -133,7 +136,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
     <Popover open={expanded} onOpenChange={setOpen}>
       <PopoverAnchor asChild>
         <div className="relative hidden md:block">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-2" aria-hidden="true" />
+          <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-2" aria-hidden="true" />
           <input
             ref={input}
             type="text"
@@ -141,9 +144,9 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
             aria-expanded={expanded}
             aria-controls={listId}
             aria-activedescendant={expanded && results[index] ? `${listId}-${index}` : undefined}
-            aria-label="Search pages, members and devices"
+            aria-label={t("Search pages, members and devices")}
             autoComplete="off"
-            placeholder="Search pages, staff, devices"
+            placeholder={t("Search pages, staff, devices")}
             value={text}
             onChange={(e) => {
               setText(e.target.value);
@@ -152,7 +155,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
             onFocus={() => setOpen(true)}
             onBlur={() => setOpen(false)}
             onKeyDown={onKeyDown}
-            className="h-10 w-72 rounded-full border border-transparent bg-white pl-10 pr-16 text-[13px] text-ink shadow-card placeholder:text-ink-2 focus:outline-none focus:ring-2 focus:ring-primary/15"
+            className="h-10 w-72 rounded-full border border-transparent bg-white ps-10 pe-16 text-[13px] text-ink shadow-card placeholder:text-ink-2 focus:outline-none focus:ring-2 focus:ring-primary/15"
           />
           {text ? (
             <button
@@ -161,13 +164,13 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
                 setText("");
                 input.current?.focus();
               }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-ink-3 hover:text-ink"
-              aria-label="Clear search"
+              className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-ink-3 hover:text-ink"
+              aria-label={t("Clear search")}
             >
               <X className="h-3.5 w-3.5" />
             </button>
           ) : (
-            <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-line bg-white px-1.5 py-0.5 text-[10px] font-medium text-ink-3">Ctrl K</kbd>
+            <kbd className="absolute end-2 top-1/2 -translate-y-1/2 rounded border border-line bg-white px-1.5 py-0.5 text-[10px] font-medium text-ink-3">Ctrl K</kbd>
           )}
         </div>
       </PopoverAnchor>
@@ -180,7 +183,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
         onInteractOutside={(e) => e.target === input.current && e.preventDefault()}
         onMouseDown={(e) => e.preventDefault()}
       >
-        <ul id={listId} role="listbox" aria-label="Search results">
+        <ul id={listId} role="listbox" aria-label={t("Search results")}>
           {results.map((r, i) => {
             const Icon = r.icon;
             return (
@@ -208,9 +211,9 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
             );
           })}
         </ul>
-        {searching && <p className="px-2.5 py-2 text-xs text-ink-3">Searching members...</p>}
-        {!searching && people.isError && <p className="px-2.5 py-2 text-xs text-rose-600">Members could not be searched.</p>}
-        {!searching && results.length === 0 && <p className="px-2.5 py-3 text-[13px] text-ink-3">Nothing found for "{query}".</p>}
+        {searching && <p className="px-2.5 py-2 text-xs text-ink-3">{t("Searching members...")}</p>}
+        {!searching && people.isError && <p className="px-2.5 py-2 text-xs text-rose-600">{t("Members could not be searched.")}</p>}
+        {!searching && results.length === 0 && <p className="px-2.5 py-3 text-[13px] text-ink-3">{t('Nothing found for "{query}".', { query })}</p>}
       </PopoverContent>
     </Popover>
   );

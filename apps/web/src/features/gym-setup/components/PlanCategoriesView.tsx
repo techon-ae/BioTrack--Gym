@@ -4,6 +4,7 @@ import { useSetupList } from "../hooks/useSetupList";
 import type { PlanCategoryInput, PlanCategoryItem } from "../services/gym-setup.service";
 import { SetupListShell } from "./SetupListShell";
 import type { SetupViewProps } from "./setup-view-props";
+import { tr } from "@/i18n";
 
 interface CategoryForm {
   name: string;
@@ -23,9 +24,9 @@ export const PlanCategoriesView: React.FC<SetupViewProps> = ({ can }) => {
   const list = useSetupList("categories");
   const columns = useMemo<ColumnDef<PlanCategoryItem, unknown>[]>(
     () => [
-      { accessorKey: "name", header: "Group", cell: ({ row }) => <span className="font-medium text-ink">{row.original.name}</span> },
-      { accessorKey: "description", header: "Description", cell: ({ row }) => row.original.description ?? "" },
-      { accessorKey: "plansCount", header: "Plans" },
+      { accessorKey: "name", header: tr("Group"), cell: ({ row }) => <span className="font-medium text-ink">{row.original.name}</span> },
+      { accessorKey: "description", header: tr("Description"), cell: ({ row }) => row.original.description ?? "" },
+      { accessorKey: "plansCount", header: tr("Plans") },
     ],
     []
   );
@@ -48,8 +49,8 @@ export const PlanCategoriesView: React.FC<SetupViewProps> = ({ can }) => {
       canDelete={can("subscription_plans", "delete")}
       renderForm={(f, set) => (
         <FormSection>
-          <Input label="Name" required value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />
-          <Input label="Description" value={f.description} onChange={(e) => set({ ...f, description: e.target.value })} />
+          <Input label={tr("Name")} required value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />
+          <Input label={tr("Description")} value={f.description} onChange={(e) => set({ ...f, description: e.target.value })} />
         </FormSection>
       )}
     />

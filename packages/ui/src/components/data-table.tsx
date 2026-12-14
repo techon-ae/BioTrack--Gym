@@ -16,6 +16,7 @@ import { Pagination } from "./pagination";
 import { Skeleton } from "./skeleton";
 import { ColumnPicker, columnLabel } from "./column-picker";
 import { useFillHeight } from "./use-fill-height";
+import { uiText } from "./ui-text";
 
 const STORAGE_PREFIX = "biometric-table-columns:";
 
@@ -82,7 +83,7 @@ export function DataTable<TData, TValue>({
   data,
   dark = false,
   pageSize = 10,
-  emptyMessage = "No records found.",
+  emptyMessage = uiText("No records found."),
   className,
   globalFilter: controlledGlobalFilter,
   onGlobalFilterChange,
@@ -96,7 +97,7 @@ export function DataTable<TData, TValue>({
   columnPicker = true,
   onRowClick,
 }: DataTableProps<TData, TValue>) {
-  const isLoading = isLoadingProp ?? /^loading\b/i.test(emptyMessage);
+  const isLoading = isLoadingProp ?? /^(loading\b|جارٍ تحميل)/i.test(emptyMessage);
   const [sorting, setSorting] = React.useState<SortingState>([]);
   const [internalGlobalFilter, setInternalGlobalFilter] = React.useState("");
 
@@ -192,7 +193,7 @@ export function DataTable<TData, TValue>({
           style={fillHeight ? { maxHeight: fillHeight } : undefined}
           className="table-scroll overflow-auto px-3 max-h-[max(22rem,calc(100dvh-23rem))]"
         >
-          <table className="w-full text-left border-separate border-spacing-0 text-[13px]">
+          <table className="w-full text-start border-separate border-spacing-0 text-[13px]">
             <thead className={cn("sticky top-0 z-10", dark ? "bg-slate-900" : "bg-white")}>
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr
@@ -212,7 +213,7 @@ export function DataTable<TData, TValue>({
                       <th
                         key={header.id}
                         className={cn(
-                          "h-11 px-4 select-none transition-colors whitespace-nowrap border-y-4 bg-clip-padding first:rounded-l-full last:rounded-r-full first:pl-5",
+                          "h-11 px-4 select-none transition-colors whitespace-nowrap border-y-4 bg-clip-padding first:rounded-s-full last:rounded-e-full first:ps-5",
                           dark ? "border-slate-900 bg-slate-800" : "border-white bg-slate-100/80",
                           canSort
                             ? "cursor-pointer hover:text-ink"
@@ -286,7 +287,7 @@ export function DataTable<TData, TValue>({
                       <td
                         key={cell.id}
                         className={cn(
-                          "h-[60px] px-4 align-middle border-b transition-colors first:rounded-l-2xl last:rounded-r-2xl first:pl-5",
+                          "h-[60px] px-4 align-middle border-b transition-colors first:rounded-s-2xl last:rounded-e-2xl first:ps-5",
                           dark ? "border-slate-800 group-hover:bg-slate-800/50" : "border-slate-100 group-hover:bg-primary-soft/60"
                         )}
                       >

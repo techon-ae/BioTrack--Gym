@@ -17,6 +17,7 @@ import { useReportOptions } from "../../hooks/useReports";
 import { formOf, newForm, toInput, type ScheduleForm, type SchedulePreset } from "../../lib/schedule-form";
 import { schedulesApi, schedulesKey, type ScheduleItem } from "../../services/schedules.service";
 import { ScheduleDestinationFields } from "./ScheduleDestinationFields";
+import { tr } from "@/i18n";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -44,11 +45,11 @@ export const ScheduleFormDialog: React.FC<{
   const save = useMutation({
     mutationFn: () => (editing ? schedulesApi.update(editing.id, toInput(form, editing)) : schedulesApi.create(toInput(form, null))),
     onSuccess: () => {
-      toast.success(editing ? "Schedule saved." : "Schedule added.");
+      toast.success(editing ? tr("Schedule saved.") : tr("Schedule added."));
       void queryClient.invalidateQueries({ queryKey: schedulesKey });
       onOpenChange(false);
     },
-    onError: (err) => toast.error(errorMessage(err, "Could not save the schedule.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Could not save the schedule."))),
   });
 
   const definition = reportDefinition(form.reportKind as ReportKind);
@@ -67,59 +68,59 @@ export const ScheduleFormDialog: React.FC<{
       open={open}
       onOpenChange={onOpenChange}
       size="lg"
-      title={editing ? "Change schedule" : "Schedule a report"}
-      description={`Times are company time (${timeZone}). The file has the columns you chose on the report.`}
+      title={editing ? tr("Change schedule") : tr("Schedule a report")}
+      description={tr("Times are company time ({timeZone}). The file has the columns you chose on the report.", { timeZone })}
       onSubmit={(e) => {
         e.preventDefault();
         save.mutate();
       }}
-      submitLabel={editing ? "Save" : "Add schedule"}
-      loadingLabel="Saving..."
+      submitLabel={editing ? tr("Save") : tr("Add schedule")}
+      loadingLabel={tr("Saving...")}
       isLoading={save.isPending}
     >
       <div className="space-y-4">
-        <Input id="schedule-name" label="Name" value={form.name} maxLength={80} onChange={(e) => change({ name: e.target.value })} placeholder="Daily late list" required />
+        <Input id="schedule-name" label={tr("Name")} value={form.name} maxLength={80} onChange={(e) => change({ name: e.target.value })} placeholder={tr("Daily late list")} required />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="sm:col-span-2">
-            <Select id="schedule-report" label="Report" value={form.reportKind} onChange={(e) => change({ reportKind: e.target.value })}>
+            <Select id="schedule-report" label={tr("Report")} value={form.reportKind} onChange={(e) => change({ reportKind: e.target.value })}>
               {REPORT_DEFINITIONS.filter((d) => !needsMember(d)).map((d) => (
                 <option key={d.kind} value={d.kind}>
-                  {REPORT_GROUPS.find((g) => g.key === d.group)?.label}: {d.label}
+                  {tr(REPORT_GROUPS.find((g) => g.key === d.group)?.label ?? "")}: {tr(d.label)}
                 </option>
               ))}
             </Select>
           </div>
-          <Select id="schedule-format" label="File" value={form.format} onChange={(e) => change({ format: e.target.value as ScheduleForm["format"] })}>
-            <option value="pdf">PDF</option>
-            <option value="xlsx">Excel</option>
-            <option value="csv">CSV</option>
+          <Select id="schedule-format" label={tr("File")} value={form.format} onChange={(e) => change({ format: e.target.value as ScheduleForm["format"] })}>
+            <option value="pdf">{tr("PDF")}</option>
+            <option value="xlsx">{tr("Excel")}</option>
+            <option value="csv">{tr("CSV")}</option>
           </Select>
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Select id="schedule-frequency" label="How often" value={form.frequency} onChange={(e) => change({ frequency: e.target.value as ScheduleForm["frequency"] })}>
-            <option value="DAILY">Every day</option>
-            <option value="WEEKLY">Every week</option>
-            <option value="MONTHLY">Every month</option>
+          <Select id="schedule-frequency" label={tr("How often")} value={form.frequency} onChange={(e) => change({ frequency: e.target.value as ScheduleForm["frequency"] })}>
+            <option value="DAILY">{tr("Every day")}</option>
+            <option value="WEEKLY">{tr("Every week")}</option>
+            <option value="MONTHLY">{tr("Every month")}</option>
           </Select>
           {form.frequency === "WEEKLY" && (
-            <Select id="schedule-weekday" label="Day" value={String(form.weekday)} onChange={(e) => change({ weekday: Number(e.target.value) })}>
+            <Select id="schedule-weekday" label={tr("Day")} value={String(form.weekday)} onChange={(e) => change({ weekday: Number(e.target.value) })}>
               {WEEKDAYS.map((day, i) => (
                 <option key={day} value={i}>
-                  {day}
+                  {tr(day)}
                 </option>
               ))}
             </Select>
           )}
           {form.frequency === "MONTHLY" && (
-            <Input id="schedule-monthday" label="Day of the month" type="number" min={1} max={31} value={form.monthDay} onChange={(e) => change({ monthDay: e.target.value })} required />
+            <Input id="schedule-monthday" label={tr("Day of the month")} type="number" min={1} max={31} value={form.monthDay} onChange={(e) => change({ monthDay: e.target.value })} required />
           )}
-          <FormField label="Send at" htmlFor="schedule-time">
+          <FormField label={tr("Send at")} htmlFor="schedule-time">
             <TimePicker id="schedule-time" value={form.sendTime} onChange={(sendTime) => change({ sendTime })} />
           </FormField>
         </div>
 
-        <Select id="schedule-period" label="Dates in the report" value={form.period} onChange={(e) => change({ period: e.target.value as ScheduleForm["period"] })}>
+        <Select id="schedule-period" label={tr("Dates in the report")} value={form.period} onChange={(e) => change({ period: e.target.value as ScheduleForm["period"] })}>
           {SCHEDULE_PERIODS.map((p) => (
             <option key={p} value={p}>
               {SCHEDULE_PERIOD_LABEL[p]}
@@ -127,28 +128,28 @@ export const ScheduleFormDialog: React.FC<{
           ))}
         </Select>
         {definition?.period === "month" && (
-          <p className="-mt-2 text-xs text-ink-2">This report always shows the whole month of the first date.</p>
+          <p className="-mt-2 text-xs text-ink-2">{tr("This report always shows the whole month of the first date.")}</p>
         )}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Select id="schedule-branch" label="Branch" value={form.branchId} onChange={(e) => change({ branchId: e.target.value })}>
-            <option value="">All branches</option>
+          <Select id="schedule-branch" label={tr("Branch")} value={form.branchId} onChange={(e) => change({ branchId: e.target.value })}>
+            <option value="">{tr("All branches")}</option>
             {(branches.data ?? []).map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
               </option>
             ))}
           </Select>
-          <Select id="schedule-department" label="Department" value={form.departmentId} onChange={(e) => change({ departmentId: e.target.value })}>
-            <option value="">All departments</option>
+          <Select id="schedule-department" label={tr("Department")} value={form.departmentId} onChange={(e) => change({ departmentId: e.target.value })}>
+            <option value="">{tr("All departments")}</option>
             {(options.data?.departments ?? []).map((d) => (
               <option key={d.value} value={d.value}>
-                {d.label}
+                {tr(d.label)}
               </option>
             ))}
           </Select>
-          <Select id="schedule-group" label="Group" value={form.groupId} onChange={(e) => change({ groupId: e.target.value })}>
-            <option value="">All groups</option>
+          <Select id="schedule-group" label={tr("Group")} value={form.groupId} onChange={(e) => change({ groupId: e.target.value })}>
+            <option value="">{tr("All groups")}</option>
             {(options.data?.groups ?? []).map((g) => (
               <option key={g.value} value={g.value}>
                 {g.label}

@@ -12,6 +12,7 @@ import {
   PrivilegeField,
   type MemberProfileValues,
 } from "./MemberProfileFields";
+import { tr } from "@/i18n";
 
 interface RegisterMemberModalProps {
   open: boolean;
@@ -63,24 +64,23 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Register member"
-      description="Add a person to your payroll. Punches already made with their User ID on or after the join date are linked to them automatically."
+      title={tr("Register member")}
+      description={tr("Add a person to your payroll. Punches already made with their User ID on or after the join date are linked to them automatically.")}
       size="xl"
       onSubmit={onSubmit}
-      submitLabel="Register member"
-      loadingLabel="Registering..."
+      submitLabel={tr("Register member")}
+      loadingLabel={tr("Registering...")}
       isLoading={isLoading}
       footerNote={
         <>
-          Punches with User ID <span className="font-mono font-bold text-slate-700">{memberData.devicePin || "..."}</span> from{" "}
-          {memberData.joinDate || "the join date"} on are linked to this person.
+          {tr("Punches with User ID") + " "}<span className="font-mono font-bold text-slate-700">{memberData.devicePin || "..."}</span>{" " + tr("from {v} on are linked to this person.", { v: memberData.joinDate || tr("the join date") })}
         </>
       }
     >
-      <FormSection title="Identity">
+      <FormSection title={tr("Identity")}>
         <MemberPhotoField photo={photo} onChange={onPhotoChange} />
         {/* One number: the member code, and the ID the person is enrolled under on the device. */}
-        <FormField label="User ID" htmlFor="register-user-id" required hint="The ID the person is enrolled under on the device.">
+        <FormField label={tr("User ID")} htmlFor="register-user-id" required hint={tr("The ID the person is enrolled under on the device.")}>
           <Input
             id="register-user-id"
             value={memberData.devicePin}
@@ -93,43 +93,43 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
         </FormField>
       </FormSection>
 
-      <FormSection title="Personal">
-        <FormField label="First Name" htmlFor="register-first-name" required>
+      <FormSection title={tr("Personal")}>
+        <FormField label={tr("First Name")} htmlFor="register-first-name" required>
           <Input
             id="register-first-name"
             value={memberData.firstName}
             onChange={(e) => set({ firstName: e.target.value })}
-            placeholder="e.g. Liam"
+            placeholder={tr("e.g. Liam")}
             required
           />
         </FormField>
-        <FormField label="Last Name" htmlFor="register-last-name">
-          <Input id="register-last-name" value={memberData.lastName} onChange={(e) => set({ lastName: e.target.value })} placeholder="e.g. Vance" />
+        <FormField label={tr("Last Name")} htmlFor="register-last-name">
+          <Input id="register-last-name" value={memberData.lastName} onChange={(e) => set({ lastName: e.target.value })} placeholder={tr("e.g. Vance")} />
         </FormField>
         <GenderField values={memberData} onChange={set} />
         <BirthdayField values={memberData} onChange={set} />
         <PassportField values={memberData} onChange={set} />
       </FormSection>
 
-      <FormSection title="Contact">
-        <FormField label="Work Email" htmlFor="register-email">
+      <FormSection title={tr("Contact")}>
+        <FormField label={tr("Work Email")} htmlFor="register-email">
           <Input
             id="register-email"
             type="email"
             value={memberData.email}
             onChange={(e) => set({ email: e.target.value })}
-            placeholder="liam.vance@mphasis.com"
+            placeholder={tr("liam.vance@mphasis.com")}
           />
         </FormField>
-        <FormField label="Phone" htmlFor="register-phone">
+        <FormField label={tr("Phone")} htmlFor="register-phone">
           <Input id="register-phone" value={memberData.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+91 98765 00000" />
         </FormField>
         <MobileField values={memberData} onChange={set} />
       </FormSection>
 
-      <FormSection title="Work">
+      <FormSection title={tr("Work")}>
         <Select
-          label="Branch *"
+          label={tr("Branch *")}
           value={memberData.branchId}
           required
           onChange={(e) => {
@@ -138,7 +138,7 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
             set({ branchId, departmentId: firstDepartment?.id ?? "" });
           }}
         >
-          <option value="">Select branch...</option>
+          <option value="">{tr("Select branch...")}</option>
           {branchesList.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
@@ -146,13 +146,13 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
           ))}
         </Select>
         <Select
-          label="Department *"
+          label={tr("Department *")}
           value={memberData.departmentId}
           required
           disabled={!memberData.branchId}
           onChange={(e) => set({ departmentId: e.target.value })}
         >
-          <option value="">{memberData.branchId ? "Select department..." : "Pick a branch first"}</option>
+          <option value="">{memberData.branchId ? tr("Select department...") : tr("Pick a branch first")}</option>
           {departmentsList
             .filter((d) => d.branchId === memberData.branchId)
             .map((d) => (
@@ -161,20 +161,20 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
               </option>
             ))}
         </Select>
-        <Select label="Designation (Job Title)" value={memberData.designationId} onChange={(e) => set({ designationId: e.target.value })}>
-          <option value="">No designation / assign later</option>
+        <Select label={tr("Designation (Job Title)")} value={memberData.designationId} onChange={(e) => set({ designationId: e.target.value })}>
+          <option value="">{tr("No designation / assign later")}</option>
           {designationsList.map((des) => (
             <option key={des.id} value={des.id}>
               {des.name}
             </option>
           ))}
         </Select>
-        <FormField label="Join Date" htmlFor="register-join-date">
+        <FormField label={tr("Join Date")} htmlFor="register-join-date">
           <DatePicker id="register-join-date" value={memberData.joinDate} onChange={(v) => set({ joinDate: v })} />
         </FormField>
       </FormSection>
 
-      <FormSection title="Device" hint="Used when the person is added to a terminal">
+      <FormSection title={tr("Device")} hint={tr("Used when the person is added to a terminal")}>
         <CardField values={memberData} onChange={set} />
         <PrivilegeField values={memberData} onChange={set} />
       </FormSection>

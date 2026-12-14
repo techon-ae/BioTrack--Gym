@@ -12,6 +12,7 @@ import type {
 } from "../../organization/services/organization.service";
 import { localToday } from "@/lib/local-date";
 import type { EditMemberValues } from "../components/EditMemberModal";
+import { tr } from "@/i18n";
 
 export const membersKeys = {
   members: ["members", "list"] as const,
@@ -154,7 +155,7 @@ export function useMembers({
 
   const loadError = membersQuery.error || groupsQuery.error || optionsQuery.error;
   useEffect(() => {
-    if (loadError) toast.error(errorMessage(loadError, "Failed to load members."));
+    if (loadError) toast.error(errorMessage(loadError, tr("Failed to load members.")));
   }, [loadError]);
 
   const pageItems = useMemo<MemberRecord[]>(
@@ -203,14 +204,14 @@ export function useMembers({
       return { created, photoFailed };
     },
     onSuccess: ({ created, photoFailed }) => {
-      toast.success(`Member ${created.firstName} (${created.memberCode}) registered!`);
-      if (photoFailed) toast.warning("The photo could not be uploaded.");
+      toast.success(tr("Member {firstName} ({memberCode}) registered!", { firstName: created.firstName, memberCode: created.memberCode }));
+      if (photoFailed) toast.warning(tr("The photo could not be uploaded."));
       setIsRegisterOpen(false);
       setRegisterForm(emptyMemberForm());
       setRegisterPhoto(null);
       refreshMembers();
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to register member.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Failed to register member."))),
   });
   const submitRegister = (e: FormEvent) => {
     e.preventDefault();
@@ -219,11 +220,11 @@ export function useMembers({
       !registerForm.devicePin.trim() ||
       !registerForm.firstName.trim()
     ) {
-      toast.error("User ID and First Name are required");
+      toast.error(tr("User ID and First Name are required"));
       return;
     }
     if (!registerForm.branchId || !registerForm.departmentId) {
-      toast.error("Branch and Department are required");
+      toast.error(tr("Branch and Department are required"));
       return;
     }
     registerMutation.mutate({
@@ -254,12 +255,12 @@ export function useMembers({
       return { photoFailed };
     },
     onSuccess: ({ photoFailed }) => {
-      toast.success("Member updated.");
-      if (photoFailed) toast.warning("The photo could not be changed.");
+      toast.success(tr("Member updated."));
+      if (photoFailed) toast.warning(tr("The photo could not be changed."));
       setIsEditOpen(false);
       refreshMembers();
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to update member.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Failed to update member."))),
   });
   const openEdit = (emp: MemberRecord) => {
     setEditing(emp);
@@ -272,7 +273,7 @@ export function useMembers({
     e.preventDefault();
     if (!editing) return;
     if (!editForm.firstName.trim()) {
-      toast.error("First name is required");
+      toast.error(tr("First name is required"));
       return;
     }
     editMutation.mutate({ id: editing.id, values: editForm });
@@ -288,7 +289,7 @@ export function useMembers({
       refreshMembers();
     },
     // The server explains why (history, linked login); keep the dialog open so the reason stays visible.
-    onError: (err) => toast.error(errorMessage(err, "Could not delete the member.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Could not delete the member."))),
   });
 
   // ----- Transfer member -----
@@ -303,11 +304,11 @@ export function useMembers({
         designationId: vars.data.designationId || null,
       }),
     onSuccess: () => {
-      toast.success("Member transferred successfully. Historical attendance preserved.");
+      toast.success(tr("Member transferred successfully. Historical attendance preserved."));
       setIsTransferOpen(false);
       refreshMembers();
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to transfer member.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Failed to transfer member."))),
   });
   const openTransfer = (emp: MemberRecord) => {
     setTransferring(emp);
@@ -332,11 +333,11 @@ export function useMembers({
     mutationFn: (vars: { id: string; endDate: string }) =>
       membersApi.updateMember(vars.id, { status: "TERMINATED", endDate: vars.endDate }),
     onSuccess: () => {
-      toast.warning("Member terminated. User ID released.");
+      toast.warning(tr("Member terminated. User ID released."));
       setIsTerminateOpen(false);
       refreshMembers();
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to terminate member.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Failed to terminate member."))),
   });
   const openTerminate = (emp: MemberRecord) => {
     setTerminating(emp);
@@ -353,10 +354,10 @@ export function useMembers({
     mutationFn: (emp: MemberRecord) =>
       membersApi.updateMember(emp.id, { status: "ACTIVE", endDate: null }),
     onSuccess: (_res, emp) => {
-      toast.success(`Member ${emp.firstName} reactivated to ACTIVE!`);
+      toast.success(tr("Member {firstName} reactivated to ACTIVE!", { firstName: emp.firstName }));
       refreshMembers();
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to reactivate member.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Failed to reactivate member."))),
   });
 
   // ----- Create / edit group -----
@@ -369,11 +370,11 @@ export function useMembers({
         ? membersApi.updateGroup(editingGroupId, data)
         : membersApi.createGroup(data),
     onSuccess: (_res, data) => {
-      toast.success(`Group "${data.name}" ${editingGroupId ? "updated" : "created"}!`);
+      toast.success(tr("Group \"{name}\" {v}!", { name: data.name, v: editingGroupId ? tr("updated") : tr("created") }));
       setIsGroupOpen(false);
       refreshGroups();
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to save group.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Failed to save group."))),
   });
   const openCreateGroup = () => {
     setEditingGroupId(null);
@@ -398,10 +399,10 @@ export function useMembers({
   const deleteGroupMutation = useMutation({
     mutationFn: (vars: { id: string; name: string }) => membersApi.deleteGroup(vars.id),
     onSuccess: (_res, vars) => {
-      toast.info(`Group "${vars.name}" removed`);
+      toast.info(tr("Group \"{name}\" removed", { name: vars.name }));
       refreshGroups();
     },
-    onError: (err) => toast.error(errorMessage(err, "Failed to delete group.")),
+    onError: (err) => toast.error(errorMessage(err, tr("Failed to delete group."))),
   });
 
   return {

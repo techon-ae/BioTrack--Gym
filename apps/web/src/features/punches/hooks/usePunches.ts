@@ -4,6 +4,7 @@ import { toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { punchesApi, PUNCHES_PAGE_SIZE } from "../services/punches.service";
 import { usePunchesLive } from "./usePunchesLive";
+import { tr } from "@/i18n";
 
 interface UsePunchesOptions {
   /** Only fetch when the user may read collected punches. */
@@ -35,7 +36,7 @@ export function usePunches({ enabled, branchId, mine }: UsePunchesOptions) {
   });
 
   useEffect(() => {
-    if (query.error) toast.error(errorMessage(query.error, "Failed to load punches."));
+    if (query.error) toast.error(errorMessage(query.error, tr("Failed to load punches.")));
   }, [query.error]);
 
   return {

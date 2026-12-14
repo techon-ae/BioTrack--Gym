@@ -9,7 +9,9 @@ import { SuperAdminAuthProvider } from "./features/super-admin/context/SuperAdmi
 import { SuperAdminProtectedRoute } from "./features/super-admin/components/SuperAdminProtectedRoute";
 import { SuperAdminLoginPage } from "./features/super-admin/pages/SuperAdminLoginPage";
 
-import { Toaster, useTimeFormat } from "@biometric/ui";
+import { DirectionProvider, Toaster, useTimeFormat } from "@biometric/ui";
+import { useDirection, useDocumentLanguage } from "./i18n";
+import { useUiStore } from "./stores/useUiStore";
 import { PageSkeleton } from "./features/dashboard/components/PageSkeleton";
 
 // The two large dashboards load on demand, so the login screens stay light.
@@ -27,13 +29,18 @@ const PageFallback = PageSkeleton;
 export const App: React.FC = () => {
   // Times are formatted while drawing, so a changed 12 / 24 hour choice redraws the pages.
   const timeFormat = useTimeFormat();
+  useDocumentLanguage();
+  const language = useUiStore((state) => state.language);
+  // Menus and popovers follow the reading direction too.
+  const direction = useDirection();
   return (
+    <DirectionProvider dir={direction}>
     <BrowserRouter>
       <SuperAdminAuthProvider>
         <AuthProvider>
           <Toaster richColors closeButton />
           <Suspense fallback={<PageFallback />}>
-            <Routes key={timeFormat}>
+            <Routes key={`${timeFormat}-${language}`}>
               {/* Super Admin Console Routes */}
               <Route path="/super-admin/login" element={<SuperAdminLoginPage />} />
               <Route
@@ -64,6 +71,7 @@ export const App: React.FC = () => {
         </AuthProvider>
       </SuperAdminAuthProvider>
     </BrowserRouter>
+    </DirectionProvider>
   );
 };
 

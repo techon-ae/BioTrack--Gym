@@ -5,6 +5,7 @@ import {
   type ColumnDef, type RowMenuItem,
 } from "@biometric/ui";
 import type { UseMutationResult } from "@tanstack/react-query";
+import { tr } from "@/i18n";
 
 interface Base {
   id: string;
@@ -42,6 +43,7 @@ export interface SetupListShellProps<Item extends Base, Form> {
  */
 export function SetupListShell<Item extends Base, Form>(props: SetupListShellProps<Item, Form>) {
   const { noun, items, columns, save, remove } = props;
+  const word = tr(noun);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("ALL");
   const [editing, setEditing] = useState<Item | "new" | null>(null);
@@ -68,7 +70,7 @@ export function SetupListShell<Item extends Base, Form>(props: SetupListShellPro
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const out = props.toInput(form);
-    if ("error" in out) return setFormError(out.error);
+    if ("error" in out) return setFormError(tr(out.error));
     const id = editing && editing !== "new" ? editing.id : null;
     save.mutate({ id, input: out.input as never }, { onSuccess: () => setEditing(null) });
   };
@@ -77,21 +79,21 @@ export function SetupListShell<Item extends Base, Form>(props: SetupListShellPro
     const menu = (item: Item): RowMenuItem[] => {
       const list: RowMenuItem[] = [];
       if (props.canUpdate) {
-        list.push({ label: "Edit", icon: Pencil, onSelect: () => open(item) });
+        list.push({ label: tr("Edit"), icon: Pencil, onSelect: () => open(item) });
         list.push({
-          label: item.isActive ? "Switch off" : "Switch on",
+          label: item.isActive ? tr("Switch off") : tr("Switch on"),
           icon: Power,
           onSelect: () => save.mutate({ id: item.id, input: props.withActive(item, !item.isActive) as never }),
         });
       }
-      if (props.canDelete) list.push({ label: "Delete", icon: Trash2, tone: "danger", separated: true, onSelect: () => setDeleting(item) });
+      if (props.canDelete) list.push({ label: tr("Delete"), icon: Trash2, tone: "danger", separated: true, onSelect: () => setDeleting(item) });
       return list;
     };
     return [
       ...columns,
       {
         id: "status",
-        header: "Status",
+        header: tr("Status"),
         cell: ({ row }) => <StatusBadge status={row.original.isActive ? "ACTIVE" : "INACTIVE"} />,
       },
       {
@@ -100,7 +102,7 @@ export function SetupListShell<Item extends Base, Form>(props: SetupListShellPro
         enableHiding: false,
         cell: ({ row }) => {
           const list = menu(row.original);
-          return list.length ? <RowMenu items={list} label={`Actions for ${row.original.name}`} /> : null;
+          return list.length ? <RowMenu items={list} label={tr("Actions for {name}", { name: row.original.name })} /> : null;
         },
       },
     ];
@@ -115,28 +117,28 @@ export function SetupListShell<Item extends Base, Form>(props: SetupListShellPro
           props.canCreate && (
             <Button variant="primary" className="gap-1.5" onClick={() => open("new")}>
               <Plus className="w-3.5 h-3.5" />
-              Add {noun}
+              {tr("Add {noun}", { noun: word })}
             </Button>
           )
         }
       >
-        <SearchField value={search} onValueChange={setSearch} placeholder={`Search ${noun}s`} />
-        <FilterSelect label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="ALL">All</option>
-          <option value="ACTIVE">On</option>
-          <option value="INACTIVE">Off</option>
+        <SearchField value={search} onValueChange={setSearch} placeholder={tr("Search {noun}s", { noun: word })} />
+        <FilterSelect label={tr("Status")} value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="ALL">{tr("All")}</option>
+          <option value="ACTIVE">{tr("On")}</option>
+          <option value="INACTIVE">{tr("Off")}</option>
         </FilterSelect>
       </FilterBar>
 
-      <DataTable columns={allColumns} data={visible} isLoading={props.isLoading} noun={noun} emptyMessage={`No ${noun}s yet.`} />
+      <DataTable columns={allColumns} data={visible} isLoading={props.isLoading} noun={noun} emptyMessage={tr("No {noun}s yet.", { noun: word })} />
 
       <FormDialog
         open={editing !== null}
         onOpenChange={(o) => !o && setEditing(null)}
-        title={editing === "new" ? `Add ${noun}` : `Edit ${noun}`}
+        title={editing === "new" ? tr("Add {noun}", { noun: word }) : tr("Edit {noun}", { noun: word })}
         size={props.dialogSize ?? "sm"}
         onSubmit={submit}
-        submitLabel="Save"
+        submitLabel={tr("Save")}
         isLoading={save.isPending}
         footerNote={formError ? <span className="text-danger">{formError}</span> : undefined}
       >
@@ -146,9 +148,9 @@ export function SetupListShell<Item extends Base, Form>(props: SetupListShellPro
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title={`Delete ${noun}?`}
-        description={`"${deleting?.name}" will be deleted. If it is already in use, switch it off instead.`}
-        confirmLabel="Delete"
+        title={tr("Delete {noun}?", { noun: word })}
+        description={tr("\"{name}\" will be deleted. If it is already in use, switch it off instead.", { name: deleting?.name })}
+        confirmLabel={tr("Delete")}
         variant="danger"
         isLoading={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}

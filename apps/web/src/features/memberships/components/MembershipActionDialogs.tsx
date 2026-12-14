@@ -4,6 +4,7 @@ import { fromCents, toCents } from "@biometric/shared";
 import { useSetupList } from "@/features/gym-setup/hooks/useSetupList";
 import { useMembershipAction } from "../hooks/useMemberships";
 import { membershipsApi, type MembershipRow } from "../services/memberships.service";
+import { tr } from "@/i18n";
 
 export type ReasonAction = "stop" | "cancel";
 
@@ -21,8 +22,8 @@ const REASON_TEXT: Record<ReasonAction, { title: string; button: string; note: s
 export const ReasonDialog: React.FC<ReasonDialogProps> = ({ action, onClose }) => {
   const [reason, setReason] = useState("");
   useEffect(() => setReason(""), [action]);
-  const stop = useMembershipAction((id: string) => membershipsApi.stop(id, reason.trim()), "Could not stop it.");
-  const cancel = useMembershipAction((id: string) => membershipsApi.cancel(id, reason.trim()), "Could not cancel it.");
+  const stop = useMembershipAction((id: string) => membershipsApi.stop(id, reason.trim()), tr("Could not stop it."));
+  const cancel = useMembershipAction((id: string) => membershipsApi.cancel(id, reason.trim()), tr("Could not cancel it."));
   if (!action) return null;
   const text = REASON_TEXT[action.kind];
   const run = action.kind === "stop" ? stop : cancel;
@@ -30,9 +31,9 @@ export const ReasonDialog: React.FC<ReasonDialogProps> = ({ action, onClose }) =
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={`${text.title} ${action.row.invoiceNumber}`}
-      description={text.note}
-      submitLabel={text.button}
+      title={`${tr(text.title)} ${action.row.invoiceNumber}`}
+      description={tr(text.note)}
+      submitLabel={tr(text.button)}
       submitVariant={action.kind === "cancel" ? "danger" : "primary"}
       isLoading={run.isPending}
       onSubmit={(e) => {
@@ -40,7 +41,7 @@ export const ReasonDialog: React.FC<ReasonDialogProps> = ({ action, onClose }) =
         run.mutate(action.row.id, { onSuccess: onClose });
       }}
     >
-      <Input label="Reason" placeholder="Optional" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
+      <Input label={tr("Reason")} placeholder={tr("Optional")} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
     </FormDialog>
   );
 };
@@ -64,15 +65,15 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({ row, onClose }) =>
   }, [row]);
   const pay = useMembershipAction(
     (id: string) => membershipsApi.pay(id, { paymentMethodId: form.paymentMethodId, amount: form.amount.trim(), reference: form.reference.trim() || undefined }),
-    "Could not save the payment."
+    tr("Could not save the payment.")
   );
   if (!row) return null;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.paymentMethodId) return setError("Pick how the member paid.");
-    if (!/^\d+(\.\d{1,2})?$/.test(form.amount.trim()) || toCents(form.amount) <= 0) return setError("Enter the amount paid.");
-    if (toCents(form.amount) > owed) return setError(`Only ${fromCents(owed)} is owed.`);
+    if (!form.paymentMethodId) return setError(tr("Pick how the member paid."));
+    if (!/^\d+(\.\d{1,2})?$/.test(form.amount.trim()) || toCents(form.amount) <= 0) return setError(tr("Enter the amount paid."));
+    if (toCents(form.amount) > owed) return setError(tr("Only {v} is owed.", { v: fromCents(owed) }));
     pay.mutate(row.id, { onSuccess: onClose });
   };
 
@@ -80,22 +81,22 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({ row, onClose }) =>
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={`Payment for ${row.invoiceNumber}`}
-      description={`${row.memberName}. Final price ${row.totalAmount}, paid ${row.paidAmount}, owed ${fromCents(owed)}.`}
-      submitLabel="Save payment"
+      title={tr("Payment for {invoiceNumber}", { invoiceNumber: row.invoiceNumber })}
+      description={tr("{memberName}. Final price {totalAmount}, paid {paidAmount}, owed {v}.", { memberName: row.memberName, totalAmount: row.totalAmount, paidAmount: row.paidAmount, v: fromCents(owed) })}
+      submitLabel={tr("Save payment")}
       isLoading={pay.isPending}
       onSubmit={submit}
       footerNote={error ? <span className="text-danger">{error}</span> : undefined}
     >
       <FormSection>
-        <Select label="Paid by" required value={form.paymentMethodId} onChange={(e) => setForm({ ...form, paymentMethodId: e.target.value })}>
-          <option value="">Pick a method</option>
+        <Select label={tr("Paid by")} required value={form.paymentMethodId} onChange={(e) => setForm({ ...form, paymentMethodId: e.target.value })}>
+          <option value="">{tr("Pick a method")}</option>
           {methods.items.filter((m) => m.isActive).map((m) => (
             <option key={m.id} value={m.id}>{m.name}</option>
           ))}
         </Select>
-        <Input label="Amount" required inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
-        <Input label="Reference" placeholder="Card slip or transfer number" value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} />
+        <Input label={tr("Amount")} required inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
+        <Input label={tr("Reference")} placeholder={tr("Card slip or transfer number")} value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} />
       </FormSection>
     </FormDialog>
   );
