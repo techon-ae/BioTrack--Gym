@@ -66,7 +66,7 @@ export class PunchesController {
   }
 
   @Get("mine")
-  @ApiOperation({ summary: "List the signed-in employee's own punches (paged, newest first)" })
+  @ApiOperation({ summary: "List the signed-in member's own punches (paged, newest first)" })
   mine(
     @CurrentUser() user: UserResponseDto,
     @Query("from") from?: string,
@@ -75,12 +75,12 @@ export class PunchesController {
     @Query("pageSize") pageSize?: string,
   ) {
     if (!user.organizationId) throw new UnauthorizedException("No active organization context.");
-    if (!user.employeeId) {
-      throw new ForbiddenException("Your account is not linked to an employee record.");
+    if (!user.memberId) {
+      throw new ForbiddenException("Your account is not linked to a member record.");
     }
     return this.punchesService.list(
       user.organizationId,
-      { employeeId: user.employeeId, from, to },
+      { memberId: user.memberId, from, to },
       null,
       Number(page),
       Number(pageSize),
@@ -93,7 +93,7 @@ export class PunchesController {
   list(
     @CurrentUser() user: UserResponseDto,
     @Query("branchId") branchId?: string,
-    @Query("employeeId") employeeId?: string,
+    @Query("memberId") memberId?: string,
     @Query("from") from?: string,
     @Query("to") to?: string,
     @Query("page") page?: string,
@@ -104,7 +104,7 @@ export class PunchesController {
     if (!user.organizationId) throw new UnauthorizedException("No active organization context.");
     return this.punchesService.list(
       user.organizationId,
-      { branchId, employeeId, from, to, fromDay: day(fromDay), toDay: day(toDay) },
+      { branchId, memberId, from, to, fromDay: day(fromDay), toDay: day(toDay) },
       scopeOf(user),
       Number(page),
       Number(pageSize),

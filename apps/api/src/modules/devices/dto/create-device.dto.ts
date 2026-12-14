@@ -77,7 +77,7 @@ export class CreateDeviceDto {
 
   @ApiPropertyOptional({
     default: true,
-    description: "People enrolled on this terminal who have no employee yet become employees (department Unassigned)",
+    description: "People enrolled on this terminal who have no member yet become members (department Unassigned)",
   })
   @IsOptional()
   @IsBoolean()

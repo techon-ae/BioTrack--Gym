@@ -200,7 +200,7 @@ export const DesignationsView: React.FC<DesignationsViewProps> = ({ designations
         title="Deactivate designation?"
         description={
           <>
-            <strong className="text-ink">{deactivating?.name}</strong> stops being offered for new employees. People who already have it keep it.
+            <strong className="text-ink">{deactivating?.name}</strong> stops being offered for new members. People who already have it keep it.
           </>
         }
         confirmLabel="Deactivate"

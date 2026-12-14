@@ -8,8 +8,8 @@ export interface PunchItem {
   verifyMode: string | null;
   source: string;
   receivedAt: string;
-  employeeId: string | null;
-  employeeName: string | null;
+  memberId: string | null;
+  memberName: string | null;
   deviceId: string | null;
   deviceName: string | null;
   branchId: string | null;
@@ -33,8 +33,8 @@ export interface TodayPunch {
   punchedAt: string;
   state: string;
   verifyMode: string | null;
-  employeeName: string | null;
-  employeeCode: string | null;
+  memberName: string | null;
+  memberCode: string | null;
   departmentName: string | null;
   deviceName: string | null;
   branchName: string | null;
@@ -72,7 +72,7 @@ export interface PunchQuery {
   page: number;
   pageSize: number;
   branchId?: string;
-  /** Own punches only (any signed-in employee) instead of the company log. */
+  /** Own punches only (any signed-in member) instead of the company log. */
   mine?: boolean;
   /** Only punches made from the phone app. */
   appOnly?: boolean;

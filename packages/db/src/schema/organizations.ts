@@ -13,7 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { organizationStatusEnum } from "./enums";
 import { superAdmins } from "./auth";
-import { employees } from "./employees";
+import { members } from "./members";
 import { bytea } from "./columns";
 
 // 1. Organization (`organizations`)
@@ -32,7 +32,7 @@ export const organizations = pgTable("organizations", {
   website: varchar("website", { length: 200 }),
   plan_code: varchar("plan_code", { length: 50 }),
   max_branches: integer("max_branches"),
-  max_employees: integer("max_employees"),
+  max_members: integer("max_members"),
   max_devices: integer("max_devices"),
   trial_ends_at: timestamp("trial_ends_at", { withTimezone: true }),
   suspended_at: timestamp("suspended_at", { withTimezone: true }),
@@ -96,8 +96,8 @@ export const departments = pgTable(
       .notNull()
       .references(() => branches.id, { onDelete: "cascade" }),
     name: varchar("name", { length: 150 }).notNull(),
-    hod_employee_id: uuid("hod_employee_id").references(
-      (): AnyPgColumn => employees.id,
+    hod_member_id: uuid("hod_member_id").references(
+      (): AnyPgColumn => members.id,
       { onDelete: "set null" }
     ),
     is_active: boolean("is_active").default(true).notNull(),

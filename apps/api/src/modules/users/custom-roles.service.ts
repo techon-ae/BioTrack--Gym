@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { audit_logs, branches, custom_roles, employees, rolePermissions, users, and, asc, eq, sql } from "@biometric/db";
+import { audit_logs, branches, custom_roles, members, rolePermissions, users, and, asc, eq, sql } from "@biometric/db";
 import {
   CRUD_ACTIONS,
   FULL_SCOPE,
@@ -160,7 +160,7 @@ export class CustomRolesService {
 
   /** Name must be free among custom roles (case-insensitive). Built-in names are kept for the built-ins. */
   private async assertNameFree(organizationId: string, name: string, exceptId?: string) {
-    const reserved = ["company admin", "hr admin", "branch admin", "manager", "department manager", "employee"];
+    const reserved = ["company admin", "hr admin", "branch admin", "manager", "department manager", "member"];
     if (reserved.includes(name.toLowerCase())) {
       throw new ConflictException(`"${name}" is a built-in role name. Choose another name.`);
     }
@@ -315,7 +315,7 @@ export class CustomRolesService {
         username: users.username,
         role: users.role,
         branchId: users.branch_id,
-        employeeId: users.employee_id,
+        memberId: users.member_id,
       })
       .from(users)
       .where(and(eq(users.id, userId), eq(users.organization_id, organizationId)));
@@ -325,13 +325,13 @@ export class CustomRolesService {
       await this.assertExists(organizationId, dto.customRoleId);
       if (!dto.access) throw new BadRequestException("Choose whose data this person can see.");
     }
-    const employeeId = dto.employeeId ?? target.employeeId;
-    if (dto.employeeId) {
+    const memberId = dto.memberId ?? target.memberId;
+    if (dto.memberId) {
       const [e] = await this.db
-        .select({ id: employees.id })
-        .from(employees)
-        .where(and(eq(employees.id, dto.employeeId), eq(employees.organization_id, organizationId)));
-      if (!e) throw new NotFoundException("Selected employee record does not belong to this company.");
+        .select({ id: members.id })
+        .from(members)
+        .where(and(eq(members.id, dto.memberId), eq(members.organization_id, organizationId)));
+      if (!e) throw new NotFoundException("Selected member record does not belong to this company.");
     }
 
     const builtIn = dto.customRoleId ? null : dto.role;
@@ -340,7 +340,7 @@ export class CustomRolesService {
         ? { kind: "ALL" as const, ids: [] }
         : (dto.access ?? this.userAccess.defaultFor(builtIn ?? Role.EMPLOYEE, dto.branchId ?? target.branchId));
     // Only the Company Admin calls this, so any access in the company may be given.
-    const access = await this.userAccess.check(organizationId, FULL_SCOPE, requested, employeeId);
+    const access = await this.userAccess.check(organizationId, FULL_SCOPE, requested, memberId);
     const role = builtIn ?? roleForAccessKind(access.kind);
 
     const branchId = dto.branchId ?? (access.kind === "BRANCHES" ? access.ids[0] : target.branchId);
@@ -352,8 +352,8 @@ export class CustomRolesService {
         .where(and(eq(branches.id, branchId), eq(branches.organization_id, organizationId)));
       if (!b) throw new NotFoundException("Selected branch does not belong to this company.");
     }
-    if (role === Role.EMPLOYEE && !employeeId) {
-      throw new BadRequestException("This role sees only the person's own records. Link an employee record.");
+    if (role === Role.EMPLOYEE && !memberId) {
+      throw new BadRequestException("This role sees only the person's own records. Link a member record.");
     }
     await this.db.transaction(async (tx) => {
       if (target.role === Role.COMPANY_ADMIN && role !== Role.COMPANY_ADMIN) {
@@ -365,7 +365,7 @@ export class CustomRolesService {
           role,
           custom_role_id: dto.customRoleId ?? null,
           branch_id: role === Role.BRANCH_ADMIN ? branchId : target.branchId,
-          employee_id: employeeId,
+          member_id: memberId,
           updated_at: new Date(),
         })
         .where(and(eq(users.id, userId), eq(users.organization_id, organizationId)));

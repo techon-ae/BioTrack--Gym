@@ -31,7 +31,7 @@ export const PAGE_META: Record<string, PageMeta> = {
   branches: { section: "Organization", icon: Building2 },
   departments: { section: "Organization", icon: Users2 },
   designations: { section: "Organization", icon: Tag },
-  employees: { section: "Workforce", icon: Users },
+  members: { section: "Workforce", icon: Users },
   groups: { section: "Workforce", icon: FolderKanban },
   pins: { section: "Workforce", icon: Binary },
   devices: { section: "Devices", icon: Cpu },

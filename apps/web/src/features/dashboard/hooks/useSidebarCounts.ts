@@ -9,7 +9,7 @@ interface SidebarCountSources {
   branches: { id: string }[];
   departments: InBranch[];
   designations: unknown[];
-  employees: InBranch[];
+  members: InBranch[];
   groups: unknown[];
   users: (InBranch & { role: string })[];
   devices: InBranch[];
@@ -21,18 +21,18 @@ interface SidebarCountSources {
  * groups are company-wide pages, so they keep the company total.
  */
 export function useSidebarCounts(s: SidebarCountSources) {
-  const { activeBranchId: id, branches, departments, designations, employees, groups, users, devices } = s;
+  const { activeBranchId: id, branches, departments, designations, members, groups, users, devices } = s;
   return useMemo(() => {
     const inBranch = <T extends InBranch>(list: T[]) => (id ? list.filter((x) => x.branchId === id) : list);
     return {
       branches: id ? branches.filter((b) => b.id === id).length : branches.length,
       departments: inBranch(departments).length,
       designations: designations.length,
-      employees: inBranch(employees).length,
+      members: inBranch(members).length,
       groups: groups.length,
       // Company Admins work across every branch, so the Users page lists them under each branch.
       users: id ? users.filter((u) => u.role === Role.COMPANY_ADMIN || u.branchId === id).length : users.length,
       devices: inBranch(devices).length,
     };
-  }, [id, branches, departments, designations, employees, groups, users, devices]);
+  }, [id, branches, departments, designations, members, groups, users, devices]);
 }

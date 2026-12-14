@@ -57,7 +57,7 @@ export interface ReportDefinition {
 export type ReportDatePreset = "today" | "yesterday" | "week" | "this_week" | "last_week" | "month" | "last_month";
 
 /** The filters that narrow down who a report covers. */
-export type ReportFilterKey = "search" | "department" | "group" | "employee";
+export type ReportFilterKey = "search" | "department" | "group" | "member";
 
 const PEOPLE_FILTERS: ReportFilterKey[] = ["search", "department", "group"];
 
@@ -69,8 +69,8 @@ export const reportDates = (def: ReportDefinition): ReportDatePreset[] => (def.p
 /** The "who" filters a report offers. */
 export const reportFilters = (def: ReportDefinition): ReportFilterKey[] => def.filters ?? PEOPLE_FILTERS;
 
-/** A report about one person: it shows nothing until an employee is picked. */
-export const needsEmployee = (def: ReportDefinition): boolean => reportFilters(def).includes("employee");
+/** A report about one person: it shows nothing until a member is picked. */
+export const needsMember = (def: ReportDefinition): boolean => reportFilters(def).includes("member");
 
 const col = (key: string, label: string, type: ReportColumnType = "text"): ReportColumn => ({ key, label, type });
 
@@ -86,7 +86,7 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
     columns: [
       col("time", "Time", "datetime"),
       col("code", "Code"),
-      col("employee", "Employee"),
+      col("member", "Member"),
       col("branch", "Branch"),
       col("department", "Department"),
       col("device", "Device"),
@@ -106,8 +106,8 @@ export const MAX_REPORT_RANGE_DAYS = 93;
 /** Rows in one CSV file; a bigger report is cut and the file says so. */
 export const MAX_REPORT_EXPORT_ROWS = 50_000;
 
-/** People the employee picker lists at once; the picker says "type to narrow" when it is reached. */
-export const REPORT_EMPLOYEE_OPTIONS_LIMIT = 50;
+/** People the member picker lists at once; the picker says "type to narrow" when it is reached. */
+export const REPORT_MEMBER_OPTIONS_LIMIT = 50;
 
 /** Rows in one PDF (about 150 pages); it is built in memory, so it is kept smaller than a CSV or Excel file. */
 export const MAX_REPORT_PDF_ROWS = 5_000;

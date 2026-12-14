@@ -32,7 +32,7 @@ Note on the reference screenshots: they are the report menu of another attendanc
 | 17 | monthly_worked_hours | Monthly | days | person-month | worked > 0 |
 | 18 | monthly_overtime | Monthly | days | person-month | overtime > 0 |
 | 19 | monthly_absences | Monthly | days | person-month | absent > 0 |
-| 20 | summary_employee | Summary | days | person | counts and totals |
+| 20 | summary_member | Summary | days | person | counts and totals |
 | 21 | summary_department | Summary | days | department of the day | counts and totals |
 | 22 | summary_group | Summary | days | current group | counts and totals |
 | 23 | summary_leave_balance | Summary | days + requests | active person | taken / waiting |
@@ -54,7 +54,7 @@ Rank = daily HR use first, then management, payroll, then technical. Existing `k
 | 7 | Monthly status grid | Monthly | **Monthly registers** |
 | 8 | Monthly check in and out | Monthly | Monthly registers |
 | 9 | Monthly absences | Monthly | Monthly registers |
-| 10 | Employee attendance summary | Summary | **Summaries and payroll** |
+| 10 | Member attendance summary | Summary | **Summaries and payroll** |
 | 11 | Payroll attendance summary (new) | - | Summaries and payroll |
 | 12 | Department attendance | Summary | Summaries and payroll |
 | 13 | Group attendance | Summary | Summaries and payroll |
@@ -87,7 +87,7 @@ No report should be removed outright.
 **P0-1. Monthly grids show days outside the viewer's data access and ignore the filters.** File: `queries/monthly-grid.ts:59-77`.
 - **Cause:** The grid picks people with `dayConditions` (scope, branch, department), which is correct. The second query then reads *all* of those people's days, filtered only by company and dates.
 - **Leak:** Someone transferred mid-month from branch A to branch B appears in a Branch A admin's grid with their branch B days as well. That breaks the rule that the old branch keeps only its own days.
-- **Wrong counts:** With a department filter, the grid shows other departments' days, and the Present/Absent counts include them. So the Status grid can disagree with the Employee attendance summary for the same person and month.
+- **Wrong counts:** With a department filter, the grid shows other departments' days, and the Present/Absent counts include them. So the Status grid can disagree with the Member attendance summary for the same person and month.
 - **Not visible locally yet:** no one in the local data has days in two branches, so it is latent here, but the code path is certain.
 - **Fix:** add `dayWhere(scope)` and the branch and department filters to the days query.
 
@@ -137,7 +137,7 @@ Fix: these reports stay raw by design, but they need a "Raw punches" note in the
 
 - **Shift and status rules (engine):** night shifts are assigned to their start day, grace minutes are applied, holiday wins over weekend wins over leave, there are no rows outside the employment dates, and locked roster days are used.
 - **Manual punches:** they count only while their request is APPROVED (punch reports join the request).
-- **Unmatched PINs:** they appear only to people with whole-company access (`employeeWhere` drops null employees).
+- **Unmatched PINs:** they appear only to people with whole-company access (`memberWhere` drops null members).
 - **Time zones:** local dates come from the branch time zone, and the UTC pre-filter windows (-1 day, +2 days) cover every offset.
 - **Weekly reports:** they start on Monday (`date_trunc('week')`).
 - **Monthly reports:** they widen to the whole calendar month.
@@ -174,7 +174,7 @@ Not proposed: leave balance with yearly allowance (leave types do not exist yet)
 - **Fine for now:**
   - Each report is one SQL query with `count(*) OVER ()`, LIMIT and OFFSET.
   - The range is capped at 93 days.
-  - Indexes exist for (org, date), (org, branch, date), (employee, date) and punches (org, time) and (employee, time).
+  - Indexes exist for (org, date), (org, branch, date), (member, date) and punches (org, time) and (member, time).
   - No repeated calls were found on the web side (TanStack Query keys include every filter).
 - **P2-7. PDF export renders up to 50,000 rows in memory with pdfkit.** A 50k-row PDF is several hundred pages and can use a lot of API memory. Cap PDF at about 5,000 rows (CSV and XLSX keep 50,000), or stream it.
 - **P2-8.** `count(*) OVER ()` makes Postgres build the whole result before it can return page 1. That is acceptable at 93 days, but it will slow down for large companies on the punch reports. Revisit if a company has more than 2,000 people.
@@ -194,11 +194,11 @@ Not proposed: leave balance with yearly allowance (leave types do not exist yet)
 
 ```
 Reports
-  Home (quick links: Total time card, Absent / not in yet, Monthly status, Employee summary)
+  Home (quick links: Total time card, Absent / not in yet, Monthly status, Member summary)
   Favorites
   Attendance           Total time card, Absent / not in yet, Late in, Missing punch*, Early out, Leave
   Monthly registers    Status grid, Check in and out grid, Absences
-  Summaries & payroll  Employee, Payroll*, Department, Group, Leave taken and pending
+  Summaries & payroll  Member, Payroll*, Department, Group, Leave taken and pending
   Hours & overtime     Worked hours (day/week/month), Overtime (day/week/month), Shift vs actual*
   Punch logs           Transaction, Punch times, Paired punch, First in last out, First and last
   See also             Devices (sync status), Unknown PINs
@@ -260,7 +260,7 @@ P2 done:
   - Required time = the working time the shifts asked for; blank when a day in the month was worked out before it was saved.
   - Late and early-out time to deduct counts present days only, so a half or absent day is not charged twice.
   - Checked: no person's payable total differs from that sum, and one person was checked day by day against the database.
-- **Early-out days and minutes** added to the Employee, Department and Group summaries. They match the database totals.
+- **Early-out days and minutes** added to the Member, Department and Group summaries. They match the database totals.
 - **PDF export capped** at 5,000 rows (`MAX_REPORT_PDF_ROWS`); CSV and XLSX keep 50,000.
   - The truncation messages now give the actual limit.
   - The cut itself was not triggered locally: the largest export had 1,333 rows.

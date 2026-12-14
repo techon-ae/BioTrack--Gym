@@ -2,8 +2,8 @@ import { Global, Injectable, Module } from "@nestjs/common";
 import { Observable, Subject } from "rxjs";
 
 /**
- * Lets the employee routes say "this company's employees changed" without depending on the
- * sync service (which itself depends on the employee service). The sync service registers
+ * Lets the member routes say "this company's members changed" without depending on the
+ * sync service (which itself depends on the member service). The sync service registers
  * itself as the listener when it starts.
  */
 @Injectable()

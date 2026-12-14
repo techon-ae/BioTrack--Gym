@@ -10,7 +10,7 @@ Follow the existing structure. Copy the closest existing module (for example `de
 ## 1. Tenant safety (most important)
 - Every query on a tenant table SHOULD filter by `organization_id` (defense in depth). RLS now also enforces it: the API runs as the `app` role and `TenantContextInterceptor` scopes each request. After schema changes run `pnpm db:push` then `pnpm db:rls`.
 - Branch Admins are limited to their own `branchId`. Follow `DevicesController.getScope()`.
-- Look up ids (employee, device, branch) with BOTH the id and `organization_id`, never the id alone.
+- Look up ids (member, device, branch) with BOTH the id and `organization_id`, never the id alone.
 
 ## 2. API (`apps/api/src/modules/<name>/`)
 - Layout: controller, service, module, `dto/`. Register the module in `app.module.ts`.
@@ -71,6 +71,6 @@ Follow the existing structure. Copy the closest existing module (for example `de
 
 ## Patterns added by the quality refactor
 - Web: server data goes in TanStack Query hooks under `features/<f>/hooks`; pages only compose. Never add fake fallback data in `catch`.
-- Lists that can grow (employees, punches) are server-paginated `{items,total,page,pageSize}`; pickers use a capped `/options` endpoint.
+- Lists that can grow (members, punches) are server-paginated `{items,total,page,pageSize}`; pickers use a capped `/options` endpoint.
 - API: protect controllers with `PermissionsGuard` + `@RequirePermission`; scope BRANCH_ADMIN with the branch-scope helpers.
 - Run `pnpm lint` and `pnpm typecheck` before committing; avoid new `any`.

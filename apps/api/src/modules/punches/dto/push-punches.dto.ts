@@ -17,7 +17,7 @@ import type { DevicePunch, PunchStateValue, VerifyModeValue } from "@biometric/p
 
 
 export class DevicePunchDto implements DevicePunch {
-  @ApiProperty({ example: "1001", description: "Employee PIN as stored on the device" })
+  @ApiProperty({ example: "1001", description: "Member PIN as stored on the device" })
   @IsString()
   @IsNotEmpty()
   @MaxLength(20)

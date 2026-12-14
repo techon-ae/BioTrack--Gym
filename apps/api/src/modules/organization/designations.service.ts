@@ -10,7 +10,7 @@ import {
   designations,
   designation_departments,
   designation_branches,
-  employees,
+  members,
   eq,
   ne,
   or,
@@ -220,11 +220,11 @@ export class DesignationsService {
         if (removed.length > 0) {
           const [{ n }] = await tx
             .select({ n: sql<number>`count(*)::int` })
-            .from(employees)
-            .where(and(eq(employees.designation_id, designationId), inArray(employees.department_id, removed), ne(employees.status, "TERMINATED")));
+            .from(members)
+            .where(and(eq(members.designation_id, designationId), inArray(members.department_id, removed), ne(members.status, "TERMINATED")));
           if (n > 0) {
             throw new ConflictException(
-              `${n} employee${n === 1 ? "" : "s"} hold this designation in a department you are removing. Change their designation first.`
+              `${n} member${n === 1 ? "" : "s"} hold this designation in a department you are removing. Change their designation first.`
             );
           }
         }
@@ -249,11 +249,11 @@ export class DesignationsService {
         if (removed.length > 0) {
           const [{ n }] = await tx
             .select({ n: sql<number>`count(*)::int` })
-            .from(employees)
-            .where(and(eq(employees.designation_id, designationId), inArray(employees.branch_id, removed), ne(employees.status, "TERMINATED")));
+            .from(members)
+            .where(and(eq(members.designation_id, designationId), inArray(members.branch_id, removed), ne(members.status, "TERMINATED")));
           if (n > 0) {
             throw new ConflictException(
-              `${n} employee${n === 1 ? "" : "s"} hold this designation in a branch you are removing. Change their designation first.`
+              `${n} member${n === 1 ? "" : "s"} hold this designation in a branch you are removing. Change their designation first.`
             );
           }
         }

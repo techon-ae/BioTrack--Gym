@@ -1,0 +1,148 @@
+import { apiClient } from "@/lib/api-client";
+import type { MemberRecord, MemberGroupRecord } from "@biometric/shared";
+
+export interface CreateMemberPayload {
+  memberCode: string;
+  devicePin: string;
+  firstName: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  mobile?: string;
+  gender?: string;
+  birthDate?: string;
+  passportNo?: string;
+  cardNo?: string;
+  devicePrivilege?: string;
+  branchId: string;
+  departmentId: string;
+  designationId?: string;
+  joinDate?: string;
+  status?: "ACTIVE" | "INACTIVE" | "TERMINATED";
+}
+
+export interface UpdateMemberPayload {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  mobile?: string;
+  gender?: string;
+  birthDate?: string;
+  passportNo?: string;
+  cardNo?: string;
+  devicePrivilege?: string;
+  branchId?: string;
+  departmentId?: string;
+  designationId?: string | null;
+  joinDate?: string;
+  endDate?: string | null;
+  status?: "ACTIVE" | "INACTIVE" | "TERMINATED";
+}
+
+export interface CreateGroupPayload {
+  name: string;
+  description?: string;
+  memberIds?: string[];
+}
+
+export interface UpdateGroupPayload {
+  name?: string;
+  description?: string;
+  memberIds?: string[];
+}
+
+/** One page of results from a paged list endpoint. */
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export const MEMBERS_PAGE_SIZE = 25;
+
+/** What a member works today, by the schedule (assignments, weekends, holidays). */
+export const membersApi = {
+  getMembers(params?: {
+    branchId?: string;
+    departmentId?: string;
+    status?: string;
+    search?: string;
+    page?: number;
+    pageSize?: number;
+  }) {
+    const query = new URLSearchParams();
+    if (params?.branchId) query.append("branchId", params.branchId);
+    if (params?.departmentId) query.append("departmentId", params.departmentId);
+    if (params?.status) query.append("status", params.status);
+    if (params?.search) query.append("search", params.search);
+    if (params?.page) query.append("page", String(params.page));
+    if (params?.pageSize) query.append("pageSize", String(params.pageSize));
+    const qs = query.toString();
+    return apiClient<Page<MemberRecord>>(`/members${qs ? `?${qs}` : ""}`);
+  },
+
+  /** Every member (capped at 1000) for pickers that cannot work from one page. */
+  getMemberOptions() {
+    return apiClient<MemberRecord[]>("/members/options");
+  },
+
+  getMemberById(id: string) {
+    return apiClient<MemberRecord>(`/members/${id}`);
+  },
+
+  createMember(payload: CreateMemberPayload) {
+    return apiClient<MemberRecord>("/members", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  /** Sets the member photo (a small JPEG made in the browser). */
+  uploadPhoto(id: string, photo: Blob) {
+    const body = new FormData();
+    body.append("photo", photo, "photo.jpg");
+    return apiClient<{ photoUpdatedAt: string }>(`/members/${id}/photo`, { method: "POST", body });
+  },
+
+  deleteMember(id: string) {
+    return apiClient<{ message: string }>(`/members/${id}`, { method: "DELETE" });
+  },
+
+  deletePhoto(id: string) {
+    return apiClient<{ message: string }>(`/members/${id}/photo`, { method: "DELETE" });
+  },
+
+  updateMember(id: string, payload: UpdateMemberPayload) {
+    return apiClient<MemberRecord>(`/members/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  getGroups() {
+    return apiClient<MemberGroupRecord[]>("/members/groups");
+  },
+
+  createGroup(payload: CreateGroupPayload) {
+    return apiClient<MemberGroupRecord>("/members/groups", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateGroup(id: string, payload: UpdateGroupPayload) {
+    return apiClient<MemberGroupRecord>(`/members/groups/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  deleteGroup(id: string) {
+    return apiClient<{ message: string; id: string }>(`/members/groups/${id}`, {
+      method: "DELETE",
+    });
+  },
+};
+

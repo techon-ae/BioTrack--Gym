@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { audit_logs, branches, departments, employee_groups, organizations, report_schedules, and, asc, eq, sql, type ReportScheduleRow, errorText } from "@biometric/db";
+import { audit_logs, branches, departments, member_groups, organizations, report_schedules, and, asc, eq, sql, type ReportScheduleRow, errorText } from "@biometric/db";
 import {
   DEFAULT_PORT,
   FULL_SCOPE,
@@ -9,7 +9,7 @@ import {
   RETRY_MINUTES,
   isScheduleDue,
   localDateOf,
-  needsEmployee,
+  needsMember,
   reportDefinition,
   scheduleFileName,
   schedulePeriod,
@@ -116,7 +116,7 @@ export class ReportSchedulesService {
   private async values(organizationId: string, dto: ReportScheduleDto, before?: ReportScheduleRow) {
     const definition = reportDefinition(dto.reportKind);
     if (!definition) throw new BadRequestException("There is no such report.");
-    if (needsEmployee(definition)) throw new BadRequestException("A report about one person cannot be scheduled.");
+    if (needsMember(definition)) throw new BadRequestException("A report about one person cannot be scheduled.");
     if (dto.frequency === "WEEKLY" && dto.weekday == null) throw new BadRequestException("Choose the day of the week.");
     if (dto.frequency === "MONTHLY" && dto.monthDay == null) throw new BadRequestException("Choose the day of the month.");
     await this.assertFiltersBelong(organizationId, dto);
@@ -189,7 +189,7 @@ export class ReportSchedulesService {
     const checks = [
       [dto.branchId, branches, "branch"],
       [dto.departmentId, departments, "department"],
-      [dto.groupId, employee_groups, "group"],
+      [dto.groupId, member_groups, "group"],
     ] as const;
     for (const [id, table, what] of checks) {
       if (!id) continue;

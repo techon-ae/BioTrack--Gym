@@ -1,7 +1,7 @@
 import { pgTable, uuid, varchar, smallint, integer, text, boolean, timestamp, date, jsonb, index, check } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { organizations, branches, departments } from "./organizations";
-import { employee_groups } from "./employees";
+import { member_groups } from "./members";
 import { users } from "./auth";
 
 // A report sent by itself on a timer, by email, FTP or SFTP. Timing and dates: report-schedules.ts in
@@ -24,7 +24,7 @@ export const report_schedules = pgTable(
     period: varchar("period", { length: 16 }).notNull(),
     branch_id: uuid("branch_id").references(() => branches.id, { onDelete: "cascade" }),
     department_id: uuid("department_id").references(() => departments.id, { onDelete: "cascade" }),
-    group_id: uuid("group_id").references(() => employee_groups.id, { onDelete: "cascade" }),
+    group_id: uuid("group_id").references(() => member_groups.id, { onDelete: "cascade" }),
     hidden_columns: jsonb("hidden_columns").$type<string[]>().default([]).notNull(),
     destination: varchar("destination", { length: 5 }).notNull(),
     emails: jsonb("emails").$type<string[]>().default([]).notNull(),

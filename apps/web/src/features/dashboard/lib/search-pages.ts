@@ -16,8 +16,8 @@ export const SEARCH_PAGES: SearchPage[] = [
   { to: "dashboard", title: "Dashboard", keywords: "home overview today", modules: [] },
   { to: "punches", title: "Punches", keywords: "clock log in out transactions", modules: ["punches"] },
   { to: "reports", title: "Reports", keywords: "export excel csv pdf punch log", modules: ["reports"] },
-  { to: "employees", title: "Employees", keywords: "staff people workforce register user id", modules: ["employees"] },
-  { to: "groups", title: "Employee Groups", keywords: "team", modules: ["employee_groups"] },
+  { to: "members", title: "Members", keywords: "staff people workforce register user id", modules: ["members"] },
+  { to: "groups", title: "Member Groups", keywords: "team", modules: ["member_groups"] },
   { to: "devices", title: "Devices", keywords: "machine terminal zkteco timmy biometric", modules: ["devices"] },
   { to: "branches", title: "Branches", keywords: "office site location", modules: ["branches"] },
   { to: "departments", title: "Departments", keywords: "team section", modules: ["departments"] },
@@ -30,7 +30,7 @@ export const SEARCH_PAGES: SearchPage[] = [
 ];
 
 /** Pages whose list is narrowed by the page search, so "Filter this page" is offered there. */
-export const FILTERABLE_PAGES = new Set(["employees", "branches", "departments", "designations", "groups", "devices", "users", "reports"]);
+export const FILTERABLE_PAGES = new Set(["members", "branches", "departments", "designations", "groups", "devices", "users", "reports"]);
 
 /** Pages matching every word typed, title matches first. */
 export function matchPages(pages: readonly SearchPage[], query: string, limit = 5): SearchPage[] {

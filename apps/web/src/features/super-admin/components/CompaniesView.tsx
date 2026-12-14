@@ -29,7 +29,7 @@ export const CompaniesView: React.FC<CompaniesViewProps> = ({ companies, isLoadi
   }, [companies, search]);
 
   const count = (status: string) => companies.filter((c) => c.status === status).length;
-  const employees = companies.reduce((sum, c) => sum + (c.usage?.employees || 0), 0);
+  const members = companies.reduce((sum, c) => sum + (c.usage?.members || 0), 0);
 
   const columns = useMemo<ColumnDef<CompanyItem>[]>(
     () => [
@@ -108,8 +108,8 @@ export const CompaniesView: React.FC<CompaniesViewProps> = ({ companies, isLoadi
             <div className="space-y-1">
               <span className="flex items-center gap-1.5 text-xs font-medium text-ink">
                 <Users className="h-3.5 w-3.5 text-primary" />
-                {c.usage?.employees || 0}
-                {of(c.maxEmployees)} active employees
+                {c.usage?.members || 0}
+                {of(c.maxMembers)} active members
               </span>
               <span className="flex items-center gap-1.5 text-[11px] text-ink-2">
                 <Cpu className="h-3 w-3 text-ink-3" />
@@ -153,7 +153,7 @@ export const CompaniesView: React.FC<CompaniesViewProps> = ({ companies, isLoadi
         <StatCard label="Companies" value={companies.length} hint="All client companies" icon={Building2} />
         <StatCard label="Active" value={count("ACTIVE")} hint="Can sign in" icon={ShieldCheck} />
         <StatCard label="Suspended" value={count("SUSPENDED")} hint="Cannot sign in" icon={AlertTriangle} />
-        <StatCard label="Active employees" value={employees} hint="Across all companies" icon={Users} />
+        <StatCard label="Active members" value={members} hint="Across all companies" icon={Users} />
       </div>
       <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder="Search name or email" />}>
         <span className="text-sm text-ink-2">

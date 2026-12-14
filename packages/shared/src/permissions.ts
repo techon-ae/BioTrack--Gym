@@ -62,22 +62,22 @@ export const PERMISSION_MODULES = [
     },
   },
   {
-    key: "employees",
-    label: "Employee Directory",
+    key: "members",
+    label: "Member Directory",
     description: "Staff records, transfers and terminations.",
     area: "Workforce",
     enforced: true,
     hints: {
-      read: "See employee profiles",
-      create: "Register new employees",
-      update: "Edit, transfer or terminate employees",
-      delete: "Delete employee records",
+      read: "See member profiles",
+      create: "Register new members",
+      update: "Edit, transfer or terminate members",
+      delete: "Delete member records",
     },
   },
   {
-    key: "employee_groups",
-    label: "Employee Groups",
-    description: "Reusable employee lists.",
+    key: "member_groups",
+    label: "Member Groups",
+    description: "Reusable member lists.",
     area: "Workforce",
     enforced: true,
     hints: {
@@ -162,13 +162,13 @@ export const MODULE_KEYS: readonly ModuleKey[] = PERMISSION_MODULES.map((m) => m
 /**
  * Who may load the branch, department and designation lists. Their own module opens the
  * page; the others only need them as pickers (the register and transfer forms, the device
- * form, account access, the header branch picker), so a role allowed to work on employees,
+ * form, account access, the header branch picker), so a role allowed to work on members,
  * devices or accounts is never stuck with empty choices. Data access still limits the lists.
  */
 export const STRUCTURE_LIST_READERS = {
-  branches: ["branches", "employees", "devices", "users"],
-  departments: ["departments", "employees", "users"],
-  designations: ["designations", "employees"],
+  branches: ["branches", "members", "devices", "users"],
+  departments: ["departments", "members", "users"],
+  designations: ["designations", "members"],
 } as const satisfies Record<"branches" | "departments" | "designations", readonly ModuleKey[]>;
 
 export const noAccess = (): ActionFlags => ({ create: false, read: false, update: false, delete: false });
@@ -239,16 +239,16 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
   COMPANY_ADMIN: buildRole({}, fullAccess),
   HR_ADMIN: buildRole({
     ...STRUCTURE_READ,
-    employees: fullAccess(),
-    employee_groups: fullAccess(),
+    members: fullAccess(),
+    member_groups: fullAccess(),
     punches: readOnly(),
     reports: readOnly(),
     users: fullAccess(),
   }),
   BRANCH_ADMIN: buildRole({
     ...STRUCTURE_READ,
-    employees: fullAccess(),
-    employee_groups: fullAccess(),
+    members: fullAccess(),
+    member_groups: fullAccess(),
     devices: fullAccess(),
     punches: readOnly(),
     reports: readOnly(),
@@ -256,10 +256,10 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
   }),
   MANAGER: buildRole({
     ...STRUCTURE_READ,
-    employees: readOnly(),
-    employee_groups: readOnly(),
+    members: readOnly(),
+    member_groups: readOnly(),
   }),
-  // No company lists by default; give an employee more with a custom role.
+  // No company lists by default; give a member more with a custom role.
   EMPLOYEE: buildRole({}),
 };
 
@@ -284,15 +284,15 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
   const pick = (on: boolean, whenOn: ActionFlags, whenOff: ActionFlags = noAccess()) =>
     on ? whenOn : whenOff;
   const manager = ["COMPANY_ADMIN", "HR_ADMIN", "BRANCH_ADMIN"].includes(role);
-  // Employees do not read the company structure by default.
+  // Members do not read the company structure by default.
   const structureRead = role === "EMPLOYEE" ? noAccess() : readOnly();
 
   return {
     branches: pick(flags.canManageStructure, fullAccess(), structureRead),
     departments: pick(flags.canManageStructure, fullAccess(), structureRead),
     designations: pick(flags.canManageStructure, fullAccess(), structureRead),
-    employees: pick(flags.canManageWorkforce, fullAccess(), pick(flags.canApproveRequests, readOnly())),
-    employee_groups: pick(flags.canManageWorkforce, fullAccess(), pick(flags.canApproveRequests, readOnly())),
+    members: pick(flags.canManageWorkforce, fullAccess(), pick(flags.canApproveRequests, readOnly())),
+    member_groups: pick(flags.canManageWorkforce, fullAccess(), pick(flags.canApproveRequests, readOnly())),
     devices: pick(flags.canManageDevices, fullAccess()),
     punches: pick(
       flags.canManageWorkforce || flags.canManageDevices || flags.canViewPunches,

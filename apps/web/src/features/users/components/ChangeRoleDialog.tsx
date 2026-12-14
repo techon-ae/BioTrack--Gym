@@ -8,7 +8,7 @@ import {
   type AccessScopeInput,
   type CustomRoleItem,
 } from "@biometric/shared";
-import { employeesApi } from "../../employees/services/employees.service";
+import { membersApi } from "../../members/services/members.service";
 import type { ChangeRoleInput, UserAccountItem } from "../services/users.service";
 import { AccessField } from "./AccessField";
 import { accountName } from "../lib/account-name";
@@ -18,7 +18,7 @@ const BUILT_IN: { role: Role; label: string }[] = [
   { role: Role.HR_ADMIN, label: "HR Admin (people and attendance)" },
   { role: Role.BRANCH_ADMIN, label: "Branch Admin (runs branches)" },
   { role: Role.MANAGER, label: "Department Manager (approves requests)" },
-  { role: Role.EMPLOYEE, label: "Employee (self-service only)" },
+  { role: Role.EMPLOYEE, label: "Member (self-service only)" },
 ];
 
 interface ChangeRoleDialogProps {
@@ -32,29 +32,29 @@ interface ChangeRoleDialogProps {
 /** Give an existing account another role and/or other data access. */
 export const ChangeRoleDialog: React.FC<ChangeRoleDialogProps> = ({ user, customRoles, isSaving, onClose, onSubmit }) => {
   const [choice, setChoice] = useState<string>("");
-  const [employeeId, setEmployeeId] = useState("");
+  const [memberId, setMemberId] = useState("");
   const [access, setAccess] = useState<AccessScopeInput>({ kind: "SELF", ids: [] });
 
   useEffect(() => {
     if (!user) return;
     setChoice(user.customRoleId ? `custom:${user.customRoleId}` : user.role);
-    setEmployeeId(user.employeeId ?? "");
+    setMemberId(user.memberId ?? "");
     setAccess({ kind: user.access.kind, ids: user.access.items.map((i) => i.id) });
   }, [user]);
 
   const custom = customRoles.find((r) => `custom:${r.id}` === choice);
   const role = custom ? Role.EMPLOYEE : (choice as Role);
   const isCompanyAdmin = !custom && role === Role.COMPANY_ADMIN;
-  const needsEmployee = (!custom && role === Role.EMPLOYEE) || access.kind === "SELF" || access.kind === "OWN_TEAM";
+  const needsMember = (!custom && role === Role.EMPLOYEE) || access.kind === "SELF" || access.kind === "OWN_TEAM";
 
-  const employees = useQuery({
-    queryKey: ["employees", "options"],
-    queryFn: employeesApi.getEmployeeOptions,
+  const members = useQuery({
+    queryKey: ["members", "options"],
+    queryFn: membersApi.getMemberOptions,
     enabled: Boolean(user) && !isCompanyAdmin,
   });
 
   const missing =
-    (needsEmployee && !employeeId) ||
+    (needsMember && !memberId) ||
     (!isCompanyAdmin && ACCESS_KINDS_WITH_ITEMS.includes(access.kind) && !(access.ids ?? []).length);
 
   return (
@@ -71,7 +71,7 @@ export const ChangeRoleDialog: React.FC<ChangeRoleDialogProps> = ({ user, custom
           role,
           customRoleId: custom?.id,
           access: isCompanyAdmin ? undefined : { kind: access.kind, ids: access.ids ?? [] },
-          employeeId: employeeId || undefined,
+          memberId: memberId || undefined,
         });
       }}
       submitLabel="Save role and access"
@@ -106,23 +106,23 @@ export const ChangeRoleDialog: React.FC<ChangeRoleDialogProps> = ({ user, custom
 
         {!isCompanyAdmin && (
           <FormField
-            label="Linked employee record"
-            htmlFor="change-role-employee"
-            required={needsEmployee}
-            hint="Needed for an Employee login, own team, or only themselves."
+            label="Linked member record"
+            htmlFor="change-role-member"
+            required={needsMember}
+            hint="Needed for a Member login, own team, or only themselves."
           >
-            <Select id="change-role-employee" value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
-              <option value="">{needsEmployee ? "Choose an employee" : "Not linked"}</option>
-              {(employees.data ?? []).map((emp) => (
+            <Select id="change-role-member" value={memberId} onChange={(e) => setMemberId(e.target.value)}>
+              <option value="">{needsMember ? "Choose a member" : "Not linked"}</option>
+              {(members.data ?? []).map((emp) => (
                 <option key={emp.id} value={emp.id}>
-                  {emp.firstName} {emp.lastName ?? ""} ({emp.employeeCode})
+                  {emp.firstName} {emp.lastName ?? ""} ({emp.memberCode})
                 </option>
               ))}
             </Select>
           </FormField>
         )}
 
-        <AccessField value={access} onChange={setAccess} hasEmployee={Boolean(employeeId)} locked={isCompanyAdmin} />
+        <AccessField value={access} onChange={setAccess} hasMember={Boolean(memberId)} locked={isCompanyAdmin} />
       </FormSection>
     </FormDialog>
   );

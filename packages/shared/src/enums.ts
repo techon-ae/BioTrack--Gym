@@ -25,13 +25,13 @@ export const OrganizationStatus = {
 export type OrganizationStatus =
   (typeof OrganizationStatus)[keyof typeof OrganizationStatus];
 
-export const EmployeeStatus = {
+export const MemberStatus = {
   ACTIVE: "ACTIVE",
   INACTIVE: "INACTIVE",
   TERMINATED: "TERMINATED",
 } as const;
-export type EmployeeStatus =
-  (typeof EmployeeStatus)[keyof typeof EmployeeStatus];
+export type MemberStatus =
+  (typeof MemberStatus)[keyof typeof MemberStatus];
 
 export const ConnectionMode = {
   PULL: "PULL",

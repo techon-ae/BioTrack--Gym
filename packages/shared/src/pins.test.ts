@@ -4,7 +4,7 @@ import {
   admsUserDelete,
   admsUserUpsert,
   deviceName,
-  pickEmployeeForPin,
+  pickMemberForPin,
   pinDeviceProblem,
   pinProblem,
   suggestPin,
@@ -38,20 +38,20 @@ test("suggestPin: one above the highest number, at least 1001, letters ignored",
 const old: PinCandidate = { id: "old", status: "TERMINATED", joinDate: "2025-01-01", endDate: "2026-10-31" };
 const fresh: PinCandidate = { id: "new", status: "ACTIVE", joinDate: "2026-11-05", endDate: null };
 
-test("pickEmployeeForPin: a reused PIN goes to whoever was employed that day", () => {
-  assert.equal(pickEmployeeForPin([old, fresh], "2026-11-10"), "new");
-  assert.equal(pickEmployeeForPin([fresh, old], "2026-11-10"), "new");
+test("pickMemberForPin: a reused PIN goes to whoever was employed that day", () => {
+  assert.equal(pickMemberForPin([old, fresh], "2026-11-10"), "new");
+  assert.equal(pickMemberForPin([fresh, old], "2026-11-10"), "new");
   // A late upload of a punch from before the leaver's last day still goes to the leaver.
-  assert.equal(pickEmployeeForPin([fresh, old], "2026-10-20"), "old");
+  assert.equal(pickMemberForPin([fresh, old], "2026-10-20"), "old");
   // Between the two (nobody employed): the current holder, never a random one.
-  assert.equal(pickEmployeeForPin([old, fresh], "2026-11-02"), "new");
-  assert.equal(pickEmployeeForPin([old], "2026-11-10"), null);
-  assert.equal(pickEmployeeForPin([], "2026-11-10"), null);
+  assert.equal(pickMemberForPin([old, fresh], "2026-11-02"), "new");
+  assert.equal(pickMemberForPin([old], "2026-11-10"), null);
+  assert.equal(pickMemberForPin([], "2026-11-10"), null);
 });
 
-test("pickEmployeeForPin: no dates means always employed", () => {
+test("pickMemberForPin: no dates means always employed", () => {
   const a: PinCandidate = { id: "a", status: "ACTIVE", joinDate: null, endDate: null };
-  assert.equal(pickEmployeeForPin([a], "2020-01-01"), "a");
+  assert.equal(pickMemberForPin([a], "2020-01-01"), "a");
 });
 
 test("ADMS user commands: tab separated, names cleaned and short, no privilege", () => {

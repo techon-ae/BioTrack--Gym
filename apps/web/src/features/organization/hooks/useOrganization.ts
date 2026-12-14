@@ -28,7 +28,7 @@ interface UseOrganizationOptions {
   /** Header branch filter: "ALL", or a branch name/id. */
   selectedBranch: string;
   searchQuery: string;
-  /** Only load the lists the person may read (a plain Employee reads none). */
+  /** Only load the lists the person may read (a plain Member reads none). */
   canRead?: { branches: boolean; departments: boolean; designations: boolean };
 }
 

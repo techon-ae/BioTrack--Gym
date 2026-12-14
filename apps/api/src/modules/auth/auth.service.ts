@@ -12,7 +12,7 @@ import {
   audit_logs,
   rolePermissions,
   custom_roles,
-  employees,
+  members,
   eq,
   and,
   sql,
@@ -91,10 +91,10 @@ export class AuthService {
     const again = () => new UnauthorizedException("That took too long. Sign in with your password again.");
     if (!userId) throw again();
     const [account] = await this.databaseService.db
-      .select({ user: users, org: organizations, employment: employees.status, endDate: employees.end_date })
+      .select({ user: users, org: organizations, employment: members.status, endDate: members.end_date })
       .from(users)
       .innerJoin(organizations, eq(users.organization_id, organizations.id))
-      .leftJoin(employees, eq(users.employee_id, employees.id))
+      .leftJoin(members, eq(users.member_id, members.id))
       .where(eq(users.id, userId));
     if (!account) throw again();
     const { user, org } = account;
@@ -153,7 +153,7 @@ export class AuthService {
       organizationId: orgId,
       role: foundUser.role,
       branchId: foundUser.branch_id,
-      employeeId: foundUser.employee_id,
+      memberId: foundUser.member_id,
       accessScope: foundUser.access_scope,
     });
     const rememberMe = Boolean(dto.rememberMe);
@@ -253,7 +253,7 @@ export class AuthService {
       organizationId: row.organization_id,
       role: row.role,
       branchId: row.branch_id || null,
-      employeeId: row.employee_id || null,
+      memberId: row.member_id || null,
       customRoleId: row.custom_role_id || null,
       timeFormat: row.time_format,
       permissions,

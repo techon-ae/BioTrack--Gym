@@ -77,9 +77,9 @@ export const UsersView: React.FC<UsersViewProps> = ({
                 {ACCESS_SCOPE_LABEL[u.access.kind].label}
               </span>
               <span className="block text-xs font-medium text-slate-800">{describeAccess(u.access)}</span>
-              {u.employeeName && (
+              {u.memberName && (
                 <span className="block text-[11px] text-slate-500">
-                  Linked: {u.employeeName} ({u.employeeCode})
+                  Linked: {u.memberName} ({u.memberCode})
                 </span>
               )}
             </div>
@@ -144,7 +144,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
       (u) =>
         (roleFilter === "ALL" || u.role === roleFilter) &&
         (statusFilter === "ALL" || (statusFilter === "ACTIVE") === u.isActive) &&
-        (!q || [u.username, u.email ?? "", u.employeeName ?? "", u.employeeCode ?? "", u.customRoleName ?? ""].some((v) => v.toLowerCase().includes(q)))
+        (!q || [u.username, u.email ?? "", u.memberName ?? "", u.memberCode ?? "", u.customRoleName ?? ""].some((v) => v.toLowerCase().includes(q)))
     );
   }, [users, search, roleFilter, statusFilter]);
 

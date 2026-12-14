@@ -6,7 +6,7 @@ import { DatabaseModule } from "./database/database.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { SuperAdminModule } from "./modules/super-admin/super-admin.module";
 import { OrganizationModule } from "./modules/organization/organization.module";
-import { EmployeesModule } from "./modules/employees/employees.module";
+import { MembersModule } from "./modules/members/members.module";
 import { UsersModule } from "./modules/users/users.module";
 import { DevicesModule } from "./modules/devices/devices.module";
 import { PunchesModule } from "./modules/punches/punches.module";
@@ -34,7 +34,7 @@ import { TenantContextInterceptor } from "./common/interceptors/tenant-context.i
     AuthModule,
     SuperAdminModule,
     OrganizationModule,
-    EmployeesModule,
+    MembersModule,
     UsersModule,
     DevicesModule,
     PunchesModule,

@@ -5,12 +5,12 @@ import { Popover, PopoverAnchor, PopoverContent } from "@biometric/ui";
 import { Role } from "@biometric/shared";
 import { useAuth } from "../../auth/hooks/useAuth";
 import type { CanFn } from "../../auth/lib/permissions";
-import { employeesApi } from "../../employees/services/employees.service";
+import { membersApi } from "../../members/services/members.service";
 import type { DeviceItem } from "../../devices/services/devices.service";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { FILTERABLE_PAGES, SEARCH_PAGES, matchPages } from "../lib/search-pages";
 
-const EMPLOYEE_RESULTS = 6;
+const MEMBER_RESULTS = 6;
 const DEVICE_RESULTS = 4;
 
 interface Result {
@@ -34,7 +34,7 @@ export interface GlobalSearchProps {
 }
 
 /**
- * The top-bar search: type to find pages, employees and devices, move with the arrow keys and press
+ * The top-bar search: type to find pages, members and devices, move with the arrow keys and press
  * Enter. On list pages the last result narrows the open list to the text instead.
  */
 export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, pageTitle, devices, onOpen }) => {
@@ -45,7 +45,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
   const listId = useId();
   const query = text.trim();
   const debounced = useDebouncedValue(query, 250);
-  const canEmployees = can("employees", "read");
+  const canMembers = can("members", "read");
   const isCompanyAdmin = useAuth().user?.role === Role.COMPANY_ADMIN;
 
   // Ctrl/Cmd + K focuses the search box.
@@ -63,12 +63,12 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
 
   // The server searches name, code, User ID, email and phone, inside the person's data access.
   const people = useQuery({
-    queryKey: ["employees", "global-search", debounced],
-    queryFn: () => employeesApi.getEmployees({ search: debounced, page: 1, pageSize: EMPLOYEE_RESULTS }),
-    enabled: open && canEmployees && debounced.length > 0,
+    queryKey: ["members", "global-search", debounced],
+    queryFn: () => membersApi.getMembers({ search: debounced, page: 1, pageSize: MEMBER_RESULTS }),
+    enabled: open && canMembers && debounced.length > 0,
     staleTime: 30_000,
   });
-  const searching = canEmployees && query.length > 0 && (query !== debounced || people.isFetching);
+  const searching = canMembers && query.length > 0 && (query !== debounced || people.isFetching);
 
   const results = useMemo<Result[]>(() => {
     if (!query) return [];
@@ -78,16 +78,16 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
     );
     const found: Result[] = matchPages(pages, query).map((p) => ({ key: `page:${p.to}`, group: "Pages", icon: FileText, title: p.title, to: p.to, filter: "" }));
     // Only the answer for the text now typed, never an older one.
-    if (canEmployees && debounced === query) {
+    if (canMembers && debounced === query) {
       for (const e of people.data?.items ?? []) {
         found.push({
-          key: `employee:${e.id}`,
-          group: "Employees",
+          key: `member:${e.id}`,
+          group: "Members",
           icon: User,
           title: [e.firstName, e.lastName].filter(Boolean).join(" "),
-          detail: `${e.employeeCode}, User ID ${e.devicePin}`,
-          to: "employees",
-          filter: e.employeeCode,
+          detail: `${e.memberCode}, User ID ${e.devicePin}`,
+          to: "members",
+          filter: e.memberCode,
         });
       }
     }
@@ -101,7 +101,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
       found.push({ key: "filter", group: "This page", icon: Filter, title: `Filter ${pageTitle} by "${query}"`, to: activeTab, filter: query });
     }
     return found;
-  }, [query, debounced, people.data, canEmployees, isCompanyAdmin, can, devices, activeTab, pageTitle]);
+  }, [query, debounced, people.data, canMembers, isCompanyAdmin, can, devices, activeTab, pageTitle]);
 
   useEffect(() => setHighlighted(0), [query]);
   const index = Math.min(highlighted, Math.max(0, results.length - 1));
@@ -141,7 +141,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
             aria-expanded={expanded}
             aria-controls={listId}
             aria-activedescendant={expanded && results[index] ? `${listId}-${index}` : undefined}
-            aria-label="Search pages, employees and devices"
+            aria-label="Search pages, members and devices"
             autoComplete="off"
             placeholder="Search pages, staff, devices"
             value={text}
@@ -208,8 +208,8 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
             );
           })}
         </ul>
-        {searching && <p className="px-2.5 py-2 text-xs text-ink-3">Searching employees...</p>}
-        {!searching && people.isError && <p className="px-2.5 py-2 text-xs text-rose-600">Employees could not be searched.</p>}
+        {searching && <p className="px-2.5 py-2 text-xs text-ink-3">Searching members...</p>}
+        {!searching && people.isError && <p className="px-2.5 py-2 text-xs text-rose-600">Members could not be searched.</p>}
         {!searching && results.length === 0 && <p className="px-2.5 py-3 text-[13px] text-ink-3">Nothing found for "{query}".</p>}
       </PopoverContent>
     </Popover>

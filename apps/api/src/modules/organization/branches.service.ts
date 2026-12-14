@@ -9,7 +9,7 @@ import {
   organizations,
   branches,
   users,
-  employees,
+  members,
   eq,
   and,
   ne,
@@ -148,19 +148,19 @@ export class BranchesService {
     // Get staff counts per branch
     const staffCounts = await this.databaseService.db
       .select({
-        branchId: employees.branch_id,
+        branchId: members.branch_id,
         count: sql<number>`count(*)::int`,
       })
-      .from(employees)
-      .where(eq(employees.organization_id, organizationId))
-      .groupBy(employees.branch_id);
+      .from(members)
+      .where(eq(members.organization_id, organizationId))
+      .groupBy(members.branch_id);
 
     const countsMap = new Map<string, number>();
     staffCounts.forEach((s) => countsMap.set(s.branchId, s.count));
 
     return branchList.map((b) => ({
       ...b,
-      employeeCount: countsMap.get(b.id) || 0,
+      memberCount: countsMap.get(b.id) || 0,
     }));
   }
 

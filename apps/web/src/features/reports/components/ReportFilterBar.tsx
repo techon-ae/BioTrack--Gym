@@ -1,10 +1,10 @@
 import React from "react";
 import { Combobox, Input, Search, Select, DatePicker } from "@biometric/ui";
-import { REPORT_EMPLOYEE_OPTIONS_LIMIT, type ReportDatePreset, type ReportFilterKey } from "@biometric/shared";
+import { REPORT_MEMBER_OPTIONS_LIMIT, type ReportDatePreset, type ReportFilterKey } from "@biometric/shared";
 import { PRESET_LABEL, presetRange, today, type RangePreset } from "@/lib/dates";
 import type { ReportOptions } from "../services/reports.service";
 import type { ReportFilterState } from "../hooks/useReportFilters";
-import { useReportEmployeeSearch } from "../hooks/useReports";
+import { useReportMemberSearch } from "../hooks/useReports";
 
 interface ReportFilterBarProps {
   value: ReportFilterState;
@@ -22,27 +22,27 @@ interface ReportFilterBarProps {
   problem: string | null;
 }
 
-/** Pick one person (searches by name or code). Mounted only by reports about a single employee. */
-const EmployeePicker: React.FC<{ value: ReportFilterState; onChange: (patch: Partial<ReportFilterState>) => void }> = ({ value, onChange }) => {
-  const search = useReportEmployeeSearch();
+/** Pick one person (searches by name or code). Mounted only by reports about a single member. */
+const MemberPicker: React.FC<{ value: ReportFilterState; onChange: (patch: Partial<ReportFilterState>) => void }> = ({ value, onChange }) => {
+  const search = useReportMemberSearch();
   return (
     <div className="sm:w-72">
-      <label htmlFor="report-employee" className="sr-only">
-        Employee
+      <label htmlFor="report-member" className="sr-only">
+        Member
       </label>
       <Combobox
-        id="report-employee"
+        id="report-member"
         options={search.results}
-        value={value.employeeId}
-        selectedLabel={value.employeeLabel}
-        onChange={(id, option) => onChange({ employeeId: id, employeeLabel: option?.label ?? "" })}
+        value={value.memberId}
+        selectedLabel={value.memberLabel}
+        onChange={(id, option) => onChange({ memberId: id, memberLabel: option?.label ?? "" })}
         onSearchChange={search.onSearchChange}
         isLoading={search.isLoading}
-        placeholder="Search employee by name or code"
+        placeholder="Search member by name or code"
         emptyText="No one you can see matches."
         footer={
-          search.results.length >= REPORT_EMPLOYEE_OPTIONS_LIMIT
-            ? `Showing the first ${REPORT_EMPLOYEE_OPTIONS_LIMIT}. Type a name or code to narrow the list.`
+          search.results.length >= REPORT_MEMBER_OPTIONS_LIMIT
+            ? `Showing the first ${REPORT_MEMBER_OPTIONS_LIMIT}. Type a name or code to narrow the list.`
             : undefined
         }
       />
@@ -50,7 +50,7 @@ const EmployeePicker: React.FC<{ value: ReportFilterState; onChange: (patch: Par
   );
 };
 
-/** Which days (or which month), then who: name, department and group (or one employee). */
+/** Which days (or which month), then who: name, department and group (or one member). */
 export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChange, monthly, dates, filters, options, branchPicked, problem }) => {
   const max = today();
   const has = (key: ReportFilterKey) => filters.includes(key);
@@ -110,12 +110,12 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChang
             )}
           </>
         )}
-        {has("employee") && <EmployeePicker value={value} onChange={onChange} />}
+        {has("member") && <MemberPicker value={value} onChange={onChange} />}
         {has("search") && (
           <div className="relative sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <label htmlFor="report-search" className="sr-only">
-              Search by name or employee code
+              Search by name or member code
             </label>
             <Input
               id="report-search"
@@ -145,7 +145,7 @@ export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChang
         {has("group") && (
           <div className="sm:w-56">
             <label htmlFor="report-group" className="sr-only">
-              Employee group
+              Member group
             </label>
             <Select id="report-group" value={value.groupId} onChange={(e) => onChange({ groupId: e.target.value })}>
               <option value="">All groups</option>

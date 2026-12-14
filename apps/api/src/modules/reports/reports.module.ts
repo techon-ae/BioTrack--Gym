@@ -10,7 +10,7 @@ import { ReportSchedulesController } from "./schedules/report-schedules.controll
 import { ReportSchedulesScheduler } from "./schedules/report-schedules.scheduler";
 import { ReportSchedulesService } from "./schedules/report-schedules.service";
 
-/** Reports: questions asked of punches, employees and groups, with export and scheduled delivery. */
+/** Reports: questions asked of punches, members and groups, with export and scheduled delivery. */
 @Module({
   imports: [DatabaseModule, MailModule, OrganizationModule],
   controllers: [ReportsController, ReportSchedulesController],

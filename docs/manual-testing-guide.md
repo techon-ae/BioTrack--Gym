@@ -10,7 +10,7 @@ How to test the whole app by hand in the browser, with the demo data.
 2. Create the demo company once: `pnpm db:seed:demo`. Then add the demo data: `pnpm demo:seed`.
    - It is safe to run again. It only adds what is missing.
    - It adds:
-     - 24 employees (codes `DM-001` to `DM-024`) in 3 branches and 8 departments
+     - 24 members (codes `DM-001` to `DM-024`) in 3 branches and 8 departments
      - designations, two groups ("Night Team" and "Field Staff")
      - breaks, time tables, shifts and assignments
      - a holiday, and a "Support team rules" rule set
@@ -34,8 +34,8 @@ two people at once.
 | `branchadmin@mphasis.com` | Branch Admin | Only Abu Dhabi Hub |
 | `manager@mphasis.com` | Manager (Sarah, Technology & Operations) | Only their own department |
 | `sneha.lead@demo.local` | Manager (Sneha, Customer Support) | Only Customer Support |
-| `employee@mphasis.com` | Employee (John) | Only their own records (self-service pages) |
-| `rahul@demo.local` | Employee (Rahul Verma, DM-010) | Only his own records |
+| `employee@mphasis.com` | Member (John) | Only their own records (self-service pages) |
+| `rahul@demo.local` | Member (Rahul Verma, DM-010) | Only his own records |
 
 ## 3. Page by page
 
@@ -43,7 +43,7 @@ For each page: do the steps, then check the "Expect" line. Write down anything t
 
 ### Organization: Branches, Departments, Designations (as `admin`)
 
-1. Open **Branches**. You see 3 branches with their employee counts.
+1. Open **Branches**. You see 3 branches with their member counts.
 2. Open **Departments**. You see 8 departments. Each one shows its branch.
 3. Open **Designations**. You see Software Engineer, Team Lead, Accountant and more.
 4. Add a department called "Test Dept" in Bangalore HQ.
@@ -52,14 +52,14 @@ For each page: do the steps, then check the "Expect" line. Write down anything t
 5. Sign in as `branchadmin`.
    - Expect: only Abu Dhabi Hub and its departments. There is no button to add a branch.
 
-### Employees, Groups, Biometric PINs (as `admin`)
+### Members, Groups, Biometric PINs (as `admin`)
 
-1. Open **Employees**. Search "DM-01". You see Rahul, Ananya, Vikram and others.
-2. Click **Register employee**. Fill in code `DM-099`, PIN `3999`, a name, branch, department.
+1. Open **Members**. Search "DM-01". You see Rahul, Ananya, Vikram and others.
+2. Click **Register member**. Fill in code `DM-099`, PIN `3999`, a name, branch, department.
    - Expect: saved, and the new person is in the list.
 3. Try registering again with PIN `3001`.
    - Expect: refused, because Aisha already has that PIN.
-4. Open **Employee Groups**. "Night Team" has 4 people and "Field Staff" has 3.
+4. Open **Member Groups**. "Night Team" has 4 people and "Field Staff" has 3.
 5. Open **Biometric PINs**. Find Rahul (PIN 3010). Change it to 3110.
    - Expect: saved. His old punches still belong to him.
 6. Sign in as `manager`.
@@ -96,7 +96,7 @@ because it is only for checking, and says "Ready to check" once there are assign
    own shift.
    - Search "Night". Expect: only the Night Team row.
    - Open **Check a day**. Pick Akhil Krishnan and today.
-   - Expect: "Support Mon to Sat, assigned by employee". The employee assignment wins over his department.
+   - Expect: "Support Mon to Sat, assigned by member". The member assignment wins over his department.
 5. **Preview**: it opens on this week, for the branch picked in the header.
    - Expect: people grouped by department, with "Scheduled to work" under each date.
    - Expect: each day shows its hours first, then the shift name. Weekends say "Weekend", holidays
@@ -186,15 +186,15 @@ As `rahul`:
 ### Roles and permissions (as `admin`)
 
 1. Open **Settings**, then **Roles and permissions**.
-2. Pick **Employee**.
+2. Pick **Member**.
    - Expect: locked, with a message to use a custom role instead.
 3. Pick **Department Manager**. Turn off "Daily attendance: read". Save.
 4. In the other window (already signed in as `manager`), switch tabs and come back. You can also
    wait 2 minutes.
    - Expect: "Daily Attendance" disappears from the menu without signing out.
 5. Turn it back on.
-6. Add a custom role "Registrar" with only Employees read and create. Give it to a test account.
-   - Expect: that account can register an employee, and the branch, department and designation
+6. Add a custom role "Registrar" with only Members read and create. Give it to a test account.
+   - Expect: that account can register a member, and the branch, department and designation
      lists in the form are filled.
 
 ## 4. Things to report

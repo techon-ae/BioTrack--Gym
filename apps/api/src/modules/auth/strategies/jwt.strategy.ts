@@ -3,7 +3,7 @@ import { PassportStrategy } from "@nestjs/passport";
 import { Strategy } from "passport-jwt";
 import { ConfigService } from "@nestjs/config";
 import type { Request } from "express";
-import { users, organizations, sessions, custom_roles, employees, eq, and } from "@biometric/db";
+import { users, organizations, sessions, custom_roles, members, eq, and } from "@biometric/db";
 import type { Role } from "@biometric/shared";
 import { resolveCustomRoleModules } from "../../../common/permissions/role-permissions.mapper";
 import { resolveScope } from "../../../common/scope/resolve-scope";
@@ -59,7 +59,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
         organizationId: users.organization_id,
         role: users.role,
         branchId: users.branch_id,
-        employeeId: users.employee_id,
+        memberId: users.member_id,
         customRoleId: users.custom_role_id,
         customRoleName: custom_roles.name,
         customRolePermissions: custom_roles.permissions,
@@ -70,15 +70,15 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
         isActive: users.is_active,
         orgStatus: organizations.status,
         orgTimeZone: organizations.default_timezone,
-        employment: employees.status,
-        employmentEndDate: employees.end_date,
+        employment: members.status,
+        employmentEndDate: members.end_date,
         sessionExpiresAt: sessions.expires_at,
         sessionRevokedAt: sessions.revoked_at,
       })
       .from(users)
       .leftJoin(organizations, eq(users.organization_id, organizations.id))
       .leftJoin(custom_roles, eq(users.custom_role_id, custom_roles.id))
-      .leftJoin(employees, eq(users.employee_id, employees.id))
+      .leftJoin(members, eq(users.member_id, members.id))
       .leftJoin(
         sessions,
         and(eq(sessions.user_id, users.id), eq(sessions.token_hash, hashToken(token))),
@@ -133,7 +133,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
           organizationId: user.organizationId,
           role: user.role,
           branchId: user.branchId,
-          employeeId: user.employeeId,
+          memberId: user.memberId,
           accessScope,
         })
       : undefined;

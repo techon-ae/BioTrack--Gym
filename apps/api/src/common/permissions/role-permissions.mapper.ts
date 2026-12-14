@@ -29,9 +29,9 @@ export function resolveCustomRoleModules(
  */
 export function resolveRoleModules(role: Role, row?: RolePermission | null): ModulePermissions {
   if (role === Role.COMPANY_ADMIN) return cloneModules(DEFAULT_ROLE_PERMISSIONS[Role.COMPANY_ADMIN]);
-  // The plain Employee login is the fixed self-service portal (own records via /mine routes),
+  // The plain Member login is the fixed self-service portal (own records via /mine routes),
   // so the server must not grant company lists the screen never shows. A saved row is ignored;
-  // giving an employee more is done with a custom role.
+  // giving a member more is done with a custom role.
   if (role === Role.EMPLOYEE) return cloneModules(DEFAULT_ROLE_PERMISSIONS[Role.EMPLOYEE]);
 
   const defaults = DEFAULT_ROLE_PERMISSIONS[role] ?? DEFAULT_ROLE_PERMISSIONS[Role.EMPLOYEE];

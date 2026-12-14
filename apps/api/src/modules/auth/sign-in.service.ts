@@ -1,6 +1,6 @@
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 import * as bcrypt from "bcryptjs";
-import { employees, organizations, users, and, eq, sql, type Organization, type User } from "@biometric/db";
+import { members, organizations, users, and, eq, sql, type Organization, type User } from "@biometric/db";
 import type { CompanyChoice } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { employmentEnded } from "@biometric/shared";
@@ -54,10 +54,10 @@ export class SignInService {
   async resolve(email: string, password: string, companyId?: string): Promise<SignIn> {
     const db = this.databaseService.db;
     const accounts = await db
-      .select({ user: users, org: organizations, employment: employees.status, endDate: employees.end_date })
+      .select({ user: users, org: organizations, employment: members.status, endDate: members.end_date })
       .from(users)
       .innerJoin(organizations, eq(users.organization_id, organizations.id))
-      .leftJoin(employees, eq(users.employee_id, employees.id))
+      .leftJoin(members, eq(users.member_id, members.id))
       .where(
         and(
           sql`lower(${users.email}) = ${email}`,

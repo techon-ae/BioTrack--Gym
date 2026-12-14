@@ -8,7 +8,7 @@ export interface SuperAdminUser {
 
 export interface CompanyUsage {
   branches: number;
-  employees: number;
+  members: number;
   devices: number;
 }
 
@@ -23,7 +23,7 @@ export interface CompanyItem {
   status: "TRIAL" | "ACTIVE" | "SUSPENDED" | "CANCELLED";
   timezone: string;
   maxBranches: number | null;
-  maxEmployees: number | null;
+  maxMembers: number | null;
   maxDevices: number | null;
   price: number | null;
   currency: string;
@@ -41,7 +41,7 @@ export interface CompanySettings {
   name: string;
   defaultTimezone: string;
   maxBranches: number | null;
-  maxEmployees: number | null;
+  maxMembers: number | null;
   maxDevices: number | null;
   price: number | null;
   currency: string;

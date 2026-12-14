@@ -15,8 +15,8 @@ const DIRECTIONS: Record<string, LivePunchItem["type"]> = { CHECK_IN: "IN", CHEC
 export function toLivePunch(p: TodayPunch): LivePunchItem {
   return {
     id: String(p.id),
-    employeeName: p.employeeName ?? `Unknown (ID ${p.pin ?? "?"})`,
-    employeeCode: p.employeeCode ?? p.pin ?? "",
+    memberName: p.memberName ?? `Unknown (ID ${p.pin ?? "?"})`,
+    memberCode: p.memberCode ?? p.pin ?? "",
     department: p.departmentName ?? "No department",
     branchName: p.branchName ?? "",
     device: p.deviceName ?? "",

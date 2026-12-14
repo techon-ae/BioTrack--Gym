@@ -162,7 +162,7 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ departments, c
           <FormField label="Department name" htmlFor="edit-department-name" required>
             <Input id="edit-department-name" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
           </FormField>
-          <FormField label="Branch" htmlFor="edit-department-branch" hint="A department can move to another branch only while it has no employees.">
+          <FormField label="Branch" htmlFor="edit-department-branch" hint="A department can move to another branch only while it has no members.">
             <Select id="edit-department-branch" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
               {branches
                 .filter((b) => b.isActive || b.id === editing?.branchId)
@@ -182,7 +182,7 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ departments, c
         title="Deactivate department?"
         description={
           <>
-            <strong className="text-ink">{deactivating?.name}</strong> stops being offered for new employees. People already in it, and their history, stay as they are.
+            <strong className="text-ink">{deactivating?.name}</strong> stops being offered for new members. People already in it, and their history, stay as they are.
           </>
         }
         confirmLabel="Deactivate"

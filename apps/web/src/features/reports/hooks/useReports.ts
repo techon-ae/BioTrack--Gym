@@ -17,13 +17,13 @@ export function useReport(params: ReportParams, page: number, pageSize: number, 
   });
 }
 
-/** Employee picker for one-person reports: searches as the person types (debounced). */
-export function useReportEmployeeSearch() {
+/** Member picker for one-person reports: searches as the person types (debounced). */
+export function useReportMemberSearch() {
   const [text, setText] = useState("");
   const debounced = useDebouncedValue(text.trim());
   const query = useQuery({
-    queryKey: ["reports", "employee-options", debounced] as const,
-    queryFn: () => reportsApi.employeeOptions(debounced),
+    queryKey: ["reports", "member-options", debounced] as const,
+    queryFn: () => reportsApi.memberOptions(debounced),
     staleTime: 30_000,
   });
   return { results: query.data ?? [], isLoading: query.isFetching, onSearchChange: setText };

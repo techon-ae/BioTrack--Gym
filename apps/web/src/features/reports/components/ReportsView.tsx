@@ -15,7 +15,7 @@ import {
   REPORT_GROUPS,
   Role,
   columnsFor,
-  needsEmployee,
+  needsMember,
   reportDates,
   reportDefinition,
   reportFilters,
@@ -40,7 +40,7 @@ interface ReportsViewProps {
   can: CanFn;
   /** The branch picked in the header, if any. */
   branch: { id: string; name: string } | null;
-  /** The header search: part of a name or employee code. */
+  /** The header search: part of a name or member code. */
   search: string;
 }
 
@@ -71,9 +71,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
   const allowed = reportFilters(definition);
   const departmentId = allowed.includes("department") ? filters.departmentId : "";
   const groupId = allowed.includes("group") ? filters.groupId : "";
-  const employeeId = allowed.includes("employee") ? filters.employeeId : "";
+  const memberId = allowed.includes("member") ? filters.memberId : "";
   // A one-person report waits for a person to be picked.
-  const waitingForEmployee = needsEmployee(definition) && !employeeId;
+  const waitingForMember = needsMember(definition) && !memberId;
   const searchText = useDebouncedValue(allowed.includes("search") ? (filters.search || search).trim() : "");
 
   // A report opens on its first date choice every time, also from a direct link.
@@ -90,15 +90,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
       kind,
       from,
       to,
-      employeeId: employeeId || null,
+      memberId: memberId || null,
       branchId: branch?.id ?? null,
       departmentId: departmentId || null,
       groupId: groupId || null,
       search: searchText || null,
     }),
-    [kind, from, to, employeeId, branch?.id, departmentId, groupId, searchText]
+    [kind, from, to, memberId, branch?.id, departmentId, groupId, searchText]
   );
-  const report = useReport(params, page, PAGE_SIZE, opened !== null && !problem && !waitingForEmployee && can("reports", "read"));
+  const report = useReport(params, page, PAGE_SIZE, opened !== null && !problem && !waitingForMember && can("reports", "read"));
   const columns = report.data?.kind === kind ? report.data.columns : columnsFor(definition);
   const filtered = Boolean(departmentId || groupId || searchText);
 
@@ -145,7 +145,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
                 problem={problem}
               />
             </div>
-            {canSchedule && !needsEmployee(definition) && (
+            {canSchedule && !needsMember(definition) && (
               <ScheduledReportsButton
                 preset={{ kind, name: definition.label, branchId: branch?.id, departmentId, groupId }}
               />
@@ -186,13 +186,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
             hiddenColumns={hiddenColumns}
             onHiddenColumnsChange={setHiddenColumns}
             columns={columns}
-            rows={problem || waitingForEmployee || report.data?.kind !== kind ? [] : (report.data?.rows ?? [])}
-            pagination={{ page, pageSize: PAGE_SIZE, total: problem || waitingForEmployee ? 0 : (report.data?.total ?? 0), onPageChange: setPage }}
+            rows={problem || waitingForMember || report.data?.kind !== kind ? [] : (report.data?.rows ?? [])}
+            pagination={{ page, pageSize: PAGE_SIZE, total: problem || waitingForMember ? 0 : (report.data?.total ?? 0), onPageChange: setPage }}
             emptyMessage={
               problem
                 ? "Fix the dates above to see this report."
-                : waitingForEmployee
-                  ? "Pick an employee above to see their days."
+                : waitingForMember
+                  ? "Pick a member above to see their days."
                   : report.isLoading || report.data?.kind !== kind
                     ? "Loading report..."
                     : filtered

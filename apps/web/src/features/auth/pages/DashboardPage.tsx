@@ -26,15 +26,15 @@ import { DesignationsView } from "../../organization/components/DesignationsView
 import { CreateBranchModal } from "../../organization/components/CreateBranchModal";
 import { CreateDepartmentModal } from "../../organization/components/CreateDepartmentModal";
 import { CreateDesignationModal } from "../../organization/components/CreateDesignationModal";
-import { EmployeesView } from "../../employees/components/EmployeesView";
-import { ImportEmployeesButton } from "../../employees/components/ImportEmployeesButton";
-import { EmployeeGroupsView } from "../../employees/components/EmployeeGroupsView";
-import { RegisterEmployeeModal } from "../../employees/components/RegisterEmployeeModal";
-import { TransferEmployeeModal } from "../../employees/components/TransferEmployeeModal";
-import { EditEmployeeModal } from "../../employees/components/EditEmployeeModal";
-import { DeleteEmployeeModal } from "../../employees/components/DeleteEmployeeModal";
-import { TerminateEmployeeModal } from "../../employees/components/TerminateEmployeeModal";
-import { CreateGroupModal } from "../../employees/components/CreateGroupModal";
+import { MembersView } from "../../members/components/MembersView";
+import { ImportMembersButton } from "../../members/components/ImportMembersButton";
+import { MemberGroupsView } from "../../members/components/MemberGroupsView";
+import { RegisterMemberModal } from "../../members/components/RegisterMemberModal";
+import { TransferMemberModal } from "../../members/components/TransferMemberModal";
+import { EditMemberModal } from "../../members/components/EditMemberModal";
+import { DeleteMemberModal } from "../../members/components/DeleteMemberModal";
+import { TerminateMemberModal } from "../../members/components/TerminateMemberModal";
+import { CreateGroupModal } from "../../members/components/CreateGroupModal";
 import { SettingsHubView, type SettingsSubTab } from "../../users/components/SettingsHubView";
 import { ProfileView } from "../components/ProfileView";
 import { ReportsView } from "../../reports/components/ReportsView";
@@ -45,7 +45,7 @@ import { DeleteDeviceModal } from "../../devices/components/DeleteDeviceModal";
 import { useDevices } from "../../devices/hooks/useDevices";
 import { useSidebarCounts } from "../../dashboard/hooks/useSidebarCounts";
 import { useOrganization } from "../../organization/hooks/useOrganization";
-import { useEmployees } from "../../employees/hooks/useEmployees";
+import { useMembers } from "../../members/hooks/useMembers";
 import { useUsers } from "../../users/hooks/useUsers";
 import { CreateUserModal } from "../../users/components/CreateUserModal";
 import { accountName } from "../../users/lib/account-name";
@@ -53,21 +53,21 @@ import { accountName } from "../../users/lib/account-name";
 
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
-  "dashboard", "punches", "branches", "departments", "designations", "employees", "groups",
+  "dashboard", "punches", "branches", "departments", "designations", "members", "groups",
   "devices", "reports", "settings", "users", "permissions", "audit", "display", "company", "profile",
 ]);
 
 export const DashboardPage: React.FC = () => {
   const { user, logout } = useAuth();
-  // The page is chosen by the URL (/employees, /devices, ...), so every page has its own link,
+  // The page is chosen by the URL (/members, /devices, ...), so every page has its own link,
   // and the browser back/forward buttons and a refresh keep you where you were.
   const navigate = useNavigate();
   const { tab: routeTab, sub: routeSub } = useParams<{ tab: string; sub?: string }>();
   const activeTab = routeTab ?? "dashboard";
   const setActiveTab = (tab: string) => navigate(`/${tab}`);
   // Closing replaces the address, so Back never lands on someone who was deleted.
-  const openEmployee = useCallback(
-    (id: string | null) => (id ? navigate(`/employees/${id}`) : navigate("/employees", { replace: true })),
+  const openMember = useCallback(
+    (id: string | null) => (id ? navigate(`/members/${id}`) : navigate("/members", { replace: true })),
     [navigate]
   );
 
@@ -107,7 +107,7 @@ export const DashboardPage: React.FC = () => {
     can,
     isTabPermitted,
     writableBranchIds,
-    employeePortal,
+    memberPortal,
   } = usePermissions(user, activeTab);
 
   // Reports has its own menu next to the table, so the main sidebar slims down there and comes back after.
@@ -141,9 +141,9 @@ export const DashboardPage: React.FC = () => {
     activeBranch: activeBranchObj,
   } = org;
 
-  const employees = useEmployees({
-    enabled: can("employees", "read"),
-    groupsEnabled: can("employee_groups", "read"),
+  const members = useMembers({
+    enabled: can("members", "read"),
+    groupsEnabled: can("member_groups", "read"),
     branches: branchesList,
     departments: departmentsList,
     designations: designationsList,
@@ -159,7 +159,7 @@ export const DashboardPage: React.FC = () => {
     actorCan: can,
     actorBranchId: user?.branchId ?? null,
     branches: branchesList,
-    employees: employees.employees,
+    members: members.members,
     selectedBranch,
     activeBranch: activeBranchObj,
     searchQuery,
@@ -179,14 +179,14 @@ export const DashboardPage: React.FC = () => {
     branches: branchesList,
     departments: departmentsList,
     designations: designationsList,
-    employees: employees.employees,
-    groups: employees.groups,
+    members: members.members,
+    groups: members.groups,
     users: users.users,
     devices: devices.allDevices,
   });
 
-  // /employees/<id> opens that employee beside the list.
-  const openEmployeeId = activeTab === "employees" ? (routeSub ?? null) : null;
+  // /members/<id> opens that member beside the list.
+  const openMemberId = activeTab === "members" ? (routeSub ?? null) : null;
 
   const canViewAllPunches = can("punches", "read");
   const punchLog = usePunches({
@@ -197,7 +197,7 @@ export const DashboardPage: React.FC = () => {
 
   // Today's real punches for the dashboard (live: refetched the moment a terminal sends one).
   const today = useTodayPunches({
-    enabled: activeTab === "dashboard" && !employeePortal && can("punches", "read"),
+    enabled: activeTab === "dashboard" && !memberPortal && can("punches", "read"),
     branchId: selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null,
   });
   const livePunches = useMemo(() => today.recent.map(toLivePunch), [today.recent]);
@@ -205,7 +205,7 @@ export const DashboardPage: React.FC = () => {
     authApi.checkHealth().catch(() => {});
   }, []);
 
-  // Dashboard stats come from real data only (employee counts, the punch feed).
+  // Dashboard stats come from real data only (member counts, the punch feed).
   const stats = useMemo(() => {
     const branchObj =
       selectedBranch !== "ALL"
@@ -213,20 +213,20 @@ export const DashboardPage: React.FC = () => {
             (b) => b.name.toLowerCase() === selectedBranch.toLowerCase() || b.id === selectedBranch
           )
         : undefined;
-    const totalEmployees = branchObj
-      ? branchObj.employeeCount || 0
-      : branchesList.reduce((acc, b) => acc + (b.employeeCount || 0), 0) ||
-        employees.employees.length;
+    const totalMembers = branchObj
+      ? branchObj.memberCount || 0
+      : branchesList.reduce((acc, b) => acc + (b.memberCount || 0), 0) ||
+        members.members.length;
     return {
-      totalEmployees,
+      totalMembers,
       present: today.presentCount,
       punchCount: today.punchCount,
       branchLabel: branchObj?.name || (selectedBranch !== "ALL" ? selectedBranch : "all branches"),
     };
-  }, [selectedBranch, branchesList, employees.employees.length, today.presentCount, today.punchCount]);
+  }, [selectedBranch, branchesList, members.members.length, today.presentCount, today.punchCount]);
 
   const basePage = pageCopy(activeTab, {
-    employeePortal,
+    memberPortal,
     canReadPunches: canViewAllPunches,
     isManager: role === Role.MANAGER,
     branchLabel: stats.branchLabel,
@@ -278,22 +278,22 @@ export const DashboardPage: React.FC = () => {
             <Plus className="w-3.5 h-3.5" />
             Add designation
           </Button>
-        ) : activeTab === "employees" && can("employees", "create") ? (
+        ) : activeTab === "members" && can("members", "create") ? (
           <>
-            <ImportEmployeesButton />
+            <ImportMembersButton />
             <Button
               variant="primary"
-              onClick={() => employees.openRegister()}
+              onClick={() => members.openRegister()}
               className="gap-1.5"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              Register employee
+              Register member
             </Button>
           </>
-        ) : activeTab === "groups" && can("employee_groups", "create") ? (
+        ) : activeTab === "groups" && can("member_groups", "create") ? (
           <Button
             variant="primary"
-            onClick={() => employees.openCreateGroup()}
+            onClick={() => members.openCreateGroup()}
             className="gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -308,16 +308,16 @@ export const DashboardPage: React.FC = () => {
             <Plus className="w-3.5 h-3.5" />
             Add device
           </Button>
-        ) : activeTab === "dashboard" && !employeePortal ? (
+        ) : activeTab === "dashboard" && !memberPortal ? (
           <>
-            {can("employees", "create") && (
+            {can("members", "create") && (
               <Button
                 variant="primary"
-                onClick={() => employees.openRegister()}
+                onClick={() => members.openRegister()}
                 className="gap-1.5"
               >
                 <UserPlus className="w-3.5 h-3.5" />
-                Register employee
+                Register member
               </Button>
             )}
           </>
@@ -339,7 +339,7 @@ export const DashboardPage: React.FC = () => {
           onTabChange={handleTabChange}
           departmentsCount={navCounts.departments}
           designationsCount={navCounts.designations}
-          employeesCount={navCounts.employees}
+          membersCount={navCounts.members}
           groupsCount={navCounts.groups}
           usersCount={navCounts.users}
           devicesCount={navCounts.devices}
@@ -355,7 +355,7 @@ export const DashboardPage: React.FC = () => {
             crumbs={crumbs}
             onHome={() => handleTabChange("dashboard")}
             back={openedReport ? { label: "Back to reports", onClick: () => navigate(`/reports/${openedReport.group}`) } : undefined}
-            search={employeePortal ? undefined : { can, activeTab, pageTitle: page.title, devices: devices.allDevices, onOpen: openFromSearch }}
+            search={memberPortal ? undefined : { can, activeTab, pageTitle: page.title, devices: devices.allDevices, onOpen: openFromSearch }}
             soundEnabled={soundEnabled}
             onToggleSound={toggleSound}
             actions={pageActions}
@@ -364,8 +364,8 @@ export const DashboardPage: React.FC = () => {
 
           <main data-fill-area className="flex-1 min-w-0 overflow-y-auto overscroll-contain px-6 pb-6 pt-2 lg:px-8 lg:pb-8 lg:pt-2 space-y-5">
               {/* No visible title: the breadcrumb names the page. The dashboard (its greeting) and an
-                  employee's side view (the person's name) head themselves. */}
-              {!isSettingsTab && activeTab !== "dashboard" && !openEmployeeId && (
+                  member's side view (the person's name) head themselves. */}
+              {!isSettingsTab && activeTab !== "dashboard" && !openMemberId && (
                 <>
                   <h1 className="sr-only">{page.title}</h1>
                   {(selectedBranch !== "ALL" || searchQuery.trim()) && (
@@ -408,7 +408,7 @@ export const DashboardPage: React.FC = () => {
               ) : (
                 <>
                   {activeTab === "dashboard" && (
-                    employeePortal ? (
+                    memberPortal ? (
                       <Card className="mx-auto my-12 max-w-lg border border-slate-200 bg-white">
                         <EmptyState
                           icon={Fingerprint}
@@ -429,7 +429,7 @@ export const DashboardPage: React.FC = () => {
                         onViewDevices={() => setActiveTab("devices")}
                         punches={livePunches}
                         canViewDevices={can("devices", "read")}
-                        canViewPunches={can("punches", "read") || Boolean(user?.employeeId)}
+                        canViewPunches={can("punches", "read") || Boolean(user?.memberId)}
                         onViewAllPunches={() => setActiveTab("punches")}
                         can={can}
                         onNavigate={handleTabChange}
@@ -471,21 +471,21 @@ export const DashboardPage: React.FC = () => {
                     />
                   )}
 
-                  {activeTab === "employees" && (
-                    <EmployeesView
-                      {...employees.employeesView}
-                      selectedId={openEmployeeId}
-                      onSelect={openEmployee}
-                      canUpdate={can("employees", "update")}
-                      canDelete={can("employees", "delete")}
+                  {activeTab === "members" && (
+                    <MembersView
+                      {...members.membersView}
+                      selectedId={openMemberId}
+                      onSelect={openMember}
+                      canUpdate={can("members", "update")}
+                      canDelete={can("members", "delete")}
                     />
                   )}
 
                   {activeTab === "groups" && (
-                    <EmployeeGroupsView
-                      {...employees.groupsView}
-                      canUpdate={can("employee_groups", "update")}
-                      canDelete={can("employee_groups", "delete")}
+                    <MemberGroupsView
+                      {...members.groupsView}
+                      canUpdate={can("member_groups", "update")}
+                      canDelete={can("member_groups", "delete")}
                     />
                   )}
 
@@ -501,7 +501,7 @@ export const DashboardPage: React.FC = () => {
                     />
                   )}
 
-                  {activeTab === "reports" && !employeePortal && can("reports", "read") && (
+                  {activeTab === "reports" && !memberPortal && can("reports", "read") && (
                     <ReportsView
                       can={can}
                       search={searchQuery}
@@ -546,15 +546,15 @@ export const DashboardPage: React.FC = () => {
 
       <CreateDesignationModal {...org.desigModal} />
 
-      <RegisterEmployeeModal {...employees.registerModal} />
+      <RegisterMemberModal {...members.registerModal} />
 
-      <EditEmployeeModal {...employees.editModal} />
-      <DeleteEmployeeModal {...employees.deleteModal} />
-      <TransferEmployeeModal {...employees.transferModal} />
+      <EditMemberModal {...members.editModal} />
+      <DeleteMemberModal {...members.deleteModal} />
+      <TransferMemberModal {...members.transferModal} />
 
-      <TerminateEmployeeModal {...employees.terminateModal} />
+      <TerminateMemberModal {...members.terminateModal} />
 
-      <CreateGroupModal {...employees.groupModal} />
+      <CreateGroupModal {...members.groupModal} />
 
       <DeviceFormModal {...devices.formModal} />
 

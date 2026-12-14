@@ -17,7 +17,7 @@ import {
   sessions,
   audit_logs,
   devices,
-  employees,
+  members,
   eq,
   asc,
   desc,
@@ -156,10 +156,10 @@ export class SuperAdminService {
           .from(branches)
           .where(eq(branches.organization_id, org.id));
 
-        const employeeCount = await this.databaseService.db
-          .select({ id: employees.id })
-          .from(employees)
-          .where(and(eq(employees.organization_id, org.id), eq(employees.status, "ACTIVE")));
+        const memberCount = await this.databaseService.db
+          .select({ id: members.id })
+          .from(members)
+          .where(and(eq(members.organization_id, org.id), eq(members.status, "ACTIVE")));
 
         const deviceCount = await this.databaseService.db
           .select({ id: devices.id })
@@ -178,11 +178,11 @@ export class SuperAdminService {
           currency: org.currency,
           validUntil: org.valid_until,
           maxBranches: org.max_branches,
-          maxEmployees: org.max_employees,
+          maxMembers: org.max_members,
           maxDevices: org.max_devices,
           usage: {
             branches: branchCount.length,
-            employees: employeeCount.length,
+            members: memberCount.length,
             devices: deviceCount.length,
           },
           suspendedAt: org.suspended_at,
@@ -233,7 +233,7 @@ export class SuperAdminService {
       name: dto.name.trim(),
       default_timezone: timeZone,
       max_branches: dto.maxBranches ?? null,
-      max_employees: dto.maxEmployees ?? null,
+      max_members: dto.maxMembers ?? null,
       max_devices: dto.maxDevices ?? null,
       price: dto.price === undefined || dto.price === null ? null : dto.price.toFixed(2),
       currency: dto.currency || "AED",
@@ -261,7 +261,7 @@ export class SuperAdminService {
           name: values.name,
           endDate: values.valid_until,
           maxBranches: values.max_branches,
-          maxEmployees: values.max_employees,
+          maxMembers: values.max_members,
           maxDevices: values.max_devices,
           price: values.price,
           currency: values.currency,

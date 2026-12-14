@@ -89,8 +89,8 @@ async function setupRoles() {
       `);
     }
 
-    // 4. Punches are append-only: no DELETE, and UPDATE may only change employee_id
-    //    (linking a punch to an employee). The `purge` role may delete (company purge).
+    // 4. Punches are append-only: no DELETE, and UPDATE may only change member_id
+    //    (linking a punch to a member). The `purge` role may delete (company purge).
     await client.query(`
       CREATE OR REPLACE FUNCTION punches_append_only() RETURNS trigger AS $fn$
       BEGIN
@@ -98,8 +98,8 @@ async function setupRoles() {
           IF current_user = 'purge' THEN RETURN OLD; END IF;
           RAISE EXCEPTION 'punches are append-only: DELETE is not allowed';
         END IF;
-        IF (to_jsonb(NEW) - 'employee_id') IS DISTINCT FROM (to_jsonb(OLD) - 'employee_id') THEN
-          RAISE EXCEPTION 'punches are append-only: only employee_id may be updated';
+        IF (to_jsonb(NEW) - 'member_id') IS DISTINCT FROM (to_jsonb(OLD) - 'member_id') THEN
+          RAISE EXCEPTION 'punches are append-only: only member_id may be updated';
         END IF;
         RETURN NEW;
       END

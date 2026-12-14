@@ -149,7 +149,7 @@ export function reportToPdf(input: ReportPdfInput): Promise<Buffer> {
       const text = cellText(c, row[c.key]) || "-";
       const isDay = isDayColumn(c);
       const pad = isDay ? 1 : cellPad;
-      const strong = c.key === "employee";
+      const strong = c.key === "member";
       doc
         .font(strong || (isDay && LETTER_COLOR[text]) ? "Helvetica-Bold" : "Helvetica")
         .fontSize(fontSize)

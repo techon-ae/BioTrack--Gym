@@ -12,8 +12,8 @@ export interface User {
   email?: string | null;
   name?: string | null;
   role: Role;
-  employeeId?: string | null;
-  employeeCode?: string | null;
+  memberId?: string | null;
+  memberCode?: string | null;
   branchId?: string | null;
   branchName?: string | null;
   isActive?: boolean;
@@ -55,10 +55,10 @@ export interface HealthResponse {
   };
 }
 
-export interface EmployeeRecord {
+export interface MemberRecord {
   id: string;
   organizationId: string;
-  employeeCode: string;
+  memberCode: string;
   devicePin: string;
   firstName: string;
   lastName?: string | null;
@@ -86,7 +86,7 @@ export interface EmployeeRecord {
   updatedAt: string | Date;
 }
 
-export interface EmployeeGroupRecord {
+export interface MemberGroupRecord {
   id: string;
   organizationId: string;
   name: string;
@@ -94,8 +94,8 @@ export interface EmployeeGroupRecord {
   memberCount?: number;
   members?: {
     groupId?: string;
-    employeeId: string;
-    employeeCode: string;
+    memberId: string;
+    memberCode: string;
     firstName: string;
     lastName?: string | null;
   }[];
@@ -137,9 +137,9 @@ export interface AuditLogItem {
 
 export interface AlertLogItem {
   id: string;
-  employeeId: string;
-  employeeName: string;
-  employeeCode: string;
+  memberId: string;
+  memberName: string;
+  memberCode: string;
   alertType: "LATE" | "EARLY_LEAVE" | "ABSENCE";
   periodStart: string;
   periodEnd: string;

@@ -68,9 +68,9 @@ export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = 
         cell: ({ row }) => <span className="text-ink-2">{row.original.timezone}</span>,
       },
       {
-        accessorKey: "employeeCount",
-        header: "Employees",
-        cell: ({ row }) => <span className="tabular-nums text-ink-2">{row.original.employeeCount ?? 0}</span>,
+        accessorKey: "memberCount",
+        header: "Members",
+        cell: ({ row }) => <span className="tabular-nums text-ink-2">{row.original.memberCount ?? 0}</span>,
       },
       {
         accessorKey: "isActive",
@@ -153,7 +153,7 @@ export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = 
         title="Deactivate branch?"
         description={
           <>
-            <strong className="text-ink">{deactivating?.name}</strong> is switched off. Its employees, devices and history stay as they are.
+            <strong className="text-ink">{deactivating?.name}</strong> is switched off. Its members, devices and history stay as they are.
           </>
         }
         confirmLabel="Deactivate"

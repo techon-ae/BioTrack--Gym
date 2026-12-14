@@ -6,13 +6,13 @@ import {
   branches,
   departments,
   designations,
-  employees,
+  members,
   users,
   rolePermissions,
 } from "./schema";
 
 /**
- * The demo company with its branches, two employees and one login for each role, all with the
+ * The demo company with its branches, two members and one login for each role, all with the
  * password "admin123". For local testing only: never run it on a real server. Safe to run again.
  */
 export async function seedDemoCompany(db: ReturnType<typeof createDbConnection>, superAdminId: string) {
@@ -101,7 +101,7 @@ export async function seedDemoCompany(db: ReturnType<typeof createDbConnection>,
   const [existingDept] = await db
     .select({ id: departments.id })
     .from(departments)
-    // In the Abu Dhabi branch: names are unique per branch only, and the seeded employees work
+    // In the Abu Dhabi branch: names are unique per branch only, and the seeded members work
     // there, so a same-named department of another branch must not be picked.
     .where(
       and(
@@ -153,24 +153,24 @@ export async function seedDemoCompany(db: ReturnType<typeof createDbConnection>,
   }
 
   // =========================================================================
-  // EMPLOYEES (FOR LINKING TO MANAGER & EMPLOYEE ROLES)
+  // MEMBERS (FOR LINKING TO MANAGER & EMPLOYEE ROLES)
   // =========================================================================
-  // Employee 1: John Doe (Standard Employee)
-  let johnEmployeeId: string;
+  // Member 1: John Doe (Standard Member)
+  let johnMemberId: string;
   const [existingJohn] = await db
-    .select({ id: employees.id })
-    .from(employees)
-    .where(and(eq(employees.organization_id, orgId), eq(employees.employee_code, "EMP-001")))
+    .select({ id: members.id })
+    .from(members)
+    .where(and(eq(members.organization_id, orgId), eq(members.member_code, "EMP-001")))
     .limit(1);
 
   if (existingJohn) {
-    johnEmployeeId = existingJohn.id;
+    johnMemberId = existingJohn.id;
   } else {
     const [john] = await db
-      .insert(employees)
+      .insert(members)
       .values({
         organization_id: orgId,
-        employee_code: "EMP-001",
+        member_code: "EMP-001",
         device_pin: "1001",
         first_name: "John",
         last_name: "Doe",
@@ -181,26 +181,26 @@ export async function seedDemoCompany(db: ReturnType<typeof createDbConnection>,
         status: "ACTIVE",
       })
       .returning();
-    johnEmployeeId = john.id;
-    console.log(`✅ Created Employee: John Doe (EMP-001, PIN 1001)`);
+    johnMemberId = john.id;
+    console.log(`✅ Created Member: John Doe (EMP-001, PIN 1001)`);
   }
 
-  // Employee 2: Sarah Manager (Department Manager)
-  let sarahEmployeeId: string;
+  // Member 2: Sarah Manager (Department Manager)
+  let sarahMemberId: string;
   const [existingSarah] = await db
-    .select({ id: employees.id })
-    .from(employees)
-    .where(and(eq(employees.organization_id, orgId), eq(employees.employee_code, "MGR-001")))
+    .select({ id: members.id })
+    .from(members)
+    .where(and(eq(members.organization_id, orgId), eq(members.member_code, "MGR-001")))
     .limit(1);
 
   if (existingSarah) {
-    sarahEmployeeId = existingSarah.id;
+    sarahMemberId = existingSarah.id;
   } else {
     const [sarah] = await db
-      .insert(employees)
+      .insert(members)
       .values({
         organization_id: orgId,
-        employee_code: "MGR-001",
+        member_code: "MGR-001",
         device_pin: "2001",
         first_name: "Sarah",
         last_name: "Manager",
@@ -211,8 +211,8 @@ export async function seedDemoCompany(db: ReturnType<typeof createDbConnection>,
         status: "ACTIVE",
       })
       .returning();
-    sarahEmployeeId = sarah.id;
-    console.log(`✅ Created Employee: Sarah Manager (MGR-001, PIN 2001)`);
+    sarahMemberId = sarah.id;
+    console.log(`✅ Created Member: Sarah Manager (MGR-001, PIN 2001)`);
   }
 
   // =========================================================================
@@ -224,7 +224,7 @@ export async function seedDemoCompany(db: ReturnType<typeof createDbConnection>,
       email: "admin@mphasis.com",
       role: "COMPANY_ADMIN" as const,
       branchId: null,
-      employeeId: null,
+      memberId: null,
       label: "Company Admin (Master)",
     },
     {
@@ -232,7 +232,7 @@ export async function seedDemoCompany(db: ReturnType<typeof createDbConnection>,
       email: "branchadmin@mphasis.com",
       role: "BRANCH_ADMIN" as const,
       branchId: abuDhabiBranchId,
-      employeeId: null,
+      memberId: null,
       label: "Branch Admin (Abu Dhabi Hub)",
     },
     {
@@ -240,7 +240,7 @@ export async function seedDemoCompany(db: ReturnType<typeof createDbConnection>,
       email: "hradmin@mphasis.com",
       role: "HR_ADMIN" as const,
       branchId: null,
-      employeeId: null,
+      memberId: null,
       label: "HR Admin (Workforce & Policies)",
     },
     {
@@ -248,16 +248,16 @@ export async function seedDemoCompany(db: ReturnType<typeof createDbConnection>,
       email: "manager@mphasis.com",
       role: "MANAGER" as const,
       branchId: abuDhabiBranchId,
-      employeeId: sarahEmployeeId,
+      memberId: sarahMemberId,
       label: "Department Manager (Direct Reports)",
     },
     {
-      username: "employee",
+      username: "member",
       email: "employee@mphasis.com",
       role: "EMPLOYEE" as const,
       branchId: abuDhabiBranchId,
-      employeeId: johnEmployeeId,
-      label: "Staff Employee (Self-Service)",
+      memberId: johnMemberId,
+      label: "Staff Member (Self-Service)",
     },
   ];
 
@@ -275,7 +275,7 @@ export async function seedDemoCompany(db: ReturnType<typeof createDbConnection>,
           password_hash: hashedPassword,
           role: u.role,
           branch_id: u.branchId,
-          employee_id: u.employeeId,
+          member_id: u.memberId,
           is_active: true,
         })
         .where(eq(users.id, existing.id));
@@ -290,7 +290,7 @@ export async function seedDemoCompany(db: ReturnType<typeof createDbConnection>,
           password_hash: hashedPassword,
           role: u.role,
           branch_id: u.branchId,
-          employee_id: u.employeeId,
+          member_id: u.memberId,
           is_active: true,
         });
       console.log(`✅ Created User [${u.role}]: ${u.username} (Password: ${standardPassword})`);
@@ -332,6 +332,6 @@ export async function seedDemoCompany(db: ReturnType<typeof createDbConnection>,
   console.log("2. Branch Admin:   branchadmin@mphasis.com / admin123 (Scoped to Abu Dhabi Hub)");
   console.log("3. HR Admin:       hradmin@mphasis.com / admin123 (Workforce & Policy Authority)");
   console.log("4. Dept Manager:   manager@mphasis.com / admin123 (Direct Reports & Approvals)");
-  console.log("5. Staff Employee: employee@mphasis.com / admin123 (John Doe, PIN 1001)");
+  console.log("5. Staff Member: employee@mphasis.com / admin123 (John Doe, PIN 1001)");
   console.log("=======================================================\n");
 }

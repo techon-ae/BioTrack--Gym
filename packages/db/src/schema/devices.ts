@@ -16,7 +16,7 @@ import {
 import { sql } from "drizzle-orm";
 import { connectionModeEnum, deviceRoleEnum } from "./enums";
 import { organizations, branches } from "./organizations";
-import { employees } from "./employees";
+import { members } from "./members";
 
 // 15. Device (`devices`)
 export const devices = pgTable(
@@ -47,12 +47,12 @@ export const devices = pgTable(
     pull_lease_until: timestamp("pull_lease_until", { withTimezone: true }),
     // Web admin password of a device the server logs in to (Timmy terminals). Never sent back by the API.
     device_password: varchar("device_password", { length: 255 }),
-    // Send the branch's employees (PIN and name) to this machine and remove leavers.
+    // Send the branch's members (PIN and name) to this machine and remove leavers.
     // Off by default so nothing changes on real hardware until an admin switches it on.
     sync_users: boolean("sync_users").default(false).notNull(),
-    // People enrolled on this terminal who have no employee yet become employees (department
+    // People enrolled on this terminal who have no member yet become members (department
     // "Unassigned"). On by default, as it always worked; switch off so test enrolments and
-    // visitors stay off the employee list (their punches are still kept, unmatched).
+    // visitors stay off the member list (their punches are still kept, unmatched).
     import_users: boolean("import_users").default(true).notNull(),
     // Last time the API's live link to this terminal was up. While it is recent, the pull worker
     // reads the terminal less often, so the two do not fight over the terminal's few connections.
@@ -74,7 +74,7 @@ export const devices = pgTable(
 // so a late answer from the machine about an older change is recognised and ignored.
 export const device_user_cmd_seq = pgSequence("device_user_cmd_seq", { startWith: 1, increment: 1 });
 
-// 18c. DeviceUser (`device_users`): one employee on one machine, as we want it and as we last
+// 18c. DeviceUser (`device_users`): one member on one machine, as we want it and as we last
 // heard from the machine. PENDING rows are the work queue (latest change wins).
 export const device_users = pgTable(
   "device_users",
@@ -86,9 +86,9 @@ export const device_users = pgTable(
     device_id: uuid("device_id")
       .notNull()
       .references(() => devices.id, { onDelete: "cascade" }),
-    employee_id: uuid("employee_id")
+    member_id: uuid("member_id")
       .notNull()
-      .references(() => employees.id, { onDelete: "cascade" }),
+      .references(() => members.id, { onDelete: "cascade" }),
     // The PIN that should be on the machine, and the one to delete first after a PIN change.
     pin: varchar("pin", { length: 20 }).notNull(),
     previous_pin: varchar("previous_pin", { length: 20 }),
@@ -106,16 +106,16 @@ export const device_users = pgTable(
     not_before: timestamp("not_before", { withTimezone: true }).defaultNow().notNull(),
     last_error: text("last_error"),
     done_at: timestamp("done_at", { withTimezone: true }),
-    // ZKTeco ADMS: when the employee's photo was last sent to this machine as their face. A photo
-    // saved later (`employee_photos.updated_at`) is sent again.
+    // ZKTeco ADMS: when the member's photo was last sent to this machine as their face. A photo
+    // saved later (`member_photos.updated_at`) is sent again.
     photo_sent_at: timestamp("photo_sent_at", { withTimezone: true }),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    uniqueIndex("device_users_device_employee_idx").on(table.device_id, table.employee_id),
+    uniqueIndex("device_users_device_member_idx").on(table.device_id, table.member_id),
     uniqueIndex("device_users_command_seq_idx").on(table.command_seq),
     index("device_users_device_state_idx").on(table.device_id, table.state),
-    index("device_users_employee_idx").on(table.employee_id),
+    index("device_users_member_idx").on(table.member_id),
     check("device_users_wanted_chk", sql`${table.wanted} IN ('PRESENT', 'ABSENT')`),
     check(
       "device_users_state_chk",
@@ -124,9 +124,9 @@ export const device_users = pgTable(
   ]
 );
 
-// 18d. DeviceRemoval (`device_removals`): an employee was deleted in the app and their User ID must also leave the
+// 18d. DeviceRemoval (`device_removals`): a member was deleted in the app and their User ID must also leave the
 // terminals of their branch that cannot be reached at that moment (Timmy terminals connect to us). Open until the
-// terminal confirms (or the person is no longer on it). Survives restarts, so nobody comes back as an employee.
+// terminal confirms (or the person is no longer on it). Survives restarts, so nobody comes back as a member.
 export const device_removals = pgTable(
   "device_removals",
   {

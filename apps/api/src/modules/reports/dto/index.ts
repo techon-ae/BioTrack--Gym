@@ -24,17 +24,17 @@ export class ReportQueryDto {
   @IsUUID("4")
   departmentId?: string;
 
-  @ApiPropertyOptional({ description: "Only people in this employee group" })
+  @ApiPropertyOptional({ description: "Only people in this member group" })
   @IsOptional()
   @IsUUID("4")
   groupId?: string;
 
-  @ApiPropertyOptional({ description: "One employee (reports about a single person)" })
+  @ApiPropertyOptional({ description: "One member (reports about a single person)" })
   @IsOptional()
   @IsUUID("4")
-  employeeId?: string;
+  memberId?: string;
 
-  @ApiPropertyOptional({ description: "Part of the employee's name or code" })
+  @ApiPropertyOptional({ description: "Part of the member's name or code" })
   @IsOptional()
   @IsString()
   @MaxLength(100)

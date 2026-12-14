@@ -1,6 +1,6 @@
 export * from "./enums";
 export * from "./organizations";
-export * from "./employees";
+export * from "./members";
 export * from "./auth";
 export * from "./devices";
 export * from "./attendance";

@@ -159,8 +159,8 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
             label="Sync data from this device"
             hint={
               deviceData.importUsers
-                ? "Everything the device holds is brought in: its people (added as employees in the Unassigned department when they are new), their punches and the punch history."
-                : "Nothing is brought in from this device: no people and no punches are saved. Use this for a device you only want to send employees to."
+                ? "Everything the device holds is brought in: its people (added as members in the Unassigned department when they are new), their punches and the punch history."
+                : "Nothing is brought in from this device: no people and no punches are saved. Use this for a device you only want to send members to."
             }
           >
             <ToggleGroup

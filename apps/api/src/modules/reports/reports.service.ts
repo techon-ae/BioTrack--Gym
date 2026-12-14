@@ -1,14 +1,14 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { branches, departments, employee_groups, employees, and, asc, eq, sql } from "@biometric/db";
+import { branches, departments, member_groups, members, and, asc, eq, sql } from "@biometric/db";
 import {
   MAX_REPORT_EXPORT_ROWS,
   MAX_REPORT_RANGE_DAYS,
-  REPORT_EMPLOYEE_OPTIONS_LIMIT,
+  REPORT_MEMBER_OPTIONS_LIMIT,
   columnsFor,
   daysBetween,
   isRealDate,
   monthRange,
-  needsEmployee,
+  needsMember,
   reportDefinition,
   type ReportKind,
   type ReportResult,
@@ -16,7 +16,7 @@ import {
   type ResolvedScope,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
-import { departmentWhere, employeeWhere } from "../../common/scope/scope-filter";
+import { departmentWhere, memberWhere } from "../../common/scope/scope-filter";
 import { fullName, nameOrCode, type ReportContext, type ReportQuery } from "./report-sql";
 import type { ReportQueryDto } from "./dto";
 import * as punchReports from "./queries/punch-reports";
@@ -81,7 +81,7 @@ export class ReportsService {
 
     let rows: ReportRow[];
     let total: number;
-    if (needsEmployee(def) && !q.employeeId) {
+    if (needsMember(def) && !q.memberId) {
       // A report about one person: nothing until someone is picked.
       rows = [];
       total = 0;
@@ -107,23 +107,23 @@ export class ReportsService {
       organizationId,
       scope,
       ...dates,
-      filters: { employeeId: q.employeeId, branchId: q.branchId, departmentId: q.departmentId, groupId: q.groupId, search: q.search },
+      filters: { memberId: q.memberId, branchId: q.branchId, departmentId: q.departmentId, groupId: q.groupId, search: q.search },
     };
   }
 
-  /** People in the viewer's reach for the employee picker (name or code, at most `REPORT_EMPLOYEE_OPTIONS_LIMIT`). */
-  async employeeOptions(organizationId: string, scope: ResolvedScope, search?: string) {
+  /** People in the viewer's reach for the member picker (name or code, at most `REPORT_MEMBER_OPTIONS_LIMIT`). */
+  async memberOptions(organizationId: string, scope: ResolvedScope, search?: string) {
     return this.db
       .select({
-        value: employees.id,
+        value: members.id,
         label: fullName,
-        description: sql<string>`concat_ws(', ', ${employees.employee_code}, ${departments.name})`,
+        description: sql<string>`concat_ws(', ', ${members.member_code}, ${departments.name})`,
       })
-      .from(employees)
-      .leftJoin(departments, eq(employees.department_id, departments.id))
-      .where(and(eq(employees.organization_id, organizationId), employeeWhere(scope), nameOrCode(search)))
-      .orderBy(asc(employees.first_name), asc(employees.employee_code))
-      .limit(REPORT_EMPLOYEE_OPTIONS_LIMIT);
+      .from(members)
+      .leftJoin(departments, eq(members.department_id, departments.id))
+      .where(and(eq(members.organization_id, organizationId), memberWhere(scope), nameOrCode(search)))
+      .orderBy(asc(members.first_name), asc(members.member_code))
+      .limit(REPORT_MEMBER_OPTIONS_LIMIT);
   }
 
   /**
@@ -159,16 +159,16 @@ export class ReportsService {
     const result = await this.db.execute(sql`SELECT
       (SELECT ${branches.name} FROM ${branches} WHERE ${branches.id} = ${q.branchId ?? none} AND ${branches.organization_id} = ${organizationId}) AS "branch",
       (SELECT ${departments.name} FROM ${departments} WHERE ${departments.id} = ${q.departmentId ?? none} AND ${departments.organization_id} = ${organizationId}) AS "department",
-      (SELECT ${employee_groups.name} FROM ${employee_groups} WHERE ${employee_groups.id} = ${q.groupId ?? none} AND ${employee_groups.organization_id} = ${organizationId}) AS "group",
-      (SELECT concat(${fullName}, ' (', ${employees.employee_code}, ')') FROM ${employees} WHERE ${employees.id} = ${q.employeeId ?? none} AND ${employees.organization_id} = ${organizationId}) AS "employee"`);
-    const { branch, department, group, employee } = (result.rows[0] ?? {}) as {
+      (SELECT ${member_groups.name} FROM ${member_groups} WHERE ${member_groups.id} = ${q.groupId ?? none} AND ${member_groups.organization_id} = ${organizationId}) AS "group",
+      (SELECT concat(${fullName}, ' (', ${members.member_code}, ')') FROM ${members} WHERE ${members.id} = ${q.memberId ?? none} AND ${members.organization_id} = ${organizationId}) AS "member"`);
+    const { branch, department, group, member } = (result.rows[0] ?? {}) as {
       branch?: string | null;
       department?: string | null;
       group?: string | null;
-      employee?: string | null;
+      member?: string | null;
     };
     return [
-      employee && `Employee: ${employee}`,
+      member && `Member: ${member}`,
       branch && `Branch: ${branch}`,
       department && `Department: ${department}`,
       group && `Group: ${group}`,
@@ -187,17 +187,17 @@ export class ReportsService {
         .orderBy(asc(branches.name), asc(departments.name)),
       // A group is listed when at least one of its people is in the viewer's reach.
       this.db
-        .select({ value: employee_groups.id, label: employee_groups.name })
-        .from(employee_groups)
+        .select({ value: member_groups.id, label: member_groups.name })
+        .from(member_groups)
         .where(
           and(
-            eq(employee_groups.organization_id, organizationId),
-            sql`EXISTS (SELECT 1 FROM employee_group_members m JOIN ${employees} ON ${employees.id} = m.employee_id
-              WHERE m.employee_group_id = ${employee_groups.id}
-              ${employeeWhere(scope) ? sql`AND ${employeeWhere(scope)}` : sql``})`
+            eq(member_groups.organization_id, organizationId),
+            sql`EXISTS (SELECT 1 FROM member_group_members m JOIN ${members} ON ${members.id} = m.member_id
+              WHERE m.member_group_id = ${member_groups.id}
+              ${memberWhere(scope) ? sql`AND ${memberWhere(scope)}` : sql``})`
           )
         )
-        .orderBy(asc(employee_groups.name)),
+        .orderBy(asc(member_groups.name)),
     ]);
     return { departments: departmentRows, groups: groupRows };
   }

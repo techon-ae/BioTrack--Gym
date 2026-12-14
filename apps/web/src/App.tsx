@@ -51,9 +51,9 @@ export const App: React.FC = () => {
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route element={<ProtectedRoute />}>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
-                {/* One URL per page: /employees, /devices, /punches, ... (the tab id is the path) */}
+                {/* One URL per page: /members, /devices, /punches, ... (the tab id is the path) */}
                 <Route path="/:tab" element={<DashboardPage />} />
-                {/* A page with its own tabs: /settings/users, /employees/<id>, ... */}
+                {/* A page with its own tabs: /settings/users, /members/<id>, ... */}
                 <Route path="/:tab/:sub" element={<DashboardPage />} />
               </Route>
 

@@ -19,7 +19,7 @@ const ACTION_LABELS: Record<string, string> = {
   USER_ACTIVATED: "Switched an account on",
   USER_SUSPENDED: "Switched an account off",
   USER_ROLE_CHANGED: "Changed an account's role",
-  EMPLOYEE_DELETED: "Deleted an employee",
+  MEMBER_DELETED: "Deleted a member",
   ROLE_PERMISSIONS_UPDATED: "Changed what a role can do",
   ROLE_PERMISSIONS_RESET: "Reset a role to its defaults",
   CUSTOM_ROLE_CREATED: "Created a custom role",
@@ -61,7 +61,7 @@ const ACTION_LABELS: Record<string, string> = {
   TWO_STEP_DISABLED: "Turned off two-step sign-in",
   TWO_STEP_RECOVERY_CODE_USED: "Signed in with a recovery code",
   USER_TWO_STEP_DISABLED: "Turned off an account's two-step sign-in",
-  EMPLOYEES_IMPORTED: "Imported employees from Excel",
+  MEMBERS_IMPORTED: "Imported members from Excel",
   COMPANY_PROFILE_UPDATED: "Changed the company profile",
   COMPANY_LOGO_CHANGED: "Changed the company logo",
   COMPANY_LOGO_REMOVED: "Removed the company logo",
@@ -86,7 +86,7 @@ const ACTION_LABELS: Record<string, string> = {
   FORMULA_ADDED: "Added a salary formula",
   FORMULA_CHANGED: "Changed a salary formula",
   FORMULA_REMOVED: "Removed a salary formula",
-  PAYROLL_STRUCTURE_SAVED: "Set salary formulas for employees",
+  PAYROLL_STRUCTURE_SAVED: "Set salary formulas for members",
   PAYROLL_CALCULATED: "Calculated a month's payroll",
   PAYROLL_FINALISED: "Finalised a month's payroll",
   PAYROLL_REOPENED: "Reopened a month's payroll",
@@ -113,14 +113,14 @@ export function categoryOf(log: Pick<AuditLogItem, "action" | "entity">): AuditC
   if (["requests", "daily_attendances", "punches"].includes(log.entity) || /^(ATTENDANCE|WEB_PUNCH|AUTO_APPROVED|APPROVED|REJECTED|REVOKED)/.test(a)) {
     return "ATTENDANCE";
   }
-  if (["users", "employees"].includes(log.entity) || a.startsWith("USER") || a.startsWith("EMPLOYEE")) return "PEOPLE";
+  if (["users", "members"].includes(log.entity) || a.startsWith("USER") || a.startsWith("EMPLOYEE")) return "PEOPLE";
   return "OTHER";
 }
 
 /** Plain name of what the event touched, when the record kept one. */
 export function targetName(log: Pick<AuditLogItem, "details">): string | null {
   const d = log.details ?? {};
-  for (const key of ["name", "username", "employeeName", "title"]) {
+  for (const key of ["name", "username", "memberName", "title"]) {
     const v = d[key];
     if (typeof v === "string" && v.trim()) return v.trim();
   }
@@ -132,7 +132,7 @@ export function isChange(action: string) {
 }
 
 const FIELD_LABELS: Record<string, string> = {
-  employeeCode: "Employee code",
+  memberCode: "Member code",
   devicePin: "Device ID",
   username: "Account",
   previousEmail: "Previous email",

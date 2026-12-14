@@ -1,14 +1,14 @@
 import { Module } from "@nestjs/common";
 import { DatabaseModule } from "../../database/database.module";
-import { EmployeesModule } from "../employees/employees.module";
+import { MembersModule } from "../members/members.module";
 import { PunchesModule } from "../punches/punches.module";
 import { DeviceRealtimeService } from "./device-realtime.service";
 import { DeviceSyncService } from "./device-sync.service";
 import { TimmyWsService } from "./timmy-ws.service";
 
-/** Two-way employee sync, clock check and live punches for PULL terminals. */
+/** Two-way member sync, clock check and live punches for PULL terminals. */
 @Module({
-  imports: [DatabaseModule, EmployeesModule, PunchesModule],
+  imports: [DatabaseModule, MembersModule, PunchesModule],
   providers: [DeviceSyncService, DeviceRealtimeService, TimmyWsService],
   exports: [DeviceSyncService],
 })

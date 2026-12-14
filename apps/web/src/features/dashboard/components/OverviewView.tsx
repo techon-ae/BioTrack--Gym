@@ -22,8 +22,8 @@ import { KpiTile, StatusDonut } from "./DashboardCharts";
 
 export interface LivePunchItem {
   id: string;
-  employeeName: string;
-  employeeCode: string;
+  memberName: string;
+  memberCode: string;
   department: string;
   branchName: string;
   device: string;
@@ -35,7 +35,7 @@ export interface LivePunchItem {
 
 interface OverviewViewProps {
   stats: {
-    totalEmployees: number;
+    totalMembers: number;
     /** Different people who have punched today (not the same as present: they may have left early). */
     present: number;
     punchCount: number;
@@ -95,7 +95,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   ).length;
   const neverConnected = devices.length - onlineDevices - offlineDevices;
 
-  const total = stats.totalEmployees;
+  const total = stats.totalMembers;
   const attended = stats.present;
   const notIn = Math.max(0, total - attended);
   const quickLinks = [
@@ -103,7 +103,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     { tab: "reports", label: "Reports", icon: BarChart3, color: "text-rose-600", module: "reports" },
     { tab: "devices", label: "Devices", icon: Cpu, color: "text-violet-600", module: "devices" },
   ].filter((l) => !can || can(l.module as never, "read"));
-  const opens = (module: "employees" | "punches", to: string) => (can?.(module, "read") ? () => onNavigate?.(to) : undefined);
+  const opens = (module: "members" | "punches", to: string) => (can?.(module, "read") ? () => onNavigate?.(to) : undefined);
 
   return (
     <div className="space-y-6">
@@ -120,11 +120,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
 
       {/* Totals */}
       <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${canViewDevices ? "xl:grid-cols-3" : ""}`}>
-        <KpiTile label="Total employees" value={total} hint="Registered workforce" icon={Users} tone="bg-emerald-50" iconTone="text-emerald-600" onClick={opens("employees", "employees")} />
+        <KpiTile label="Total members" value={total} hint="Registered workforce" icon={Users} tone="bg-emerald-50" iconTone="text-emerald-600" onClick={opens("members", "members")} />
         <KpiTile
           label="Checked in today"
           value={attended}
-          hint={total > 0 ? `${Math.round((attended / total) * 100)}% of total, ${notIn} not in yet` : "No employees yet"}
+          hint={total > 0 ? `${Math.round((attended / total) * 100)}% of total, ${notIn} not in yet` : "No members yet"}
           icon={UserCheck}
           tone="bg-sky-100"
           iconTone="text-sky-600"
@@ -206,7 +206,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
             <EmptyState
               icon={Fingerprint}
               title="No punches yet today"
-              description="Punches appear here as soon as employees clock in on a device."
+              description="Punches appear here as soon as members clock in on a device."
               className="py-14"
             />
           ) : (
@@ -221,12 +221,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                     key={punch.id}
                     className="px-5 py-3 flex items-center gap-3 hover:bg-slate-50/70 transition-colors"
                   >
-                    <Avatar name={punch.employeeName} />
+                    <Avatar name={punch.memberName} />
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-slate-900 truncate">
-                        {punch.employeeName}
+                        {punch.memberName}
                         <span className="ml-2 text-xs font-normal text-slate-400">
-                          {punch.employeeCode}
+                          {punch.memberCode}
                         </span>
                       </p>
                       <p className="text-xs text-slate-500 truncate">

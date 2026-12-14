@@ -16,7 +16,7 @@ import {
 import { sql } from "drizzle-orm";
 import { roleEnum, accessScopeEnum } from "./enums";
 import { organizations, branches, departments } from "./organizations";
-import { employees, employee_groups } from "./employees";
+import { members, member_groups } from "./members";
 
 // 10. SuperAdmin (`super_admins`)
 export const superAdmins = pgTable("super_admins", {
@@ -49,7 +49,7 @@ export const users = pgTable(
     password_hash: varchar("password_hash", { length: 255 }).notNull(),
     email: varchar("email", { length: 200 }),
     role: roleEnum("role").notNull(),
-    employee_id: uuid("employee_id").references((): AnyPgColumn => employees.id, {
+    member_id: uuid("member_id").references((): AnyPgColumn => members.id, {
       onDelete: "set null",
     }),
     branch_id: uuid("branch_id").references((): AnyPgColumn => branches.id, {
@@ -100,7 +100,7 @@ export const user_access_items = pgTable(
       .references((): AnyPgColumn => users.id, { onDelete: "cascade" }),
     branch_id: uuid("branch_id").references((): AnyPgColumn => branches.id, { onDelete: "cascade" }),
     department_id: uuid("department_id").references((): AnyPgColumn => departments.id, { onDelete: "cascade" }),
-    employee_group_id: uuid("employee_group_id").references((): AnyPgColumn => employee_groups.id, {
+    member_group_id: uuid("member_group_id").references((): AnyPgColumn => member_groups.id, {
       onDelete: "cascade",
     }),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -109,10 +109,10 @@ export const user_access_items = pgTable(
     index("user_access_items_user_idx").on(table.user_id),
     uniqueIndex("user_access_items_branch_idx").on(table.user_id, table.branch_id),
     uniqueIndex("user_access_items_department_idx").on(table.user_id, table.department_id),
-    uniqueIndex("user_access_items_group_idx").on(table.user_id, table.employee_group_id),
+    uniqueIndex("user_access_items_group_idx").on(table.user_id, table.member_group_id),
     check(
       "user_access_items_one_target_chk",
-      sql`num_nonnulls(${table.branch_id}, ${table.department_id}, ${table.employee_group_id}) = 1`
+      sql`num_nonnulls(${table.branch_id}, ${table.department_id}, ${table.member_group_id}) = 1`
     ),
   ]
 );

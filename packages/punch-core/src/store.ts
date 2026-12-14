@@ -1,7 +1,7 @@
 import {
   branches,
   devices,
-  employees,
+  members,
   organizations,
   punches,
   runWithTenant,
@@ -11,7 +11,7 @@ import {
   sql,
 } from "@biometric/db";
 import type { Database } from "@biometric/db";
-import { pickEmployeeForPin, type PinCandidate } from "@biometric/shared";
+import { pickMemberForPin, type PinCandidate } from "@biometric/shared";
 import { localToUtc } from "./local-time";
 import type { DeviceContext, DevicePunch, IngestResult, PunchSource } from "./types";
 
@@ -120,21 +120,21 @@ export async function storePunches(
     // Owners are looked up and the punches saved in one transaction.
     if (parsed.length > 0) await db.transaction(async (tx) => {
       // Everyone who ever held these PINs: a PIN can be reused after someone leaves, so the
-      // owner of each punch is chosen by the punch date (pickEmployeeForPin), never at random.
+      // owner of each punch is chosen by the punch date (pickMemberForPin), never at random.
       const pins = [...new Set(parsed.map((p) => p.pin))];
       const holders = await tx
         .select({
-          id: employees.id,
-          pin: employees.device_pin,
-          status: employees.status,
-          joinDate: employees.join_date,
-          endDate: employees.end_date,
+          id: members.id,
+          pin: members.device_pin,
+          status: members.status,
+          joinDate: members.join_date,
+          endDate: members.end_date,
         })
-        .from(employees)
-        .where(and(eq(employees.organization_id, device.organizationId), inArray(employees.device_pin, pins)));
+        .from(members)
+        .where(and(eq(members.organization_id, device.organizationId), inArray(members.device_pin, pins)));
       const holdersByPin = new Map<string, PinCandidate[]>();
       for (const h of holders) holdersByPin.set(h.pin, [...(holdersByPin.get(h.pin) ?? []), h]);
-      const ownerOf = (p: { pin: string; workDate: string }) => pickEmployeeForPin(holdersByPin.get(p.pin) ?? [], p.workDate);
+      const ownerOf = (p: { pin: string; workDate: string }) => pickMemberForPin(holdersByPin.get(p.pin) ?? [], p.workDate);
 
       const inserted = await tx
         .insert(punches)
@@ -142,7 +142,7 @@ export async function storePunches(
           parsed.map((p) => ({
             organization_id: device.organizationId,
             device_id: device.deviceId,
-            employee_id: ownerOf(p),
+            member_id: ownerOf(p),
             device_pin: p.pin,
             punched_at: p.at,
             punch_state: p.state as "UNKNOWN",
@@ -153,10 +153,10 @@ export async function storePunches(
         )
         // Same device + PIN + second already stored: skip silently (safe resend / overlapping pull).
         .onConflictDoNothing()
-        .returning({ employeeId: punches.employee_id });
+        .returning({ memberId: punches.member_id });
 
       saved = inserted.length;
-      unmatched = inserted.filter((r) => !r.employeeId).length;
+      unmatched = inserted.filter((r) => !r.memberId).length;
     });
 
     // Flag a terminal whose clock is wrong, so the Devices page shows it; a good batch leaves the flag as it is.

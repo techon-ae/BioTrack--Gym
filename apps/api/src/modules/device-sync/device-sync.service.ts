@@ -1,15 +1,15 @@
 import { HttpException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { and, branches, departments, devices, employees, eq, inArray, organizations, runWithTenant, sql, errorText } from "@biometric/db";
+import { and, branches, departments, devices, members, eq, inArray, organizations, runWithTenant, sql, errorText } from "@biometric/db";
 import { readTimmyUsers, readZkUsers, removeZkUsers, syncZkClock, writeZkUsers, type ZkDeviceUser } from "@biometric/punch-core";
 import { deviceName, endedPins, pinDeviceProblem, pinProblem } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
-import { EmployeesService } from "../employees/employees.service";
+import { MembersService } from "../members/members.service";
 import { DeviceSyncSignal } from "./device-sync-signal";
 
-/** Department that employees found on a device are put in until HR moves them. */
+/** Department that members found on a device are put in until HR moves them. */
 export const UNASSIGNED_DEPARTMENT = "Unassigned";
 
-/** After an employee change, wait this long for more changes before touching the terminals. */
+/** After a member change, wait this long for more changes before touching the terminals. */
 const REQUEST_DELAY_MS = 2000;
 
 export interface SyncDevice {
@@ -23,7 +23,7 @@ export interface SyncDevice {
   password: string | null;
   /** Time zone of the terminal's branch, used to keep its clock right. */
   timezone: string;
-  /** People found on the terminal with no employee become employees (the device's "import" switch). */
+  /** People found on the terminal with no member become members (the device's "import" switch). */
   importUsers: boolean;
 }
 
@@ -39,14 +39,14 @@ export function splitDeviceName(name: string, pin: string): { firstName: string;
 }
 
 /**
- * Keeps terminals that the server reads (PULL mode) and the employee list in step, both ways:
- *  - people on a terminal that have no employee yet become employees (department "Unassigned");
- *  - active employees of the terminal's branch that are not on it are added to it;
+ * Keeps terminals that the server reads (PULL mode) and the member list in step, both ways:
+ *  - people on a terminal that have no member yet become members (department "Unassigned");
+ *  - active members of the terminal's branch that are not on it are added to it;
  *  - people whose employment has ended are taken off a ZKTeco terminal after their last working day.
- * Nobody else is removed from a terminal, and an employee record is never removed.
+ * Nobody else is removed from a terminal, and a member record is never removed.
  *
  * It runs on a timer (DEVICE_USER_SYNC_SECONDS, default 60, 0 = timer off) and right after an
- * employee is added or changed. Running it twice, or from several API copies, is harmless:
+ * member is added or changed. Running it twice, or from several API copies, is harmless:
  * adding a person that already exists is skipped.
  */
 @Injectable()
@@ -60,7 +60,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly databaseService: DatabaseService,
-    private readonly employeesService: EmployeesService,
+    private readonly membersService: MembersService,
     private readonly signal: DeviceSyncSignal
   ) {}
 
@@ -84,8 +84,8 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * A deleted employee must also leave the terminals of their branch; otherwise the next sync
-   * would find them there and make them an employee again. Best effort: a terminal that cannot be
+   * A deleted member must also leave the terminals of their branch; otherwise the next sync
+   * would find them there and make them a member again. Best effort: a terminal that cannot be
    * reached is logged, and the person can be removed on its screen.
    */
   private async removeFromDevices(organizationId: string, branchId: string, pin: string) {
@@ -158,7 +158,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
       try {
         await runWithTenant(device.organizationId, () => this.syncDevice(device));
       } catch (err) {
-        this.reportOnce(`device:${device.id}`, `Employee sync with ${device.ip}:${device.port} failed: ${errorText(err)}`);
+        this.reportOnce(`device:${device.id}`, `Member sync with ${device.ip}:${device.port} failed: ${errorText(err)}`);
       } finally {
         this.busy.delete(device.id);
       }
@@ -170,7 +170,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     if (device.protocol === "TIMMY_HTTP") {
       const onTimmy = await readTimmyUsers({ ip: device.ip, port: device.port, password: device.password });
       this.reported.delete(`device:${device.id}`);
-      await this.importMissingEmployees(device, onTimmy);
+      await this.importMissingMembers(device, onTimmy);
       return;
     }
     const target = { ip: device.ip, port: device.port };
@@ -178,14 +178,14 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     const onDevice = await readZkUsers(target);
     this.reported.delete(`device:${device.id}`);
 
-    await this.importMissingEmployees(device, onDevice);
+    await this.importMissingMembers(device, onDevice);
     await this.removeLeavers(device, onDevice);
 
-    const wanted = await this.employeesFor(device, new Set(onDevice.map((u) => u.pin)));
+    const wanted = await this.membersFor(device, new Set(onDevice.map((u) => u.pin)));
     if (wanted.length === 0) return;
     const result = await writeZkUsers(target, wanted);
-    if (result.added.length > 0) this.log.log(`Added ${result.added.length} employee(s) to ${device.ip}: ${result.added.join(", ")}`);
-    if (result.updated.length > 0) this.log.log(`Updated ${result.updated.length} employee(s) on ${device.ip}: ${result.updated.join(", ")}`);
+    if (result.added.length > 0) this.log.log(`Added ${result.added.length} member(s) to ${device.ip}: ${result.added.join(", ")}`);
+    if (result.updated.length > 0) this.log.log(`Updated ${result.updated.length} member(s) on ${device.ip}: ${result.updated.join(", ")}`);
     for (const f of result.failed) this.reportOnce(`write:${device.id}:${f.pin}`, `Could not add User ID ${f.pin} to ${device.ip}: ${f.reason}`);
   }
 
@@ -195,14 +195,14 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
    */
   async leaverPins(organizationId: string): Promise<Set<string>> {
     const rows = await this.db
-      .select({ pin: employees.device_pin, status: employees.status, endDate: employees.end_date, timeZone: branches.timezone })
-      .from(employees)
-      .innerJoin(branches, eq(employees.branch_id, branches.id))
+      .select({ pin: members.device_pin, status: members.status, endDate: members.end_date, timeZone: branches.timezone })
+      .from(members)
+      .innerJoin(branches, eq(members.branch_id, branches.id))
       .where(
         and(
-          eq(employees.organization_id, organizationId),
+          eq(members.organization_id, organizationId),
           // Only IDs a leaver held, with everyone else who holds the same ID now.
-          sql`${employees.device_pin} IN (SELECT device_pin FROM employees WHERE organization_id = ${organizationId}::uuid AND status = 'TERMINATED')`
+          sql`${members.device_pin} IN (SELECT device_pin FROM members WHERE organization_id = ${organizationId}::uuid AND status = 'TERMINATED')`
         )
       );
     return endedPins(rows);
@@ -239,9 +239,9 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     this.log.warn(message);
   }
 
-  /** Every PIN that already belongs to an employee of the company, leavers included. */
+  /** Every PIN that already belongs to a member of the company, leavers included. */
   private async knownPins(organizationId: string): Promise<Set<string>> {
-    const rows = await this.db.select({ pin: employees.device_pin }).from(employees).where(eq(employees.organization_id, organizationId));
+    const rows = await this.db.select({ pin: members.device_pin }).from(members).where(eq(members.organization_id, organizationId));
     return new Set(rows.map((r) => r.pin));
   }
 
@@ -257,16 +257,16 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     return row.id;
   }
 
-  /** Terminal -> software: each person on the terminal that nobody owns becomes an employee. */
+  /** Terminal -> software: each person on the terminal that nobody owns becomes a member. */
   async importUsers(device: Pick<SyncDevice, "organizationId" | "branchId" | "ip" | "importUsers">, users: ZkDeviceUser[]) {
-    await this.importMissingEmployees(device, users);
+    await this.importMissingMembers(device, users);
   }
 
-  private async importMissingEmployees(
+  private async importMissingMembers(
     device: Pick<SyncDevice, "organizationId" | "branchId" | "ip" | "importUsers">,
     onDevice: ZkDeviceUser[]
   ) {
-    // Switched off for this terminal: its unknown people stay off the employee list (punches are kept, unmatched).
+    // Switched off for this terminal: its unknown people stay off the member list (punches are kept, unmatched).
     if (!device.importUsers) return;
     const known = await this.knownPins(device.organizationId);
     const fresh = onDevice.filter((u) => !known.has(u.pin) && pinProblem(u.pin) === null);
@@ -275,16 +275,16 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     const departmentId = await this.unassignedDepartment(device.organizationId, device.branchId);
     for (const user of fresh) {
       try {
-        await this.employeesService.createEmployee(device.organizationId, {
+        await this.membersService.createMember(device.organizationId, {
           ...splitDeviceName(user.name, user.pin),
-          employeeCode: user.pin,
+          memberCode: user.pin,
           devicePin: user.pin,
           cardNo: user.cardNumber ? String(user.cardNumber) : undefined,
           devicePrivilege: user.isDeviceAdmin ? "ADMIN" : "USER",
           branchId: device.branchId,
           departmentId,
         });
-        this.log.log(`Imported User ID ${user.pin} (${user.name || "no name"}) from ${device.ip} as an employee`);
+        this.log.log(`Imported User ID ${user.pin} (${user.name || "no name"}) from ${device.ip} as a member`);
       } catch (err) {
         // Plan limit, duplicate code and similar: per person, so report and go on.
         if (!(err instanceof HttpException)) throw err;
@@ -293,22 +293,22 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Software -> terminal: every active employee of the terminal's branch. New ones are added, existing ones brought up to date. */
-  private async employeesFor(device: SyncDevice, devicePins: Set<string>) {
+  /** Software -> terminal: every active member of the terminal's branch. New ones are added, existing ones brought up to date. */
+  private async membersFor(device: SyncDevice, devicePins: Set<string>) {
     const rows = await this.db
       .select({
-        pin: employees.device_pin,
-        first: employees.first_name,
-        last: employees.last_name,
-        cardNo: employees.card_no,
-        privilege: employees.device_privilege,
+        pin: members.device_pin,
+        first: members.first_name,
+        last: members.last_name,
+        cardNo: members.card_no,
+        privilege: members.device_privilege,
       })
-      .from(employees)
+      .from(members)
       .where(
         and(
-          eq(employees.organization_id, device.organizationId),
-          eq(employees.branch_id, device.branchId),
-          eq(employees.status, "ACTIVE")
+          eq(members.organization_id, device.organizationId),
+          eq(members.branch_id, device.branchId),
+          eq(members.status, "ACTIVE")
         )
       );
     const absent = rows.filter((r) => !devicePins.has(r.pin));

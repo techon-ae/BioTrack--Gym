@@ -6,7 +6,7 @@ import {
   REPORT_GROUPS,
   SCHEDULE_PERIODS,
   SCHEDULE_PERIOD_LABEL,
-  needsEmployee,
+  needsMember,
   reportDefinition,
   type ReportKind,
 } from "@biometric/shared";
@@ -82,7 +82,7 @@ export const ScheduleFormDialog: React.FC<{
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="sm:col-span-2">
             <Select id="schedule-report" label="Report" value={form.reportKind} onChange={(e) => change({ reportKind: e.target.value })}>
-              {REPORT_DEFINITIONS.filter((d) => !needsEmployee(d)).map((d) => (
+              {REPORT_DEFINITIONS.filter((d) => !needsMember(d)).map((d) => (
                 <option key={d.kind} value={d.kind}>
                   {REPORT_GROUPS.find((g) => g.key === d.group)?.label}: {d.label}
                 </option>

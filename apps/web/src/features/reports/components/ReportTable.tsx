@@ -33,7 +33,7 @@ function renderCell(column: ReportColumn, row: ReportRow): React.ReactNode {
     );
   }
   if (column.key === "code" || column.key === "pin") return <span className="whitespace-nowrap tabular-nums text-slate-500">{String(value)}</span>;
-  if (column.key === "employee") return <span className="whitespace-nowrap font-medium text-ink">{String(value)}</span>;
+  if (column.key === "member") return <span className="whitespace-nowrap font-medium text-ink">{String(value)}</span>;
   if (column.key === "branch") return <span className="whitespace-nowrap">{String(value)}</span>;
   if (column.key === "times") {
     return (

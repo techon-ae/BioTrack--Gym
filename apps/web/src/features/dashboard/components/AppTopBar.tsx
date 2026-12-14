@@ -9,13 +9,13 @@ interface AppTopBarProps {
   onHome: () => void;
   /** Shows a round back button before the breadcrumb (a page opened from a list). */
   back?: { label: string; onClick: () => void };
-  /** Company-wide search; left out for the employee portal. */
+  /** Company-wide search; left out for the member portal. */
   search?: GlobalSearchProps;
   soundEnabled: boolean;
   onToggleSound: () => void;
   /** The notification bell, for people who handle requests. */
   notifications?: React.ReactNode;
-  /** The page's main action (for example "Register employee"). */
+  /** The page's main action (for example "Register member"). */
   actions?: React.ReactNode;
 }
 

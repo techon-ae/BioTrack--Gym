@@ -18,10 +18,10 @@ export class CreateDepartmentDto {
 
   @ApiPropertyOptional({
     example: null,
-    description: "Employee UUID assigned as HOD (leave null initially)",
+    description: "Member UUID assigned as HOD (leave null initially)",
   })
-  @IsUUID("4", { message: "Invalid HOD employee UUID" })
+  @IsUUID("4", { message: "Invalid HOD member UUID" })
   @IsOptional()
-  hodEmployeeId?: string | null;
+  hodMemberId?: string | null;
 }
 

@@ -92,8 +92,8 @@ export class ChangeUserRoleDto {
   @IsUUID("4")
   branchId?: string;
 
-  @ApiPropertyOptional({ description: "Employee record to link (needed for own team / only themselves)" })
+  @ApiPropertyOptional({ description: "Member record to link (needed for own team / only themselves)" })
   @IsOptional()
   @IsUUID("4")
-  employeeId?: string;
+  memberId?: string;
 }

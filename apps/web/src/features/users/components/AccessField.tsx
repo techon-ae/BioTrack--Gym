@@ -9,13 +9,13 @@ import {
   type AccessScopeKind,
 } from "@biometric/shared";
 import { organizationApi } from "../../organization/services/organization.service";
-import { employeesApi } from "../../employees/services/employees.service";
+import { membersApi } from "../../members/services/members.service";
 
 interface AccessFieldProps {
   value: AccessScopeInput;
   onChange: (value: AccessScopeInput) => void;
-  /** "Their own team" and "Only themselves" follow a linked employee record. */
-  hasEmployee: boolean;
+  /** "Their own team" and "Only themselves" follow a linked member record. */
+  hasMember: boolean;
   /** Company Admin always sees everyone. */
   locked?: boolean;
 }
@@ -23,7 +23,7 @@ interface AccessFieldProps {
 const ITEM_LABEL: Partial<Record<AccessScopeKind, string>> = {
   BRANCHES: "Branches",
   DEPARTMENTS: "Departments",
-  GROUPS: "Employee groups",
+  GROUPS: "Member groups",
 };
 
 /**
@@ -31,7 +31,7 @@ const ITEM_LABEL: Partial<Record<AccessScopeKind, string>> = {
  * groups. Only items within the signed-in person's own access are offered (the lists
  * come back filtered from the API), and the server checks it again.
  */
-export const AccessField: React.FC<AccessFieldProps> = ({ value, onChange, hasEmployee, locked = false }) => {
+export const AccessField: React.FC<AccessFieldProps> = ({ value, onChange, hasMember, locked = false }) => {
   const needsItems = ACCESS_KINDS_WITH_ITEMS.includes(value.kind);
   const branches = useQuery({
     queryKey: ["organization", "branches"],
@@ -44,8 +44,8 @@ export const AccessField: React.FC<AccessFieldProps> = ({ value, onChange, hasEm
     enabled: value.kind === "DEPARTMENTS",
   });
   const groups = useQuery({
-    queryKey: ["employees", "groups"],
-    queryFn: employeesApi.getGroups,
+    queryKey: ["members", "groups"],
+    queryFn: membersApi.getGroups,
     enabled: value.kind === "GROUPS",
   });
 
@@ -77,8 +77,8 @@ export const AccessField: React.FC<AccessFieldProps> = ({ value, onChange, hasEm
         className="grid gap-2 sm:grid-cols-2"
       >
         {ACCESS_SCOPE_KINDS.map((kind) => {
-          const needsEmployee = kind === "OWN_TEAM" || kind === "SELF";
-          const disabled = needsEmployee && !hasEmployee;
+          const needsMember = kind === "OWN_TEAM" || kind === "SELF";
+          const disabled = needsMember && !hasMember;
           return (
             <label
               key={kind}
@@ -98,7 +98,7 @@ export const AccessField: React.FC<AccessFieldProps> = ({ value, onChange, hasEm
               <span>
                 <span className="block text-xs font-semibold text-slate-900">{ACCESS_SCOPE_LABEL[kind].label}</span>
                 <span className="block text-[11px] leading-snug text-slate-500">
-                  {disabled ? "Link an employee record first." : ACCESS_SCOPE_LABEL[kind].hint}
+                  {disabled ? "Link a member record first." : ACCESS_SCOPE_LABEL[kind].hint}
                 </span>
               </span>
             </label>

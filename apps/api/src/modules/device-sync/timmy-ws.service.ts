@@ -1,8 +1,8 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 import type { Server } from "http";
-import { and, branches, device_removals, devices, employee_photos, employees, eq, organizations, runWithTenant, sql, errorText } from "@biometric/db";
+import { and, branches, device_removals, devices, member_photos, members, eq, organizations, runWithTenant, sql, errorText } from "@biometric/db";
 import { storePunches, timmyVerifyMode, type DeviceContext, type DevicePunch } from "@biometric/punch-core";
-import { EMPLOYEE_PHOTO_MAX_BYTES, deviceName } from "@biometric/shared";
+import { MEMBER_PHOTO_MAX_BYTES, deviceName } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { PunchEventsService } from "../punches/punch-events.service";
 import { DeviceSyncService } from "./device-sync.service";
@@ -43,7 +43,7 @@ interface DeviceRow {
   timezone: string;
   orgStatus: string;
   name: string;
-  /** People sent by the terminal with no employee become employees (the device's "import" switch). */
+  /** People sent by the terminal with no member become members (the device's "import" switch). */
   importUsers: boolean;
   /** When the terminal's whole punch history was last read (null = never, so it is asked for once). */
   lastSyncAt: Date | null;
@@ -132,7 +132,7 @@ const clockIn = (timeZone: string, at = new Date()) =>
  * no open ports at the office). They send:
  *   reg      - who they are (serial number)         -> we answer with the time
  *   sendlog  - punches, live                         -> stored like every other punch
- *   senduser - people stored on the terminal         -> become employees when unknown
+ *   senduser - people stored on the terminal         -> become members when unknown
  * and we may ask for `getuserlist` and add NEW people with `setusername`.
  *
  * Safe by design: only devices registered in the app (by serial number, protocol TIMMY_WS) are accepted.
@@ -483,7 +483,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     return { status: 200, body: typeof reply === "string" ? reply : JSON.stringify(reply) };
   }
 
-  /** Creates the employee for one person the terminal reported (only while the device's import switch is on). */
+  /** Creates the member for one person the terminal reported (only while the device's import switch is on). */
   private async importOne(link: Link, pin: string, name: string) {
     link.known.add(pin);
     // Deleted in the app and not yet removed from this terminal: do not bring the person back.
@@ -506,35 +506,35 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     const pin = String(msg.enrollid);
     if (Number(pin) === 0 || Number(pin) === UNKNOWN_ID) return;
     await this.importOne(link, pin, typeof msg.name === "string" ? msg.name.trim() : "");
-    // A face (credential 50) comes with its photo: keep it as the employee's photo when they have none.
+    // A face (credential 50) comes with its photo: keep it as the member's photo when they have none.
     if (Number(msg.backupnum) === 50) await this.savePhoto(link, pin, msg.record);
   }
 
   // ---------------------------------------------------------------- face photos
 
-  /** Keeps the face photo a terminal returned as the employee's photo. Never replaces a photo that already exists. */
+  /** Keeps the face photo a terminal returned as the member's photo. Never replaces a photo that already exists. */
   private async savePhoto(link: Link, pin: string, record: unknown) {
     if (typeof record !== "string" || record.length < 100) return;
     const bytes = Buffer.from(record.replace(/^data:image\/\w+;base64,/, ""), "base64");
     // Only a JPEG within the app's photo limit.
-    if (bytes.length < 100 || bytes.length > EMPLOYEE_PHOTO_MAX_BYTES || !(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) return;
+    if (bytes.length < 100 || bytes.length > MEMBER_PHOTO_MAX_BYTES || !(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) return;
     const org = link.dev.organizationId;
     try {
       await runWithTenant(org, async () => {
         const [emp] = await this.db
-          .select({ id: employees.id })
-          .from(employees)
-          .where(and(eq(employees.organization_id, org), eq(employees.device_pin, pin)))
+          .select({ id: members.id })
+          .from(members)
+          .where(and(eq(members.organization_id, org), eq(members.device_pin, pin)))
           .limit(1);
         if (!emp) return;
-        await this.db.insert(employee_photos).values({ employee_id: emp.id, organization_id: org, content_type: "image/jpeg", data: bytes }).onConflictDoNothing();
+        await this.db.insert(member_photos).values({ member_id: emp.id, organization_id: org, content_type: "image/jpeg", data: bytes }).onConflictDoNothing();
       });
     } catch (err) {
       this.log.warn(`Could not keep the face photo of User ID ${pin}: ${errorText(err)}`);
     }
   }
 
-  /** Terminal -> app: asks for the face photo of employees of this branch that have none yet and have a face on the terminal. */
+  /** Terminal -> app: asks for the face photo of members of this branch that have none yet and have a face on the terminal. */
   private async requestPhotos(link: Link) {
     const faces = link.faces;
     if (!faces || faces.size === 0) return;
@@ -542,10 +542,10 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     try {
       const rows = await runWithTenant(org, () =>
         this.db
-          .select({ pin: employees.device_pin })
-          .from(employees)
-          .leftJoin(employee_photos, eq(employee_photos.employee_id, employees.id))
-          .where(and(eq(employees.organization_id, org), eq(employees.branch_id, link.dev.branchId), sql`${employee_photos.employee_id} IS NULL`))
+          .select({ pin: members.device_pin })
+          .from(members)
+          .leftJoin(member_photos, eq(member_photos.member_id, members.id))
+          .where(and(eq(members.organization_id, org), eq(members.branch_id, link.dev.branchId), sql`${member_photos.member_id} IS NULL`))
       );
       link.photoAsked ??= new Set();
       let asked = 0;
@@ -555,14 +555,14 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         link.socket.send(JSON.stringify({ cmd: "getuserinfo", enrollid: Number(r.pin), backupnum: 50 }));
         asked += 1;
       }
-      if (asked > 0) this.log.log(`Asked terminal ${link.serial} for the face photos of ${asked} employees`);
+      if (asked > 0) this.log.log(`Asked terminal ${link.serial} for the face photos of ${asked} members`);
     } catch (err) {
       this.log.warn(`Could not ask ${link.serial} for face photos: ${errorText(err)}`);
     }
   }
 
   /**
-   * App -> terminal: an employee with a photo in the app (JPEG) who is on the terminal but has no face there gets it as their face
+   * App -> terminal: a member with a photo in the app (JPEG) who is on the terminal but has no face there gets it as their face
    * (`setuserinfo`, credential 50, photo as base64: the terminal builds the face from it). A face already on the terminal is never replaced.
    */
   private async pushPhotos(link: Link) {
@@ -570,16 +570,16 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     const faces = (link.faces ??= new Set());
     const rows = await runWithTenant(org, () =>
       this.db
-        .select({ pin: employees.device_pin, first: employees.first_name, last: employees.last_name, data: employee_photos.data })
-        .from(employees)
-        .innerJoin(employee_photos, eq(employee_photos.employee_id, employees.id))
+        .select({ pin: members.device_pin, first: members.first_name, last: members.last_name, data: member_photos.data })
+        .from(members)
+        .innerJoin(member_photos, eq(member_photos.member_id, members.id))
         .where(
           and(
-            eq(employees.organization_id, org),
-            eq(employees.branch_id, link.dev.branchId),
-            eq(employees.status, "ACTIVE"),
-            eq(employee_photos.content_type, "image/jpeg"),
-            sql`${employees.device_pin} ~ '^[0-9]{1,9}$'`
+            eq(members.organization_id, org),
+            eq(members.branch_id, link.dev.branchId),
+            eq(members.status, "ACTIVE"),
+            eq(member_photos.content_type, "image/jpeg"),
+            sql`${members.device_pin} ~ '^[0-9]{1,9}$'`
           )
         )
     );
@@ -631,7 +631,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  /** An employee was deleted in the app: remember it, and remove the person from the connected terminals of their branch. */
+  /** A member was deleted in the app: remember it, and remove the person from the connected terminals of their branch. */
   private async onPersonRemoved(organizationId: string, branchId: string, pin: string) {
     try {
       await runWithTenant(organizationId, () =>
@@ -663,12 +663,12 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** People recorded in device_removals. A PIN that an employee owns again is not touched. */
+  /** People recorded in device_removals. A PIN that a member owns again is not touched. */
   private async removeDeleted(link: Link) {
     const open = await this.openRemovalPins(link.dev.organizationId, link.dev.branchId);
     if (open.size === 0) return;
     const owners = await runWithTenant(link.dev.organizationId, () =>
-      this.db.select({ pin: employees.device_pin }).from(employees).where(eq(employees.organization_id, link.dev.organizationId))
+      this.db.select({ pin: members.device_pin }).from(members).where(eq(members.organization_id, link.dev.organizationId))
     );
     const owned = new Set(owners.map((r) => r.pin));
     for (const pin of open) {
@@ -677,7 +677,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         await this.finishRemoval(link.dev.organizationId, link.dev.branchId, pin);
         continue;
       }
-      this.askRemoval(link, pin, "the employee was deleted in the app");
+      this.askRemoval(link, pin, "the member was deleted in the app");
     }
   }
 
@@ -742,11 +742,11 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Asks (one command per reply) for the details of every person on the terminal that has no employee yet. */
+  /** Asks (one command per reply) for the details of every person on the terminal that has no member yet. */
   private async requestNames(link: Link) {
     try {
       const rows = await runWithTenant(link.dev.organizationId, () =>
-        this.db.select({ pin: employees.device_pin }).from(employees).where(eq(employees.organization_id, link.dev.organizationId))
+        this.db.select({ pin: members.device_pin }).from(members).where(eq(members.organization_id, link.dev.organizationId))
       );
       const owned = new Set(rows.map((r) => r.pin));
       for (const pin of await this.openRemovalPins(link.dev.organizationId, link.dev.branchId)) owned.add(pin);
@@ -834,7 +834,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     link.socket.send(JSON.stringify({ ret: "senduser", result: true, cloudtime: clockIn(link.dev.timezone) }));
   }
 
-  /** People the terminal reported that the app does not know become employees (department "Unassigned"). */
+  /** People the terminal reported that the app does not know become members (department "Unassigned"). */
   private async flushUsers(link: Link) {
     const removing = await this.openRemovalPins(link.dev.organizationId, link.dev.branchId);
     const users = [...link.pendingUsers].filter(([pin]) => !removing.has(pin)).map(([pin, name]) => ({ pin, name, isDeviceAdmin: false, cardNumber: null }));
@@ -925,19 +925,19 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Active employees of the terminal's branch that are not on it yet are added by name. */
+  /** Active members of the terminal's branch that are not on it yet are added by name. */
   private async pushMissing(link: Link) {
     try {
       const rows = await runWithTenant(link.dev.organizationId, () =>
         this.db
-          .select({ pin: employees.device_pin, first: employees.first_name, last: employees.last_name })
-          .from(employees)
+          .select({ pin: members.device_pin, first: members.first_name, last: members.last_name })
+          .from(members)
           .where(
             and(
-              eq(employees.organization_id, link.dev.organizationId),
-              eq(employees.branch_id, link.dev.branchId),
-              eq(employees.status, "ACTIVE"),
-              sql`${employees.device_pin} ~ '^[0-9]{1,9}$'`
+              eq(members.organization_id, link.dev.organizationId),
+              eq(members.branch_id, link.dev.branchId),
+              eq(members.status, "ACTIVE"),
+              sql`${members.device_pin} ~ '^[0-9]{1,9}$'`
             )
           )
       );
@@ -953,11 +953,11 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
         );
         for (const r of batch) link.known.add(r.pin);
         link.sentBatches.push(batch.map((r) => r.pin));
-        this.log.log(`Added ${batch.length} employee(s) to terminal ${link.serial}: ${batch.map((r) => r.pin).join(", ")}`);
+        this.log.log(`Added ${batch.length} member(s) to terminal ${link.serial}: ${batch.map((r) => r.pin).join(", ")}`);
       }
       await this.pushPhotos(link);
     } catch (err) {
-      this.log.warn(`Could not add employees to ${link.serial}: ${errorText(err)}`);
+      this.log.warn(`Could not add members to ${link.serial}: ${errorText(err)}`);
     }
   }
 }

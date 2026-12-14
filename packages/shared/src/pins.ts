@@ -1,6 +1,6 @@
 /**
  * Device PINs: the number a person is known by on a biometric machine. The machine sends
- * "PIN 1050 at 09:02"; the PIN is the only link between a punch and an employee.
+ * "PIN 1050 at 09:02"; the PIN is the only link between a punch and a member.
  *
  * Pure rules shared by the API, the punch store and the web.
  */
@@ -69,7 +69,7 @@ const covers = (c: PinCandidate, date: string) =>
  * people may have held it. In order: the person employed that day who has not left, anyone
  * employed that day, then the current (not terminated) holder. Never a random pick.
  */
-export function pickEmployeeForPin(candidates: readonly PinCandidate[], localDate: string): string | null {
+export function pickMemberForPin(candidates: readonly PinCandidate[], localDate: string): string | null {
   const live = (c: PinCandidate) => c.status !== "TERMINATED";
   const pick =
     candidates.find((c) => live(c) && covers(c, localDate)) ??
@@ -103,7 +103,7 @@ export const admsFacePhoto = (pin: string, base64Jpeg: string) =>
 
 export type DeviceUserState = "PENDING" | "SENT" | "DONE" | "FAILED" | "UNSUPPORTED";
 
-/** How a person stands on the machines of their branch that receive employees. */
+/** How a person stands on the machines of their branch that receive members. */
 export interface PinMachines {
   /** Machines that should hold the person. */
   total: number;
@@ -116,9 +116,9 @@ export interface PinMachines {
 }
 
 export interface PinRow {
-  employeeId: string;
-  employeeName: string;
-  employeeCode: string;
+  memberId: string;
+  memberName: string;
+  memberCode: string;
   status: string;
   branchId: string;
   branchName: string | null;
@@ -135,7 +135,7 @@ export interface PinsPage {
   summary: { withPin: number; waiting: number; failed: number; unknownPins: number };
 }
 
-/** A PIN the machines sent that no employee owns. */
+/** A PIN the machines sent that no member owns. */
 export interface UnknownPin {
   pin: string;
   deviceId: string | null;
@@ -150,7 +150,7 @@ export interface PinCheck {
   problem: string | null;
   /** Someone else (not terminated) already holds it; name only when in the caller's reach. */
   takenBy: { id: string; name: string | null } | null;
-  /** Machines in the employee's branch that cannot take this PIN. */
+  /** Machines in the member's branch that cannot take this PIN. */
   warnings: string[];
 }
 
@@ -164,6 +164,6 @@ export interface MachineSync {
   syncUsers: boolean;
   lastSeenAt: string | null;
   counts: Record<DeviceUserState, number>;
-  /** Plain words when this machine cannot receive employees at all. */
+  /** Plain words when this machine cannot receive members at all. */
   limitation: string | null;
 }

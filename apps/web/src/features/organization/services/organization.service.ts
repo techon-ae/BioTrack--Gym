@@ -5,7 +5,7 @@ export interface BranchItem {
   name: string;
   timezone: string;
   isActive: boolean;
-  employeeCount?: number;
+  memberCount?: number;
   /** Punching area for web clock-in. */
   latitude?: number | null;
   longitude?: number | null;
@@ -20,7 +20,7 @@ export interface DepartmentItem {
   name: string;
   branchId: string;
   branchName: string;
-  hodEmployeeId?: string | null;
+  hodMemberId?: string | null;
   isActive: boolean;
 }
 
@@ -73,13 +73,13 @@ export const organizationApi = {
   getDepartments() {
     return apiClient<DepartmentItem[]>("/organization/departments");
   },
-  createDepartment(data: { name: string; branchId: string; hodEmployeeId?: string | null }) {
+  createDepartment(data: { name: string; branchId: string; hodMemberId?: string | null }) {
     return apiClient<{ message: string; department: DepartmentItem }>("/organization/departments", {
       method: "POST",
       body: JSON.stringify(data),
     });
   },
-  updateDepartment(id: string, data: { name?: string; hodEmployeeId?: string | null; branchId?: string }) {
+  updateDepartment(id: string, data: { name?: string; hodMemberId?: string | null; branchId?: string }) {
     return apiClient<{ message: string }>(`/organization/departments/${id}`, {
       method: "PATCH",
       body: JSON.stringify(data),

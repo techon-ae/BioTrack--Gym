@@ -51,6 +51,49 @@ try {
   for (const table of REMOVED_TABLES) {
     await client.query(`DROP TABLE IF EXISTS public."${table}" CASCADE`);
   }
+  // BioTrack Gym: employees became members. Rename every table, column, enum, index and constraint
+  // whose name holds "employee" (the same word swap the schema got), so push finds them already
+  // matching and never offers to drop the data. Runs once: afterwards nothing is named employee.
+  await client.query(`
+    DO $$
+    DECLARE r record;
+    BEGIN
+      FOR r IN SELECT table_name FROM information_schema.tables
+               WHERE table_schema = 'public' AND table_name LIKE '%employee%' LOOP
+        EXECUTE format('ALTER TABLE public.%I RENAME TO %I', r.table_name, replace(r.table_name, 'employee', 'member'));
+      END LOOP;
+      FOR r IN SELECT table_name, column_name FROM information_schema.columns
+               WHERE table_schema = 'public' AND column_name LIKE '%employee%' LOOP
+        EXECUTE format('ALTER TABLE public.%I RENAME COLUMN %I TO %I', r.table_name, r.column_name, replace(r.column_name, 'employee', 'member'));
+      END LOOP;
+      FOR r IN SELECT t.relname AS tbl, c.conname FROM pg_constraint c
+               JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace
+               WHERE n.nspname = 'public' AND c.conname LIKE '%employee%' LOOP
+        EXECUTE format('ALTER TABLE public.%I RENAME CONSTRAINT %I TO %I', r.tbl, r.conname, replace(r.conname, 'employee', 'member'));
+      END LOOP;
+      FOR r IN SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname LIKE '%employee%' LOOP
+        EXECUTE format('ALTER INDEX public.%I RENAME TO %I', r.indexname, replace(r.indexname, 'employee', 'member'));
+      END LOOP;
+      FOR r IN SELECT t.typname FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
+               WHERE n.nspname = 'public' AND t.typtype = 'e' AND t.typname LIKE '%employee%' LOOP
+        EXECUTE format('ALTER TYPE public.%I RENAME TO %I', r.typname, replace(r.typname, 'employee', 'member'));
+      END LOOP;
+      FOR r IN SELECT s.relname FROM pg_class s JOIN pg_namespace n ON n.oid = s.relnamespace
+               WHERE n.nspname = 'public' AND s.relkind = 'S' AND s.relname LIKE '%employee%' LOOP
+        EXECUTE format('ALTER SEQUENCE public.%I RENAME TO %I', r.relname, replace(r.relname, 'employee', 'member'));
+      END LOOP;
+    END $$;
+  `);
+  // Saved role rights keep their module keys: employees -> members, employee_groups -> member_groups.
+  for (const table of ["role_permissions", "custom_roles"]) {
+    for (const [from, to] of [["employees", "members"], ["employee_groups", "member_groups"]]) {
+      await client.query(
+        `UPDATE public."${table}" SET permissions = (permissions - $1::text) || jsonb_build_object($2::text, permissions -> $1::text)
+         WHERE permissions ? $1::text AND NOT permissions ? $2::text`,
+        [from, to]
+      ).catch((err) => { if (err.code !== "42P01" && err.code !== "42703") throw err; });
+    }
+  }
   // Removed settings. Dropped here because push would stop to ask about losing data.
   for (const { table, column } of REMOVED_COLUMNS) {
     await client.query(`ALTER TABLE IF EXISTS public."${table}" DROP COLUMN IF EXISTS "${column}"`);

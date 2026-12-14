@@ -24,7 +24,7 @@ export class UserResponseDto {
   branchId?: string | null;
 
   @ApiPropertyOptional({ example: "c2c069eb-4a25-4b06-a4db-1a3b5a88c221" })
-  employeeId?: string | null;
+  memberId?: string | null;
 
   @ApiPropertyOptional({ description: "Company-made role, when set (role is then its base)" })
   customRoleId?: string | null;

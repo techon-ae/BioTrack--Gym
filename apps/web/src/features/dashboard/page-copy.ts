@@ -8,8 +8,8 @@ export interface PageCopy {
 }
 
 interface PageCopyContext {
-  /** Plain Employee login: pages are about their own records. */
-  employeePortal: boolean;
+  /** Plain Member login: pages are about their own records. */
+  memberPortal: boolean;
   /** May see everyone's punches (otherwise only their own). */
   canReadPunches: boolean;
   isManager: boolean;
@@ -41,14 +41,14 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
       return { title: "Departments", description: "Teams inside each branch and who leads them." };
     case "designations":
       return { title: "Designations", description: "Job titles, and the branches and departments that use them." };
-    case "employees":
+    case "members":
       return {
-        title: ctx.isManager ? "Department Staff" : "Employees",
+        title: ctx.isManager ? "Department Staff" : "Members",
         description: "Everyone you register. Add, transfer or end them here.",
       };
     case "groups":
       return {
-        title: "Employee Groups",
+        title: "Member Groups",
         description: "Named lists of people from any department.",
       };
     case "devices":
@@ -73,7 +73,7 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
     case "display":
       return { title: "Display", description: "How times are shown to you: 12-hour or 24-hour." };
     default:
-      return ctx.employeePortal
+      return ctx.memberPortal
         ? { title: "My Dashboard", description: "Your punches at a glance." }
         : { title: "Dashboard", description: `Today's check-ins for ${ctx.branchLabel}.` };
   }

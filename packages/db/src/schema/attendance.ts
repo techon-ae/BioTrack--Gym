@@ -16,7 +16,7 @@ import {
   punchSourceEnum,
 } from "./enums";
 import { organizations } from "./organizations";
-import { employees } from "./employees";
+import { members } from "./members";
 import { devices } from "./devices";
 
 // 29. Punch (`punches`)
@@ -30,7 +30,7 @@ export const punches = pgTable(
     device_id: uuid("device_id").references(() => devices.id, {
       onDelete: "set null",
     }),
-    employee_id: uuid("employee_id").references(() => employees.id, {
+    member_id: uuid("member_id").references(() => members.id, {
       onDelete: "set null",
     }),
     device_pin: varchar("device_pin", { length: 20 }),
@@ -47,19 +47,19 @@ export const punches = pgTable(
       table.device_pin,
       table.punched_at
     ),
-    // Serves linking orphan punches to a newly registered/updated employee's PIN
-    // (employees.service createEmployee/updateEmployee).
+    // Serves linking orphan punches to a newly registered/updated member's PIN
+    // (members.service createMember/updateMember).
     index("punches_org_pin_idx").on(table.organization_id, table.device_pin),
     // Reports read a company's punches by time.
     index("punches_org_time_idx").on(table.organization_id, table.punched_at),
     // The person log reads one person's punches by time.
-    index("punches_employee_time_idx").on(table.employee_id, table.punched_at),
+    index("punches_member_time_idx").on(table.member_id, table.punched_at),
     // A device punch has a device and PIN; a manual entrance has the person and no device.
     check(
       "punches_source_shape_chk",
       sql`(${table.source} IN ('DEVICE_PULL', 'DEVICE_PUSH') AND ${table.device_id} IS NOT NULL AND
           ${table.device_pin} IS NOT NULL) OR
-        (${table.source} = 'MANUAL' AND ${table.employee_id} IS NOT NULL AND ${table.device_id} IS NULL)`
+        (${table.source} = 'MANUAL' AND ${table.member_id} IS NOT NULL AND ${table.device_id} IS NULL)`
     ),
   ]
 );

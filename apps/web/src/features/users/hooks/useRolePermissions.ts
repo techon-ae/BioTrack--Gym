@@ -65,7 +65,7 @@ export function useRolePermissions() {
     return map;
   }, [query.data, customRoles.data]);
 
-  /** Whose defaults the "Role defaults" preset uses: the built-in role itself; Employee's for a custom role. */
+  /** Whose defaults the "Role defaults" preset uses: the built-in role itself; Member's for a custom role. */
   const baseOf = useCallback((key: RoleKey): Role => (customIdOf(key) ? Role.EMPLOYEE : (key as Role)), []);
 
   const modulesFor = useCallback(

@@ -27,8 +27,8 @@ export const organizationStatusEnum = pgEnum("organization_status", [
   "CANCELLED",
 ]);
 
-// 3. EmployeeStatus
-export const employeeStatusEnum = pgEnum("employee_status", [
+// 3. MemberStatus
+export const memberStatusEnum = pgEnum("member_status", [
   "ACTIVE",
   "INACTIVE",
   "TERMINATED",

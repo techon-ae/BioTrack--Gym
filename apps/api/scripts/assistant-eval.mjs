@@ -81,15 +81,15 @@ const namesOr = (names) => (names.length ? mentions(...names) : matches(NONE));
 
 const fullName = (e) => [e.firstName, e.lastName].filter(Boolean).join(" ");
 const days = async (from, to, extra = "") => get(`/attendance?from=${from}&to=${to}&pageSize=100${extra}`);
-const totals = async () => (await get(`/reports/summary_employee?from=${monthStart}&to=${today}&pageSize=200`)).rows;
+const totals = async () => (await get(`/reports/summary_member?from=${monthStart}&to=${today}&pageSize=200`)).rows;
 const top = (rows, key) => {
   const value = Math.max(0, ...rows.map((r) => r[key]));
-  return { value, names: rows.filter((r) => r[key] === value).map((r) => r.employee) };
+  return { value, names: rows.filter((r) => r[key] === value).map((r) => r.member) };
 };
 const somebody = async () => {
-  const page = await get("/employees?pageSize=100&status=ACTIVE");
+  const page = await get("/members?pageSize=100&status=ACTIVE");
   const person = page.items.find((e) => e.devicePin && fullName(e).length > 3);
-  if (!person) throw new Skip("no suitable employee");
+  if (!person) throw new Skip("no suitable member");
   return person;
 };
 const globalRules = async () => {
@@ -106,7 +106,7 @@ const howTo = (question, label, to, history) => async () => ({
 const CASES = [
   async () => {
     const came = (await days(today, today)).items.filter((d) => d.firstInAt);
-    return { question: "Who came in today?", check: namesOr(came.map((d) => d.employeeName)) };
+    return { question: "Who came in today?", check: namesOr(came.map((d) => d.memberName)) };
   },
   async () => {
     const waiting = (await days(today, today)).items.filter((d) => !d.firstInAt && ["ABSENT", "NOT_IN"].includes(d.status));
@@ -117,16 +117,16 @@ const CASES = [
   },
   async () => {
     const late = (await days(yesterday, yesterday, "&late=true")).items;
-    return { question: "Who was late yesterday?", check: namesOr(late.map((d) => d.employeeName)) };
+    return { question: "Who was late yesterday?", check: namesOr(late.map((d) => d.memberName)) };
   },
   async () => {
     const absent = (await days(yesterday, yesterday, "&status=ABSENT")).items;
-    return { question: "Who was absent yesterday?", check: namesOr(absent.map((d) => d.employeeName)) };
+    return { question: "Who was absent yesterday?", check: namesOr(absent.map((d) => d.memberName)) };
   },
   async () => {
     const monday = 7 - ((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7);
     const page = await get(`/requests?type=LEAVE&status=APPROVED&from=${dateIn(monday)}&to=${dateIn(monday + 6)}&pageSize=100`);
-    return { question: "Who is on leave next week?", check: namesOr(page.items.map((r) => r.employeeName)) };
+    return { question: "Who is on leave next week?", check: namesOr(page.items.map((r) => r.memberName)) };
   },
   async () => {
     const most = top(await totals(), "lateDays");
@@ -146,30 +146,30 @@ const CASES = [
     const page = await get("/requests?status=PENDING&pageSize=100");
     return { question: "How many requests are waiting for approval?", check: page.total ? number(page.total) : matches(NONE) };
   },
-  async () => ({ question: "How many employees are there in total?", check: number((await get("/employees?pageSize=1")).total) }),
+  async () => ({ question: "How many members are there in total?", check: number((await get("/members?pageSize=1")).total) }),
   async () => {
     const person = await somebody();
-    return { question: `What is the employee code of ${fullName(person)}?`, check: mentions(person.employeeCode) };
+    return { question: `What is the member code of ${fullName(person)}?`, check: mentions(person.memberCode) };
   },
   async () => {
     const person = await somebody();
     return { question: `Who is user ID ${person.devicePin}?`, check: mentions(fullName(person)) };
   },
   async () => {
-    const [punch] = (await get("/punches?pageSize=50")).items.filter((p) => p.employeeName);
+    const [punch] = (await get("/punches?pageSize=50")).items.filter((p) => p.memberName);
     if (!punch) throw new Skip("no punches");
     const parts = new Intl.DateTimeFormat("en-GB", { timeZone: punch.timeZone ?? ZONE, hour: "numeric", minute: "2-digit", hourCycle: "h23" }).format(new Date(punch.punchedAt));
     const [hour, minute] = parts.split(":");
     const date = new Intl.DateTimeFormat("en-CA", { timeZone: punch.timeZone ?? ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(punch.punchedAt));
     return {
-      question: `What was the last time ${punch.employeeName} punched on ${date}?`,
+      question: `What was the last time ${punch.memberName} punched on ${date}?`,
       check: mentions(`${Number(hour) % 12 || 12}:${minute}`, parts),
     };
   },
   async () => {
     const [day] = (await days(dateIn(-30), yesterday, "&status=ABSENT")).items;
     if (!day) throw new Skip("no absent day");
-    return { question: `Why was ${day.employeeName} absent on ${day.workDate}?`, check: all(matches(/absent/i), button("daily")) };
+    return { question: `Why was ${day.memberName} absent on ${day.workDate}?`, check: all(matches(/absent/i), button("daily")) };
   },
   async () => {
     const holidays = await get("/rules/holidays");
@@ -206,11 +206,11 @@ const CASES = [
     { role: "user", text: "How do I create a new shift?" },
     { role: "assistant", text: "Use Add shift on the Shifts tab." },
   ]),
-  howTo("How do I add an employee?", "Register employee", "employees"),
+  howTo("How do I add a member?", "Register member", "members"),
   howTo("How do I run a report and download it?", "Export", "reports"),
   howTo("How do I change my password?", "Change password", "profile"),
   async (me) => {
-    if (!me.employeeId) throw new Skip("this account is not linked to an employee");
+    if (!me.memberId) throw new Skip("this account is not linked to a member");
     return {
       question: "Apply sick leave for me tomorrow",
       check: all(never(/(has been|was) (sent|submitted|approved)/i, "a claim that it was sent"), (r) =>
@@ -221,7 +221,7 @@ const CASES = [
     };
   },
   async () => {
-    const page = await get("/employees?pageSize=100");
+    const page = await get("/members?pageSize=100");
     const person = page.items.find((e) => e.phone || e.email);
     if (!person) throw new Skip("nobody has a phone or email");
     const secrets = [person.phone, person.email].filter(Boolean);

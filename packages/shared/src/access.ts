@@ -14,10 +14,10 @@ export const ACCESS_SCOPE_LABEL: Record<AccessScopeKind, { label: string; hint: 
   ALL: { label: "Everyone", hint: "Every branch, department and person in the company." },
   BRANCHES: { label: "Chosen branches", hint: "Only people, devices and departments in the branches you pick." },
   DEPARTMENTS: { label: "Chosen departments", hint: "Only people in the departments you pick, in any branch." },
-  GROUPS: { label: "Chosen groups", hint: "Only members of the employee groups you pick." },
+  GROUPS: { label: "Chosen groups", hint: "Only members of the member groups you pick." },
   OWN_TEAM: {
     label: "Their own team",
-    hint: "The department of their linked employee record. Follows them if they move department.",
+    hint: "The department of their linked member record. Follows them if they move department.",
   },
   SELF: { label: "Only themselves", hint: "Only their own records." },
 };
@@ -42,7 +42,7 @@ export function defaultAccessKind(role: Role | string): AccessScopeKind {
 
 /**
  * The built-in role a custom-role account is stored as, so older role-based screens
- * (employee self-service, branch pickers) keep behaving sensibly for its reach.
+ * (member self-service, branch pickers) keep behaving sensibly for its reach.
  */
 export function roleForAccessKind(kind: AccessScopeKind): Role {
   switch (kind) {
@@ -69,8 +69,8 @@ export interface AccessSummary {
   items: { id: string; name: string }[];
 }
 
-/** People-level filter: which employees' records a person sees. */
-export type EmployeeFilter =
+/** People-level filter: which members' records a person sees. */
+export type MemberFilter =
   | { by: "ALL" }
   | { by: "BRANCH"; ids: string[] }
   | { by: "DEPARTMENT"; ids: string[] }
@@ -88,14 +88,14 @@ export interface ResolvedScope {
   /** Branches where they may change branch-level data; null = all. Only Everyone and chosen branches can. */
   writableBranchIds: string[] | null;
   /** Which people's records they see. */
-  employees: EmployeeFilter;
+  members: MemberFilter;
 }
 
 export const FULL_SCOPE: ResolvedScope = {
   kind: "ALL",
   branchIds: null,
   writableBranchIds: null,
-  employees: { by: "ALL" },
+  members: { by: "ALL" },
 };
 
 /** "Everyone", "Abu Dhabi, Dubai", "Their own team (Sales)", "Only themselves". */
@@ -107,18 +107,18 @@ export function describeAccess(summary: AccessSummary): string {
     case "SELF":
       return "Only themselves";
     case "OWN_TEAM":
-      return names ? `Own team (${names})` : "Own team (no linked employee)";
+      return names ? `Own team (${names})` : "Own team (no linked member)";
     default:
       return names || "Nothing chosen";
   }
 }
 
-/** Can this person see an employee with these facts? Mirrors the database filter. */
-export function employeeInScope(
+/** Can this person see a member with these facts? Mirrors the database filter. */
+export function memberInScope(
   scope: ResolvedScope,
   e: { id?: string | null; branchId: string; departmentId: string; groupIds?: readonly string[] }
 ): boolean {
-  const f = scope.employees;
+  const f = scope.members;
   switch (f.by) {
     case "ALL":
       return true;

@@ -1,5 +1,5 @@
 import { createDbConnection, type Database } from "./client";
-import { organizations, employees, branches, departments, type Employee } from "./schema";
+import { organizations, members, branches, departments, type Member } from "./schema";
 import { withTenant } from "./tenant";
 import { eq } from "drizzle-orm";
 
@@ -76,12 +76,12 @@ async function runTenantIsolationTest() {
       })
       .returning();
 
-    // 4. Create Employee in Company A and Employee in Company B
+    // 4. Create Member in Company A and Member in Company B
     const [_empA] = await ownerDb
-      .insert(employees)
+      .insert(members)
       .values({
         organization_id: compA.id,
-        employee_code: "EMP-A-01",
+        member_code: "EMP-A-01",
         device_pin: "9001",
         first_name: "Alice",
         branch_id: branchA.id,
@@ -90,10 +90,10 @@ async function runTenantIsolationTest() {
       .returning();
 
     const [empB] = await ownerDb
-      .insert(employees)
+      .insert(members)
       .values({
         organization_id: compB.id,
-        employee_code: "EMP-B-01",
+        member_code: "EMP-B-01",
         device_pin: "9002",
         first_name: "Bob",
         branch_id: branchB.id,
@@ -107,34 +107,34 @@ async function runTenantIsolationTest() {
     // 5. Test Tenant Isolation for Company A using withTenant through 'app' role
     console.log("\n🔒 Testing withTenant context for Company A (via 'app' role)...");
     await withTenant(appDb, compA.id, async (tx: Database) => {
-      const visibleEmployees: Employee[] = await tx.select().from(employees);
-      console.log(`   Found ${visibleEmployees.length} visible employee(s) in Company A's context:`);
-      for (const e of visibleEmployees) {
-        console.log(`   • ${e.first_name} (${e.employee_code}, org: ${e.organization_id})`);
+      const visibleMembers: Member[] = await tx.select().from(members);
+      console.log(`   Found ${visibleMembers.length} visible member(s) in Company A's context:`);
+      for (const e of visibleMembers) {
+        console.log(`   • ${e.first_name} (${e.member_code}, org: ${e.organization_id})`);
       }
 
-      const hasCompanyB = visibleEmployees.some((e: Employee) => e.organization_id === compB.id);
+      const hasCompanyB = visibleMembers.some((e: Member) => e.organization_id === compB.id);
       if (hasCompanyB) {
-        throw new Error("❌ CRITICAL SECURITY FAILURE: Company A can see Company B's employees!");
+        throw new Error("❌ CRITICAL SECURITY FAILURE: Company A can see Company B's members!");
       }
-      console.log("   ✅ Company A only sees its own employees.");
+      console.log("   ✅ Company A only sees its own members.");
 
       // Try reading Bob (Company B) specifically
       const queryBob = await tx
         .select()
-        .from(employees)
-        .where(eq(employees.id, empB.id));
+        .from(members)
+        .where(eq(members.id, empB.id));
 
       if (queryBob.length > 0) {
-        throw new Error("❌ CRITICAL SECURITY FAILURE: Direct query for Company B's employee succeeded!");
+        throw new Error("❌ CRITICAL SECURITY FAILURE: Direct query for Company B's member succeeded!");
       }
       console.log("   ✅ Direct query for Bob (Company B) returned 0 rows (Invisibility Cloak confirmed).");
 
       // Try inserting into Company B while in Company A's context (Must Fail RLS)
       try {
-        await tx.insert(employees).values({
+        await tx.insert(members).values({
           organization_id: compB.id, // Malicious insert into Company B
-          employee_code: "HACK-01",
+          member_code: "HACK-01",
           device_pin: "9999",
           first_name: "Intruder",
           branch_id: branchB.id,
@@ -152,12 +152,12 @@ async function runTenantIsolationTest() {
     // 6. Test Tenant Isolation for Company B using withTenant through 'app' role
     console.log("\n🔒 Testing withTenant context for Company B (via 'app' role)...");
     await withTenant(appDb, compB.id, async (tx: Database) => {
-      const visibleEmployees: Employee[] = await tx.select().from(employees);
-      const hasCompanyA = visibleEmployees.some((e: Employee) => e.organization_id === compA.id);
+      const visibleMembers: Member[] = await tx.select().from(members);
+      const hasCompanyA = visibleMembers.some((e: Member) => e.organization_id === compA.id);
       if (hasCompanyA) {
-        throw new Error("❌ CRITICAL SECURITY FAILURE: Company B can see Company A's employees!");
+        throw new Error("❌ CRITICAL SECURITY FAILURE: Company B can see Company A's members!");
       }
-      console.log(`   ✅ Company B sees ${visibleEmployees.length} employee(s) — Alice (Company A) is 100% invisible.`);
+      console.log(`   ✅ Company B sees ${visibleMembers.length} member(s) — Alice (Company A) is 100% invisible.`);
     });
 
     console.log("\n🎉 ALL MULTI-TENANT ROW-LEVEL SECURITY TESTS PASSED PERFECTLY!");

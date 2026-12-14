@@ -1,5 +1,5 @@
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
-import { departments, employees, eq, inArray, sql } from "@biometric/db";
+import { departments, members, eq, inArray, sql } from "@biometric/db";
 import { canWriteBranches, type ResolvedScope } from "@biometric/shared";
 import type { UserResponseDto } from "../../modules/auth/dto/user-response.dto";
 
@@ -29,33 +29,33 @@ export const branchWhere = (scope: ResolvedScope, column: AnyColumn): ReturnType
   inIds(column, scope.branchIds);
 
 /**
- * People the person may see, as a condition on the `employees` table.
- * The queries using it read `employees` without an alias.
+ * People the person may see, as a condition on the `members` table.
+ * The queries using it read `members` without an alias.
  */
-export function employeeWhere(scope: ResolvedScope): ReturnType<typeof eq> | undefined {
-  const f = scope.employees;
+export function memberWhere(scope: ResolvedScope): ReturnType<typeof eq> | undefined {
+  const f = scope.members;
   switch (f.by) {
     case "ALL":
       return undefined;
     case "BRANCH":
-      return inIds(employees.branch_id, f.ids);
+      return inIds(members.branch_id, f.ids);
     case "DEPARTMENT":
-      return inIds(employees.department_id, f.ids);
+      return inIds(members.department_id, f.ids);
     case "GROUP":
       return f.ids.length
-        ? sql`"employees"."id" in (select m.employee_id from employee_group_members m where m.employee_group_id in (${sql.join(
+        ? sql`"members"."id" in (select m.member_id from member_group_members m where m.member_group_id in (${sql.join(
             f.ids.map((id) => sql`${id}::uuid`),
             sql`, `
           )}))`
         : sql`false`;
     case "SELF":
-      return f.id ? eq(employees.id, f.id) : sql`false`;
+      return f.id ? eq(members.id, f.id) : sql`false`;
   }
 }
 
 /** Departments the person may see: the chosen (or own) departments, else those in their branches. */
 export function departmentWhere(scope: ResolvedScope): ReturnType<typeof eq> | undefined {
-  if (scope.employees.by === "DEPARTMENT") return inIds(departments.id, scope.employees.ids);
+  if (scope.members.by === "DEPARTMENT") return inIds(departments.id, scope.members.ids);
   return inIds(departments.branch_id, scope.branchIds);
 }
 

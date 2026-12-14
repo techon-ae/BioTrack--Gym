@@ -37,7 +37,7 @@ export class CompanySettingsDto {
   @IsInt()
   @Min(1)
   @Max(MAX_LIMIT)
-  maxEmployees?: number | null;
+  maxMembers?: number | null;
 
   @ApiPropertyOptional()
   @IsOptional()

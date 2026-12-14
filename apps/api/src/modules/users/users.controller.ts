@@ -67,7 +67,7 @@ export class UsersController {
   @RequirePermission(["users", "read"])
   @ApiOperation({
     summary: "List all portal user accounts (Area B)",
-    description: "Returns all company users with their assigned role, status, branch, and linked employee record.",
+    description: "Returns all company users with their assigned role, status, branch, and linked member record.",
   })
   @ApiResponse({ status: 200, description: "List of company portal users" })
   async getUsers(@CurrentUser() user: UserResponseDto) {
@@ -84,7 +84,7 @@ export class UsersController {
   @ApiOperation({
     summary: "Create portal user with role assignment (Area B)",
     description:
-      "Validates role boundaries (BRANCH_ADMIN requires branchId, EMPLOYEE requires employeeId), verifies username/email uniqueness per company, and hashes password.",
+      "Validates role boundaries (BRANCH_ADMIN requires branchId, EMPLOYEE requires memberId), verifies username/email uniqueness per company, and hashes password.",
   })
   @ApiResponse({ status: 201, description: "User account provisioned successfully" })
   @ApiResponse({ status: 400, description: "Invalid role linkage or validation failure" })
@@ -109,7 +109,7 @@ export class UsersController {
         ? { kind: "ALL" as const, ids: [] }
         : (input.access ?? this.userAccess.defaultFor(input.role, input.branchId));
     // Never wider than the creator's own access (a Branch Admin cannot create a whole-company HR Admin).
-    const access = await this.userAccess.check(orgId, actor, requested, input.employeeId ?? null);
+    const access = await this.userAccess.check(orgId, actor, requested, input.memberId ?? null);
     // A custom-role account is stored as the built-in role matching its reach.
     const role = input.customRoleId ? roleForAccessKind(access.kind) : input.role;
     return this.usersService.createUser(orgId, { ...input, role }, actor, access, user.id);
@@ -294,7 +294,7 @@ export class UsersController {
   @RequireRoles(Role.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Give an account another role, built-in or custom (Company Admin only)",
-    description: "One-branch roles need a branch, only-themselves roles an employee record. You cannot change your own role.",
+    description: "One-branch roles need a branch, only-themselves roles a member record. You cannot change your own role.",
   })
   changeUserRole(
     @CurrentUser() user: UserResponseDto,

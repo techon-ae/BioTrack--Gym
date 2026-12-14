@@ -154,7 +154,7 @@ export class OrganizationController {
   @Patch("departments/:id")
   @ApiOperation({
     summary: "Update department or assign HOD (Area A Safety Rule enforced)",
-    description: "HOD must be an employee of this exact department. Foreign movements rejected.",
+    description: "HOD must be a member of this exact department. Foreign movements rejected.",
   })
   async updateDepartment(
     @CurrentUser() user: UserResponseDto,

@@ -46,7 +46,7 @@ Do these in order. The full server guide is [docs/DEPLOYMENT.md](docs/DEPLOYMENT
   ```bash
   git add -A
   git status
-  git commit -m "feat: passwords, employee import and scheduled reports"
+  git commit -m "feat: passwords, member import and scheduled reports"
   git push
   ```
 
@@ -72,11 +72,11 @@ Do these in order. The full server guide is [docs/DEPLOYMENT.md](docs/DEPLOYMENT
 These were not tried on real hardware, or were changed after the last test.
 
 - [ ] ZKTeco push (ADMS): punches arrive, and the status turns offline about 30 seconds after you switch the machine off.
-- [ ] ZKTeco: employees and photos reach the machine.
+- [ ] ZKTeco: members and photos reach the machine.
 - [ ] ZKTeco pull (port 4370): punches are downloaded.
-- [ ] Timmy: punches, employee sync, online and offline status.
+- [ ] Timmy: punches, member sync, online and offline status.
 - [ ] Delete a device, then add it again with the same serial number.
-- [ ] End a test employee's employment with a past date: they must disappear from the ZKTeco pull and Timmy terminals, and their punches must stay in the app.
+- [ ] End a test member's employment with a past date: they must disappear from the ZKTeco pull and Timmy terminals, and their punches must stay in the app.
 - [ ] User ID with letters: first switch on the alphanumeric User ID setting on the ZKTeco terminal. The app does not switch it on.
 
 ## Part 2. Features not built yet
@@ -84,7 +84,7 @@ These were not tried on real hardware, or were changed after the last test.
 ### Basic
 
 - [ ] Database backup from the app.
-- [ ] Custom employee fields, certificates and documents.
+- [ ] Custom member fields, certificates and documents.
 
 ### Attendance
 
@@ -98,7 +98,7 @@ These were not tried on real hardware, or were changed after the last test.
 
 ### Devices and people
 
-- [ ] Put an employee on chosen devices only (today it follows the branch).
+- [ ] Put a member on chosen devices only (today it follows the branch).
 - [ ] Automatic import of data from files.
 - [ ] Sign in with company directory accounts (LDAP).
 - [ ] Copy fingerprint and face templates, cards and device passwords between machines.

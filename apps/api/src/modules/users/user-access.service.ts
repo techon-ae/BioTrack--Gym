@@ -2,8 +2,8 @@ import { BadRequestException, ForbiddenException, HttpException, Injectable, Not
 import {
   branches,
   departments,
-  employee_groups,
-  employees,
+  member_groups,
+  members,
   user_access_items,
   users,
   and,
@@ -23,7 +23,7 @@ import {
   type ResolvedScope,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
-import { employeeWhere } from "../../common/scope/scope-filter";
+import { memberWhere } from "../../common/scope/scope-filter";
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
@@ -39,8 +39,8 @@ export interface AccessRow {
   accessScope: AccessScopeKind | null;
   branchId: string | null;
   branchName: string | null;
-  employeeDepartmentId: string | null;
-  employeeDepartmentName: string | null;
+  memberDepartmentId: string | null;
+  memberDepartmentName: string | null;
 }
 
 /**
@@ -65,7 +65,7 @@ export class UserAccessService {
   async isWithin(
     organizationId: string,
     viewer: ResolvedScope,
-    account: { id: string; role: string; accessScope: AccessScopeKind | null; branchId: string | null; employeeId: string | null }
+    account: { id: string; role: string; accessScope: AccessScopeKind | null; branchId: string | null; memberId: string | null }
   ): Promise<boolean> {
     if (viewer.kind === "ALL") return true;
     if (account.role === Role.COMPANY_ADMIN) return false;
@@ -74,7 +74,7 @@ export class UserAccessService {
           .select({
             branchId: user_access_items.branch_id,
             departmentId: user_access_items.department_id,
-            groupId: user_access_items.employee_group_id,
+            groupId: user_access_items.member_group_id,
           })
           .from(user_access_items)
           .where(and(eq(user_access_items.user_id, account.id), eq(user_access_items.organization_id, organizationId)))
@@ -83,7 +83,7 @@ export class UserAccessService {
       ? { kind: account.accessScope, ids: items.map((i) => (i.branchId ?? i.departmentId ?? i.groupId)!) }
       : this.defaultFor(account.role, account.branchId);
     try {
-      await this.check(organizationId, viewer, requested, account.employeeId);
+      await this.check(organizationId, viewer, requested, account.memberId);
       return true;
     } catch (err) {
       // "Too wide", "not found" and "nothing chosen" all mean no; anything else is a real failure.
@@ -97,7 +97,7 @@ export class UserAccessService {
     organizationId: string,
     actor: ResolvedScope,
     input: AccessScopeInput,
-    linkedEmployeeId: string | null
+    linkedMemberId: string | null
   ): Promise<CheckedAccess> {
     const kind = input.kind;
     const ids = [...new Set(input.ids ?? [])];
@@ -106,8 +106,8 @@ export class UserAccessService {
     if (ACCESS_KINDS_WITH_ITEMS.includes(kind) && ids.length === 0) {
       throw new BadRequestException(`Pick at least one item for "${label}".`);
     }
-    if ((kind === "OWN_TEAM" || kind === "SELF") && !linkedEmployeeId) {
-      throw new BadRequestException(`"${ACCESS_SCOPE_LABEL[kind].label}" needs a linked employee record.`);
+    if ((kind === "OWN_TEAM" || kind === "SELF") && !linkedMemberId) {
+      throw new BadRequestException(`"${ACCESS_SCOPE_LABEL[kind].label}" needs a linked member record.`);
     }
 
     const tooWide = () =>
@@ -129,7 +129,7 @@ export class UserAccessService {
           .where(and(inArray(departments.id, ids), eq(departments.organization_id, organizationId)));
         if (rows.length !== ids.length) throw new NotFoundException("A chosen department does not belong to this company.");
         // A department-limited person may pass on their own departments; branch-limited ones any in their branches.
-        const ownDepartments = actor.employees.by === "DEPARTMENT" ? actor.employees.ids : null;
+        const ownDepartments = actor.members.by === "DEPARTMENT" ? actor.members.ids : null;
         const allowed =
           actor.kind === "ALL" ||
           canWriteBranches(actor, rows.map((r) => r.branchId)) ||
@@ -140,26 +140,26 @@ export class UserAccessService {
       case "GROUPS": {
         await this.assertAllExist(organizationId, "group", ids);
         // Groups can span branches, so only Everyone (or those very groups) may hand them out.
-        const ownGroups = actor.employees.by === "GROUP" ? actor.employees.ids : null;
+        const ownGroups = actor.members.by === "GROUP" ? actor.members.ids : null;
         if (actor.kind !== "ALL" && !(ownGroups && ids.every((id) => ownGroups.includes(id)))) throw tooWide();
         return { kind, ids };
       }
       default: {
-        // OWN_TEAM and SELF follow the linked employee, who must be someone the granting person can see.
+        // OWN_TEAM and SELF follow the linked member, who must be someone the granting person can see.
         const [visible] = await this.db
-          .select({ id: employees.id })
-          .from(employees)
+          .select({ id: members.id })
+          .from(members)
           .where(
-            and(eq(employees.id, linkedEmployeeId!), eq(employees.organization_id, organizationId), employeeWhere(actor))
+            and(eq(members.id, linkedMemberId!), eq(members.organization_id, organizationId), memberWhere(actor))
           );
-        if (!visible) throw new NotFoundException("Linked employee record not found.");
+        if (!visible) throw new NotFoundException("Linked member record not found.");
         return { kind, ids: [] };
       }
     }
   }
 
   private async assertAllExist(organizationId: string, what: "branch" | "group", ids: string[]) {
-    const table = what === "branch" ? branches : employee_groups;
+    const table = what === "branch" ? branches : member_groups;
     const rows = await this.db
       .select({ id: table.id })
       .from(table)
@@ -178,7 +178,7 @@ export class UserAccessService {
         user_id: userId,
         branch_id: access.kind === "BRANCHES" ? id : null,
         department_id: access.kind === "DEPARTMENTS" ? id : null,
-        employee_group_id: access.kind === "GROUPS" ? id : null,
+        member_group_id: access.kind === "GROUPS" ? id : null,
       }))
     );
   }
@@ -194,13 +194,13 @@ export class UserAccessService {
             branchName: branches.name,
             departmentId: user_access_items.department_id,
             departmentName: departments.name,
-            groupId: user_access_items.employee_group_id,
-            groupName: employee_groups.name,
+            groupId: user_access_items.member_group_id,
+            groupName: member_groups.name,
           })
           .from(user_access_items)
           .leftJoin(branches, eq(user_access_items.branch_id, branches.id))
           .leftJoin(departments, eq(user_access_items.department_id, departments.id))
-          .leftJoin(employee_groups, eq(user_access_items.employee_group_id, employee_groups.id))
+          .leftJoin(member_groups, eq(user_access_items.member_group_id, member_groups.id))
           .where(and(eq(user_access_items.organization_id, organizationId), inArray(user_access_items.user_id, ids)))
       : [];
 
@@ -208,8 +208,8 @@ export class UserAccessService {
     for (const r of rows) {
       const kind = r.role === "COMPANY_ADMIN" ? "ALL" : (r.accessScope ?? defaultAccessKind(r.role));
       let list: { id: string; name: string }[] = [];
-      if (kind === "OWN_TEAM" && r.employeeDepartmentId) {
-        list = [{ id: r.employeeDepartmentId, name: r.employeeDepartmentName ?? "" }];
+      if (kind === "OWN_TEAM" && r.memberDepartmentId) {
+        list = [{ id: r.memberDepartmentId, name: r.memberDepartmentName ?? "" }];
       } else if (kind === "BRANCHES" && !r.accessScope && r.branchId) {
         list = [{ id: r.branchId, name: r.branchName ?? "" }];
       } else {

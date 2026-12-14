@@ -23,9 +23,9 @@ export interface UserAccountItem {
   twoStepEnabled: boolean;
   branchId: string | null;
   branchName: string | null;
-  employeeId: string | null;
-  employeeName: string | null;
-  employeeCode: string | null;
+  memberId: string | null;
+  memberName: string | null;
+  memberCode: string | null;
   lastLoginAt: string | null;
   createdAt: string;
 }
@@ -35,7 +35,7 @@ export interface CreateUserInput {
   password: string;
   role: Role;
   branchId?: string;
-  employeeId?: string;
+  memberId?: string;
   customRoleId?: string;
   /** Whose data the account sees; the role's usual reach when left out. */
   access?: AccessScopeInput;
@@ -53,7 +53,7 @@ export interface ChangeRoleInput {
   customRoleId?: string;
   access?: AccessScopeInput;
   branchId?: string;
-  employeeId?: string;
+  memberId?: string;
 }
 
 /** Drops empty optional fields so the API's strict validation only sees real values. */

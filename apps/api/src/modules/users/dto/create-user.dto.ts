@@ -48,11 +48,11 @@ export class CreateUserDto {
 
   @ApiPropertyOptional({
     example: "emp-1",
-    description: "Linked employee ID if role is EMPLOYEE (self-service portal)",
+    description: "Linked member ID if role is EMPLOYEE (self-service portal)",
   })
   @IsOptional()
   @IsString()
-  employeeId?: string;
+  memberId?: string;
 
   @ApiPropertyOptional({ description: "Custom role to assign (needs `access`)" })
   @IsOptional()

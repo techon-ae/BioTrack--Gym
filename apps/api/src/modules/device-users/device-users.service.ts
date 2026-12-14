@@ -4,7 +4,7 @@ import { admsFacePhoto, admsUserDelete, admsUserUpsert, pinDeviceProblem } from 
 import type { DbOrTx } from "../../common/utils/db-or-tx";
 
 /** Machines that connect out to us cannot be sent users by our pull library yet (node-zklib 1.3 has no setUser). */
-export const PULL_LIMIT = "This machine type cannot receive employees from the software yet. Add them on the machine.";
+export const PULL_LIMIT = "This machine type cannot receive members from the software yet. Add them on the machine.";
 
 /** Command parts (the id is `command_seq * 10 + part`). Messages use parts 0 and 1, so ids never collide. */
 export const USER_PART = { DELETE_OLD: 5, UPSERT: 6, DELETE: 7, PHOTO: 8 } as const;
@@ -22,34 +22,34 @@ export interface UserCommand {
 }
 
 /**
- * Keeps each machine's user list in step with the employees: active people are on every
- * machine of their branch that has "send employees" switched on; leavers are removed.
+ * Keeps each machine's user list in step with the members: active people are on every
+ * machine of their branch that has "send members" switched on; leavers are removed.
  *
- * `device_users` holds one row per employee per machine. A change takes a new `command_seq`
+ * `device_users` holds one row per member per machine. A change takes a new `command_seq`
  * (latest wins), so a late answer about an older change is ignored. Callers pass their own
- * transaction, so an employee change and its machine updates are saved together.
+ * transaction, so a member change and its machine updates are saved together.
  */
 @Injectable()
 export class DeviceUsersService {
-  /** Work out which machines these employees should be on, and queue the differences. */
-  async planEmployees(db: DbOrTx, organizationId: string, employeeIds: string[]): Promise<void> {
-    if (employeeIds.length === 0) return;
+  /** Work out which machines these members should be on, and queue the differences. */
+  async planMembers(db: DbOrTx, organizationId: string, memberIds: string[]): Promise<void> {
+    if (memberIds.length === 0) return;
     const ids = sql.join(
-      employeeIds.map((id) => sql`${id}::uuid`),
+      memberIds.map((id) => sql`${id}::uuid`),
       sql`, `
     );
 
     // 1. Add or update the people who should be on a machine.
     await db.execute(sql`
-      INSERT INTO device_users (organization_id, device_id, employee_id, pin, name, wanted, state, last_error)
+      INSERT INTO device_users (organization_id, device_id, member_id, pin, name, wanted, state, last_error)
       SELECT e.organization_id, d.id, e.id, e.device_pin, left(concat_ws(' ', e.first_name, e.last_name), 100), 'PRESENT',
              CASE WHEN d.connection_mode = 'PULL' THEN 'UNSUPPORTED' ELSE 'PENDING' END,
              CASE WHEN d.connection_mode = 'PULL' THEN ${PULL_LIMIT} END
-      FROM employees e
+      FROM members e
       JOIN devices d ON d.organization_id = e.organization_id AND d.branch_id = e.branch_id
                     AND d.is_active AND d.sync_users
       WHERE e.organization_id = ${organizationId}::uuid AND e.id IN (${ids}) AND e.status = 'ACTIVE'
-      ON CONFLICT (device_id, employee_id) DO UPDATE SET
+      ON CONFLICT (device_id, member_id) DO UPDATE SET
         previous_pin = CASE
           WHEN device_users.pin = excluded.pin THEN device_users.previous_pin
           WHEN device_users.state = 'UNSUPPORTED' THEN device_users.previous_pin
@@ -70,14 +70,14 @@ export class DeviceUsersService {
          OR (device_users.state = 'UNSUPPORTED') <> (excluded.state = 'UNSUPPORTED')
     `);
 
-    // 2. Everyone else of these employees comes off the machines: rows that never reached a
+    // 2. Everyone else of these members comes off the machines: rows that never reached a
     // machine are simply dropped, the rest get a delete command.
     const notWanted = sql`
-      device_users.organization_id = ${organizationId}::uuid AND device_users.employee_id IN (${ids})
+      device_users.organization_id = ${organizationId}::uuid AND device_users.member_id IN (${ids})
       AND NOT EXISTS (
-        SELECT 1 FROM employees e JOIN devices d ON d.organization_id = e.organization_id AND d.branch_id = e.branch_id
+        SELECT 1 FROM members e JOIN devices d ON d.organization_id = e.organization_id AND d.branch_id = e.branch_id
                                               AND d.is_active AND d.sync_users
-        WHERE e.id = device_users.employee_id AND d.id = device_users.device_id AND e.status = 'ACTIVE'
+        WHERE e.id = device_users.member_id AND d.id = device_users.device_id AND e.status = 'ACTIVE'
       )`;
     await db.execute(sql`DELETE FROM device_users WHERE ${notWanted} AND state = 'UNSUPPORTED'`);
     await db.execute(sql`
@@ -90,12 +90,12 @@ export class DeviceUsersService {
   /** Bring one machine in step: everyone of its branch, plus anyone it holds who no longer belongs. */
   async planDevice(db: DbOrTx, organizationId: string, deviceId: string): Promise<void> {
     const rows = await db.execute<{ id: string }>(sql`
-      SELECT e.id FROM employees e JOIN devices d ON d.id = ${deviceId}::uuid AND d.branch_id = e.branch_id
+      SELECT e.id FROM members e JOIN devices d ON d.id = ${deviceId}::uuid AND d.branch_id = e.branch_id
       WHERE e.organization_id = ${organizationId}::uuid AND e.status = 'ACTIVE'
       UNION
-      SELECT employee_id FROM device_users WHERE device_id = ${deviceId}::uuid
+      SELECT member_id FROM device_users WHERE device_id = ${deviceId}::uuid
     `);
-    await this.planEmployees(db, organizationId, rows.rows.map((r) => r.id));
+    await this.planMembers(db, organizationId, rows.rows.map((r) => r.id));
   }
 
   /** Send everyone again, e.g. after the machine was reset. */
@@ -193,7 +193,7 @@ export class DeviceUsersService {
     const claimed = await db.execute<{ pin: string; command_seq: string; data: Buffer }>(sql`
       WITH due AS (
         SELECT u.id FROM device_users u
-        JOIN employee_photos p ON p.employee_id = u.employee_id AND p.content_type = 'image/jpeg'
+        JOIN member_photos p ON p.member_id = u.member_id AND p.content_type = 'image/jpeg'
         WHERE u.device_id = ${deviceId}::uuid AND u.wanted = 'PRESENT' AND u.state = 'DONE'
           AND (u.photo_sent_at IS NULL OR p.updated_at > u.photo_sent_at)
         ORDER BY u.updated_at
@@ -201,8 +201,8 @@ export class DeviceUsersService {
         FOR UPDATE OF u SKIP LOCKED
       )
       UPDATE device_users u SET photo_sent_at = now()
-      FROM due, employee_photos p
-      WHERE u.id = due.id AND p.employee_id = u.employee_id
+      FROM due, member_photos p
+      WHERE u.id = due.id AND p.member_id = u.member_id
       RETURNING u.pin, u.command_seq::text, p.data
     `);
     return claimed.rows.map((r) => ({
@@ -212,11 +212,11 @@ export class DeviceUsersService {
   }
 
   /** A face photo came from this machine: it already has it, so do not send it back. */
-  async markPhotoOnMachine(db: DbOrTx, deviceId: string, employeeId: string): Promise<void> {
+  async markPhotoOnMachine(db: DbOrTx, deviceId: string, memberId: string): Promise<void> {
     await db
       .update(device_users)
       .set({ photo_sent_at: sql`now()` })
-      .where(and(eq(device_users.device_id, deviceId), eq(device_users.employee_id, employeeId)));
+      .where(and(eq(device_users.device_id, deviceId), eq(device_users.member_id, memberId)));
   }
 
   /**

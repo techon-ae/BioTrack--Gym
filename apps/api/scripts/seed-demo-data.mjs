@@ -3,30 +3,19 @@
 /* global console, process, fetch */
 /**
  * Fills a company with realistic demo data for manual testing, through the real API
- * (so every rule, permission and attendance trigger runs as it would from the screens).
+ * (so every rule and permission runs as it would from the screens).
  *
  *   pnpm demo:seed                       (company mphasis-demo, admin / admin123)
  *   pnpm demo:seed -- --days 21 --api http://127.0.0.1:4000/api --corporate mphasis-demo
  *
  * Safe to run again: anything that already exists (matched by name or code) is reused.
- * Needs the API running (pnpm dev) and the database reachable through DATABASE_URL, from the
- * environment or else apps/api/.env (used for one step only: moving the demo assignments into
- * the past, because the screens only allow assignments from today on). The two branches made by
- * pnpm db:seed:demo are required; the people of an optional branch are added only if it exists.
+ * Needs the API running (pnpm dev). The two branches made by pnpm db:seed:demo are required;
+ * the people of an optional branch are added only if it exists.
  *
- * Adds: departments, designations, ~24 employees, groups, breaks, time tables, shifts,
- * assignments, a holiday and a department rule set, demo machines, three weeks of punches
- * (on time, late, early, absent, missing check-out, break punches), requests in every state,
- * two logins and a broadcast. Then queues the attendance engine for the whole period.
+ * Adds: departments, designations, ~24 members, groups, demo machines, three weeks of punches
+ * (on time, late, early, absent, missing check-out, break punches) and two logins. The time
+ * tables below only shape the made-up punches; nothing schedules anyone.
  */
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-
-const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, "..", "..", "..");
-
 // ── Options ───────────────────────────────────────────────────────────
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -37,8 +26,6 @@ const CORPORATE = arg("corporate", "mphasis-demo");
 const USER = arg("user", "admin@mphasis.com");
 const PASSWORD = arg("password", "admin123");
 const DAYS = Number(arg("days", "21"));
-/** Days before the punch history that are recalculated too, so earlier demo runs leave no stale days. */
-const CLEANUP_DAYS = 14;
 
 // ── Small helpers ─────────────────────────────────────────────────────
 let cookie = "";
@@ -104,7 +91,7 @@ const DESIGNATIONS = [
   { name: "QA Engineer", departments: ["Quality Assurance"] },
 ];
 // code, first, last, branch, department, designation, groups
-const EMPLOYEES = [
+const MEMBERS = [
   ["DM-001", "Aisha", "Rahman", "Abu Dhabi Hub", "Operations", "Team Lead", []],
   ["DM-002", "Omar", "Haddad", "Abu Dhabi Hub", "Operations", "Operations Executive", ["Night Team"]],
   ["DM-003", "Fatima", "Al Mansoori", "Abu Dhabi Hub", "Operations", "Operations Executive", ["Night Team"]],
@@ -134,22 +121,17 @@ const GROUPS = [
   { name: "Night Team", description: "Works the 22:00 to 06:00 shift" },
   { name: "Field Staff", description: "Visits customer sites" },
 ];
-const BREAKS = [
-  { name: "lunch", startTime: "13:00", endTime: "14:00" },
-  { name: "Tea break", startTime: "16:00", endTime: "16:15" },
-  { name: "Night meal", startTime: "02:00", endTime: "02:30" },
-];
 const TIME_TABLES = [
-  { name: "General 9 to 6", startTime: "09:00", endTime: "18:00", breaks: ["lunch", "Tea break"] },
-  { name: "Morning 7 to 3", startTime: "07:00", endTime: "15:00", breaks: [] },
-  { name: "Night 10 to 6", startTime: "22:00", endTime: "06:00", breaks: ["Night meal"] },
+  { name: "General 9 to 6", startTime: "09:00", endTime: "18:00" },
+  { name: "Morning 7 to 3", startTime: "07:00", endTime: "15:00" },
+  { name: "Night 10 to 6", startTime: "22:00", endTime: "06:00" },
 ];
 const SHIFTS = [
-  { name: "General Mon to Fri", timeTable: "General 9 to 6", periodType: "DAILY", weekdays: [1, 2, 3, 4, 5] },
-  { name: "Support Mon to Sat", timeTable: "Morning 7 to 3", periodType: "DAILY", weekdays: [1, 2, 3, 4, 5, 6] },
-  { name: "Night Sun to Thu", timeTable: "Night 10 to 6", periodType: "DAILY", weekdays: [0, 1, 2, 3, 4] },
+  { name: "General Mon to Fri", timeTable: "General 9 to 6", weekdays: [1, 2, 3, 4, 5] },
+  { name: "Support Mon to Sat", timeTable: "Morning 7 to 3", weekdays: [1, 2, 3, 4, 5, 6] },
+  { name: "Night Sun to Thu", timeTable: "Night 10 to 6", weekdays: [0, 1, 2, 3, 4] },
 ];
-/** Which shift each department works (groups and one person override it). */
+/** Which hours each department keeps in the made-up punches (groups and one person override it). */
 const DEPARTMENT_SHIFT = { "Customer Support": "Support Mon to Sat" };
 const DEFAULT_SHIFT = "General Mon to Fri";
 
@@ -171,7 +153,7 @@ async function main() {
     log(`  = branch ${name} does not exist, its people are skipped`);
     return false;
   });
-  const demoEmployees = EMPLOYEES.filter((e) => demoBranches.includes(e[3]));
+  const demoMembers = MEMBERS.filter((e) => demoBranches.includes(e[3]));
 
   // Departments
   let departments = await api("GET", "/organization/departments");
@@ -206,12 +188,12 @@ async function main() {
   }
   designations = await api("GET", "/organization/designations");
 
-  // Employees
-  const existing = (await api("GET", "/employees?page=1&pageSize=200&search=DM-")).items;
-  for (const [i, [code, first, last, branchName, deptName, desigName]] of demoEmployees.entries()) {
-    if (existing.some((e) => e.employeeCode === code)) continue;
-    await api("POST", "/employees", {
-      employeeCode: code,
+  // Members
+  const existing = (await api("GET", "/members?page=1&pageSize=200&search=DM-")).items;
+  for (const [i, [code, first, last, branchName, deptName, desigName]] of demoMembers.entries()) {
+    if (existing.some((e) => e.memberCode === code)) continue;
+    await api("POST", "/members", {
+      memberCode: code,
       devicePin: String(3001 + i),
       firstName: first,
       lastName: last,
@@ -221,90 +203,20 @@ async function main() {
       designationId: byName(designations, desigName)?.id,
       joinDate: "2026-01-05",
     });
-    log(`  + employee ${code} ${first} ${last}`);
+    log(`  + member ${code} ${first} ${last}`);
   }
-  const employees = (await api("GET", "/employees?page=1&pageSize=200&search=DM-")).items;
-  const empOf = (code) => employees.find((e) => e.employeeCode === code);
+  const members = (await api("GET", "/members?page=1&pageSize=200&search=DM-")).items;
+  const empOf = (code) => members.find((e) => e.memberCode === code);
 
   // Groups
-  let groups = await api("GET", "/employees/groups");
+  const groups = await api("GET", "/members/groups");
   for (const g of GROUPS) {
-    const memberIds = demoEmployees.filter((e) => e[6].includes(g.name)).map((e) => empOf(e[0]).id);
+    const memberIds = demoMembers.filter((e) => e[6].includes(g.name)).map((e) => empOf(e[0]).id);
     const found = byName(groups, g.name);
     if (found) continue;
-    await api("POST", "/employees/groups", { name: g.name, description: g.description, memberIds });
+    await api("POST", "/members/groups", { name: g.name, description: g.description, memberIds });
     log(`  + group ${g.name} (${memberIds.length} people)`);
   }
-  groups = await api("GET", "/employees/groups");
-
-  // Breaks, time tables, shifts
-  let breaks = await api("GET", "/shifts/breaks");
-  for (const b of BREAKS) {
-    if (byName(breaks, b.name)) continue;
-    await api("POST", "/shifts/breaks", b);
-    log(`  + break ${b.name}`);
-  }
-  breaks = await api("GET", "/shifts/breaks");
-
-  let timeTables = await api("GET", "/shifts/time-tables");
-  for (const t of TIME_TABLES) {
-    if (byName(timeTables, t.name)) continue;
-    await api("POST", "/shifts/time-tables", {
-      name: t.name,
-      startTime: t.startTime,
-      endTime: t.endTime,
-      crossesMidnight: t.endTime < t.startTime,
-      breakIds: t.breaks.map((n) => byName(breaks, n).id),
-    });
-    log(`  + time table ${t.name}`);
-  }
-  timeTables = await api("GET", "/shifts/time-tables");
-
-  let shifts = await api("GET", "/shifts");
-  for (const s of SHIFTS) {
-    if (byName(shifts, s.name)) continue;
-    await api("POST", "/shifts", {
-      name: s.name,
-      timeTableId: byName(timeTables, s.timeTable).id,
-      periodType: s.periodType,
-      weekdays: s.weekdays,
-    });
-    log(`  + shift ${s.name}`);
-  }
-  shifts = await api("GET", "/shifts");
-  const shiftOf = (name) => byName(shifts, name);
-
-  // Assignments: every demo department, the Night Team group, and one person on a personal shift
-  const today = localNow("Asia/Kolkata").slice(0, 10);
-  const createdAssignments = [];
-  const assign = async (shiftName, targetType, targetIds, label) => {
-    try {
-      await api("POST", "/shifts/assignments", { shiftId: shiftOf(shiftName).id, targetType, targetIds, startDate: today });
-      createdAssignments.push(label);
-      log(`  + assignment ${shiftName} -> ${label}`);
-    } catch (err) {
-      if (err.status === 409 || err.status === 400) log(`  = assignment ${shiftName} -> ${label} (already set)`);
-      else throw err;
-    }
-  };
-  for (const d of demoDepts) await assign(DEPARTMENT_SHIFT[d.name] ?? DEFAULT_SHIFT, "DEPARTMENT", [d.id], d.name);
-  await assign("Night Sun to Thu", "GROUP", [byName(groups, "Night Team").id], "Night Team");
-  const akhil = empOf("DM-020");
-  if (akhil) await assign("Support Mon to Sat", "EMPLOYEE", [akhil.id], "Akhil Krishnan");
-  await backdateAssignments(today);
-
-  // Rules: a holiday on a recent weekday, and a friendlier rule set for Customer Support
-  const ruleSets = await api("GET", "/rules");
-  const global = ruleSets.find((r) => r.scope === "GLOBAL");
-  const globalFull = await api("GET", `/rules/${global.id}`);
-  let holidayDate = addDays(today, -9);
-  while ([0, 6].includes(weekday(holidayDate))) holidayDate = addDays(holidayDate, -1);
-  const holidayList = await api("GET", "/rules/holidays");
-  if (!holidayList.some((h) => h.name === "Demo company holiday")) {
-    await api("POST", "/rules/holidays", { name: "Demo company holiday", startDate: holidayDate, endDate: holidayDate, appliesTo: "ALL" });
-    log(`  + holiday Demo company holiday on ${holidayDate}`);
-  }
-  await ensureSupportRules(ruleSets, globalFull, deptOf("Bangalore HQ", "Customer Support"));
 
   // Machines: one demo gate per branch (new secret each run, only for these demo machines)
   let devices = await api("GET", "/devices");
@@ -333,13 +245,11 @@ async function main() {
   }
 
   // Punches for the last DAYS days
-  const holidays = new Set([holidayDate, ...holidayList.flatMap((h) => (h.appliesTo === "ALL" && h.startDate === h.endDate ? [h.startDate] : []))]);
-  const weekend = new Set(globalFull.weekendDays);
   let total = 0;
   for (const [branchName, gate] of Object.entries(gates)) {
     const now = localNow(gate.timeZone);
     const punches = [];
-    for (const [code, , , empBranch, deptName, , groupNames] of demoEmployees) {
+    for (const [code, , , empBranch, deptName, , groupNames] of demoMembers) {
       if (empBranch !== branchName) continue;
       const emp = empOf(code);
       const shiftName = groupNames.includes("Night Team")
@@ -352,8 +262,6 @@ async function main() {
       for (let n = DAYS; n >= 0; n--) {
         const day = addDays(now.slice(0, 10), -n);
         if (!shiftDef.weekdays.includes(weekday(day))) continue;
-        if (holidays.has(day)) continue;
-        if (weekend.has(weekday(day)) && shiftName === DEFAULT_SHIFT) continue;
         punches.push(...dayPunches(emp.devicePin, day, tt, `${code}|${day}`));
       }
     }
@@ -366,34 +274,10 @@ async function main() {
   }
   log(`  = ${total} punches sent (repeats are ignored by the server)`);
 
-  // Requests in every state (only once)
-  const anyRequest = await api("GET", `/requests?employeeId=${empOf("DM-010").id}&pageSize=5`);
-  if ((anyRequest.items ?? anyRequest).length === 0) await seedRequests(today, empOf);
+  // Logins: a team lead (manager of Customer Support) and a member
+  await ensureUser({ role: "MANAGER", memberId: empOf("DM-013").id, email: "sneha.lead@demo.local" });
+  await ensureUser({ role: "EMPLOYEE", memberId: empOf("DM-010").id, email: "rahul@demo.local" });
 
-  // Logins: a team lead (manager of Customer Support) and an employee
-  await ensureUser({ role: "MANAGER", employeeId: empOf("DM-013").id, email: "sneha.lead@demo.local" });
-  await ensureUser({ role: "EMPLOYEE", employeeId: empOf("DM-010").id, email: "rahul@demo.local" });
-
-  // A broadcast to the Abu Dhabi machines
-  try {
-    const messages = await api("GET", "/messages?page=1&pageSize=50");
-    const list = messages.items ?? messages;
-    if (!list.some((m) => m.content?.startsWith("Welcome to the new attendance system"))) {
-      await api("POST", "/messages", {
-        kind: "PUBLIC",
-        content: "Welcome to the new attendance system. Please punch in and out every day.",
-        durationMinutes: 1440,
-        branchIds: [branchOf("Abu Dhabi Hub").id],
-      });
-      log("  + broadcast to Abu Dhabi Hub machines");
-    }
-  } catch (err) {
-    log(`  ! broadcast skipped: ${err.message}`);
-  }
-
-  // Work everything out: absent days and the new shifts need a full recalculation
-  const res = await api("POST", "/attendance/recalculate", { from: addDays(today, -DAYS - CLEANUP_DAYS), to: today });
-  log(`  = attendance engine queued ${res.queued} employee-days (watch Daily Attendance fill in)`);
   log("\nDone. Logins (password admin123): admin, hradmin, branchadmin, manager, employee (@mphasis.com), sneha.lead, rahul (@demo.local)");
 }
 
@@ -418,94 +302,13 @@ function dayPunches(pin, day, tt, key) {
   return out;
 }
 
-async function seedRequests(today, empOf) {
-  const req = async (body, label) => {
-    try {
-      await api("POST", "/requests", body);
-      log(`  + request ${label}`);
-    } catch (err) {
-      log(`  ! request ${label} skipped: ${err.message}`);
-    }
-  };
-  const nextMonday = (() => {
-    let d = addDays(today, 1);
-    while (weekday(d) !== 1) d = addDays(d, 1);
-    return d;
-  })();
-  let lastWeekday = addDays(today, -3);
-  while ([0, 6].includes(weekday(lastWeekday))) lastWeekday = addDays(lastWeekday, -1);
-
-  await req({ employeeId: empOf("DM-011").id, type: "LEAVE", startDate: addDays(lastWeekday, -1), endDate: lastWeekday, reason: "Family function", autoApprove: true }, "leave (approved)");
-  await req({ employeeId: empOf("DM-016").id, type: "LEAVE", startDate: nextMonday, endDate: addDays(nextMonday, 2), reason: "Travelling home" }, "leave (pending)");
-  await req({ employeeId: empOf("DM-014").id, type: "MANUAL_LOG", punchTime: `${lastWeekday}T15:05`, punchState: "CHECK_OUT", reason: "Forgot to check out" }, "manual punch (pending)");
-  await req({ employeeId: empOf("DM-010").id, type: "OVERTIME", startAt: `${lastWeekday}T18:00`, endAt: `${lastWeekday}T20:30`, reason: "Release support" }, "overtime (pending)");
-  const trainee = empOf("DM-021") ?? empOf("DM-012");
-  await req({ employeeId: trainee.id, type: "TRAINING", startAt: `${nextMonday}T10:00`, endAt: `${nextMonday}T13:00`, reason: "Security training", autoApprove: true }, "training (approved)");
-  await req({ employeeId: empOf("DM-006").id, type: "LEAVE", startDate: addDays(nextMonday, 7), endDate: addDays(nextMonday, 7), reason: "Personal work" }, "leave (pending, to reject)");
-}
-
-/** Customer Support gets its own rule set with a 10 minute grace. */
-async function ensureSupportRules(ruleSets, globalFull, support) {
-  let supportRules = byName(ruleSets, "Support team rules");
-  if (!supportRules) {
-    if (ruleSets.some((r) => r.departments?.some((d) => d.id === support.id))) return; // already has one
-    const { id, name, scope, isActive, employeeGroupId, employeeGroupName, departmentIds, employees, createdAt, updatedAt, ...settings } = globalFull;
-    void [id, name, scope, isActive, employeeGroupId, employeeGroupName, departmentIds, employees, createdAt, updatedAt];
-    try {
-      await api("POST", "/rules", {
-        ...settings,
-        name: "Support team rules",
-        scope: "DEPARTMENT",
-        departmentIds: [support.id],
-        lateGraceMinutes: 10,
-        earlyGraceMinutes: 5,
-      });
-      log("  + rule set Support team rules (10 min late grace)");
-    } catch (err) {
-      log(`  ! rule set skipped: ${err.message}`);
-      return;
-    }
-    supportRules = byName(await api("GET", "/rules"), "Support team rules");
-  }
-}
-
-async function ensureUser({ role, employeeId, email }) {
+async function ensureUser({ role, memberId, email }) {
   try {
-    await api("POST", "/users", { email, password: "admin123", role, employeeId });
+    await api("POST", "/users", { email, password: "admin123", role, memberId });
     log(`  + login ${email} (${role})`);
   } catch (err) {
     if (err.status === 409) log(`  = login ${email} already exists`);
     else log(`  ! login ${email} skipped: ${err.message}`);
-  }
-}
-
-/**
- * The screens only allow assignments from today, because finished days are locked. For a
- * demo with history, the demo assignments that have no locked days yet are moved back.
- */
-async function backdateAssignments(today) {
-  const url =
-    process.env.DATABASE_URL ??
-    readFileSync(join(root, "apps", "api", ".env"), "utf8").match(/^DATABASE_URL\s*=\s*"?([^"\n]+)"?/m)?.[1];
-  if (!url) throw new Error("DATABASE_URL not set and not found in apps/api/.env");
-  const require = createRequire(join(root, "packages", "db", "package.json"));
-  const { Client } = require("pg");
-  const client = new Client({ connectionString: url });
-  await client.connect();
-  try {
-    // Start them on the first day that has punches, so earlier days are not shown as absent.
-    const from = addDays(today, -DAYS);
-    const res = await client.query(
-      `UPDATE schedule_assignments a SET start_date = $1
-         FROM organizations o
-        WHERE o.id = a.organization_id AND o.slug = $2
-          AND a.start_date <> $1 AND a.end_date IS NULL
-          AND a.shift_id IN (SELECT id FROM shifts WHERE name = ANY($3) AND organization_id = o.id)`,
-      [from, CORPORATE, SHIFTS.map((s) => s.name)]
-    );
-    if (res.rowCount) log(`  ~ moved ${res.rowCount} demo assignment(s) to start ${from}, so past days have shifts`);
-  } finally {
-    await client.end();
   }
 }
 

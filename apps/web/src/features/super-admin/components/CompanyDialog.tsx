@@ -12,7 +12,7 @@ const EMPTY = {
   name: "",
   defaultTimezone: "Asia/Dubai",
   maxBranches: "",
-  maxEmployees: "",
+  maxMembers: "",
   maxDevices: "",
   price: "",
   currency: "AED",
@@ -26,7 +26,7 @@ const toForm = (c: CompanyItem): typeof EMPTY => ({
   name: c.name,
   defaultTimezone: c.timezone,
   maxBranches: c.maxBranches?.toString() ?? "",
-  maxEmployees: c.maxEmployees?.toString() ?? "",
+  maxMembers: c.maxMembers?.toString() ?? "",
   maxDevices: c.maxDevices?.toString() ?? "",
   price: c.price?.toString() ?? "",
   currency: c.currency,
@@ -56,7 +56,7 @@ export const CompanyDialog: React.FC<{
         name: form.name.trim(),
         defaultTimezone: form.defaultTimezone,
         maxBranches: numberOrNone(form.maxBranches),
-        maxEmployees: numberOrNone(form.maxEmployees),
+        maxMembers: numberOrNone(form.maxMembers),
         maxDevices: numberOrNone(form.maxDevices),
         price: numberOrNone(form.price),
         currency: form.currency.trim().toUpperCase() || "AED",
@@ -76,7 +76,7 @@ export const CompanyDialog: React.FC<{
 
   // A company's own time zone stays pickable even when it is not in the short list.
   const zones = TIME_ZONES.includes(form.defaultTimezone) ? TIME_ZONES : [form.defaultTimezone, ...TIME_ZONES];
-  const limit = (key: "maxBranches" | "maxEmployees" | "maxDevices", label: string) => (
+  const limit = (key: "maxBranches" | "maxMembers" | "maxDevices", label: string) => (
     <Input id={`company-${key}`} label={label} type="number" min={1} step={1} placeholder="No limit" value={form[key]} onChange={(e) => change({ [key]: e.target.value })} />
   );
 
@@ -109,7 +109,7 @@ export const CompanyDialog: React.FC<{
           <p className="mb-2 text-sm font-semibold text-ink">Limits</p>
           <div className="grid grid-cols-3 gap-3">
             {limit("maxBranches", "Branches")}
-            {limit("maxEmployees", "Employees")}
+            {limit("maxMembers", "Members")}
             {limit("maxDevices", "Devices")}
           </div>
           <p className="mt-1.5 text-xs text-ink-3">Leave a box empty for no limit.</p>

@@ -11,7 +11,7 @@ import {
   users,
   branches,
   departments,
-  employees,
+  members,
   rolePermissions,
   custom_roles,
   audit_logs,
@@ -39,7 +39,7 @@ import { DatabaseService } from "../../database/database.service";
 import { CreateUserDto } from "./dto/create-user.dto";
 import { UpdateRolePermissionsDto } from "./dto/role-permissions.dto";
 import { resolveRoleModules } from "../../common/permissions/role-permissions.mapper";
-import { employeeWhere } from "../../common/scope/scope-filter";
+import { memberWhere } from "../../common/scope/scope-filter";
 import { UserAccessService, type CheckedAccess } from "./user-access.service";
 import { userWhere } from "./user-visibility";
 import { assertPasswordAllowed } from "../../common/utils/password-rule";
@@ -61,9 +61,9 @@ export interface UserListItem {
   twoStepEnabled: boolean;
   branchId: string | null;
   branchName: string | null;
-  employeeId: string | null;
-  employeeName: string | null;
-  employeeCode: string | null;
+  memberId: string | null;
+  memberName: string | null;
+  memberCode: string | null;
   lastLoginAt: Date | null;
   createdAt: Date;
 }
@@ -96,19 +96,19 @@ export class UsersService {
         twoStepAt: users.totp_enabled_at,
         branchId: users.branch_id,
         branchName: branches.name,
-        employeeId: users.employee_id,
-        employeeFirstName: employees.first_name,
-        employeeLastName: employees.last_name,
-        employeeCode: employees.employee_code,
-        employeeDepartmentId: employees.department_id,
-        employeeDepartmentName: departments.name,
+        memberId: users.member_id,
+        memberFirstName: members.first_name,
+        memberLastName: members.last_name,
+        memberCode: members.member_code,
+        memberDepartmentId: members.department_id,
+        memberDepartmentName: departments.name,
         lastLoginAt: users.last_login_at,
         createdAt: users.created_at,
       })
       .from(users)
       .leftJoin(branches, eq(users.branch_id, branches.id))
-      .leftJoin(employees, eq(users.employee_id, employees.id))
-      .leftJoin(departments, eq(employees.department_id, departments.id))
+      .leftJoin(members, eq(users.member_id, members.id))
+      .leftJoin(departments, eq(members.department_id, departments.id))
       .leftJoin(custom_roles, eq(users.custom_role_id, custom_roles.id))
       .where(and(eq(users.organization_id, organizationId), userWhere(scope)))
       .orderBy(desc(users.created_at));
@@ -121,8 +121,8 @@ export class UsersService {
         accessScope: r.accessScope,
         branchId: r.branchId,
         branchName: r.branchName,
-        employeeDepartmentId: r.employeeDepartmentId,
-        employeeDepartmentName: r.employeeDepartmentName,
+        memberDepartmentId: r.memberDepartmentId,
+        memberDepartmentName: r.memberDepartmentName,
       }))
     );
 
@@ -138,11 +138,11 @@ export class UsersService {
       twoStepEnabled: Boolean(r.twoStepAt),
       branchId: r.branchId,
       branchName: r.branchName || null,
-      employeeId: r.employeeId,
-      employeeName: r.employeeFirstName
-        ? `${r.employeeFirstName} ${r.employeeLastName || ""}`.trim()
+      memberId: r.memberId,
+      memberName: r.memberFirstName
+        ? `${r.memberFirstName} ${r.memberLastName || ""}`.trim()
         : null,
-      employeeCode: r.employeeCode || null,
+      memberCode: r.memberCode || null,
       lastLoginAt: r.lastLoginAt,
       createdAt: r.createdAt,
     }));
@@ -154,7 +154,7 @@ export class UsersService {
   /**
    * Creates an account with an already checked data access (UserAccessService.check).
    * A person limited to some branches can only create accounts in those branches and link
-   * employees they can see.
+   * members they can see.
    */
   async createUser(
     organizationId: string,
@@ -174,16 +174,16 @@ export class UsersService {
       throw new ForbiddenException("You can only create accounts in branches within your access.");
     }
 
-    // Safety Rule 0: a linked employee record must be someone the creator can see
-    if (dto.employeeId) {
+    // Safety Rule 0: a linked member record must be someone the creator can see
+    if (dto.memberId) {
       const [linked] = await this.databaseService.db
-        .select({ id: employees.id })
-        .from(employees)
-        .where(and(eq(employees.id, dto.employeeId), eq(employees.organization_id, organizationId), employeeWhere(actor)))
+        .select({ id: members.id })
+        .from(members)
+        .where(and(eq(members.id, dto.memberId), eq(members.organization_id, organizationId), memberWhere(actor)))
         .limit(1);
 
       if (!linked) {
-        throw new NotFoundException("Selected employee record does not belong to this company or is outside your access.");
+        throw new NotFoundException("Selected member record does not belong to this company or is outside your access.");
       }
     }
 
@@ -203,19 +203,19 @@ export class UsersService {
       }
     }
 
-    // Safety Rule 2: EMPLOYEE requires employeeId
+    // Safety Rule 2: EMPLOYEE requires memberId
     if (dto.role === Role.EMPLOYEE) {
-      if (!dto.employeeId) {
-        throw new BadRequestException("EMPLOYEE role requires linking to an employee record.");
+      if (!dto.memberId) {
+        throw new BadRequestException("EMPLOYEE role requires linking to a member record.");
       }
       const [empExists] = await this.databaseService.db
-        .select({ id: employees.id })
-        .from(employees)
-        .where(and(eq(employees.id, dto.employeeId), eq(employees.organization_id, organizationId)))
+        .select({ id: members.id })
+        .from(members)
+        .where(and(eq(members.id, dto.memberId), eq(members.organization_id, organizationId)))
         .limit(1);
 
       if (!empExists) {
-        throw new NotFoundException("Selected employee record does not belong to this company.");
+        throw new NotFoundException("Selected member record does not belong to this company.");
       }
     }
 
@@ -245,7 +245,7 @@ export class UsersService {
           role: dto.role,
           custom_role_id: dto.customRoleId || null,
           branch_id: dto.branchId || null,
-          employee_id: dto.employeeId || null,
+          member_id: dto.memberId || null,
           is_active: true,
         })
         .returning({
@@ -270,7 +270,7 @@ export class UsersService {
         username: email,
         role: created.role,
         branchId: dto.branchId || null,
-        employeeId: dto.employeeId || null,
+        memberId: dto.memberId || null,
         access: { kind: access.kind, ids: access.ids },
       },
     });
@@ -303,7 +303,7 @@ export class UsersService {
         role: users.role,
       })
       .from(users)
-      .leftJoin(employees, eq(users.employee_id, employees.id))
+      .leftJoin(members, eq(users.member_id, members.id))
       .where(and(eq(users.id, userId), eq(users.organization_id, organizationId), userWhere(actor)))
       .limit(1);
 
@@ -391,7 +391,7 @@ export class UsersService {
     }
     if (role === Role.EMPLOYEE) {
       throw new BadRequestException(
-        "The Employee login is the self-service portal and cannot be changed. To give an employee more, make a custom role."
+        "The Member login is the self-service portal and cannot be changed. To give a member more, make a custom role."
       );
     }
 
@@ -529,10 +529,10 @@ export class UsersService {
         role: users.role,
         accessScope: users.access_scope,
         branchId: users.branch_id,
-        employeeId: users.employee_id,
+        memberId: users.member_id,
       })
       .from(users)
-      .leftJoin(employees, eq(users.employee_id, employees.id))
+      .leftJoin(members, eq(users.member_id, members.id))
       .where(
         and(
           eq(users.organization_id, organizationId),

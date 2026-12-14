@@ -1,12 +1,12 @@
 import { Injectable } from "@nestjs/common";
-import { punches, devices, employees, branches, departments, eq, and, desc, sql } from "@biometric/db";
+import { punches, devices, members, branches, departments, eq, and, desc, sql } from "@biometric/db";
 import type { ResolvedScope } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
-import { employeeWhere } from "../../common/scope/scope-filter";
+import { memberWhere } from "../../common/scope/scope-filter";
 
 export interface PunchFilters {
   branchId?: string;
-  employeeId?: string;
+  memberId?: string;
   from?: string;
   to?: string;
   /** "YYYY-MM-DD": first and last local day, in each punch's branch time zone. */
@@ -24,8 +24,8 @@ const validDate = (value?: string) => {
   return Number.isNaN(d.getTime()) ? null : d;
 };
 
-/** A manual punch has no device: its branch is the employee's. */
-const PUNCH_BRANCH = sql`coalesce(${devices.branch_id}, ${employees.branch_id})`;
+/** A manual punch has no device: its branch is the member's. */
+const PUNCH_BRANCH = sql`coalesce(${devices.branch_id}, ${members.branch_id})`;
 
 @Injectable()
 export class PunchesService {
@@ -39,7 +39,7 @@ export class PunchesService {
         ? sql`${PUNCH_BRANCH} in (${sql.join(scope.branchIds.map((id) => sql`${id}::uuid`), sql`, `)})`
         : sql`false`;
     }
-    return employeeWhere(scope);
+    return memberWhere(scope);
   }
 
   /**
@@ -62,11 +62,11 @@ export class PunchesService {
       db
         .select({
           punchCount: sql<number>`count(*)::int`,
-          presentCount: sql<number>`count(distinct ${punches.employee_id})::int`,
+          presentCount: sql<number>`count(distinct ${punches.member_id})::int`,
         })
         .from(punches)
         .leftJoin(devices, eq(punches.device_id, devices.id))
-        .leftJoin(employees, eq(punches.employee_id, employees.id))
+        .leftJoin(members, eq(punches.member_id, members.id))
         .leftJoin(branches, sql`${branches.id} = ${PUNCH_BRANCH}`)
         .where(where),
       db
@@ -77,8 +77,8 @@ export class PunchesService {
           state: punches.punch_state,
           // Older Timmy punches were saved without a method; it is read from the terminal's own record (mode 8 face, 1 fingerprint, 2 password, 3 card).
           verifyMode: sql<string | null>`coalesce(${punches.verify_mode}::text, case ${punches.raw_payload}->>'mode' when '8' then 'FACE' when '1' then 'FINGERPRINT' when '2' then 'PASSWORD' when '3' then 'CARD' end)`,
-          employeeName: sql<string | null>`nullif(concat_ws(' ', ${employees.first_name}, ${employees.last_name}), '')`,
-          employeeCode: employees.employee_code,
+          memberName: sql<string | null>`nullif(concat_ws(' ', ${members.first_name}, ${members.last_name}), '')`,
+          memberCode: members.member_code,
           departmentName: departments.name,
           deviceName: sql<string | null>`${devices.name} || CASE WHEN ${devices.removed_at} IS NOT NULL THEN ' (removed)' ELSE '' END`,
           branchName: branches.name,
@@ -86,8 +86,8 @@ export class PunchesService {
         })
         .from(punches)
         .leftJoin(devices, eq(punches.device_id, devices.id))
-        .leftJoin(employees, eq(punches.employee_id, employees.id))
-        .leftJoin(departments, eq(employees.department_id, departments.id))
+        .leftJoin(members, eq(punches.member_id, members.id))
+        .leftJoin(departments, eq(members.department_id, departments.id))
         .leftJoin(branches, sql`${branches.id} = ${PUNCH_BRANCH}`)
         .where(where)
         .orderBy(desc(punches.punched_at), desc(punches.id))
@@ -98,7 +98,7 @@ export class PunchesService {
   }
 
   /**
-   * `scope` is the person's data access (null for "my own punches", already limited by employee).
+   * `scope` is the person's data access (null for "my own punches", already limited by member).
    * Chosen branches see every punch of those branches, unmatched ones included; narrower
    * access sees only punches of the people they can see.
    */
@@ -112,7 +112,7 @@ export class PunchesService {
     const size = Math.min(Math.max(Math.trunc(pageSize) || DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE);
     const current = Math.max(Math.trunc(page) || 1, 1);
     const branch = filters.branchId && UUID.test(filters.branchId) ? filters.branchId : undefined;
-    const employee = filters.employeeId && UUID.test(filters.employeeId) ? filters.employeeId : undefined;
+    const member = filters.memberId && UUID.test(filters.memberId) ? filters.memberId : undefined;
     const from = validDate(filters.from);
     const to = validDate(filters.to);
     const db = this.databaseService.db;
@@ -126,7 +126,7 @@ export class PunchesService {
       sql`${punches.device_pin} IS DISTINCT FROM '0'`,
       inScope,
       branch ? sql`${punchBranch} = ${branch}` : undefined,
-      employee ? eq(punches.employee_id, employee) : undefined,
+      member ? eq(punches.member_id, member) : undefined,
       from ? sql`${punches.punched_at} >= ${from}` : undefined,
       to ? sql`${punches.punched_at} <= ${to}` : undefined,
       // The plain time bound lets the (company, time) index narrow first; the local date then decides.
@@ -149,8 +149,8 @@ export class PunchesService {
           verifyMode: sql<string | null>`coalesce(${punches.verify_mode}::text, case ${punches.raw_payload}->>'mode' when '8' then 'FACE' when '1' then 'FINGERPRINT' when '2' then 'PASSWORD' when '3' then 'CARD' end)`,
           source: punches.source,
           receivedAt: punches.received_at,
-          employeeId: punches.employee_id,
-          employeeName: sql<string | null>`nullif(concat_ws(' ', ${employees.first_name}, ${employees.last_name}), '')`,
+          memberId: punches.member_id,
+          memberName: sql<string | null>`nullif(concat_ws(' ', ${members.first_name}, ${members.last_name}), '')`,
           deviceId: punches.device_id,
           deviceName: sql<string | null>`${devices.name} || CASE WHEN ${devices.removed_at} IS NOT NULL THEN ' (removed)' ELSE '' END`,
           branchId: sql<string | null>`${punchBranch}`,
@@ -159,7 +159,7 @@ export class PunchesService {
         })
         .from(punches)
         .leftJoin(devices, eq(punches.device_id, devices.id))
-        .leftJoin(employees, eq(punches.employee_id, employees.id))
+        .leftJoin(members, eq(punches.member_id, members.id))
         .leftJoin(branches, sql`${branches.id} = ${punchBranch}`)
         .where(where)
         .orderBy(desc(punches.punched_at), desc(punches.id))
@@ -169,7 +169,7 @@ export class PunchesService {
         .select({ total: sql<number>`count(*)::int` })
         .from(punches)
         .leftJoin(devices, eq(punches.device_id, devices.id))
-        .leftJoin(employees, eq(punches.employee_id, employees.id))
+        .leftJoin(members, eq(punches.member_id, members.id))
         .leftJoin(branches, sql`${branches.id} = ${punchBranch}`)
         .where(where),
     ]);

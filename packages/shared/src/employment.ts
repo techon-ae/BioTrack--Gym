@@ -2,7 +2,7 @@ import { localDateOf } from "./dates.ts";
 
 /**
  * True once the last day of an ended employment is over, by the calendar of the given time zone.
- * An account with no employee record (no status) never ends this way.
+ * An account with no member record (no status) never ends this way.
  */
 export const employmentEnded = (
   status: string | null | undefined,
@@ -11,12 +11,12 @@ export const employmentEnded = (
   now: Date = new Date()
 ) => status === "TERMINATED" && (!endDate || endDate < localDateOf(now, timeZone || "Asia/Dubai"));
 
-/** One employee as a holder of a User ID. */
+/** One member as a holder of a User ID. */
 export interface PinHolder {
   pin: string;
   status: string;
   endDate: string | null;
-  /** Time zone of the employee's branch. */
+  /** Time zone of the member's branch. */
   timeZone: string | null;
 }
 

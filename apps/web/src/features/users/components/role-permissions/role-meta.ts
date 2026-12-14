@@ -4,7 +4,7 @@ export interface RoleMeta {
   id: Role;
   label: string;
   summary: string;
-  /** Company Admin (full access) and Employee (fixed self-service portal) cannot be edited. */
+  /** Company Admin (full access) and Member (fixed self-service portal) cannot be edited. */
   locked: boolean;
 }
 
@@ -17,7 +17,7 @@ export const ROLE_META: RoleMeta[] = [
     id: Role.EMPLOYEE,
     label: "Employee",
     summary:
-      "Self-service portal: their own dashboard, punches, attendance, shifts and requests, nothing about the company. This cannot be changed; to give an employee more, add a custom role.",
+      "Self-service portal: their own dashboard, punches, attendance, shifts and requests, nothing about the company. This cannot be changed; to give a member more, add a custom role.",
     locked: true,
   },
 ];

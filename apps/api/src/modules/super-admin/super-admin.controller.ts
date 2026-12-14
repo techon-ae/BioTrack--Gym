@@ -155,7 +155,7 @@ export class SuperAdminController {
   @UseGuards(SuperAdminAuthGuard)
   @ApiBearerAuth()
   @ApiCookieAuth()
-  @ApiOperation({ summary: "Suspend a company and revoke all active employee sessions" })
+  @ApiOperation({ summary: "Suspend a company and revoke all active member sessions" })
   async suspendCompany(@Param("id", ParseUUIDPipe) id: string, @Req() req: SuperAdminRequest) {
     return await this.superAdminService.suspendCompany(id, req.user.id);
   }

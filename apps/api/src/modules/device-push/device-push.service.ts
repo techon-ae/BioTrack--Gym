@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException, OnModuleDestroy } from "@nestjs/common";
 import { loadDeviceContext, storePunches } from "@biometric/punch-core";
-import { branches, devices, employee_photos, employees, runWithTenant, and, eq, sql, errorText } from "@biometric/db";
-import { EMPLOYEE_PHOTO_MAX_BYTES } from "@biometric/shared";
+import { branches, devices, member_photos, members, runWithTenant, and, eq, sql, errorText } from "@biometric/db";
+import { MEMBER_PHOTO_MAX_BYTES } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { DeviceUsersService, isUserPart } from "../device-users/device-users.service";
 import { PunchEventsService } from "../punches/punch-events.service";
@@ -87,7 +87,7 @@ export class DevicePushService implements OnModuleDestroy {
     if (!device) throw new NotFoundException("Unknown device.");
 
     // Only ZKTeco ADMS machines call these routes, so record that this one speaks it: the PIN
-    // rules for its user list depend on the brand (packages/shared/src/pins.ts). Employees are
+    // rules for its user list depend on the brand (packages/shared/src/pins.ts). Members are
     // sent to ADMS machines automatically (there is no switch in the app), so the first poll
     // turns user sync on and queues everyone of the machine's branch.
     await this.db.transaction(async (tx) => {
@@ -162,7 +162,7 @@ export class DevicePushService implements OnModuleDestroy {
     return "OK";
   }
 
-  /** Machine -> app people: unknown ones become employees while the device's import switch is on. Failures are logged, never fatal. */
+  /** Machine -> app people: unknown ones become members while the device's import switch is on. Failures are logged, never fatal. */
   private async importPeople(device: AuthenticatedDevice, users: ReturnType<typeof parseUserUploads>) {
     if (users.length === 0) return;
     try {
@@ -193,29 +193,29 @@ export class DevicePushService implements OnModuleDestroy {
   }
 
   /**
-   * Machine -> app faces: a face photo enrolled on the terminal becomes the employee's photo when
+   * Machine -> app faces: a face photo enrolled on the terminal becomes the member's photo when
    * they have none yet (an existing photo is never replaced, as with Timmy). The machine is marked
    * as already holding it, so it is not sent back. Unknown PINs are skipped. Failures are logged and
    * acknowledged: a photo is not worth making the terminal resend its whole log.
    */
   private async savePhotos(device: AuthenticatedDevice, body: unknown): Promise<number> {
-    const photos = parsePhotoUploads(body, EMPLOYEE_PHOTO_MAX_BYTES);
+    const photos = parsePhotoUploads(body, MEMBER_PHOTO_MAX_BYTES);
     if (photos.length === 0) return 0;
     let saved = 0;
     try {
       await runWithTenant(device.organizationId, async () => {
         for (const p of photos) {
           const [emp] = await this.db
-            .select({ id: employees.id })
-            .from(employees)
-            .where(and(eq(employees.organization_id, device.organizationId), eq(employees.device_pin, p.pin)))
+            .select({ id: members.id })
+            .from(members)
+            .where(and(eq(members.organization_id, device.organizationId), eq(members.device_pin, p.pin)))
             .limit(1);
           if (!emp) continue;
           const inserted = await this.db
-            .insert(employee_photos)
-            .values({ employee_id: emp.id, organization_id: device.organizationId, content_type: "image/jpeg", data: p.data })
+            .insert(member_photos)
+            .values({ member_id: emp.id, organization_id: device.organizationId, content_type: "image/jpeg", data: p.data })
             .onConflictDoNothing()
-            .returning({ id: employee_photos.employee_id });
+            .returning({ id: member_photos.member_id });
           if (inserted.length > 0) {
             saved += 1;
             await this.deviceUsers.markPhotoOnMachine(this.db, device.id, emp.id);
@@ -232,7 +232,7 @@ export class DevicePushService implements OnModuleDestroy {
   /** The `getrequest` reply: pending commands for this device, or `OK`. */
   async nextCommands(serialNumber: string | undefined): Promise<string> {
     const device = await this.authenticate(serialNumber);
-    // The employee list changes (add, update or remove users on this machine), then the user-list query.
+    // The member list changes (add, update or remove users on this machine), then the user-list query.
     const commands: DeviceCommand[] = [];
     commands.push(...(await this.deviceUsers.claimAdmsCommands(this.db, device.id)));
     commands.push(...(await this.userQueryFor(device)));

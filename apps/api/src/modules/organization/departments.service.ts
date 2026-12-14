@@ -7,7 +7,7 @@ import {
 import {
   branches,
   departments,
-  employees,
+  members,
   eq,
   ne,
   and,
@@ -82,14 +82,14 @@ export class DepartmentsService {
       );
     }
 
-    // 3. Create Department (HOD left empty initially because employees do not exist yet)
+    // 3. Create Department (HOD left empty initially because members do not exist yet)
     const [newDept] = await this.databaseService.db
       .insert(departments)
       .values({
         organization_id: organizationId,
         branch_id: dto.branchId,
         name: dto.name.trim(),
-        hod_employee_id: dto.hodEmployeeId || null,
+        hod_member_id: dto.hodMemberId || null,
         is_active: true,
       })
       .returning();
@@ -108,7 +108,7 @@ export class DepartmentsService {
         name: departments.name,
         branchId: departments.branch_id,
         branchName: branches.name,
-        hodEmployeeId: departments.hod_employee_id,
+        hodMemberId: departments.hod_member_id,
         isActive: departments.is_active,
         createdAt: departments.created_at,
       })
@@ -140,26 +140,26 @@ export class DepartmentsService {
       throw new NotFoundException("Department not found in this company.");
     }
 
-    // Safety Rule: The HOD must be an employee of that same department!
-    if (dto.hodEmployeeId) {
+    // Safety Rule: The HOD must be a member of that same department!
+    if (dto.hodMemberId) {
       const [emp] = await this.databaseService.db
         .select({
-          id: employees.id,
-          firstName: employees.first_name,
-          lastName: employees.last_name,
-          departmentId: employees.department_id,
+          id: members.id,
+          firstName: members.first_name,
+          lastName: members.last_name,
+          departmentId: members.department_id,
         })
-        .from(employees)
+        .from(members)
         .where(
           and(
-            eq(employees.id, dto.hodEmployeeId),
-            eq(employees.organization_id, organizationId)
+            eq(members.id, dto.hodMemberId),
+            eq(members.organization_id, organizationId)
           )
         )
         .limit(1);
 
       if (!emp) {
-        throw new NotFoundException("Selected HOD employee profile not found.");
+        throw new NotFoundException("Selected HOD member profile not found.");
       }
 
       if (emp.departmentId !== departmentId) {
@@ -185,11 +185,11 @@ export class DepartmentsService {
       // People belong to a branch through their department, so a department with staff cannot just move.
       const [{ n }] = await this.databaseService.db
         .select({ n: sql<number>`count(*)::int` })
-        .from(employees)
-        .where(and(eq(employees.department_id, departmentId), ne(employees.status, "TERMINATED")));
+        .from(members)
+        .where(and(eq(members.department_id, departmentId), ne(members.status, "TERMINATED")));
       if (n > 0) {
         throw new ConflictException(
-          `This department has ${n} employee${n === 1 ? "" : "s"}. Transfer them to another department first, then move it.`
+          `This department has ${n} member${n === 1 ? "" : "s"}. Transfer them to another department first, then move it.`
         );
       }
     }
@@ -215,8 +215,8 @@ export class DepartmentsService {
       .set({
         name: nextName,
         branch_id: nextBranchId,
-        hod_employee_id:
-          dto.hodEmployeeId !== undefined ? dto.hodEmployeeId : dept.hod_employee_id,
+        hod_member_id:
+          dto.hodMemberId !== undefined ? dto.hodMemberId : dept.hod_member_id,
         updated_at: new Date(),
       })
       .where(eq(departments.id, departmentId))

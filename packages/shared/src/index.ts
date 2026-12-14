@@ -10,7 +10,7 @@ export * from "./company-profile.js";
 export * from "./reports.js";
 
 export * from "./permissions.js";
-export * from "./employee-profile.js";
+export * from "./member-profile.js";
 export * from "./password.js";
 export * from "./report-schedules.js";
 export * from "./device-status.js";

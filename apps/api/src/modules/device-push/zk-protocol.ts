@@ -39,8 +39,8 @@ export interface SmsDelivery {
   durationMinutes: number;
   /** IANA time zone of the device's branch; the device clock is local time. */
   timeZone: string;
-  /** Device PIN of the target employee; required for PRIVATE messages. */
-  employeePin: string | null;
+  /** Device PIN of the target member; required for PRIVATE messages. */
+  memberPin: string | null;
 }
 
 export interface CommandReport {
@@ -101,12 +101,12 @@ export function buildSmsCommands(delivery: SmsDelivery): DeviceCommand[] {
   const commands: DeviceCommand[] = [{ id: toCommandId(delivery.commandId, 0), line: sms }];
 
   if (isPrivate) {
-    if (!delivery.employeePin) {
-      throw new Error("A private message needs the employee's device PIN.");
+    if (!delivery.memberPin) {
+      throw new Error("A private message needs the member's device PIN.");
     }
     commands.push({
       id: toCommandId(delivery.commandId, 1),
-      line: `DATA UPDATE USER_SMS PIN=${delivery.employeePin}\tUID=${delivery.commandId}`,
+      line: `DATA UPDATE USER_SMS PIN=${delivery.memberPin}\tUID=${delivery.commandId}`,
     });
   }
   return commands;

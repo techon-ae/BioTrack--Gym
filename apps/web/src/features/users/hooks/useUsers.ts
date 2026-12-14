@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
-import { ACCESS_KINDS_WITH_ITEMS, CRUD_ACTIONS, MODULE_KEYS, Role, defaultAccessKind, type EmployeeRecord, type ModulePermissions } from "@biometric/shared";
+import { ACCESS_KINDS_WITH_ITEMS, CRUD_ACTIONS, MODULE_KEYS, Role, defaultAccessKind, type MemberRecord, type ModulePermissions } from "@biometric/shared";
 import type { CanFn } from "../../auth/lib/permissions";
 import { errorMessage } from "@/lib/error-message";
 import {
@@ -35,7 +35,7 @@ const emptyUserForm = (role: Role, branchId = ""): CreateUserInput => {
     email: "",
     password: "",
     role,
-    employeeId: "",
+    memberId: "",
     // A Branch Admin creating accounts starts from their own branch.
     access: { kind, ids: kind === "BRANCHES" && branchId ? [branchId] : [] },
   };
@@ -50,7 +50,7 @@ interface UseUsersOptions {
   /** The signed-in Branch Admin's branch (accounts they create are tied to it). */
   actorBranchId: string | null;
   branches: BranchItem[];
-  employees: EmployeeRecord[];
+  members: MemberRecord[];
   selectedBranch: string;
   activeBranch: BranchItem | null;
   searchQuery: string;
@@ -63,7 +63,7 @@ export function useUsers({
   actorCan,
   actorBranchId,
   branches,
-  employees,
+  members,
   selectedBranch,
   activeBranch,
   searchQuery,
@@ -115,8 +115,8 @@ export function useUsers({
           (u.email && u.email.toLowerCase().includes(q)) ||
           u.role.toLowerCase().includes(q) ||
           (u.branchName && u.branchName.toLowerCase().includes(q)) ||
-          (u.employeeName && u.employeeName.toLowerCase().includes(q)) ||
-          (u.employeeCode && u.employeeCode.toLowerCase().includes(q)),
+          (u.memberName && u.memberName.toLowerCase().includes(q)) ||
+          (u.memberCode && u.memberCode.toLowerCase().includes(q)),
       );
     }
     return list;
@@ -164,8 +164,8 @@ export function useUsers({
       toast.error("Choose at least one branch, department or group under data access.");
       return;
     }
-    if (form.role === Role.EMPLOYEE && !form.customRoleId && !form.employeeId) {
-      toast.error("Please link an employee record for this Employee login.");
+    if (form.role === Role.EMPLOYEE && !form.customRoleId && !form.memberId) {
+      toast.error("Please link a member record for this Member login.");
       return;
     }
     createMutation.mutate(form);
@@ -187,7 +187,7 @@ export function useUsers({
       userData: form,
       onDataChange: setForm,
       branchesList: branches,
-      employeesList: employees,
+      membersList: members,
       allowedRoles,
       customRoles: givableRoles,
       onSubmit: submit,

@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { Role, type AuthUser } from "@biometric/shared";
 import { createCan } from "../../auth/lib/permissions";
-import { isEmployeePortal } from "../../auth/hooks/usePermissions";
+import { isMemberPortal } from "../../auth/hooks/usePermissions";
 import { useUiStore } from "../../../stores/useUiStore";
 import { punchesLabel } from "../page-copy";
 import {
@@ -83,7 +83,7 @@ interface DashboardSidebarProps {
   onTabChange: (tab: string) => void;
   departmentsCount: number;
   designationsCount: number;
-  employeesCount: number;
+  membersCount: number;
   groupsCount: number;
   usersCount?: number;
   devicesCount?: number;
@@ -101,7 +101,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   onTabChange,
   departmentsCount,
   designationsCount,
-  employeesCount,
+  membersCount,
   groupsCount,
   usersCount,
   devicesCount = 0,
@@ -135,8 +135,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
   // Dynamic Navigation Sections strictly scoped to User Role & Active Feature Toggles
   const allNavSections = useMemo((): NavSection[] => {
-    // Strict employee portal: only their own records, nothing about the company.
-    if (isEmployeePortal(user)) {
+    // Strict member portal: only their own records, nothing about the company.
+    if (isMemberPortal(user)) {
       return [
         {
           category: "My work",
@@ -159,8 +159,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       icon: LayoutDashboard,
       items: [
         { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-        // Without the punches right, a person linked to an employee still sees their own.
-        ...(canReadPunches || user?.employeeId
+        // Without the punches right, a person linked to a member still sees their own.
+        ...(canReadPunches || user?.memberId
           ? [
               {
                 id: "punches",
@@ -189,16 +189,16 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
     // 3. WORKFORCE (AREA C): every item follows its own module
     const workforceItems: NavSection["items"] = [];
-    if (can("employees", "read")) {
+    if (can("members", "read")) {
       workforceItems.push({
-        id: "employees",
-        label: role === Role.MANAGER ? "Department Staff" : "Employees",
+        id: "members",
+        label: role === Role.MANAGER ? "Department Staff" : "Members",
         icon: UserCheck,
-        count: `${employeesCount}`,
+        count: `${membersCount}`,
       });
     }
-    if (can("employee_groups", "read")) {
-      workforceItems.push({ id: "groups", label: "Employee Groups", icon: FolderKanban, count: `${groupsCount}` });
+    if (can("member_groups", "read")) {
+      workforceItems.push({ id: "groups", label: "Member Groups", icon: FolderKanban, count: `${groupsCount}` });
     }
     // The Biometric PINs page is not in the menu (the page itself and its permission stay).
     if (workforceItems.length > 0) {
@@ -272,7 +272,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     branchesCount,
     departmentsCount,
     designationsCount,
-    employeesCount,
+    membersCount,
     groupsCount,
     usersCount,
     devicesCount,
@@ -340,7 +340,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       color: "text-amber-700 bg-amber-50 border-amber-200/60",
     },
     EMPLOYEE: {
-      label: "Staff Employee",
+      label: "Staff Member",
       color: "text-slate-700 bg-slate-100 border-slate-200/60",
     },
   }[role] || {
@@ -367,7 +367,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     </button>
   );
 
-  const employeePortal = isEmployeePortal(user);
+  const memberPortal = isMemberPortal(user);
   // With only one branch to work in there is nothing to switch: show that branch itself.
   const openBranches = branchesList.filter((b) => b.isActive !== false);
   const onlyBranch = openBranches.length === 1 ? openBranches[0] : null;
@@ -382,10 +382,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         : user?.scope?.branchIds
           ? "All my branches"
           : "All branches");
-  const people = (n: number) => `${n} ${n === 1 ? "employee" : "employees"}`;
-  const totalPeople = openBranches.reduce((sum, b) => sum + (b.employeeCount ?? 0), 0);
+  const people = (n: number) => `${n} ${n === 1 ? "member" : "members"}`;
+  const totalPeople = openBranches.reduce((sum, b) => sum + (b.memberCount ?? 0), 0);
   const switcherHint = pickedBranch
-    ? people(pickedBranch.employeeCount ?? 0)
+    ? people(pickedBranch.memberCount ?? 0)
     : openBranches.length > 0
       ? `${openBranches.length} branches, ${people(totalPeople)}`
       : "No branch yet";
@@ -453,7 +453,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       </div>
 
       {/* Branch switcher */}
-      {!employeePortal && (
+      {!memberPortal && (
         <div className={isSidebarCollapsed ? "px-3 pb-2" : "px-3 pb-3"}>
           {isFixedBranch ? (
             switcherCard
@@ -476,7 +476,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                   <DropdownMenuItem key={b.id} onClick={() => onSelectBranch(b.name)} className="cursor-pointer flex items-center gap-2">
                     <Building className="h-4 w-4 text-ink-3" />
                     <span className="flex-1 truncate">{b.name}</span>
-                    <span className="text-[11px] tabular-nums text-ink-3">{b.employeeCount ?? 0}</span>
+                    <span className="text-[11px] tabular-nums text-ink-3">{b.memberCount ?? 0}</span>
                     {selectedBranch.toLowerCase() === b.name.toLowerCase() && <Check className="h-4 w-4 text-primary" />}
                   </DropdownMenuItem>
                 ))}

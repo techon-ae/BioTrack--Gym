@@ -23,9 +23,9 @@ interface ExcelImportDialogProps {
   onDownloadTemplate: () => Promise<void>;
   /** `check` true only checks the file; false saves the good lines. */
   onImport: (file: File, check: boolean) => Promise<ExcelImportResult>;
-  /** The submit button, e.g. "Add 12 employees". */
+  /** The submit button, e.g. "Add 12 members". */
   submitLabel: (ready: number) => string;
-  /** Said when saving worked, e.g. "12 employees added." */
+  /** Said when saving worked, e.g. "12 members added." */
   savedText: (saved: number) => string;
   onDone: () => void;
 }

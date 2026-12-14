@@ -46,7 +46,7 @@ export interface PullTarget {
 
 /**
  * One driver per device protocol. A driver only talks to the device and returns the
- * standard punch shape; storing, time zones, duplicates and employee matching are done by
+ * standard punch shape; storing, time zones, duplicates and member matching are done by
  * `storePunches`.
  */
 export interface PullDriver {

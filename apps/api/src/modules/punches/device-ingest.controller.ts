@@ -16,7 +16,7 @@ export class DeviceIngestController {
   @ApiOperation({
     summary: "Device pushes punches (generic JSON)",
     description:
-      "Body: serialNumber, secret and up to 500 punches (pin + device local time). Duplicates are skipped; punches with an unknown PIN are kept without an employee.",
+      "Body: serialNumber, secret and up to 500 punches (pin + device local time). Duplicates are skipped; punches with an unknown PIN are kept without a member.",
   })
   push(@Body() dto: PushPunchesDto) {
     return this.ingestService.ingest(dto);

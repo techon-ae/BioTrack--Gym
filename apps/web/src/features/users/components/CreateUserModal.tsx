@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { FormDialog, FormSection, Input, Select } from "@biometric/ui";
-import { Role, defaultAccessKind, generatePassword, PASSWORD_HINT, type CustomRoleItem, type EmployeeRecord } from "@biometric/shared";
+import { Role, defaultAccessKind, generatePassword, PASSWORD_HINT, type CustomRoleItem, type MemberRecord } from "@biometric/shared";
 import { Shield, User, Sparkles } from "lucide-react";
 import { AccessField } from "./AccessField";
 import type { BranchItem } from "../../organization/services/organization.service";
@@ -13,7 +13,7 @@ interface CreateUserModalProps {
   onDataChange: (data: CreateUserInput) => void;
   /** No longer shown: a Branch Admin's branches are chosen under data access. */
   branchesList?: BranchItem[];
-  employeesList: EmployeeRecord[];
+  membersList: MemberRecord[];
   /** Roles the signed-in user may assign; omit to allow all. */
   allowedRoles?: Role[];
   /** The company's own roles; offered when their base is assignable. */
@@ -27,14 +27,14 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
   onOpenChange,
   userData,
   onDataChange,
-  employeesList,
+  membersList,
   allowedRoles,
   customRoles,
   onSubmit,
   isLoading,
 }) => {
   const canAssign = (r: Role) => !allowedRoles || allowedRoles.includes(r);
-  const isEmployeeLogin = userData.role === Role.EMPLOYEE && !userData.customRoleId;
+  const isMemberLogin = userData.role === Role.EMPLOYEE && !userData.customRoleId;
   const [showPassword, setShowPassword] = useState(false);
 
   const handleGeneratePassword = () => {
@@ -132,7 +132,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
           {canAssign(Role.HR_ADMIN) && <option value={Role.HR_ADMIN}>HR Admin (people and attendance)</option>}
           {canAssign(Role.BRANCH_ADMIN) && <option value={Role.BRANCH_ADMIN}>Branch Admin (runs branches)</option>}
           {canAssign(Role.MANAGER) && <option value={Role.MANAGER}>Department Manager (approves requests)</option>}
-          {canAssign(Role.EMPLOYEE) && <option value={Role.EMPLOYEE}>Employee (self-service only)</option>}
+          {canAssign(Role.EMPLOYEE) && <option value={Role.EMPLOYEE}>Member (self-service only)</option>}
                             {customRoles.map((r) => (
                 <option key={r.id} value={`custom:${r.id}`}>
                   {r.name}
@@ -141,23 +141,23 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
         </Select>
       </div>
 
-      {/* 5. Linked employee record (needed for an Employee login, own team and only-themselves access) */}
+      {/* 5. Linked member record (needed for a Member login, own team and only-themselves access) */}
       {(userData.role !== Role.COMPANY_ADMIN || userData.customRoleId) && (
         <div>
-          <label htmlFor="create-user-employee" className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 mb-1">
+          <label htmlFor="create-user-member" className="text-xs font-semibold text-slate-700 flex items-center gap-1.5 mb-1">
             <User className="w-3.5 h-3.5 text-slate-500" />
-            Linked employee record{isEmployeeLogin ? " *" : " (optional)"}
+            Linked member record{isMemberLogin ? " *" : " (optional)"}
           </label>
           <Select
-            id="create-user-employee"
-            value={userData.employeeId || ""}
-            onChange={(e) => onDataChange({ ...userData, employeeId: e.target.value || undefined })}
-            required={isEmployeeLogin}
+            id="create-user-member"
+            value={userData.memberId || ""}
+            onChange={(e) => onDataChange({ ...userData, memberId: e.target.value || undefined })}
+            required={isMemberLogin}
           >
-            <option value="">{isEmployeeLogin ? "Select employee record..." : "Not linked"}</option>
-            {employeesList.map((emp) => (
+            <option value="">{isMemberLogin ? "Select member record..." : "Not linked"}</option>
+            {membersList.map((emp) => (
               <option key={emp.id} value={emp.id}>
-                {emp.firstName} {emp.lastName || ""} ({emp.employeeCode})
+                {emp.firstName} {emp.lastName || ""} ({emp.memberCode})
               </option>
             ))}
           </Select>
@@ -171,7 +171,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
       <AccessField
         value={userData.access ?? { kind: defaultAccessKind(userData.role), ids: [] }}
         onChange={(access) => onDataChange({ ...userData, access })}
-        hasEmployee={Boolean(userData.employeeId)}
+        hasMember={Boolean(userData.memberId)}
         locked={userData.role === Role.COMPANY_ADMIN && !userData.customRoleId}
       />
 

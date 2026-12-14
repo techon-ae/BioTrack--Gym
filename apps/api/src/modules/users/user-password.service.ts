@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { audit_logs, employees, password_reset_tokens, users, and, eq, sql } from "@biometric/db";
+import { audit_logs, members, password_reset_tokens, users, and, eq, sql } from "@biometric/db";
 import { Role, type ResolvedScope, type RolePermissionsConfig } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { assertPasswordAllowed } from "../../common/utils/password-rule";
@@ -38,10 +38,10 @@ export class UserPasswordService {
         customRoleId: users.custom_role_id,
         accessScope: users.access_scope,
         branchId: users.branch_id,
-        employeeId: users.employee_id,
+        memberId: users.member_id,
       })
       .from(users)
-      .leftJoin(employees, eq(users.employee_id, employees.id))
+      .leftJoin(members, eq(users.member_id, members.id))
       .where(and(eq(users.id, targetId), eq(users.organization_id, organizationId), userWhere(scope)))
       .limit(1);
     if (!target) throw new NotFoundException("User account not found.");
@@ -124,7 +124,7 @@ export class UserPasswordService {
     organizationId: string,
     actor: UserResponseDto,
     scope: ResolvedScope,
-    target: { id: string; role: Role | string; customRoleId: string | null; accessScope: UserAccessKind; branchId: string | null; employeeId: string | null }
+    target: { id: string; role: Role | string; customRoleId: string | null; accessScope: UserAccessKind; branchId: string | null; memberId: string | null }
   ) {
     const refuse = () => new ForbiddenException("Only a Company Administrator can reset the password of this account.");
     if (target.role === Role.COMPANY_ADMIN) throw refuse();

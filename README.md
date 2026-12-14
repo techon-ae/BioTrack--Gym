@@ -53,14 +53,14 @@ flowchart TD
     MP --> MP_Stream[Live Biometric Punch Stream]
     MP --> MP_Table[TanStack Table Log with Pagination]
     MP --> MP_Terminals[Hardware Terminal Status Cards]
-    MP --> MP_Staff[Employee Directory & Biometrics]
+    MP --> MP_Staff[Member Directory & Biometrics]
 ```
 
 ### 1. Main Biometric Portal (`/dashboard`)
 * **Theme**: Modern Enterprise Light Slate (`bg-white/95` and `bg-slate-50/90`) with Corporate Cobalt Blue active pills.
 * **Layout**: Left collapsible sidebar (`w-20` to `w-68`) + Top global navigation header + Dynamic main body workspace.
 * **Multi-Branch Operations**: Segmented branch switcher allowing instantaneous filtering between **All Branches**, **Bangalore HQ (IST)**, and **Abu Dhabi Hub (GST)**.
-* **Telemetry**: Live biometric punch stream, employee directory, and department attendance rosters.
+* **Telemetry**: Live biometric punch stream, member directory, and department attendance rosters.
 
 ### 2. Super Admin Master Console (`/super-admin`)
 * **Theme**: System Control Room Graphite (`bg-slate-950` and `bg-slate-900`) with high-contrast emerald and blue status indicators.
@@ -105,7 +105,7 @@ Sign in with the email below. All test accounts share the password `admin123`:
 | **Branch Admin** | `branchadmin@mphasis.com` | `admin123` | Scoped to **Abu Dhabi Hub**. Locked branch switcher; hardware and workforce management. |
 | **HR Admin** | `hradmin@mphasis.com` | `admin123` | Workforce directory, shift rosters, policy rules. Hardware terminals hidden. |
 | **Dept Manager** | `manager@mphasis.com` | `admin123` | Technology & Operations HOD. Department team staff, attendance, approvals. |
-| **Staff Employee** | `employee@mphasis.com` | `admin123` | Employee Self-Service Portal (**John Doe**). Personal clock-in, punches, shift schedule. |
+| **Staff Member** | `employee@mphasis.com` | `admin123` | Member Self-Service Portal (**John Doe**). Personal clock-in, punches, shift schedule. |
 
 ---
 
@@ -167,7 +167,7 @@ Located at [`apps/web/src/stores/useUiStore.ts`](file:///c:/Users/muham/Desktop/
 * **`selectedBranch`**: `"ALL" | "BANGALORE" | "ABU_DHABI"` — Dynamically filters biometric punch telemetry, terminal status, and staff counts in real time.
 * **`isSidebarCollapsed`**: `boolean` — Toggles between full sidebar (`w-68`) and compact icon dock (`w-20`).
 * **`activeTab`**: Tracks the active navigation view.
-* **`searchQuery`**: Instant keyword search for employee codes, names, departments, and devices.
+* **`searchQuery`**: Instant keyword search for member codes, names, departments, and devices.
 * **`soundEnabled`**: Toggles audio alerts on verified biometric punches.
 * **Persistence**: Backed by `persist()` middleware from `zustand/middleware` saving to `localStorage` under `biometric-mphasis-ui-store`.
 
@@ -230,7 +230,7 @@ The company hierarchy consists of **Branches**, **Departments**, and **Designati
 | Screen | Required Fields | Atomic Transaction & Rules |
 | :--- | :--- | :--- |
 | **Branches** | `branch name`, `username`, `password` | 1. Checks subscription `max_branches` plan limit under company row lock.<br/>2. Copies `default_timezone` from the company.<br/>3. Creates `Branch` and `BRANCH_ADMIN` user in **one atomic database transaction**.<br/>4. Enforces branch name unique per company. |
-| **Departments** | `name`, `select branch`, `select HOD` | 1. Requires an active branch.<br/>2. Department name is unique per branch.<br/>3. HOD left empty initially (before employees exist).<br/>4. **Safety Rule**: When assigning HOD, the employee must belong to this same department. Moving HOD to another department is blocked. |
+| **Departments** | `name`, `select branch`, `select HOD` | 1. Requires an active branch.<br/>2. Department name is unique per branch.<br/>3. HOD left empty initially (before members exist).<br/>4. **Safety Rule**: When assigning HOD, the member must belong to this same department. Moving HOD to another department is blocked. |
 | **Designations** | `name`, `select departments`, `select branches` | 1. Job title unique per company.<br/>2. **Safety Rule**: A designation with no links cannot be assigned to anyone; it must be linked in `designation_departments` and `designation_branches`. |
 | **Deactivation** | `is_active = false` | Deleting items in use is blocked by foreign key constraints (`onDelete: "restrict"`). Safe deactivation sets `is_active = false`. |
 
@@ -314,7 +314,7 @@ flowchart TD
 ### Why This Architecture is Production-Proof
 
 1. **Zero CORS Issues**: The Nginx reverse proxy routes both frontend pages and backend `/api/` endpoints from the same origin.
-2. **Zero 404s on Refresh**: `apps/web/nginx.conf` uses `try_files $uri $uri/ /index.html;` so deep links (`/dashboard`, `/employees`, `/branches`) refresh seamlessly.
+2. **Zero 404s on Refresh**: `apps/web/nginx.conf` uses `try_files $uri $uri/ /index.html;` so deep links (`/dashboard`, `/members`, `/branches`) refresh seamlessly.
 3. **Hardware Socket Exposed**: Port `4370/tcp` and `4370/udp` are mapped so physical biometric clocks in physical branches can stream clock-ins directly to the container.
 4. **Instant Cloud Database Switch**: To switch from local containerized Postgres to an enterprise cloud database (e.g., **AWS RDS**, **Supabase**, or **Neon**):
    - Simply set `DATABASE_URL="postgresql://user:pass@your-cloud-db.com:5432/biometric"` in your `.env`.

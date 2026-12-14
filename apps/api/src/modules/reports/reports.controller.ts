@@ -34,10 +34,10 @@ export class ReportsController {
     return this.reports.options(orgOf(user), scopeOf(user));
   }
 
-  @Get("employee-options")
-  @ApiOperation({ summary: "People I can pick in a one-employee report (search by name or code)" })
-  employeeOptions(@CurrentUser() user: UserResponseDto, @Query("search") search?: string) {
-    return this.reports.employeeOptions(orgOf(user), scopeOf(user), search);
+  @Get("member-options")
+  @ApiOperation({ summary: "People I can pick in a one-member report (search by name or code)" })
+  memberOptions(@CurrentUser() user: UserResponseDto, @Query("search") search?: string) {
+    return this.reports.memberOptions(orgOf(user), scopeOf(user), search);
   }
 
   @Get(":kind")
