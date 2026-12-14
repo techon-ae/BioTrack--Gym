@@ -1518,4 +1518,5 @@ export const AR: Record<string, string> = {
   "Sat": "السبت",
   ", ": "، ",
   "No days": "لا أيام",
+  "Money received from members.": "الأموال المستلمة من الأعضاء.",
 };

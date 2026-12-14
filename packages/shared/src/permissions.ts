@@ -207,36 +207,10 @@ export const PERMISSION_MODULES = [
     },
   },
   {
-    key: "memberships",
-    label: "Memberships",
-    description: "Plans sold to members, with freeze and renewal.",
-    area: "Membership",
-    enforced: false,
-    hints: {
-      read: "See memberships",
-      create: "Sell a membership",
-      update: "Edit, stop, activate or renew",
-      delete: "Delete memberships",
-    },
-  },
-  {
-    key: "subscription_plans",
-    label: "Subscription Plans",
-    description: "Plans and plan categories the gym sells.",
-    area: "Membership",
-    enforced: false,
-    hints: {
-      read: "See plans",
-      create: "Add plans",
-      update: "Edit plans",
-      delete: "Delete plans",
-    },
-  },
-  {
     key: "payments",
     label: "Payments",
-    description: "Money received and payment methods.",
-    area: "Membership",
+    description: "Money received from members.",
+    area: "Gym",
     enforced: false,
     hints: {
       read: "See payments",
