@@ -4,11 +4,12 @@ import { FormDialog, Skeleton } from "@biometric/ui";
 import { INVOICE_KIND_LABEL, INVOICE_STATUS_LABEL, quantityText } from "@biometric/shared";
 import { inventoryKeys } from "../hooks/useInventory";
 import { stockInvoicesApi } from "../services/inventory.service";
+import { tr } from "@/i18n";
 
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="flex justify-between gap-4 py-1.5 text-sm border-b border-line last:border-0">
     <span className="text-ink-3">{label}</span>
-    <span className="text-ink text-right">{children}</span>
+    <span className="text-ink text-end">{children}</span>
   </div>
 );
 
@@ -18,34 +19,34 @@ export const StockInvoiceDetailDialog: React.FC<{ id: string | null; onClose: ()
   if (!id) return null;
   const d = q.data;
   return (
-    <FormDialog open onOpenChange={(o) => !o && onClose()} title={d ? `${INVOICE_KIND_LABEL[d.kind]} ${d.number}` : "Invoice"} size="lg" hideFooter>
+    <FormDialog open onOpenChange={(o) => !o && onClose()} title={d ? `${tr(INVOICE_KIND_LABEL[d.kind])} ${d.number}` : tr("Invoice")} size="lg" hideFooter>
       {!d ? (
         <Skeleton className="h-48 w-full" />
       ) : (
         <div className="space-y-5">
           <section className="grid gap-x-8 sm:grid-cols-2">
             <div>
-              <Row label="Status">{INVOICE_STATUS_LABEL[d.status]}</Row>
-              <Row label="Date">{d.invoiceDate}</Row>
-              <Row label="Branch">{d.branchName}</Row>
+              <Row label={tr("Status")}>{tr(INVOICE_STATUS_LABEL[d.status])}</Row>
+              <Row label={tr("Date")}>{d.invoiceDate}</Row>
+              <Row label={tr("Branch")}>{d.branchName}</Row>
             </div>
             <div>
-              {d.supplierName && <Row label="Supplier">{d.supplierName}</Row>}
-              {d.supplierRef && <Row label="Supplier invoice no.">{d.supplierRef}</Row>}
-              <Row label="Entered by">{d.createdBy ?? ""}</Row>
-              {d.voidedAt && <Row label="Voided">{d.voidReason ?? d.voidedAt.slice(0, 10)}</Row>}
+              {d.supplierName && <Row label={tr("Supplier")}>{d.supplierName}</Row>}
+              {d.supplierRef && <Row label={tr("Supplier invoice no.")}>{d.supplierRef}</Row>}
+              <Row label={tr("Entered by")}>{d.createdBy ?? ""}</Row>
+              {d.voidedAt && <Row label={tr("Voided")}>{d.voidReason ?? d.voidedAt.slice(0, 10)}</Row>}
             </div>
           </section>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs uppercase text-ink-3">
-                  <th className="py-1.5">Product</th>
-                  <th className="text-right">Qty</th>
-                  <th className="text-right">Cost each</th>
-                  <th className="text-right">Discount</th>
-                  <th className="text-right">Tax</th>
-                  <th className="text-right">Total</th>
+                <tr className="text-start text-xs uppercase text-ink-3">
+                  <th className="py-1.5">{tr("Product")}</th>
+                  <th className="text-end">{tr("Qty")}</th>
+                  <th className="text-end">{tr("Cost each")}</th>
+                  <th className="text-end">{tr("Discount")}</th>
+                  <th className="text-end">{tr("Tax")}</th>
+                  <th className="text-end">{tr("Total")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -55,21 +56,21 @@ export const StockInvoiceDetailDialog: React.FC<{ id: string | null; onClose: ()
                       {l.productName}
                       {l.sku && <span className="block text-xs text-ink-3">{l.sku}</span>}
                     </td>
-                    <td className="text-right">{quantityText(l.quantity)} {l.unit ?? ""}</td>
-                    <td className="text-right">{l.unitPrice}</td>
-                    <td className="text-right">{l.discount}</td>
-                    <td className="text-right">{l.taxAmount}</td>
-                    <td className="text-right">{l.lineTotal}</td>
+                    <td className="text-end">{quantityText(l.quantity)} {l.unit ?? ""}</td>
+                    <td className="text-end">{l.unitPrice}</td>
+                    <td className="text-end">{l.discount}</td>
+                    <td className="text-end">{l.taxAmount}</td>
+                    <td className="text-end">{l.lineTotal}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="ml-auto max-w-xs">
-            <Row label="Subtotal">{d.subtotal}</Row>
-            <Row label="Discount">{d.discountAmount}</Row>
-            <Row label="Tax">{d.taxAmount}</Row>
-            <Row label="Total"><strong>{d.total}</strong></Row>
+          <div className="ms-auto max-w-xs">
+            <Row label={tr("Subtotal")}>{d.subtotal}</Row>
+            <Row label={tr("Discount")}>{d.discountAmount}</Row>
+            <Row label={tr("Tax")}>{d.taxAmount}</Row>
+            <Row label={tr("Total")}><strong>{d.total}</strong></Row>
           </div>
           {d.notes && <p className="text-sm text-ink-2">{d.notes}</p>}
         </div>

@@ -9,6 +9,7 @@ import type { SetupViewProps } from "@/features/gym-setup/components/setup-view-
 import { useInventoryAction, useProductCategories, useProductList } from "../hooks/useInventory";
 import { productsApi, type ProductItem } from "../services/inventory.service";
 import { ProductDialog } from "./ProductDialog";
+import { tr } from "@/i18n";
 
 /** Products with stock on hand per branch, low-stock warning, picture and filters. */
 export const ProductsView: React.FC<SetupViewProps> = ({ can, branches }) => {
@@ -25,17 +26,17 @@ export const ProductsView: React.FC<SetupViewProps> = ({ can, branches }) => {
     const menu = (p: ProductItem): RowMenuItem[] => {
       const items: RowMenuItem[] = [];
       if (canUpdate) {
-        items.push({ label: "Edit", icon: Pencil, onSelect: () => setTarget(p) });
-        items.push({ label: p.isActive ? "Switch off" : "Switch on", icon: Power, onSelect: () => setActive.mutate({ id: p.id, isActive: !p.isActive }) });
+        items.push({ label: tr("Edit"), icon: Pencil, onSelect: () => setTarget(p) });
+        items.push({ label: p.isActive ? tr("Switch off") : tr("Switch on"), icon: Power, onSelect: () => setActive.mutate({ id: p.id, isActive: !p.isActive }) });
       }
-      if (canDelete) items.push({ label: "Delete", icon: Trash2, tone: "danger", separated: true, onSelect: () => setDeleting(p) });
+      if (canDelete) items.push({ label: tr("Delete"), icon: Trash2, tone: "danger", separated: true, onSelect: () => setDeleting(p) });
       return items;
     };
     return [
       {
         id: "product",
-        header: "Product",
-        meta: { label: "Product" },
+        header: tr("Product"),
+        meta: { label: tr("Product") },
         cell: ({ row }) => {
           const p = row.original;
           return (
@@ -53,26 +54,26 @@ export const ProductsView: React.FC<SetupViewProps> = ({ can, branches }) => {
           );
         },
       },
-      { id: "category", header: "Group", cell: ({ row }) => row.original.categoryName ?? "" },
-      { accessorKey: "salePrice", header: "Price" },
-      { accessorKey: "costPrice", header: "Cost" },
-      { id: "tax", header: "Tax", cell: ({ row }) => `${Number(row.original.taxRate)}%` },
+      { id: "category", header: tr("Group"), cell: ({ row }) => row.original.categoryName ?? "" },
+      { accessorKey: "salePrice", header: tr("Price") },
+      { accessorKey: "costPrice", header: tr("Cost") },
+      { id: "tax", header: tr("Tax"), cell: ({ row }) => `${Number(row.original.taxRate)}%` },
       {
         id: "stock",
-        header: "In stock",
+        header: tr("In stock"),
         cell: ({ row }) => {
           const p = row.original;
-          if (!p.trackStock) return <span className="text-ink-3">Not counted</span>;
+          if (!p.trackStock) return <span className="text-ink-3">{tr("Not counted")}</span>;
           const low = isLowStock(p);
           return (
             <span className={low ? "text-bad font-medium" : ""}>
               {quantityText(p.onHand)} {p.unit}
-              {low && <span className="block text-xs">Low (min {quantityText(p.minStock ?? 0)})</span>}
+              {low && <span className="block text-xs">{tr("Low (min {min})", { min: quantityText(p.minStock ?? 0) })}</span>}
             </span>
           );
         },
       },
-      { id: "status", header: "Status", cell: ({ row }) => <StatusBadge status={row.original.isActive ? "ACTIVE" : "INACTIVE"} /> },
+      { id: "status", header: tr("Status"), cell: ({ row }) => <StatusBadge status={row.original.isActive ? "ACTIVE" : "INACTIVE"} /> },
       { id: "actions", header: "", enableHiding: false, cell: ({ row }) => { const m = menu(row.original); return m.length ? <RowMenu items={m} label={`Actions for ${row.original.name}`} /> : null; } },
     ];
   }, [canUpdate, canDelete, setActive]);
@@ -85,31 +86,31 @@ export const ProductsView: React.FC<SetupViewProps> = ({ can, branches }) => {
           can("products", "create") && (
             <Button variant="primary" className="gap-1.5" onClick={() => setTarget("new")}>
               <Plus className="w-3.5 h-3.5" />
-              Add product
+              {tr("Add product")}
             </Button>
           )
         }
       >
-        <SearchField value={list.filters.search} onValueChange={(v) => list.setFilters({ search: v })} placeholder="Name, SKU or barcode" />
-        <FilterSelect label="Group" value={list.filters.categoryId} onChange={(e) => list.setFilters({ categoryId: e.target.value })}>
-          <option value="">All groups</option>
+        <SearchField value={list.filters.search} onValueChange={(v) => list.setFilters({ search: v })} placeholder={tr("Name, SKU or barcode")} />
+        <FilterSelect label={tr("Group")} value={list.filters.categoryId} onChange={(e) => list.setFilters({ categoryId: e.target.value })}>
+          <option value="">{tr("All groups")}</option>
           {categories.items.map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </FilterSelect>
-        <FilterSelect label="Stock at" value={list.filters.branchId} onChange={(e) => list.setFilters({ branchId: e.target.value })}>
-          <option value="">All branches</option>
+        <FilterSelect label={tr("Stock at")} value={list.filters.branchId} onChange={(e) => list.setFilters({ branchId: e.target.value })}>
+          <option value="">{tr("All branches")}</option>
           {branches.map((b) => (
             <option key={b.id} value={b.id}>{b.name}</option>
           ))}
         </FilterSelect>
         <Button variant={list.filters.lowStock ? "primary" : "secondary"} className="gap-1.5" onClick={() => list.setFilters({ lowStock: !list.filters.lowStock })}>
-          Low stock{low > 0 ? ` (${low})` : ""}
+          {tr("Low stock")}{low > 0 ? ` (${low})` : ""}
         </Button>
-        <FilterSelect label="Status" value={list.filters.status} onChange={(e) => list.setFilters({ status: e.target.value as "ALL" | "ACTIVE" | "INACTIVE" })}>
-          <option value="ALL">All</option>
-          <option value="ACTIVE">On</option>
-          <option value="INACTIVE">Off</option>
+        <FilterSelect label={tr("Status")} value={list.filters.status} onChange={(e) => list.setFilters({ status: e.target.value as "ALL" | "ACTIVE" | "INACTIVE" })}>
+          <option value="ALL">{tr("All")}</option>
+          <option value="ACTIVE">{tr("On")}</option>
+          <option value="INACTIVE">{tr("Off")}</option>
         </FilterSelect>
       </FilterBar>
 
@@ -118,7 +119,7 @@ export const ProductsView: React.FC<SetupViewProps> = ({ can, branches }) => {
         data={list.data?.items ?? []}
         isLoading={list.isLoading}
         noun="product"
-        emptyMessage="No products match."
+        emptyMessage={tr("No products match.")}
         columnsKey="products"
         serverPagination={{ page: list.page, pageSize: list.pageSize, total: list.data?.total ?? 0, onPageChange: list.setPage }}
       />
@@ -127,9 +128,9 @@ export const ProductsView: React.FC<SetupViewProps> = ({ can, branches }) => {
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title="Delete product?"
-        description={`"${deleting?.name}" will be deleted. If it was ever bought or sold, switch it off instead.`}
-        confirmLabel="Delete"
+        title={tr("Delete product?")}
+        description={tr("\"{name}\" will be deleted. If it was ever bought or sold, switch it off instead.", { name: deleting?.name })}
+        confirmLabel={tr("Delete")}
         variant="danger"
         isLoading={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}

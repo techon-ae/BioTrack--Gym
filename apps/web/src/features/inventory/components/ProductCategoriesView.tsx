@@ -4,6 +4,7 @@ import { SetupListShell } from "@/features/gym-setup/components/SetupListShell";
 import type { SetupViewProps } from "@/features/gym-setup/components/setup-view-props";
 import { useProductCategories } from "../hooks/useInventory";
 import type { ProductCategoryInput, ProductCategoryItem } from "../services/inventory.service";
+import { tr } from "@/i18n";
 
 interface Form {
   name: string;
@@ -20,8 +21,8 @@ export const ProductCategoriesView: React.FC<SetupViewProps> = ({ can }) => {
   const list = useProductCategories();
   const columns = useMemo<ColumnDef<ProductCategoryItem, unknown>[]>(
     () => [
-      { accessorKey: "name", header: "Group", cell: ({ row }) => <span className="font-medium text-ink">{row.original.name}</span> },
-      { accessorKey: "productsCount", header: "Products" },
+      { accessorKey: "name", header: tr("Group"), cell: ({ row }) => <span className="font-medium text-ink">{row.original.name}</span> },
+      { accessorKey: "productsCount", header: tr("Products") },
     ],
     []
   );
@@ -42,7 +43,7 @@ export const ProductCategoriesView: React.FC<SetupViewProps> = ({ can }) => {
       canDelete={can("products", "delete")}
       renderForm={(f, set) => (
         <FormSection>
-          <Input label="Name" required value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />
+          <Input label={tr("Name")} required value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />
         </FormSection>
       )}
     />

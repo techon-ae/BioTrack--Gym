@@ -4,6 +4,7 @@ import { SetupListShell } from "@/features/gym-setup/components/SetupListShell";
 import type { SetupViewProps } from "@/features/gym-setup/components/setup-view-props";
 import { useSuppliers } from "../hooks/useInventory";
 import type { SupplierInput, SupplierItem } from "../services/inventory.service";
+import { tr } from "@/i18n";
 
 interface Form {
   name: string;
@@ -39,12 +40,12 @@ export const SuppliersView: React.FC<SetupViewProps> = ({ can }) => {
   const list = useSuppliers();
   const columns = useMemo<ColumnDef<SupplierItem, unknown>[]>(
     () => [
-      { accessorKey: "name", header: "Supplier", cell: ({ row }) => <span className="font-medium text-ink">{row.original.name}</span> },
-      { accessorKey: "contactName", header: "Contact", cell: ({ row }) => row.original.contactName ?? "" },
-      { accessorKey: "phone", header: "Phone", cell: ({ row }) => row.original.phone ?? "" },
-      { accessorKey: "email", header: "Email", cell: ({ row }) => row.original.email ?? "" },
-      { accessorKey: "taxNumber", header: "Tax number", cell: ({ row }) => row.original.taxNumber ?? "" },
-      { accessorKey: "invoicesCount", header: "Invoices" },
+      { accessorKey: "name", header: tr("Supplier"), cell: ({ row }) => <span className="font-medium text-ink">{row.original.name}</span> },
+      { accessorKey: "contactName", header: tr("Contact"), cell: ({ row }) => row.original.contactName ?? "" },
+      { accessorKey: "phone", header: tr("Phone"), cell: ({ row }) => row.original.phone ?? "" },
+      { accessorKey: "email", header: tr("Email"), cell: ({ row }) => row.original.email ?? "" },
+      { accessorKey: "taxNumber", header: tr("Tax number"), cell: ({ row }) => row.original.taxNumber ?? "" },
+      { accessorKey: "invoicesCount", header: tr("Invoices") },
     ],
     []
   );
@@ -67,12 +68,12 @@ export const SuppliersView: React.FC<SetupViewProps> = ({ can }) => {
       dialogSize="md"
       renderForm={(f, set) => (
         <FormSection columns={2}>
-          <Input label="Name" required value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />
-          <Input label="Contact person" value={f.contactName} onChange={(e) => set({ ...f, contactName: e.target.value })} />
-          <Input label="Phone" value={f.phone} onChange={(e) => set({ ...f, phone: e.target.value })} />
-          <Input label="Email" value={f.email} onChange={(e) => set({ ...f, email: e.target.value })} />
-          <Input label="Tax number" value={f.taxNumber} onChange={(e) => set({ ...f, taxNumber: e.target.value })} />
-          <Input label="Address" value={f.address} onChange={(e) => set({ ...f, address: e.target.value })} />
+          <Input label={tr("Name")} required value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />
+          <Input label={tr("Contact person")} value={f.contactName} onChange={(e) => set({ ...f, contactName: e.target.value })} />
+          <Input label={tr("Phone")} value={f.phone} onChange={(e) => set({ ...f, phone: e.target.value })} />
+          <Input label={tr("Email")} value={f.email} onChange={(e) => set({ ...f, email: e.target.value })} />
+          <Input label={tr("Tax number")} value={f.taxNumber} onChange={(e) => set({ ...f, taxNumber: e.target.value })} />
+          <Input label={tr("Address")} value={f.address} onChange={(e) => set({ ...f, address: e.target.value })} />
         </FormSection>
       )}
     />

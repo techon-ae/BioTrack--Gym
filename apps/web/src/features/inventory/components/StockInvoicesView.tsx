@@ -11,6 +11,7 @@ import { useInventoryAction, useStockInvoiceList, useSuppliers } from "../hooks/
 import { stockInvoicesApi, type StockInvoiceRow } from "../services/inventory.service";
 import { StockInvoiceDetailDialog } from "./StockInvoiceDetailDialog";
 import { StockInvoiceDialog, type StockInvoiceTarget } from "./StockInvoiceDialog";
+import { tr } from "@/i18n";
 
 const STATUS_TONE: Record<InvoiceStatus, "warning" | "success" | "danger"> = { DRAFT: "warning", POSTED: "success", VOID: "danger" };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -36,22 +37,22 @@ export const StockInvoicesView: React.FC<SetupViewProps> = ({ can, branches }) =
 
   const columns = useMemo<ColumnDef<StockInvoiceRow, unknown>[]>(() => {
     const menu = (i: StockInvoiceRow): RowMenuItem[] => {
-      const items: RowMenuItem[] = [{ label: "View", icon: Eye, onSelect: () => setViewing(i.id) }];
+      const items: RowMenuItem[] = [{ label: tr("View"), icon: Eye, onSelect: () => setViewing(i.id) }];
       if (i.status === "DRAFT" && canUpdate) {
-        items.push({ label: "Edit", icon: Pencil, onSelect: () => void edit(i.id) });
-        items.push({ label: "Post (add stock)", icon: CheckCircle2, onSelect: () => post.mutate(i.id) });
+        items.push({ label: tr("Edit"), icon: Pencil, onSelect: () => void edit(i.id) });
+        items.push({ label: tr("Post (add stock)"), icon: CheckCircle2, onSelect: () => post.mutate(i.id) });
       }
-      if (i.status === "POSTED" && canUpdate) items.push({ label: "Void", icon: Ban, tone: "danger", separated: true, onSelect: () => { setReason(""); setVoiding(i); } });
-      if (i.status === "DRAFT" && canDelete) items.push({ label: "Delete draft", icon: Trash2, tone: "danger", separated: true, onSelect: () => setDeleting(i) });
+      if (i.status === "POSTED" && canUpdate) items.push({ label: tr("Void"), icon: Ban, tone: "danger", separated: true, onSelect: () => { setReason(""); setVoiding(i); } });
+      if (i.status === "DRAFT" && canDelete) items.push({ label: tr("Delete draft"), icon: Trash2, tone: "danger", separated: true, onSelect: () => setDeleting(i) });
       return items;
     };
     return [
-      { accessorKey: "number", header: "No.", cell: ({ row }) => <span className="font-medium text-ink">{row.original.number}</span> },
-      { accessorKey: "invoiceDate", header: "Date" },
-      { id: "kind", header: "Kind", cell: ({ row }) => INVOICE_KIND_LABEL[row.original.kind] },
+      { accessorKey: "number", header: tr("No."), cell: ({ row }) => <span className="font-medium text-ink">{row.original.number}</span> },
+      { accessorKey: "invoiceDate", header: tr("Date") },
+      { id: "kind", header: tr("Kind"), cell: ({ row }) => tr(INVOICE_KIND_LABEL[row.original.kind]) },
       {
         id: "supplier",
-        header: "Supplier",
+        header: tr("Supplier"),
         cell: ({ row }) => (
           <span>
             {row.original.supplierName ?? ""}
@@ -59,11 +60,11 @@ export const StockInvoicesView: React.FC<SetupViewProps> = ({ can, branches }) =
           </span>
         ),
       },
-      { accessorKey: "branchName", header: "Branch" },
-      { accessorKey: "linesCount", header: "Lines" },
-      { accessorKey: "taxAmount", header: "Tax" },
-      { accessorKey: "total", header: "Total" },
-      { id: "status", header: "Status", cell: ({ row }) => <StatusBadge status={row.original.status} label={INVOICE_STATUS_LABEL[row.original.status]} tone={STATUS_TONE[row.original.status]} /> },
+      { accessorKey: "branchName", header: tr("Branch") },
+      { accessorKey: "linesCount", header: tr("Lines") },
+      { accessorKey: "taxAmount", header: tr("Tax") },
+      { accessorKey: "total", header: tr("Total") },
+      { id: "status", header: tr("Status"), cell: ({ row }) => <StatusBadge status={row.original.status} label={tr(INVOICE_STATUS_LABEL[row.original.status])} tone={STATUS_TONE[row.original.status]} /> },
       { id: "actions", header: "", enableHiding: false, cell: ({ row }) => <RowMenu items={menu(row.original)} label={`Actions for ${row.original.number}`} /> },
     ];
     // edit only reads the query client, which is stable.
@@ -79,37 +80,37 @@ export const StockInvoicesView: React.FC<SetupViewProps> = ({ can, branches }) =
             <>
               <Button variant="secondary" className="gap-1.5" onClick={() => setTarget({ kind: "OPENING_STOCK" })}>
                 <Plus className="w-3.5 h-3.5" />
-                Opening stock
+                {tr("Opening stock")}
               </Button>
               <Button variant="primary" className="gap-1.5" onClick={() => setTarget({ kind: "PURCHASE" })}>
                 <Plus className="w-3.5 h-3.5" />
-                Purchase invoice
+                {tr("Purchase invoice")}
               </Button>
             </>
           )
         }
       >
-        <SearchField value={f.search} onValueChange={(v) => list.setFilters({ search: v })} placeholder="Number, supplier or supplier invoice no." />
-        <FilterSelect label="Kind" value={f.kind} onChange={(e) => list.setFilters({ kind: e.target.value as typeof f.kind })}>
-          <option value="">All kinds</option>
+        <SearchField value={f.search} onValueChange={(v) => list.setFilters({ search: v })} placeholder={tr("Number, supplier or supplier invoice no.")} />
+        <FilterSelect label={tr("Kind")} value={f.kind} onChange={(e) => list.setFilters({ kind: e.target.value as typeof f.kind })}>
+          <option value="">{tr("All kinds")}</option>
           {STOCK_INVOICE_KINDS.map((k) => (
-            <option key={k} value={k}>{INVOICE_KIND_LABEL[k]}</option>
+            <option key={k} value={k}>{tr(INVOICE_KIND_LABEL[k])}</option>
           ))}
         </FilterSelect>
-        <FilterSelect label="Status" value={f.status} onChange={(e) => list.setFilters({ status: e.target.value as typeof f.status })}>
-          <option value="">Any status</option>
+        <FilterSelect label={tr("Status")} value={f.status} onChange={(e) => list.setFilters({ status: e.target.value as typeof f.status })}>
+          <option value="">{tr("Any status")}</option>
           {(["DRAFT", "POSTED", "VOID"] as const).map((s) => (
-            <option key={s} value={s}>{INVOICE_STATUS_LABEL[s]}</option>
+            <option key={s} value={s}>{tr(INVOICE_STATUS_LABEL[s])}</option>
           ))}
         </FilterSelect>
-        <FilterSelect label="Supplier" value={f.supplierId} onChange={(e) => list.setFilters({ supplierId: e.target.value })}>
-          <option value="">All suppliers</option>
+        <FilterSelect label={tr("Supplier")} value={f.supplierId} onChange={(e) => list.setFilters({ supplierId: e.target.value })}>
+          <option value="">{tr("All suppliers")}</option>
           {suppliers.items.map((s) => (
             <option key={s.id} value={s.id}>{s.name}</option>
           ))}
         </FilterSelect>
-        <FilterSelect label="Branch" value={f.branchId} onChange={(e) => list.setFilters({ branchId: e.target.value })}>
-          <option value="">All branches</option>
+        <FilterSelect label={tr("Branch")} value={f.branchId} onChange={(e) => list.setFilters({ branchId: e.target.value })}>
+          <option value="">{tr("All branches")}</option>
           {branches.map((b) => (
             <option key={b.id} value={b.id}>{b.name}</option>
           ))}
@@ -121,7 +122,7 @@ export const StockInvoicesView: React.FC<SetupViewProps> = ({ can, branches }) =
         data={list.data?.items ?? []}
         isLoading={list.isLoading}
         noun="invoice"
-        emptyMessage="No invoices match."
+        emptyMessage={tr("No invoices match.")}
         columnsKey="stock-invoices"
         onRowClick={(i) => setViewing(i.id)}
         serverPagination={{ page: list.page, pageSize: list.pageSize, total: list.data?.total ?? 0, onPageChange: list.setPage }}
@@ -133,9 +134,9 @@ export const StockInvoicesView: React.FC<SetupViewProps> = ({ can, branches }) =
       <FormDialog
         open={voiding !== null}
         onOpenChange={(o) => !o && setVoiding(null)}
-        title={`Void ${voiding?.number ?? ""}`}
-        description="Its stock is taken back out. A voided invoice cannot be posted again."
-        submitLabel="Void invoice"
+        title={tr("Void {number}", { number: voiding?.number })}
+        description={tr("Its stock is taken back out. A voided invoice cannot be posted again.")}
+        submitLabel={tr("Void invoice")}
         submitVariant="danger"
         isLoading={doVoid.isPending}
         onSubmit={(e) => {
@@ -143,15 +144,15 @@ export const StockInvoicesView: React.FC<SetupViewProps> = ({ can, branches }) =
           if (voiding) doVoid.mutate(voiding.id, { onSuccess: () => setVoiding(null) });
         }}
       >
-        <Input label="Reason" placeholder="Optional" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
+        <Input label={tr("Reason")} placeholder={tr("Optional")} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
       </FormDialog>
 
       <ConfirmDialog
         open={deleting !== null}
         onOpenChange={(o) => !o && setDeleting(null)}
-        title="Delete draft?"
-        description={`Draft ${deleting?.number ?? ""} will be deleted.`}
-        confirmLabel="Delete"
+        title={tr("Delete draft?")}
+        description={tr("Draft {number} will be deleted.", { number: deleting?.number })}
+        confirmLabel={tr("Delete")}
         variant="danger"
         isLoading={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}

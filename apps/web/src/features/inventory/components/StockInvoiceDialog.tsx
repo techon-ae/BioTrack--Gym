@@ -5,6 +5,7 @@ import { Button, Combobox, DatePicker, FormDialog, FormField, FormSection, Input
 import { fromCents, invoiceAmounts, QUANTITY_PATTERN, type StockInvoiceKind } from "@biometric/shared";
 import { useInventoryAction, useSuppliers } from "../hooks/useInventory";
 import { productsApi, stockInvoicesApi, type StockInvoiceDetail, type StockInvoiceInput } from "../services/inventory.service";
+import { tr } from "@/i18n";
 
 interface LineForm {
   key: number;
@@ -104,14 +105,14 @@ export const StockInvoiceDialog: React.FC<Props> = ({ target, today, branches, o
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.branchId) return setError("Pick the branch.");
-    if (!opening && !form.supplierId) return setError("Pick the supplier.");
-    if (form.lines.some((l) => !l.productId)) return setError("Pick a product on every line.");
-    if (form.lines.some((l) => !QUANTITY_PATTERN.test(l.quantity) || Number(l.quantity) <= 0)) return setError("Every quantity must be more than 0.");
-    if (form.lines.some((l) => !MONEY.test(l.unitPrice))) return setError("Enter the cost of every line such as 6 or 6.50.");
-    if (form.lines.some((l) => l.discount && !MONEY.test(l.discount))) return setError("Enter line discounts as amounts.");
-    if (form.lines.some((l) => !/^\d{1,3}(\.\d{1,2})?$/.test(l.taxRate) || Number(l.taxRate) > 100)) return setError("Tax rate must be between 0 and 100.");
-    if (new Set(form.lines.map((l) => l.productId)).size !== form.lines.length) return setError("A product is on two lines. Join them into one.");
+    if (!form.branchId) return setError(tr("Pick the branch."));
+    if (!opening && !form.supplierId) return setError(tr("Pick the supplier."));
+    if (form.lines.some((l) => !l.productId)) return setError(tr("Pick a product on every line."));
+    if (form.lines.some((l) => !QUANTITY_PATTERN.test(l.quantity) || Number(l.quantity) <= 0)) return setError(tr("Every quantity must be more than 0."));
+    if (form.lines.some((l) => !MONEY.test(l.unitPrice))) return setError(tr("Enter the cost of every line such as 6 or 6.50."));
+    if (form.lines.some((l) => l.discount && !MONEY.test(l.discount))) return setError(tr("Enter line discounts as amounts."));
+    if (form.lines.some((l) => !/^\d{1,3}(\.\d{1,2})?$/.test(l.taxRate) || Number(l.taxRate) > 100)) return setError(tr("Tax rate must be between 0 and 100."));
+    if (new Set(form.lines.map((l) => l.productId)).size !== form.lines.length) return setError(tr("A product is on two lines. Join them into one."));
     save.mutate(
       {
         kind: form.kind,
@@ -133,7 +134,10 @@ export const StockInvoiceDialog: React.FC<Props> = ({ target, today, branches, o
     );
   };
 
-  const title = `${editId ? "Edit" : "Enter"} ${opening ? "opening stock" : "purchase invoice"}${editId ? ` ${target && "edit" in target ? target.edit.number : ""}` : ""}`;
+  const number = target && "edit" in target ? target.edit.number : "";
+  const title = editId
+    ? tr(opening ? "Edit opening stock {number}" : "Edit purchase invoice {number}", { number })
+    : tr(opening ? "Enter opening stock" : "Enter purchase invoice");
 
   return (
     <FormDialog
@@ -142,34 +146,34 @@ export const StockInvoiceDialog: React.FC<Props> = ({ target, today, branches, o
       title={title}
       size="xl"
       onSubmit={submit}
-      submitLabel={form.post ? "Save and post" : "Save draft"}
+      submitLabel={form.post ? tr("Save and post") : tr("Save draft")}
       isLoading={save.isPending}
-      footerNote={error ? <span className="text-bad">{error}</span> : <span>Total <strong className="text-ink">{fromCents(totals.totalCents)}</strong>{totals.taxCents ? ` (tax ${fromCents(totals.taxCents)})` : ""}</span>}
+      footerNote={error ? <span className="text-bad">{error}</span> : <span>{tr("Total")} <strong className="text-ink">{fromCents(totals.totalCents)}</strong>{totals.taxCents ? ` (${tr("Tax").toLowerCase()} ${fromCents(totals.taxCents)})` : ""}</span>}
     >
       <FormSection columns={3}>
-        <Select label="Branch" required value={form.branchId} onChange={(e) => set({ branchId: e.target.value })} disabled={!!editId}>
+        <Select label={tr("Branch")} required value={form.branchId} onChange={(e) => set({ branchId: e.target.value })} disabled={!!editId}>
           {branches.map((b) => (
             <option key={b.id} value={b.id}>{b.name}</option>
           ))}
         </Select>
-        <FormField label="Invoice date" required>
+        <FormField label={tr("Invoice date")} required>
           <DatePicker value={form.invoiceDate} onChange={(v) => set({ invoiceDate: v })} max={today} />
         </FormField>
         {!opening && (
-          <Select label="Supplier" required value={form.supplierId} onChange={(e) => set({ supplierId: e.target.value })}>
-            <option value="">Pick a supplier</option>
+          <Select label={tr("Supplier")} required value={form.supplierId} onChange={(e) => set({ supplierId: e.target.value })}>
+            <option value="">{tr("Pick a supplier")}</option>
             {suppliers.items.filter((s) => s.isActive || s.id === form.supplierId).map((s) => (
               <option key={s.id} value={s.id}>{s.name}</option>
             ))}
           </Select>
         )}
-        {!opening && <Input label="Supplier invoice no." value={form.supplierRef} onChange={(e) => set({ supplierRef: e.target.value })} />}
+        {!opening && <Input label={tr("Supplier invoice no.")} value={form.supplierRef} onChange={(e) => set({ supplierRef: e.target.value })} />}
       </FormSection>
 
       <div className="mt-4 space-y-2">
         <div className="hidden sm:grid grid-cols-[minmax(0,3fr)_5rem_6rem_6rem_5rem_2rem] gap-2 text-xs font-semibold uppercase text-ink-3">
-          <span>Product</span>
-          <span>Qty</span>
+          <span>{tr("Product")}</span>
+          <span>{tr("Qty")}</span>
           <span>{opening ? "Cost each" : "Cost each"}</span>
           <span>{opening ? "" : "Discount"}</span>
           <span>{opening ? "" : "Tax %"}</span>
@@ -187,26 +191,26 @@ export const StockInvoiceDialog: React.FC<Props> = ({ target, today, branches, o
               }}
               onSearchChange={setSearch}
               isLoading={products.isFetching}
-              placeholder="Search name, SKU or barcode"
+              placeholder={tr("Search name, SKU or barcode")}
             />
-            <Input aria-label="Quantity" inputMode="decimal" value={l.quantity} onChange={(e) => setLine(l.key, { quantity: e.target.value })} />
-            <Input aria-label="Cost each" inputMode="decimal" value={l.unitPrice} onChange={(e) => setLine(l.key, { unitPrice: e.target.value })} />
-            {opening ? <span /> : <Input aria-label="Line discount" inputMode="decimal" placeholder="0.00" value={l.discount} onChange={(e) => setLine(l.key, { discount: e.target.value })} />}
-            {opening ? <span /> : <Input aria-label="Tax rate" inputMode="decimal" value={l.taxRate} onChange={(e) => setLine(l.key, { taxRate: e.target.value })} />}
-            <Button type="button" variant="ghost" aria-label="Remove line" disabled={form.lines.length === 1} onClick={() => set({ lines: form.lines.filter((x) => x.key !== l.key) })}>
+            <Input aria-label={tr("Quantity")} inputMode="decimal" value={l.quantity} onChange={(e) => setLine(l.key, { quantity: e.target.value })} />
+            <Input aria-label={tr("Cost each")} inputMode="decimal" value={l.unitPrice} onChange={(e) => setLine(l.key, { unitPrice: e.target.value })} />
+            {opening ? <span /> : <Input aria-label={tr("Line discount")} inputMode="decimal" placeholder="0.00" value={l.discount} onChange={(e) => setLine(l.key, { discount: e.target.value })} />}
+            {opening ? <span /> : <Input aria-label={tr("Tax rate")} inputMode="decimal" value={l.taxRate} onChange={(e) => setLine(l.key, { taxRate: e.target.value })} />}
+            <Button type="button" variant="ghost" aria-label={tr("Remove line")} disabled={form.lines.length === 1} onClick={() => set({ lines: form.lines.filter((x) => x.key !== l.key) })}>
               <Trash2 className="w-4 h-4" />
             </Button>
           </div>
         ))}
         <Button type="button" variant="outline" className="gap-1.5" onClick={() => set({ lines: [...form.lines, newLine()] })}>
           <Plus className="w-3.5 h-3.5" />
-          Add line
+          {tr("Add line")}
         </Button>
       </div>
 
       <FormSection columns={2}>
-        <Input label="Notes" value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
-        <FormField label="Post now" hint="Posting adds the stock. A draft can still be changed.">
+        <Input label={tr("Notes")} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
+        <FormField label={tr("Post now")} hint={tr("Posting adds the stock. A draft can still be changed.")}>
           <Switch checked={form.post} onCheckedChange={(v) => set({ post: v })} />
         </FormField>
       </FormSection>

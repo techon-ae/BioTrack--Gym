@@ -2,6 +2,7 @@ import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
+import { tr } from "@/i18n";
 import { useCrudList } from "@/features/gym-setup/hooks/useSetupList";
 import {
   categoriesApi, productsApi, stockInvoicesApi, suppliersApi,
@@ -69,6 +70,6 @@ export function useInventoryAction<Input>(fn: (input: Input) => Promise<{ messag
       toast.success(res.message);
       queryClient.invalidateQueries({ queryKey: inventoryKeys.all });
     },
-    onError: (err) => toast.error(errorMessage(err, failText)),
+    onError: (err) => toast.error(errorMessage(err, tr(failText))),
   });
 }

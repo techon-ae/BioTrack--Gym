@@ -3,6 +3,7 @@ import { FormDialog, FormField, FormSection, Input, Select, Switch } from "@biom
 import { PRODUCT_IMAGE_MAX_BYTES, QUANTITY_PATTERN } from "@biometric/shared";
 import { useInventoryAction, useProductCategories } from "../hooks/useInventory";
 import { productsApi, type ProductInput, type ProductItem } from "../services/inventory.service";
+import { tr } from "@/i18n";
 
 interface Form {
   name: string;
@@ -100,8 +101,8 @@ export const ProductDialog: React.FC<Props> = ({ target, onClose }) => {
 
   const pick = (f: File | undefined) => {
     if (!f) return setFile(null);
-    if (f.size > PRODUCT_IMAGE_MAX_BYTES) return setError("The picture is too large (max 1 MB).");
-    if (f.type !== "image/png" && f.type !== "image/jpeg") return setError("The picture must be a PNG or JPEG image.");
+    if (f.size > PRODUCT_IMAGE_MAX_BYTES) return setError(tr("The picture is too large (max 1 MB)."));
+    if (f.type !== "image/png" && f.type !== "image/jpeg") return setError(tr("The picture must be a PNG or JPEG image."));
     setError(null);
     setFile(f);
     setRemoveImage(false);
@@ -111,33 +112,33 @@ export const ProductDialog: React.FC<Props> = ({ target, onClose }) => {
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={editing ? `Edit ${editing.name}` : "Add product"}
+      title={editing ? tr("Edit {name}", { name: editing.name }) : tr("Add product")}
       size="md"
       onSubmit={submit}
-      submitLabel="Save"
+      submitLabel={tr("Save")}
       isLoading={save.isPending}
       footerNote={error ? <span className="text-bad">{error}</span> : undefined}
     >
       <FormSection columns={2}>
-        <Input label="Name" required value={form.name} onChange={(e) => set({ name: e.target.value })} />
-        <Input label="SKU" required value={form.sku} onChange={(e) => set({ sku: e.target.value })} />
-        <Input label="Barcode" value={form.barcode} onChange={(e) => set({ barcode: e.target.value })} />
-        <Select label="Group" value={form.categoryId} onChange={(e) => set({ categoryId: e.target.value })}>
-          <option value="">None</option>
+        <Input label={tr("Name")} required value={form.name} onChange={(e) => set({ name: e.target.value })} />
+        <Input label={tr("SKU")} required value={form.sku} onChange={(e) => set({ sku: e.target.value })} />
+        <Input label={tr("Barcode")} value={form.barcode} onChange={(e) => set({ barcode: e.target.value })} />
+        <Select label={tr("Group")} value={form.categoryId} onChange={(e) => set({ categoryId: e.target.value })}>
+          <option value="">{tr("None")}</option>
           {categories.items.filter((c) => c.isActive || c.id === form.categoryId).map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </Select>
-        <Input label="Sale price" required inputMode="decimal" value={form.salePrice} onChange={(e) => set({ salePrice: e.target.value })} />
-        <Input label="Cost price" inputMode="decimal" value={form.costPrice} onChange={(e) => set({ costPrice: e.target.value })} />
-        <Input label="Tax rate (%)" inputMode="decimal" value={form.taxRate} onChange={(e) => set({ taxRate: e.target.value })} />
-        <Input label="Unit" placeholder="pcs, kg, bottle" value={form.unit} onChange={(e) => set({ unit: e.target.value })} />
-        <Input label="Minimum stock" inputMode="decimal" placeholder="No warning" value={form.minStock} onChange={(e) => set({ minStock: e.target.value })} disabled={!form.trackStock} />
-        <FormField label="Count stock" hint="Off for items with no stock to count.">
+        <Input label={tr("Sale price")} required inputMode="decimal" value={form.salePrice} onChange={(e) => set({ salePrice: e.target.value })} />
+        <Input label={tr("Cost price")} inputMode="decimal" value={form.costPrice} onChange={(e) => set({ costPrice: e.target.value })} />
+        <Input label={tr("Tax rate (%)")} inputMode="decimal" value={form.taxRate} onChange={(e) => set({ taxRate: e.target.value })} />
+        <Input label={tr("Unit")} placeholder={tr("pcs, kg, bottle")} value={form.unit} onChange={(e) => set({ unit: e.target.value })} />
+        <Input label={tr("Minimum stock")} inputMode="decimal" placeholder={tr("No warning")} value={form.minStock} onChange={(e) => set({ minStock: e.target.value })} disabled={!form.trackStock} />
+        <FormField label={tr("Count stock")} hint={tr("Off for items with no stock to count.")}>
           <Switch checked={form.trackStock} onCheckedChange={(v) => set({ trackStock: v })} />
         </FormField>
         <div className="sm:col-span-2">
-          <FormField label="Picture" hint="PNG or JPEG, up to 1 MB.">
+          <FormField label={tr("Picture")} hint={tr("PNG or JPEG, up to 1 MB.")}>
             <div className="flex items-center gap-3">
               {editing?.imageVersion && !file && !removeImage && (
                 <img src={productsApi.imageUrl(editing.id, editing.imageVersion)} alt="" className="h-14 w-14 rounded-md object-cover border border-line" />
@@ -145,7 +146,7 @@ export const ProductDialog: React.FC<Props> = ({ target, onClose }) => {
               <input type="file" accept="image/png,image/jpeg" onChange={(e) => pick(e.target.files?.[0])} className="text-sm" />
               {editing?.imageVersion && !file && !removeImage && (
                 <button type="button" className="text-sm text-bad" onClick={() => setRemoveImage(true)}>
-                  Remove picture
+                  {tr("Remove picture")}
                 </button>
               )}
             </div>
