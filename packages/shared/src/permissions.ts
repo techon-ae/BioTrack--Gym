@@ -116,6 +116,58 @@ export const PERMISSION_MODULES = [
     },
   },
   {
+    key: "memberships",
+    label: "Memberships",
+    description: "Plans attached to members: stop, activate, renew, invoices.",
+    area: "Gym",
+    enforced: true,
+    hints: {
+      read: "See memberships and invoices",
+      create: "Sell memberships and take payments",
+      update: "Edit, stop, activate and renew memberships",
+      delete: "Cancel memberships",
+    },
+  },
+  {
+    key: "subscription_plans",
+    label: "Plans and plan groups",
+    description: "The plans the gym sells and their groups.",
+    area: "Gym",
+    enforced: true,
+    hints: {
+      read: "See plans",
+      create: "Add plans and groups",
+      update: "Edit or switch off plans",
+      delete: "Delete unused plans",
+    },
+  },
+  {
+    key: "payment_methods",
+    label: "Payment methods",
+    description: "How people pay: cash, card, transfer.",
+    area: "Gym",
+    enforced: true,
+    hints: {
+      read: "See payment methods",
+      create: "Add payment methods",
+      update: "Edit or switch off payment methods",
+      delete: "Delete unused payment methods",
+    },
+  },
+  {
+    key: "discounts",
+    label: "Discounts",
+    description: "Offers taken off a price.",
+    area: "Gym",
+    enforced: true,
+    hints: {
+      read: "See discounts",
+      create: "Add discounts",
+      update: "Edit or switch off discounts",
+      delete: "Delete unused discounts",
+    },
+  },
+  {
     key: "reports",
     label: "Reports & Export",
     description: "Reports and export (CSV, Excel, PDF).",
@@ -428,7 +480,7 @@ export const MODULE_KEYS: readonly ModuleKey[] = PERMISSION_MODULES.map((m) => m
  * devices or accounts is never stuck with empty choices. Data access still limits the lists.
  */
 export const STRUCTURE_LIST_READERS = {
-  branches: ["branches", "members", "devices", "users"],
+  branches: ["branches", "members", "devices", "users", "memberships", "subscription_plans"],
   departments: ["departments", "members", "users"],
   designations: ["designations", "members"],
 } as const satisfies Record<"branches" | "departments" | "designations", readonly ModuleKey[]>;
@@ -506,11 +558,20 @@ const STRUCTURE_READ: Overrides = {
   designations: readOnly(),
 };
 
+/** Front desk work: sell and manage memberships; setup lists are read for the forms. */
+const GYM_DESK: Overrides = {
+  memberships: fullAccess(),
+  subscription_plans: readOnly(),
+  payment_methods: readOnly(),
+  discounts: readOnly(),
+};
+
 /** Defaults keep today's access: what each role could already see or do. */
 export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
   COMPANY_ADMIN: buildRole({}, fullAccess),
   HR_ADMIN: buildRole({
     ...STRUCTURE_READ,
+    ...GYM_DESK,
     members: fullAccess(),
     member_groups: fullAccess(),
     punches: readOnly(),
@@ -519,6 +580,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
   }),
   BRANCH_ADMIN: buildRole({
     ...STRUCTURE_READ,
+    ...GYM_DESK,
     members: fullAccess(),
     member_groups: fullAccess(),
     devices: fullAccess(),
@@ -528,6 +590,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
   }),
   MANAGER: buildRole({
     ...STRUCTURE_READ,
+    memberships: readOnly(),
     members: readOnly(),
     member_groups: readOnly(),
   }),
@@ -575,5 +638,9 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
     reports: pick(flags.canExportReports, readOnly()),
     users: manager ? defaults.users : noAccess(),
     audit_logs: defaults.audit_logs,
+    memberships: defaults.memberships,
+    subscription_plans: defaults.subscription_plans,
+    payment_methods: defaults.payment_methods,
+    discounts: defaults.discounts,
   };
 }

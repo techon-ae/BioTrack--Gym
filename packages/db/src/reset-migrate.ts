@@ -22,7 +22,7 @@ async function main() {
       __dirname,
       "..",
       "drizzle",
-      "0000_romantic_tyger_tiger.sql"
+      "0000_gym_baseline.sql"
     );
     console.log(`Reading SQL file: ${sqlFilePath}`);
     const fullSql = fs.readFileSync(sqlFilePath, "utf-8");
@@ -59,7 +59,7 @@ async function main() {
     `);
     await client.query(`
       INSERT INTO drizzle."__drizzle_migrations" (hash, created_at)
-      VALUES ('0000_romantic_tyger_tiger', 1793613700000);
+      VALUES ('0000_gym_baseline', 1797240283303);
     `);
     console.log("✅ Recorded migration in __drizzle_migrations.");
   } finally {

@@ -39,6 +39,16 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
       };
     case "departments":
       return { title: "Departments", description: "Teams inside each branch and who leads them." };
+    case "memberships":
+      return { title: "Memberships", description: "Sold memberships, what is owed and what ends soon." };
+    case "plans":
+      return { title: "Plans", description: "Subscription plans with their length, price and permitted days." };
+    case "plan-groups":
+      return { title: "Plan groups", description: "Groups that sort the subscription plans." };
+    case "payment-methods":
+      return { title: "Payment methods", description: "Ways members can pay." };
+    case "discounts":
+      return { title: "Discounts", description: "Discounts and codes for memberships and sales." };
     case "designations":
       return { title: "Designations", description: "Job titles, and the branches and departments that use them." };
     case "members":

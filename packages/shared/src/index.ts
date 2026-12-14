@@ -8,6 +8,7 @@ export * from "./employment.js";
 export * from "./pins.js";
 export * from "./company-profile.js";
 export * from "./reports.js";
+export * from "./memberships.js";
 
 export * from "./permissions.js";
 export * from "./member-profile.js";
