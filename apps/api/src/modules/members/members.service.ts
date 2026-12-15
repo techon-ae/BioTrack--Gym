@@ -609,7 +609,16 @@ export class MembersService {
         throw new ConflictException("A login account is linked to this member. Unlink or delete the account first (Settings > Accounts).");
       }
 
-      await tx.delete(members).where(eq(members.id, memberId));
+      try {
+        await tx.delete(members).where(eq(members.id, memberId));
+      } catch (err) {
+        // 23001 / 23503: memberships, payments, invoices or other records still point at this member.
+        const code = (err as { cause?: { code?: string }; code?: string }).cause?.code ?? (err as { code?: string }).code;
+        if (code === "23001" || code === "23503") {
+          throw new ConflictException("This member has memberships, payments or other records, so they cannot be deleted. Use End employment instead: the history is kept.");
+        }
+        throw err;
+      }
       await tx.insert(audit_logs).values({
         organization_id: organizationId,
         user_id: actorUserId,
