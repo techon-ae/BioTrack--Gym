@@ -163,6 +163,8 @@ export async function seedGymDemo(
         stop_days_used: 7,
         max_stop_days: 14,
         created_by_user_id: by,
+        // Sold on its start day, so the "sold in the dates" reports have a history.
+        created_at: new Date(`${johnStart}T09:00:00Z`),
       })
       .returning();
     await tx.insert(member_subscription_events).values([
@@ -181,6 +183,7 @@ export async function seedGymDemo(
       .values({
         organization_id: orgId, member_id: sarahId, plan_id: monthly.id, branch_id: branchId, plan_name: monthly.name, invoice_number: "MS-000002",
         start_date: sarahOldStart, end_date: sarahOldEnd, status: "EXPIRED", price: "300.00", total_amount: "300.00", created_by_user_id: by,
+        created_at: new Date(`${sarahOldStart}T09:00:00Z`),
       })
       .returning();
     const [sarahNew] = await tx
@@ -189,6 +192,7 @@ export async function seedGymDemo(
         organization_id: orgId, member_id: sarahId, plan_id: monthly.id, branch_id: branchId, plan_name: monthly.name, invoice_number: "MS-000003",
         start_date: sarahNewStart, end_date: sarahNewEnd, status: "ACTIVE", price: "300.00", total_amount: "300.00",
         renewed_from_id: sarahOld.id, created_by_user_id: by,
+        created_at: new Date(`${sarahNewStart}T09:00:00Z`),
       })
       .returning();
     await tx.insert(member_subscription_events).values([
