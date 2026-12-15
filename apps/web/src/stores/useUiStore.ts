@@ -39,6 +39,9 @@ interface UiState {
   toggleSound: () => void;
 }
 
+/** Menu sections that start folded, so the first screen shows short headings instead of every page. */
+export const DEFAULT_CLOSED_NAV = ["Inventory", "Gym setup", "Organization", "Workforce", "My Department"];
+
 export const useUiStore = create<UiState>()(
   persist(
     (set) => ({
@@ -48,12 +51,12 @@ export const useUiStore = create<UiState>()(
       selectedBranch: "ALL",
       setSelectedBranch: (branch) => set({ selectedBranch: branch }),
 
-      isSidebarCollapsed: true,
+      isSidebarCollapsed: false,
       toggleSidebar: () =>
         set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
       setSidebarCollapsed: (collapsed) => set({ isSidebarCollapsed: collapsed }),
 
-      closedNavSections: [],
+      closedNavSections: [...DEFAULT_CLOSED_NAV],
       setNavSectionOpen: (category, open) =>
         set((state) => {
           if (state.closedNavSections.includes(category) !== open) return state;
@@ -78,9 +81,9 @@ export const useUiStore = create<UiState>()(
     }),
     {
       name: "biometric-mphasis-ui-store",
-      version: 2,
-      // v2: the sidebar starts as the slim icon rail for everyone once; people can still expand it.
-      migrate: (state) => ({ ...(state as object), isSidebarCollapsed: true }),
+      version: 3,
+      // v3: the sidebar starts open, with only the first sections unfolded; people can still collapse it.
+      migrate: (state) => ({ ...(state as object), isSidebarCollapsed: false, closedNavSections: [...DEFAULT_CLOSED_NAV] }),
       partialize: (state) => ({
         language: state.language,
         selectedBranch: state.selectedBranch,

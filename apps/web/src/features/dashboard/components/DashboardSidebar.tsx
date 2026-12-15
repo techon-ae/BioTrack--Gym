@@ -67,7 +67,7 @@ const NAV_GROUPS: { id: string; label: string; categories: string[] }[] = [
 /** "DAILY OPERATION  -": a muted heading that folds its group of pages. */
 /** A small heading over a group of menu sections. Not a button: every group is always open. */
 const GroupLabel: React.FC<{ label: string }> = ({ label }) => (
-  <p className="px-2.5 pb-1.5 pt-4 text-[11px] font-medium uppercase tracking-wider text-ink-3">{label}</p>
+  <p className="px-2.5 pb-1.5 pt-5 text-xs font-semibold text-ink-3">{label}</p>
 );
 
 export interface NavSection {

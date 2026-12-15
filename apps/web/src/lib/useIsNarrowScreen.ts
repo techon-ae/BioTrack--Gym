@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
-const QUERY = "(max-width: 1023px)";
+const QUERY = "(max-width: 767px)";
 
-/** True below laptop width (under 1024 px), where the sidebar always shows as the icon rail. */
+/** True on a phone-width window (under 768 px), where the sidebar always shows as the icon rail. */
 export function useIsNarrowScreen(): boolean {
   const [narrow, setNarrow] = useState(() => (typeof window === "undefined" ? false : window.matchMedia(QUERY).matches));
   useEffect(() => {
