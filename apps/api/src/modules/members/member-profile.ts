@@ -8,6 +8,7 @@ export interface ProfileColumns {
   gender: string | null;
   birth_date: string | null;
   passport_no: string | null;
+  reference_no: string | null;
   card_no: string | null;
   device_privilege: string;
 }
@@ -27,6 +28,7 @@ export function profileForCreate(dto: MemberProfileDto): ProfileColumns {
     gender: dto.gender || null,
     birth_date: dto.birthDate || null,
     passport_no: text(dto.passportNo),
+    reference_no: text(dto.referenceNo),
     card_no: text(dto.cardNo),
     device_privilege: dto.devicePrivilege ?? "USER",
   });
@@ -39,6 +41,7 @@ export function profileForUpdate(dto: MemberProfileDto, current: ProfileColumns)
     gender: dto.gender !== undefined ? dto.gender || null : current.gender,
     birth_date: dto.birthDate !== undefined ? dto.birthDate || null : current.birth_date,
     passport_no: dto.passportNo !== undefined ? text(dto.passportNo) : current.passport_no,
+    reference_no: dto.referenceNo !== undefined ? text(dto.referenceNo) : current.reference_no,
     card_no: dto.cardNo !== undefined ? text(dto.cardNo) : current.card_no,
     device_privilege: dto.devicePrivilege ?? current.device_privilege,
   });

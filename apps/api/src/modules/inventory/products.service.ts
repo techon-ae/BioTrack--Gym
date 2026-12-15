@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadGatewayException, BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { and, asc, eq, ilike, or, product_categories, product_images, products, sql, stock_movements } from "@biometric/db";
 import { PRODUCT_IMAGE_MAX_BYTES } from "@biometric/shared";
+import { ImageStorageService } from "../../common/storage/image-storage.service";
 import { DatabaseService } from "../../database/database.service";
 import { assertCompanyWide, narrowToBranch, scopeOf } from "../../common/scope/scope-filter";
 import { imageType, type UploadedImage } from "../../common/utils/image-type";
@@ -68,7 +69,12 @@ const like = (text: string) => `%${text.trim().replace(/[\\%_]/g, (c) => `\\${c}
 /** Shop items: prices, minimum stock, stock on hand per branch and one picture each. */
 @Injectable()
 export class ProductsService {
-  constructor(private readonly database: DatabaseService) {}
+  private readonly log = new Logger(ProductsService.name);
+
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly storage: ImageStorageService
+  ) {}
 
   private get db() {
     return this.database.db;
@@ -225,11 +231,16 @@ export class ProductsService {
     if (!type) throw new BadRequestException("The picture must be a PNG or JPEG image.");
     await this.mustExist(org, id);
     const now = new Date();
+    // In Cloudinary the same public id is overwritten, so a new picture replaces the old one there.
+    const cloud = this.storage.cloudEnabled ? await this.uploadToCloud(org, id, file.buffer, type) : null;
+    const where = cloud
+      ? { data: null, cloud_url: cloud.url, cloud_public_id: cloud.publicId }
+      : { data: file.buffer, cloud_url: null, cloud_public_id: null };
     await this.db.transaction(async (tx) => {
       await tx
         .insert(product_images)
-        .values({ product_id: id, organization_id: org, content_type: type, data: file.buffer, updated_at: now })
-        .onConflictDoUpdate({ target: product_images.product_id, set: { content_type: type, data: file.buffer, updated_at: now } });
+        .values({ product_id: id, organization_id: org, content_type: type, ...where, updated_at: now })
+        .onConflictDoUpdate({ target: product_images.product_id, set: { content_type: type, ...where, updated_at: now } });
       await writeAudit(tx, auditLine(user, "PRODUCT_IMAGE_CHANGED", "products", id));
     });
     return { id, message: "Picture saved." };
@@ -238,19 +249,34 @@ export class ProductsService {
   async removeImage(user: UserResponseDto, id: string) {
     assertCompanyWide(scopeOf(user), "change products");
     const org = orgOf(user);
-    await this.db.transaction(async (tx) => {
-      await tx.delete(product_images).where(and(eq(product_images.product_id, id), eq(product_images.organization_id, org)));
+    const removed = await this.db.transaction(async (tx) => {
+      const rows = await tx
+        .delete(product_images)
+        .where(and(eq(product_images.product_id, id), eq(product_images.organization_id, org)))
+        .returning({ publicId: product_images.cloud_public_id });
       await writeAudit(tx, auditLine(user, "PRODUCT_IMAGE_REMOVED", "products", id));
+      return rows[0];
     });
+    if (removed?.publicId) await this.storage.remove(removed.publicId);
     return { id, message: "Picture removed." };
   }
 
-  async image(user: UserResponseDto, id: string): Promise<{ contentType: string; data: Buffer } | null> {
+  /** Either the bytes (kept in our database) or an address to send the browser to (kept in Cloudinary). */
+  async image(user: UserResponseDto, id: string): Promise<{ contentType: string; data: Buffer } | { redirectTo: string } | null> {
     const [row] = await this.db
-      .select({ contentType: product_images.content_type, data: product_images.data })
+      .select({ contentType: product_images.content_type, data: product_images.data, url: product_images.cloud_url })
       .from(product_images)
       .where(and(eq(product_images.product_id, id), eq(product_images.organization_id, orgOf(user))));
-    return row ?? null;
+    if (!row) return null;
+    if (row.url) return { redirectTo: row.url };
+    return row.data ? { contentType: row.contentType, data: row.data } : null;
+  }
+
+  private uploadToCloud(org: string, id: string, bytes: Buffer, contentType: string) {
+    return this.storage.upload(bytes, contentType, `biogym/${org}/products/${id}`).catch((err: unknown) => {
+      this.log.error(`Cloudinary upload failed: ${err instanceof Error ? err.message : String(err)}`);
+      throw new BadGatewayException("The picture could not be saved to the picture storage. Try again.");
+    });
   }
 
   private async mustExist(org: string, id: string) {

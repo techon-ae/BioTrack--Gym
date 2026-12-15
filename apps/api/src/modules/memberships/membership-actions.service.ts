@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import {
   and,
   discounts,
@@ -22,6 +22,7 @@ import {
   normalizePermittedDays,
   planEndDate,
   renewalStart,
+  Role,
   stopProblem,
   toCents,
   type SubscriptionStatus,
@@ -33,6 +34,7 @@ import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { auditLine, orgOf, writeAudit } from "../gym-setup/setup-util";
 import type { CreateMembershipDto, PaymentInputDto, ReasonDto, RenewMembershipDto, UpdateMembershipDto } from "./dto/memberships.dto";
 import { MembershipsService } from "./memberships.service";
+import { loadGymRules } from "../gym-settings/gym-rules";
 
 type Terms = Pick<CreateMembershipDto, "trainerUserId" | "price" | "discountId" | "extraDiscount" | "permittedDays" | "notes">;
 
@@ -235,6 +237,7 @@ export class MembershipActionsService {
         trainerUserId: s.trainer_user_id,
         permittedDays: s.permitted_days,
         invoiceNumber: s.invoice_number,
+        createdAt: s.created_at,
       })
       .from(s)
       .where(and(eq(s.id, id), eq(s.organization_id, orgOf(user))))
@@ -242,6 +245,17 @@ export class MembershipActionsService {
     if (!row) throw new NotFoundException("Membership not found.");
     assertBranchesWritable(scopeOf(user), row.branchId);
     return row;
+  }
+
+  /** Staff (not the Company Admin) may change or cancel a membership only for the days the gym settings allow after the sale. */
+  private async assertStaffMayChange(tx: DbOrTx, user: UserResponseDto, sub: { createdAt: Date }) {
+    if (user.role === Role.COMPANY_ADMIN) return;
+    const { employeeEditDays } = await loadGymRules(tx, orgOf(user));
+    if (employeeEditDays === null) return;
+    const ageDays = (Date.now() - sub.createdAt.getTime()) / 86_400_000;
+    if (ageDays > employeeEditDays) {
+      throw new ForbiddenException(`Staff can change or cancel a membership only within ${employeeEditDays} day(s) of the sale. Ask a Company Admin.`);
+    }
   }
 
   private async paidCents(tx: DbOrTx, id: string) {
@@ -271,6 +285,7 @@ export class MembershipActionsService {
     await this.db.transaction(async (tx) => {
       const sub = await this.locked(tx, user, id);
       if (sub.status === "CANCELLED") throw new BadRequestException("A cancelled membership cannot be changed.");
+      await this.assertStaffMayChange(tx, user, sub);
       if (dto.endDate < dto.startDate) throw new BadRequestException("The end date is before the start date.");
       await this.assertTrainer(tx, org, dto.trainerUserId);
       const plan = await this.plan(tx, org, sub.planId);
@@ -302,6 +317,7 @@ export class MembershipActionsService {
     const today = await this.memberships.today(orgOf(user));
     await this.db.transaction(async (tx) => {
       const sub = await this.locked(tx, user, id);
+      if (!(await loadGymRules(tx, orgOf(user))).allowStop) throw new BadRequestException("Stopping memberships is turned off in the gym settings.");
       const problem = stopProblem(sub, today);
       if (problem) throw new BadRequestException(problem);
       await tx.update(s).set({ status: "STOPPED", stopped_on: today, updated_at: new Date() }).where(eq(s.id, id));
@@ -352,6 +368,7 @@ export class MembershipActionsService {
     await this.db.transaction(async (tx) => {
       const sub = await this.locked(tx, user, id);
       if (sub.status === "CANCELLED") throw new BadRequestException("This membership is already cancelled.");
+      await this.assertStaffMayChange(tx, user, sub);
       await tx.update(s).set({ status: "CANCELLED", stopped_on: null, updated_at: new Date() }).where(eq(s.id, id));
       await this.event(tx, user, id, "CANCELLED", today, sub.endDate, sub.endDate, dto.reason);
       await writeAudit(tx, auditLine(user, "MEMBERSHIP_CANCELLED", "member_subscriptions", id, { invoice: sub.invoiceNumber }));

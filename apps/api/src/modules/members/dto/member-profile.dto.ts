@@ -29,6 +29,12 @@ export class MemberProfileDto {
   @MaxLength(50)
   passportNo?: string;
 
+  @ApiPropertyOptional({ example: "REF-1042", description: "The gym own reference number" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  referenceNo?: string;
+
   @ApiPropertyOptional({ example: "1234567890", description: "Card number the terminal reads (digits)" })
   @IsOptional()
   @Matches(/^[0-9]{0,10}$/, { message: "Card number must be digits only" })

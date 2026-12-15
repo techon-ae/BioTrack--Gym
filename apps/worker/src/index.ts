@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { createDbConnection } from "@biometric/db";
 import { PullScheduler } from "./pull-scheduler";
+import { WhatsAppScheduler } from "./whatsapp/whatsapp-scheduler";
 import { TimmyHttpPullDriver, ZktecoPullDriver } from "@biometric/punch-core";
 
 /**

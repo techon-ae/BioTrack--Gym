@@ -35,6 +35,8 @@ export const members = pgTable(
     gender: varchar("gender", { length: 10 }),
     birth_date: date("birth_date"),
     passport_no: varchar("passport_no", { length: 50 }),
+    // The gym's own reference (a paper form number, a referral code). Required or unique per company when the gym settings say so.
+    reference_no: varchar("reference_no", { length: 50 }),
     // Digits the terminal reads from a card; written to the terminal when the person is added there.
     card_no: varchar("card_no", { length: 10 }),
     // USER = punch only, ADMIN = may open the terminal menu.

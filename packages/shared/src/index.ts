@@ -21,3 +21,4 @@ export * from "./device-status.js";
 export * from "./company-validity.js";
 export * from "./gym-dashboard.js";
 export * from "./visits.js";
+export * from "./whatsapp.js";

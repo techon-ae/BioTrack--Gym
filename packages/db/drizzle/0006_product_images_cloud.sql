@@ -1,0 +1,4 @@
+ALTER TABLE "product_images" ALTER COLUMN "data" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "product_images" ADD COLUMN "cloud_public_id" varchar(200);--> statement-breakpoint
+ALTER TABLE "product_images" ADD COLUMN "cloud_url" text;--> statement-breakpoint
+ALTER TABLE "product_images" ADD CONSTRAINT "product_images_where_chk" CHECK (("product_images"."data" IS NOT NULL AND "product_images"."cloud_url" IS NULL AND "product_images"."cloud_public_id" IS NULL) OR ("product_images"."data" IS NULL AND "product_images"."cloud_url" IS NOT NULL AND "product_images"."cloud_public_id" IS NOT NULL));

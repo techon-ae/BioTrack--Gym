@@ -1,6 +1,7 @@
 import {
-  Body, Controller, Delete, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query, StreamableFile, UploadedFile, UseGuards, UseInterceptors,
+  Body, Controller, Delete, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query, StreamableFile, UploadedFile, UseGuards, UseInterceptors, Res,
 } from "@nestjs/common";
+import type { Response } from "express";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiConsumes, ApiCookieAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { PRODUCT_IMAGE_MAX_BYTES } from "@biometric/shared";
@@ -106,9 +107,14 @@ export class InventoryController {
   @Get("products/:id/image")
   @RequirePermission(["products", "read"], ["stock_invoices", "read"], ["pos", "read"])
   @ApiOperation({ summary: "The product's picture" })
-  async productImage(@CurrentUser() user: UserResponseDto, @Id() id: string) {
+  async productImage(@CurrentUser() user: UserResponseDto, @Id() id: string, @Res({ passthrough: true }) res: Response) {
     const image = await this.products.image(user, id);
     if (!image) throw new NotFoundException("No picture has been added.");
+    if ("redirectTo" in image) {
+      // Kept in Cloudinary: send the browser there. A picture change gets a new ?v= in the list, so the redirect is not cached for long.
+      res.redirect(302, image.redirectTo);
+      return;
+    }
     return new StreamableFile(image.data, { type: image.contentType, disposition: "inline" });
   }
 

@@ -68,11 +68,11 @@ export async function seedGymDemo(
     });
     await tx.insert(whatsapp_settings).values({
       organization_id: orgId,
+      // Off until the owner enters a gateway; the texts are the defaults.
       templates: {
-        welcome: "Welcome {name}! Your {plan} membership is active.",
-        expiryReminder: "Hi {name}, your {plan} membership ends on {end_date}.",
-        expired: "Hi {name}, your {plan} membership has ended. Renew at the front desk.",
-        paymentReceipt: "Thank you {name}, we received your payment.",
+        reminder: "Hello ~FullName~, your membership ~SubscriptionName~ ends on ~EndDate~. Please renew to keep training.",
+        balance: "Hello ~FullName~, you have a balance of ~Balance~ on your membership ~SubscriptionName~. Please pay it at the front desk.",
+        renewal: "Hello ~FullName~, your membership ~SubscriptionName~ ended on ~EndDate~. We would love to see you back: renew at the front desk.",
       },
     });
 

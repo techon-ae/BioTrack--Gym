@@ -341,7 +341,7 @@ export const PERMISSION_MODULES = [
     label: "Gym Settings",
     description: "Tax, email, member rules and device options.",
     area: "Settings",
-    enforced: false,
+    enforced: true,
     hints: {
       read: "See settings",
       create: "Add settings",
@@ -354,7 +354,7 @@ export const PERMISSION_MODULES = [
     label: "WhatsApp",
     description: "WhatsApp connection, reminders and templates.",
     area: "Settings",
-    enforced: false,
+    enforced: true,
     hints: {
       read: "See WhatsApp setup",
       create: "Add templates",

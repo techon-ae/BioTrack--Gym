@@ -25,6 +25,8 @@ import { DatabaseService } from "../../database/database.service";
 import { DeviceUsersService } from "../device-users/device-users.service";
 import { assertAnotherCompanyAdmin } from "../../common/utils/company-admins";
 import { linkOrphanPunches } from "./pin-punches";
+import { assertContactRules, nextCardNo, nextMemberCode } from "./member-rules";
+import { loadGymRules } from "../gym-settings/gym-rules";
 import { memberWhere } from "../../common/scope/scope-filter";
 import { nameOrCode } from "../reports/report-sql";
 import {
@@ -94,20 +96,23 @@ export class MembersService {
         }
       }
 
-      // 2. Validate member_code unique per company
+      // 2. The member number: typed, or made by the gym's auto-number rule. Then unique per company.
+      const rules = await loadGymRules(tx, organizationId);
+      const memberCode = dto.memberCode?.trim() || (rules.autoMemberCode ? await nextMemberCode(tx, organizationId, rules.memberCodePrefix) : "");
+      if (!memberCode) throw new BadRequestException("Member code is required");
       const [existingCode] = await tx
         .select({ id: members.id })
         .from(members)
         .where(
           and(
             eq(members.organization_id, organizationId),
-            eq(members.member_code, dto.memberCode.trim())
+            eq(members.member_code, memberCode)
           )
         );
 
       if (existingCode) {
         throw new ConflictException(
-          `Member code "${dto.memberCode}" already exists in this organization`
+          `Member code "${memberCode}" already exists in this organization`
         );
       }
 
@@ -222,18 +227,26 @@ export class MembersService {
         }
       }
 
-      // 7. Insert Member record
+      // 7. Profile: the gym's card-number and mobile / reference rules, then insert the member.
+      const profile = profileForCreate(dto);
+      if (!profile.card_no && rules.autoCardNo) profile.card_no = await nextCardNo(tx, organizationId);
+      await assertContactRules(
+        tx,
+        organizationId,
+        rules,
+        { mobile: { value: profile.mobile, touched: true, changed: true }, referenceNo: { value: profile.reference_no, touched: true, changed: true } }
+      );
       const [newMember] = await tx
         .insert(members)
         .values({
           organization_id: organizationId,
-          member_code: dto.memberCode.trim(),
+          member_code: memberCode,
           device_pin: dto.devicePin.trim(),
           first_name: dto.firstName.trim(),
           last_name: dto.lastName?.trim() || null,
           email: dto.email?.trim().toLowerCase() || null,
           phone: dto.phone?.trim() || null,
-          ...profileForCreate(dto),
+          ...profile,
           branch_id: dto.branchId,
           department_id: dto.departmentId,
           designation_id: dto.designationId || null,
@@ -446,6 +459,19 @@ export class MembersService {
         }
       }
 
+      // The gym's rules for the mobile and reference number apply to what this request sets.
+      const profile = profileForUpdate(dto, emp);
+      await assertContactRules(
+        tx,
+        organizationId,
+        await loadGymRules(tx, organizationId),
+        {
+          mobile: { value: profile.mobile, touched: dto.mobile !== undefined, changed: profile.mobile !== emp.mobile },
+          referenceNo: { value: profile.reference_no, touched: dto.referenceNo !== undefined, changed: profile.reference_no !== emp.reference_no },
+        },
+        memberId
+      );
+
       // Execute update on Member
       const [updated] = await tx
         .update(members)
@@ -461,7 +487,7 @@ export class MembersService {
               : emp.email,
           phone:
             dto.phone !== undefined ? (dto.phone ? dto.phone.trim() : null) : emp.phone,
-          ...profileForUpdate(dto, emp),
+          ...profile,
           branch_id: targetBranchId,
           department_id: targetDeptId,
           designation_id: targetDesigId,
@@ -535,6 +561,7 @@ export class MembersService {
         gender: members.gender,
         birthDate: members.birth_date,
         passportNo: members.passport_no,
+        referenceNo: members.reference_no,
         cardNo: members.card_no,
         devicePrivilege: members.device_privilege,
         photoUpdatedAt: member_photos.updated_at,
@@ -653,6 +680,7 @@ export class MembersService {
         gender: members.gender,
         birthDate: members.birth_date,
         passportNo: members.passport_no,
+        referenceNo: members.reference_no,
         cardNo: members.card_no,
         devicePrivilege: members.device_privilege,
         photoUpdatedAt: member_photos.updated_at,

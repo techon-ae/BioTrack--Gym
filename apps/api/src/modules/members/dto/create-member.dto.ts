@@ -20,11 +20,11 @@ export enum MemberStatusInput {
 }
 
 export class CreateMemberDto extends MemberProfileDto {
-  @ApiProperty({ example: "EMP-00101", description: "Unique member identification code" })
+  @ApiPropertyOptional({ example: "EMP-00101", description: "Unique member number. Left out, the gym auto-number rule makes it when that is on." })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty({ message: "Member code is required" })
   @MaxLength(50)
-  memberCode: string;
+  memberCode?: string;
 
   @ApiProperty({ example: "1001", description: "User ID, also the ID on the biometric machine (1-20 chars)" })
   @IsString()

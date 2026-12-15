@@ -18,6 +18,8 @@ import { InventoryModule } from "./modules/inventory/inventory.module";
 import { AccessControlModule } from "./modules/access-control/access-control.module";
 import { SalesModule } from "./modules/sales/sales.module";
 import { DashboardModule } from "./modules/dashboard/dashboard.module";
+import { StorageModule } from "./common/storage/storage.module";
+import { GymSettingsModule } from "./modules/gym-settings/gym-settings.module";
 import { DeviceCommandsModule } from "./modules/device-commands/device-commands.module";
 import { DevicePushModule } from "./modules/device-push/device-push.module";
 import { DeviceSyncModule } from "./modules/device-sync/device-sync.module";
@@ -54,6 +56,8 @@ import { TenantContextInterceptor } from "./common/interceptors/tenant-context.i
     DeviceCommandsModule,
     SalesModule,
     DashboardModule,
+    GymSettingsModule,
+    StorageModule,
     ReportsModule,
     DevicePushModule,
     DeviceSyncSignalModule,

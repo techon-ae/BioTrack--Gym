@@ -92,16 +92,30 @@ export const products = pgTable(
   ]
 );
 
-/** One PNG or JPEG picture per product, kept apart so product rows stay small. */
-export const product_images = pgTable("product_images", {
-  product_id: uuid("product_id")
-    .primaryKey()
-    .references(() => products.id, { onDelete: "cascade" }),
-  organization_id: org(),
-  content_type: varchar("content_type", { length: 20 }).notNull(),
-  data: bytea("data").notNull(),
-  updated_at: updatedAt(),
-});
+/**
+ * One PNG or JPEG picture per product, kept apart so product rows stay small. The picture is either
+ * here as bytes (`data`) or in Cloudinary (`cloud_url` and `cloud_public_id`), never both.
+ */
+export const product_images = pgTable(
+  "product_images",
+  {
+    product_id: uuid("product_id")
+      .primaryKey()
+      .references(() => products.id, { onDelete: "cascade" }),
+    organization_id: org(),
+    content_type: varchar("content_type", { length: 20 }).notNull(),
+    data: bytea("data"),
+    cloud_public_id: varchar("cloud_public_id", { length: 200 }),
+    cloud_url: text("cloud_url"),
+    updated_at: updatedAt(),
+  },
+  (t) => [
+    check(
+      "product_images_where_chk",
+      sql`(${t.data} IS NOT NULL AND ${t.cloud_url} IS NULL AND ${t.cloud_public_id} IS NULL) OR (${t.data} IS NULL AND ${t.cloud_url} IS NOT NULL AND ${t.cloud_public_id} IS NOT NULL)`
+    ),
+  ]
+);
 
 /**
  * A sale (to a member or a walk-in), a purchase from a supplier, or the opening stock of a

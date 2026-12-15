@@ -416,6 +416,9 @@ importers:
       '@biometric/punch-core':
         specifier: workspace:*
         version: link:../../packages/punch-core
+      '@biometric/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       dotenv:
         specifier: ^16
         version: 16.6.1

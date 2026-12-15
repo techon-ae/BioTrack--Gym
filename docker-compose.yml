@@ -75,6 +75,10 @@ services:
       APP_URL: ${APP_URL:-}
       # Encrypts saved FTP/SFTP passwords (empty = derived from JWT_SECRET).
       SECRETS_KEY: ${SECRETS_KEY:-}
+      # Product pictures in Cloudinary (all three, or empty to keep them in the database).
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
       # Seconds between checks of company end dates (warnings and suspension); 0 = off.
       EXPIRY_CHECK_INTERVAL_SECONDS: ${EXPIRY_CHECK_INTERVAL_SECONDS:-300}
       # true allows scheduled reports to FTP/SFTP servers on a private network.
@@ -106,6 +110,10 @@ services:
       PULL_INTERVAL_SECONDS: ${PULL_INTERVAL_SECONDS:-60}
       PULL_CONCURRENCY: ${PULL_CONCURRENCY:-5}
       PULL_TIMEOUT_MS: ${PULL_TIMEOUT_MS:-15000}
+      # Same values as the API, so the saved WhatsApp key can be opened.
+      SECRETS_KEY: ${SECRETS_KEY:-}
+      JWT_SECRET: ${JWT_SECRET:-biometric-mphasis-super-secret-jwt-key-dev}
+      WHATSAPP_ALLOW_PRIVATE: ${WHATSAPP_ALLOW_PRIVATE:-false}
 
   # =========================================================================
   # 4. FRONTEND: React SPA + Nginx Reverse Proxy
