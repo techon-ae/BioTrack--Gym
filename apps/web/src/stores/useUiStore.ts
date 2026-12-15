@@ -81,8 +81,8 @@ export const useUiStore = create<UiState>()(
     }),
     {
       name: "biometric-mphasis-ui-store",
-      version: 3,
-      // v3: the sidebar starts open, with only the first sections unfolded; people can still collapse it.
+      version: 6,
+      // v6: the sidebar starts open (resets a rail left behind by the old Reports auto-collapse), with only the first sections unfolded; people can still collapse it.
       migrate: (state) => ({ ...(state as object), isSidebarCollapsed: false, closedNavSections: [...DEFAULT_CLOSED_NAV] }),
       partialize: (state) => ({
         language: state.language,
