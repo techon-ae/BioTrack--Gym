@@ -12,6 +12,14 @@ export interface PunchFilters {
   /** "YYYY-MM-DD": first and last local day, in each punch's branch time zone. */
   fromDay?: string;
   toDay?: string;
+  /** Name, member code, mobile or terminal User ID contains this text. */
+  search?: string;
+  deviceId?: string;
+  /** FACE, FINGERPRINT, PASSWORD, CARD, ... as the list shows it. */
+  verifyMode?: string;
+  source?: string;
+  /** true: only punches with a person; false: only unmatched ones. */
+  matched?: boolean;
 }
 
 const DEFAULT_PAGE_SIZE = 50;
@@ -23,6 +31,15 @@ const validDate = (value?: string) => {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? null : d;
 };
+
+/** Older Timmy punches were saved without a method; it is read from the terminal's own record (mode 8 face, 1 fingerprint, 2 password, 3 card). */
+const VERIFY_SQL = sql<string | null>`coalesce(${punches.verify_mode}::text, case ${punches.raw_payload}->>'mode' when '8' then 'FACE' when '1' then 'FINGERPRINT' when '2' then 'PASSWORD' when '3' then 'CARD' end)`;
+
+/** The doors of the punch's terminal, by name. */
+const DOOR_SQL = sql<string | null>`(select string_agg(dr.name, ', ' order by dr.door_no) from doors dr where dr.device_id = ${devices.id} and dr.is_active)`;
+
+const SOURCES = ["DEVICE_PULL", "DEVICE_PUSH", "MANUAL"];
+const VERIFY_MODES = ["FACE", "FINGERPRINT", "PASSWORD", "CARD", "OTHER"];
 
 /** A manual punch has no device: its branch is the member's. */
 const PUNCH_BRANCH = sql`coalesce(${devices.branch_id}, ${members.branch_id})`;
@@ -115,6 +132,11 @@ export class PunchesService {
     const member = filters.memberId && UUID.test(filters.memberId) ? filters.memberId : undefined;
     const from = validDate(filters.from);
     const to = validDate(filters.to);
+    const device = filters.deviceId && UUID.test(filters.deviceId) ? filters.deviceId : undefined;
+    const verify = filters.verifyMode && VERIFY_MODES.includes(filters.verifyMode) ? filters.verifyMode : undefined;
+    const source = filters.source && SOURCES.includes(filters.source) ? filters.source : undefined;
+    const text = filters.search?.trim().slice(0, 60);
+    const like = text ? `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : undefined;
     const db = this.databaseService.db;
 
     const punchBranch = PUNCH_BRANCH;
@@ -127,6 +149,13 @@ export class PunchesService {
       inScope,
       branch ? sql`${punchBranch} = ${branch}` : undefined,
       member ? eq(punches.member_id, member) : undefined,
+      device ? eq(punches.device_id, device) : undefined,
+      verify ? sql`${VERIFY_SQL} = ${verify}` : undefined,
+      source ? sql`${punches.source}::text = ${source}` : undefined,
+      filters.matched === true ? sql`${punches.member_id} IS NOT NULL` : filters.matched === false ? sql`${punches.member_id} IS NULL` : undefined,
+      like
+        ? sql`(concat_ws(' ', ${members.first_name}, ${members.last_name}) ILIKE ${like} OR ${members.member_code} ILIKE ${like} OR ${members.mobile} ILIKE ${like} OR ${members.phone} ILIKE ${like} OR ${punches.device_pin} ILIKE ${like})`
+        : undefined,
       from ? sql`${punches.punched_at} >= ${from}` : undefined,
       to ? sql`${punches.punched_at} <= ${to}` : undefined,
       // The plain time bound lets the (company, time) index narrow first; the local date then decides.
@@ -150,6 +179,10 @@ export class PunchesService {
           source: punches.source,
           receivedAt: punches.received_at,
           memberId: punches.member_id,
+          memberCode: members.member_code,
+          mobile: sql<string | null>`coalesce(${members.mobile}, ${members.phone})`,
+          cardNo: members.card_no,
+          doorName: DOOR_SQL,
           memberName: sql<string | null>`nullif(concat_ws(' ', ${members.first_name}, ${members.last_name}), '')`,
           deviceId: punches.device_id,
           deviceName: sql<string | null>`${devices.name} || CASE WHEN ${devices.removed_at} IS NOT NULL THEN ' (removed)' ELSE '' END`,

@@ -1,7 +1,9 @@
 import {
   Controller,
   ForbiddenException,
+  Body,
   Get,
+  Post,
   Query,
   Sse,
   UnauthorizedException,
@@ -19,6 +21,8 @@ import { RequirePermission } from "../../common/decorators/access.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { PunchEventsService } from "./punch-events.service";
 import { PunchesService } from "./punches.service";
+import { CheckinsService } from "./checkins.service";
+import { ManualPunchDto } from "./dto/manual-punch.dto";
 
 /** A "YYYY-MM-DD" query value that is a real date, else nothing. */
 const day = (value?: string) =>
@@ -35,6 +39,7 @@ export class PunchesController {
   constructor(
     private readonly punchesService: PunchesService,
     private readonly punchEvents: PunchEventsService,
+    private readonly checkins: CheckinsService,
   ) {}
 
   /**
@@ -63,6 +68,27 @@ export class PunchesController {
   today(@CurrentUser() user: UserResponseDto, @Query("branchId") branchId?: string) {
     if (!user.organizationId) throw new UnauthorizedException("No active organization context.");
     return this.punchesService.today(user.organizationId, branchId, scopeOf(user));
+  }
+
+  @Get("live")
+  @RequirePermission(["punches", "read"])
+  @ApiOperation({ summary: "Live monitor: the latest visitors with balance, memberships and whether they may come in" })
+  live(@CurrentUser() user: UserResponseDto, @Query("branchId") branchId?: string, @Query("count") count?: string) {
+    return this.checkins.live(user, branchId && /^[0-9a-f-]{36}$/i.test(branchId) ? branchId : undefined, Number(count) || 8);
+  }
+
+  @Get("member-options")
+  @RequirePermission(["punches", "create"])
+  @ApiOperation({ summary: "Members to add a manual check-in for (search by name, code or mobile, at most 20)" })
+  memberOptions(@CurrentUser() user: UserResponseDto, @Query("search") search?: string) {
+    return this.checkins.memberOptions(user, search);
+  }
+
+  @Post("manual")
+  @RequirePermission(["punches", "create"])
+  @ApiOperation({ summary: "Manual entrance: add a check-in by hand for a member" })
+  manual(@CurrentUser() user: UserResponseDto, @Body() dto: ManualPunchDto) {
+    return this.checkins.addManual(user, dto);
   }
 
   @Get("mine")
@@ -100,11 +126,28 @@ export class PunchesController {
     @Query("pageSize") pageSize?: string,
     @Query("fromDay") fromDay?: string,
     @Query("toDay") toDay?: string,
+    @Query("search") search?: string,
+    @Query("deviceId") deviceId?: string,
+    @Query("verifyMode") verifyMode?: string,
+    @Query("source") source?: string,
+    @Query("matched") matched?: string,
   ) {
     if (!user.organizationId) throw new UnauthorizedException("No active organization context.");
     return this.punchesService.list(
       user.organizationId,
-      { branchId, memberId, from, to, fromDay: day(fromDay), toDay: day(toDay) },
+      {
+        branchId,
+        memberId,
+        from,
+        to,
+        fromDay: day(fromDay),
+        toDay: day(toDay),
+        search,
+        deviceId,
+        verifyMode,
+        source,
+        matched: matched === "true" ? true : matched === "false" ? false : undefined,
+      },
       scopeOf(user),
       Number(page),
       Number(pageSize),

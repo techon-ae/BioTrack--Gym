@@ -605,7 +605,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
     ...GYM_DESK,
     members: fullAccess(),
     member_groups: fullAccess(),
-    punches: readOnly(),
+    // The front desk adds a check-in by hand (manual entrance).
+    punches: { create: true, read: true, update: false, delete: false },
     reports: readOnly(),
     users: fullAccess(),
   }),
@@ -617,7 +618,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
     members: fullAccess(),
     member_groups: fullAccess(),
     devices: fullAccess(),
-    punches: readOnly(),
+    // The front desk adds a check-in by hand (manual entrance).
+    punches: { create: true, read: true, update: false, delete: false },
     reports: readOnly(),
     users: fullAccess(),
   }),
