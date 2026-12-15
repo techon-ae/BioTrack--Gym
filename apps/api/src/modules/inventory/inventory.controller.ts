@@ -38,7 +38,7 @@ export class InventoryController {
 
   // Product groups
   @Get("product-categories")
-  @RequirePermission(["products", "read"], ["stock_invoices", "read"])
+  @RequirePermission(["products", "read"], ["stock_invoices", "read"], ["pos", "read"])
   @ApiOperation({ summary: "Product groups" })
   listCategories(@CurrentUser() user: UserResponseDto) {
     return this.catalog.listCategories(user);
@@ -65,14 +65,14 @@ export class InventoryController {
 
   // Products
   @Get("products")
-  @RequirePermission(["products", "read"], ["stock_invoices", "read"])
+  @RequirePermission(["products", "read"], ["stock_invoices", "read"], ["pos", "read"])
   @ApiOperation({ summary: "Products with stock on hand (paged)" })
   listProducts(@CurrentUser() user: UserResponseDto, @Query() q: ProductListQueryDto) {
     return this.products.list(user, q);
   }
 
   @Get("products/options")
-  @RequirePermission(["products", "read"], ["stock_invoices", "read"])
+  @RequirePermission(["products", "read"], ["stock_invoices", "read"], ["pos", "read"])
   @ApiOperation({ summary: "Active products for a picker (name, SKU or barcode, at most 50)" })
   productOptions(@CurrentUser() user: UserResponseDto, @Query() q: OptionsQueryDto) {
     return this.products.options(user, q.search);
@@ -104,7 +104,7 @@ export class InventoryController {
   }
 
   @Get("products/:id/image")
-  @RequirePermission(["products", "read"], ["stock_invoices", "read"])
+  @RequirePermission(["products", "read"], ["stock_invoices", "read"], ["pos", "read"])
   @ApiOperation({ summary: "The product's picture" })
   async productImage(@CurrentUser() user: UserResponseDto, @Id() id: string) {
     const image = await this.products.image(user, id);

@@ -28,6 +28,7 @@ type Builder = (ctx: ReportContext) => ReportQuery;
 const QUERIES: Record<ReportKind, Builder> = {
   transaction: punchReports.transaction,
   product_sales: inventoryReports.productSales,
+  sales: inventoryReports.sales,
 };
 
 const DEFAULT_PAGE_SIZE = 50;

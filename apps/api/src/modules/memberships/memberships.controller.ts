@@ -54,7 +54,7 @@ export class MembershipsController {
   }
 
   @Get("member-options")
-  @RequirePermission(["memberships", "create"], ["memberships", "update"])
+  @RequirePermission(["memberships", "create"], ["memberships", "update"], ["pos", "read"])
   @ApiOperation({ summary: "Members to sell to (search by name, code or phone, at most 50)" })
   memberOptions(@CurrentUser() user: UserResponseDto, @Query("search") search?: string) {
     return this.memberships.memberOptions(user, search);

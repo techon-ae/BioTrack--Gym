@@ -263,7 +263,7 @@ export const PERMISSION_MODULES = [
     label: "Point of Sale",
     description: "The cash counter for shop sales.",
     area: "Shop",
-    enforced: false,
+    enforced: true,
     hints: {
       read: "Open the POS",
       create: "Make sales",
@@ -287,9 +287,9 @@ export const PERMISSION_MODULES = [
   {
     key: "invoices",
     label: "Invoices",
-    description: "Sales, purchase and opening stock invoices.",
+    description: "Sales invoices: payment, receipts and cancelling.",
     area: "Shop",
-    enforced: false,
+    enforced: true,
     hints: {
       read: "See invoices",
       create: "Create invoices",
@@ -493,7 +493,7 @@ export const MODULE_KEYS: readonly ModuleKey[] = PERMISSION_MODULES.map((m) => m
  * devices or accounts is never stuck with empty choices. Data access still limits the lists.
  */
 export const STRUCTURE_LIST_READERS = {
-  branches: ["branches", "members", "devices", "users", "memberships", "subscription_plans", "payments", "stock_invoices", "products", "doors", "areas"],
+  branches: ["branches", "members", "devices", "users", "memberships", "subscription_plans", "payments", "stock_invoices", "products", "doors", "areas", "pos", "invoices"],
   departments: ["departments", "members", "users"],
   designations: ["designations", "members"],
 } as const satisfies Record<"branches" | "departments" | "designations", readonly ModuleKey[]>;
@@ -579,6 +579,8 @@ const GYM_DESK: Overrides = {
   discounts: readOnly(),
   payments: fullAccess(),
   products: readOnly(),
+  pos: fullAccess(),
+  invoices: fullAccess(),
 };
 
 /** Doors and areas of a branch; the access hours are company-wide, so they are only read. */
@@ -692,6 +694,8 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
     payment_methods: defaults.payment_methods,
     discounts: defaults.discounts,
     payments: defaults.payments,
+    pos: defaults.pos,
+    invoices: defaults.invoices,
     doors: defaults.doors,
     areas: defaults.areas,
     timezones: defaults.timezones,

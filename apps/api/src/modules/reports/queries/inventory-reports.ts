@@ -45,3 +45,40 @@ export function productSales(ctx: ReportContext): ReportQuery {
     order: sql.raw(`r."sold" DESC, r."revenue" DESC, r."product"`),
   };
 }
+
+/** Name or code of the customer, or the invoice number, contains the text (LIKE wildcards escaped). */
+function saleSearch(search?: string) {
+  const q = search?.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+  if (!q) return undefined;
+  const like = `%${q}%`;
+  return sql`(${I.number} ILIKE ${like} OR m.first_name ILIKE ${like} OR m.last_name ILIKE ${like} OR m.member_code ILIKE ${like})`;
+}
+
+/** Every shop sale in the dates (invoice date), newest first. A cancelled sale shows as Cancelled and counts for nothing owed. */
+export function sales(ctx: ReportContext): ReportQuery {
+  const paid = sql`COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = ${I.id} AND p.voided_at IS NULL), 0)`;
+  return {
+    inner: sql`SELECT
+        ${I.invoice_date}::text AS "date", ${I.number} AS "number",
+        CASE WHEN ${I.member_id} IS NULL THEN 'Walk-in' ELSE concat_ws(' ', m.first_name, m.last_name) END AS "customer",
+        b.name AS "branch",
+        (SELECT count(*)::int FROM invoice_lines l WHERE l.invoice_id = ${I.id}) AS "items",
+        ${I.subtotal}::float8 AS "subtotal", ${I.discount_amount}::float8 AS "discount", ${I.tax_amount}::float8 AS "tax",
+        ${I.total}::float8 AS "total", ${paid}::float8 AS "paid",
+        (CASE WHEN ${I.status} = 'VOID' THEN 0 ELSE GREATEST(${I.total} - ${paid}, 0) END)::float8 AS "balance",
+        (CASE WHEN ${I.status} = 'VOID' THEN 'Cancelled' WHEN ${paid} >= ${I.total} THEN 'Paid' WHEN ${paid} > 0 THEN 'Partly paid' ELSE 'Unpaid' END) AS "status",
+        ${I.created_at} AS "_at", ${I.id} AS "_id"
+      FROM ${I}
+      JOIN branches b ON b.id = ${I.branch_id}
+      LEFT JOIN members m ON m.id = ${I.member_id}
+      WHERE ${and(
+        eq(I.organization_id, ctx.organizationId),
+        sql`${I.kind} = 'SALE'`,
+        sql`${I.invoice_date} BETWEEN ${ctx.from}::date AND ${ctx.to}::date`,
+        branchWhere(ctx.scope, I.branch_id),
+        ctx.filters.branchId ? eq(I.branch_id, ctx.filters.branchId) : undefined,
+        saleSearch(ctx.filters.search)
+      )}`,
+    order: sql.raw(`r."date" DESC, r."_at" DESC, r."_id" DESC`),
+  };
+}

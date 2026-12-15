@@ -84,6 +84,7 @@ async function bootstrap() {
     .addTag("Memberships", "Plans attached to members: stop, activate, renew, invoices and export")
     .addTag("Inventory", "Products, product groups, suppliers, and purchase and opening-stock invoices")
     .addTag("Doors & access", "Areas, doors, access hours and the rule that door access follows the plan")
+    .addTag("Sales", "Shop sales (POS), their payments, receipts and cancellation")
     .addTag("Reports", "Reports worked out from existing tables, with CSV, Excel and PDF export")
     .addTag("Super Admin Console", "Master company provisioning, tenant lifecycle, and global system administration")
     .addTag("Device Push (ZKTeco)", "Endpoints called by ZKTeco terminals in push mode: handshake, command polling and result reports")

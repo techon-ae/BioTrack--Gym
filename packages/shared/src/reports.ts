@@ -36,7 +36,7 @@ export interface ReportColumn {
 export type ReportCell = string | number | null;
 export type ReportRow = Record<string, ReportCell>;
 
-export const REPORT_KINDS = ["transaction", "product_sales"] as const;
+export const REPORT_KINDS = ["transaction", "product_sales", "sales"] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
 export interface ReportDefinition {
@@ -100,6 +100,29 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
       col("pin", "User ID"),
       col("state", "State"),
       col("source", "Source"),
+    ],
+  },
+  {
+    kind: "sales",
+    group: "inventory",
+    label: "Sales",
+    description: "Every shop sale: customer, discount, tax, total, paid and what is still owed.",
+    period: "range",
+    dates: SALES_DATES,
+    filters: ["search"],
+    columns: [
+      col("date", "Date", "date"),
+      col("number", "Invoice"),
+      col("customer", "Customer"),
+      col("branch", "Branch"),
+      col("items", "Items", "number"),
+      col("subtotal", "Subtotal", "money"),
+      col("discount", "Discount", "money"),
+      col("tax", "Tax", "money"),
+      col("total", "Total", "money"),
+      col("paid", "Paid", "money"),
+      col("balance", "Balance", "money"),
+      col("status", "Status"),
     ],
   },
   {

@@ -85,7 +85,7 @@ export class GymSetupController {
 
   // Payment methods
   @Get("payment-methods")
-  @RequirePermission(["payment_methods", "read"], ["memberships", "read"])
+  @RequirePermission(["payment_methods", "read"], ["memberships", "read"], ["pos", "read"], ["invoices", "read"])
   @ApiOperation({ summary: "How people pay" })
   listMethods(@CurrentUser() user: UserResponseDto) {
     return this.money.listMethods(user);
@@ -111,7 +111,7 @@ export class GymSetupController {
 
   // Discounts
   @Get("discounts")
-  @RequirePermission(["discounts", "read"], ["memberships", "read"])
+  @RequirePermission(["discounts", "read"], ["memberships", "read"], ["pos", "read"])
   @ApiOperation({ summary: "Discounts the desk may give" })
   listDiscounts(@CurrentUser() user: UserResponseDto) {
     return this.money.listDiscounts(user);

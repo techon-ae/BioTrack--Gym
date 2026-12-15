@@ -14,4 +14,5 @@ export const GROUP_STYLE: Record<ReportGroup, { icon: ReportIcon; tint: string }
 export const REPORT_ICON: Record<ReportKind, ReportIcon> = {
   transaction: Receipt,
   product_sales: TrendingUp,
+  sales: Receipt,
 };
