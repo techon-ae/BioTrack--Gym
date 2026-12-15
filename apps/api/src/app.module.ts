@@ -15,6 +15,8 @@ import { GymSetupModule } from "./modules/gym-setup/gym-setup.module";
 import { MembershipsModule } from "./modules/memberships/memberships.module";
 import { PaymentsModule } from "./modules/payments/payments.module";
 import { InventoryModule } from "./modules/inventory/inventory.module";
+import { AccessControlModule } from "./modules/access-control/access-control.module";
+import { DeviceCommandsModule } from "./modules/device-commands/device-commands.module";
 import { DevicePushModule } from "./modules/device-push/device-push.module";
 import { DeviceSyncModule } from "./modules/device-sync/device-sync.module";
 import { DeviceSyncSignalModule } from "./modules/device-sync/device-sync-signal";
@@ -46,6 +48,8 @@ import { TenantContextInterceptor } from "./common/interceptors/tenant-context.i
     MembershipsModule,
     PaymentsModule,
     InventoryModule,
+    AccessControlModule,
+    DeviceCommandsModule,
     ReportsModule,
     DevicePushModule,
     DeviceSyncSignalModule,

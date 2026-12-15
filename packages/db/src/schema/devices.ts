@@ -8,6 +8,8 @@ import {
   text,
   bigint,
   smallint,
+  date,
+  jsonb,
   uniqueIndex,
   index,
   check,
@@ -17,6 +19,27 @@ import { sql } from "drizzle-orm";
 import { connectionModeEnum, deviceRoleEnum } from "./enums";
 import { organizations, branches } from "./organizations";
 import { members } from "./members";
+import { users } from "./auth";
+
+// 14b. Area (`areas`): a zone inside a branch (Main floor, Pool) that groups doors and devices.
+export const areas = pgTable(
+  "areas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    branch_id: uuid("branch_id")
+      .notNull()
+      .references(() => branches.id, { onDelete: "restrict" }),
+    name: varchar("name", { length: 100 }).notNull(),
+    description: text("description"),
+    is_active: boolean("is_active").default(true).notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("areas_org_branch_name_idx").on(table.organization_id, table.branch_id, table.name)]
+);
 
 // 15. Device (`devices`)
 export const devices = pgTable(
@@ -61,12 +84,59 @@ export const devices = pgTable(
     // Removed by an admin. A device with punches cannot be deleted (punches keep their device), so it
     // is kept with this set: hidden everywhere, never synced, and its name and serial number are free again.
     removed_at: timestamp("removed_at", { withTimezone: true }),
+    // Zone of the gym this device sits in (optional).
+    area_id: uuid("area_id").references(() => areas.id, { onDelete: "set null" }),
+    // Licence of the machine as the gym records it. The software only stores it; no terminal command sets it.
+    license_number: varchar("license_number", { length: 120 }),
+    license_expires_on: date("license_expires_on"),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
     uniqueIndex("devices_org_name_active_idx").on(table.organization_id, table.name).where(sql`${table.removed_at} IS NULL`),
     uniqueIndex("devices_serial_active_idx").on(table.serial_number).where(sql`${table.removed_at} IS NULL`),
+  ]
+);
+
+// 15b. Numbers for device commands sent from the website (reboot, open door, ...). On a push (ADMS)
+// machine the command id on the wire is `command_seq * 10 + 9`.
+export const device_command_seq = pgSequence("device_command_seq", { startWith: 1, increment: 1 });
+
+// 15c. DeviceCommand (`device_commands`): one command someone sent to one machine, and what came of it.
+// A machine the server connects to (TCP) answers at once; a push machine takes it on its next poll.
+export const device_commands = pgTable(
+  "device_commands",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    device_id: uuid("device_id")
+      .notNull()
+      .references(() => devices.id, { onDelete: "cascade" }),
+    // REBOOT, INFO, OPEN_DOOR, ENROLL, CUSTOM, IMPORT_USERS, IMPORT_LOGS, CLEAR_ATTENDANCE, ...
+    kind: varchar("kind", { length: 30 }).notNull(),
+    // What was asked (door number, seconds, PIN...). Never holds secrets.
+    params: jsonb("params").$type<Record<string, unknown>>(),
+    // PENDING: waiting for a push machine's next poll. SENT: given to it, no answer yet.
+    // DONE: the machine confirmed. FAILED: it refused, could not be reached, or never answered.
+    state: varchar("state", { length: 12 }).default("PENDING").notNull(),
+    command_seq: bigint("command_seq", { mode: "number" })
+      .default(sql`nextval('device_command_seq')`)
+      .notNull(),
+    // The exact command line for a push machine.
+    line: text("line"),
+    result: text("result"),
+    requested_by_user_id: uuid("requested_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    sent_at: timestamp("sent_at", { withTimezone: true }),
+    finished_at: timestamp("finished_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("device_commands_seq_idx").on(table.command_seq),
+    index("device_commands_device_created_idx").on(table.device_id, table.created_at),
+    index("device_commands_device_state_idx").on(table.device_id, table.state),
+    check("device_commands_state_chk", sql`${table.state} IN ('PENDING', 'SENT', 'DONE', 'FAILED')`),
   ]
 );
 

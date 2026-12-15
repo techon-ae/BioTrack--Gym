@@ -7,6 +7,7 @@ import { paymentsApi } from "../../payments/services/payments.service";
 import { gymSetupApi } from "../../gym-setup/services/gym-setup.service";
 import { categoriesApi, productsApi, stockInvoicesApi, suppliersApi } from "../../inventory/services/inventory.service";
 import { EMPTY_INVOICE_FILTERS, EMPTY_PRODUCT_FILTERS } from "../../inventory/hooks/useInventory";
+import { areasApi, doorsApi, timezonesApi } from "../../access-control/services/access-control.service";
 
 /**
  * One count per gym page, shown as the badge beside it in the sidebar, like Branches and
@@ -30,6 +31,9 @@ const COUNTS: { page: string; module: ModuleKey; key: readonly unknown[]; load: 
     key: ["inventory", "nav-count", "invoices"],
     load: async () => (await stockInvoicesApi.list(EMPTY_INVOICE_FILTERS, 1, 1)).total,
   },
+  { page: "doors", module: "doors", key: ["access-control", "nav-count", "doors"], load: async () => (await doorsApi.list()).length },
+  { page: "areas", module: "areas", key: ["access-control", "nav-count", "areas"], load: async () => (await areasApi.list()).length },
+  { page: "timezones", module: "timezones", key: ["access-control", "nav-count", "timezones"], load: async () => (await timezonesApi.list()).length },
   { page: "plans", module: "subscription_plans", key: ["gym-setup", "nav-count", "plans"], load: async () => (await gymSetupApi.plans.list()).length },
   { page: "plan-groups", module: "subscription_plans", key: ["gym-setup", "nav-count", "groups"], load: async () => (await gymSetupApi.categories.list()).length },
   { page: "payment-methods", module: "payment_methods", key: ["gym-setup", "nav-count", "methods"], load: async () => (await gymSetupApi.paymentMethods.list()).length },

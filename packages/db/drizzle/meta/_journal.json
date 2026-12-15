@@ -29,6 +29,13 @@
       "when": 1797309918803,
       "tag": "0003_gym_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797310668843,
+      "tag": "0004_device_control",
+      "breakpoints": true
     }
   ]
 }

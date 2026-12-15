@@ -34,6 +34,10 @@ export interface SetupListShellProps<Item extends Base, Form> {
   canUpdate: boolean;
   canDelete: boolean;
   dialogSize?: "sm" | "md";
+  /** More row actions (before Delete), such as "Open door". */
+  extraActions?: (item: Item) => RowMenuItem[];
+  /** More buttons beside Add. */
+  headerExtra?: React.ReactNode;
 }
 
 /**
@@ -86,6 +90,7 @@ export function SetupListShell<Item extends Base, Form>(props: SetupListShellPro
           onSelect: () => save.mutate({ id: item.id, input: props.withActive(item, !item.isActive) as never }),
         });
       }
+      list.push(...(props.extraActions?.(item) ?? []));
       if (props.canDelete) list.push({ label: tr("Delete"), icon: Trash2, tone: "danger", separated: true, onSelect: () => setDeleting(item) });
       return list;
     };
@@ -108,18 +113,21 @@ export function SetupListShell<Item extends Base, Form>(props: SetupListShellPro
     ];
     // open is stable enough: it only reads props passed on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [columns, props.canUpdate, props.canDelete, save]);
+  }, [columns, props.canUpdate, props.canDelete, props.extraActions, save]);
 
   return (
     <div className="space-y-3">
       <FilterBar
         right={
-          props.canCreate && (
-            <Button variant="primary" className="gap-1.5" onClick={() => open("new")}>
-              <Plus className="w-3.5 h-3.5" />
-              {tr("Add {noun}", { noun: word })}
-            </Button>
-          )
+          <>
+            {props.headerExtra}
+            {props.canCreate && (
+              <Button variant="primary" className="gap-1.5" onClick={() => open("new")}>
+                <Plus className="w-3.5 h-3.5" />
+                {tr("Add {noun}", { noun: word })}
+              </Button>
+            )}
+          </>
         }
       >
         <SearchField value={search} onValueChange={setSearch} placeholder={tr("Search {noun}s", { noun: word })} />

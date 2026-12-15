@@ -75,6 +75,12 @@ export class CreateDeviceDto {
   @MaxLength(100)
   devicePassword?: string;
 
+  @ApiPropertyOptional({ description: "Zone of the gym this device is in (an area of its branch); empty on edit clears it" })
+  @IsOptional()
+  @ValidateIf((_, v) => typeof v === "string" && v !== "")
+  @IsUUID("4", { message: "Invalid area UUID" })
+  areaId?: string;
+
   @ApiPropertyOptional({
     default: true,
     description: "People enrolled on this terminal who have no member yet become members (department Unassigned)",

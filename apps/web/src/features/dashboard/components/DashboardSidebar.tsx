@@ -23,6 +23,9 @@ import { Banknote,
   Boxes,
   Truck,
   PackagePlus,
+  DoorOpen,
+  MapPin,
+  Clock3,
   PanelLeftClose,
   ChevronDown,
   ChevronsUpDown,
@@ -250,6 +253,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     if (can("devices", "read")) {
       deviceItems.push({ id: "devices", label: tr("Devices"), icon: Cpu, count: `${devicesCount}` });
     }
+    if (can("doors", "read")) deviceItems.push({ id: "doors", label: "Doors", icon: DoorOpen, count: gymCounts["doors"] });
+    if (can("areas", "read")) deviceItems.push({ id: "areas", label: "Areas", icon: MapPin, count: gymCounts["areas"] });
+    if (can("timezones", "read")) deviceItems.push({ id: "timezones", label: "Access hours", icon: Clock3, count: gymCounts["timezones"] });
     if (deviceItems.length > 0) {
       sections.push({ category: "Devices", icon: Cpu, items: deviceItems });
     }

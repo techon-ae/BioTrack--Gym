@@ -54,6 +54,9 @@ import { PlansView } from "../../gym-setup/components/PlansView";
 import { PlanCategoriesView } from "../../gym-setup/components/PlanCategoriesView";
 import { PaymentMethodsView } from "../../gym-setup/components/PaymentMethodsView";
 import { DiscountsView } from "../../gym-setup/components/DiscountsView";
+import { DoorsView } from "../../access-control/components/DoorsView";
+import { AreasView } from "../../access-control/components/AreasView";
+import { TimezonesView } from "../../access-control/components/TimezonesView";
 import { ProductsView } from "../../inventory/components/ProductsView";
 import { ProductCategoriesView } from "../../inventory/components/ProductCategoriesView";
 import { SuppliersView } from "../../inventory/components/SuppliersView";
@@ -66,7 +69,7 @@ import { tr } from "@/i18n";
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
   "dashboard", "punches", "branches", "departments", "designations", "members", "groups",
-  "devices", "reports", "memberships", "payments", "plans", "plan-groups", "payment-methods", "discounts", "products", "product-groups", "suppliers", "stock-invoices", "settings", "users", "permissions", "audit", "display", "company", "profile",
+  "devices", "reports", "memberships", "payments", "plans", "plan-groups", "payment-methods", "discounts", "products", "product-groups", "suppliers", "stock-invoices", "doors", "areas", "timezones", "settings", "users", "permissions", "audit", "display", "company", "profile",
 ]);
 
 export const DashboardPage: React.FC = () => {
@@ -522,6 +525,9 @@ export const DashboardPage: React.FC = () => {
                   {activeTab === "payment-methods" && can("payment_methods", "read") && <PaymentMethodsView can={can} branches={org.branches} />}
                   {activeTab === "discounts" && can("discounts", "read") && <DiscountsView can={can} branches={org.branches} />}
 
+                  {activeTab === "doors" && can("doors", "read") && <DoorsView can={can} branches={org.branches} />}
+                  {activeTab === "areas" && can("areas", "read") && <AreasView can={can} branches={org.branches} />}
+                  {activeTab === "timezones" && can("timezones", "read") && <TimezonesView can={can} branches={org.branches} />}
                   {activeTab === "products" && can("products", "read") && <ProductsView can={can} branches={org.branches} />}
                   {activeTab === "product-groups" && can("products", "read") && <ProductCategoriesView can={can} branches={org.branches} />}
                   {activeTab === "suppliers" && can("suppliers", "read") && <SuppliersView can={can} branches={org.branches} />}

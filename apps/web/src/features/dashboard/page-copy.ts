@@ -51,6 +51,12 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
       return { title: "Payment methods", description: "Ways members can pay." };
     case "discounts":
       return { title: "Discounts", description: "Discounts and codes for memberships and sales." };
+    case "doors":
+      return { title: "Doors", description: "Doors with their device, area and anti-passback side." };
+    case "areas":
+      return { title: "Areas", description: "Zones inside a branch that group doors and devices." };
+    case "timezones":
+      return { title: "Access hours", description: "The hours members are allowed in, sent to the devices." };
     case "products":
       return { title: "Products", description: "Shop items with price, stock on hand and minimum stock." };
     case "product-groups":

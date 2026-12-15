@@ -4,6 +4,7 @@ import { readTimmyUsers, readZkUsers, removeZkUsers, syncZkClock, writeZkUsers, 
 import { deviceName, endedPins, pinDeviceProblem, pinProblem } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { MembersService } from "../members/members.service";
+import { AccessRulesService } from "../access-rules/access-rules.service";
 import { DeviceSyncSignal } from "./device-sync-signal";
 
 /** Department that members found on a device are put in until HR moves them. */
@@ -11,6 +12,14 @@ export const UNASSIGNED_DEPARTMENT = "Unassigned";
 
 /** After a member change, wait this long for more changes before touching the terminals. */
 const REQUEST_DELAY_MS = 2000;
+
+/** What one sync of a terminal changed. */
+export interface DeviceSyncSummary {
+  added: number;
+  updated: number;
+  failed: number;
+  note?: string;
+}
 
 export interface SyncDevice {
   id: string;
@@ -61,7 +70,8 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly databaseService: DatabaseService,
     private readonly membersService: MembersService,
-    private readonly signal: DeviceSyncSignal
+    private readonly signal: DeviceSyncSignal,
+    private readonly accessRules: AccessRulesService
   ) {}
 
   private get db() {
@@ -165,13 +175,26 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async syncDevice(device: SyncDevice) {
+  /** Syncs one PULL terminal now and says what changed; null when it is not one the server reads. */
+  async syncNow(organizationId: string, deviceId: string): Promise<DeviceSyncSummary | null> {
+    const device = (await this.pullDevices(organizationId)).find((d) => d.id === deviceId);
+    if (!device) return null;
+    if (this.busy.has(device.id)) return { added: 0, updated: 0, failed: 0, note: "A sync of this terminal is already running." };
+    this.busy.add(device.id);
+    try {
+      return await runWithTenant(device.organizationId, () => this.syncDevice(device));
+    } finally {
+      this.busy.delete(device.id);
+    }
+  }
+
+  private async syncDevice(device: SyncDevice): Promise<DeviceSyncSummary> {
     // Timmy terminals: people are only READ into the software. Nothing is ever written to or deleted on the device.
     if (device.protocol === "TIMMY_HTTP") {
       const onTimmy = await readTimmyUsers({ ip: device.ip, port: device.port, password: device.password });
       this.reported.delete(`device:${device.id}`);
       await this.importMissingMembers(device, onTimmy);
-      return;
+      return { added: 0, updated: 0, failed: 0, note: "This terminal type is only read." };
     }
     const target = { ip: device.ip, port: device.port };
     await this.keepClockRight(device);
@@ -182,11 +205,12 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     await this.removeLeavers(device, onDevice);
 
     const wanted = await this.membersFor(device, new Set(onDevice.map((u) => u.pin)));
-    if (wanted.length === 0) return;
+    if (wanted.length === 0) return { added: 0, updated: 0, failed: 0 };
     const result = await writeZkUsers(target, wanted);
     if (result.added.length > 0) this.log.log(`Added ${result.added.length} member(s) to ${device.ip}: ${result.added.join(", ")}`);
     if (result.updated.length > 0) this.log.log(`Updated ${result.updated.length} member(s) on ${device.ip}: ${result.updated.join(", ")}`);
     for (const f of result.failed) this.reportOnce(`write:${device.id}:${f.pin}`, `Could not add User ID ${f.pin} to ${device.ip}: ${f.reason}`);
+    return { added: result.added.length, updated: result.updated.length, failed: result.failed.length };
   }
 
   /**
@@ -297,6 +321,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
   private async membersFor(device: SyncDevice, devicePins: Set<string>) {
     const rows = await this.db
       .select({
+        id: members.id,
         pin: members.device_pin,
         first: members.first_name,
         last: members.last_name,
@@ -322,14 +347,30 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
         );
       }
     }
+    // Door access follows the plan (when the company has it on): people without an active, paid-up
+    // plan for this terminal's doors are switched off on it (never deleted); the rest get their hours.
+    const access = await this.accessRules.forTerminal({
+      id: device.id,
+      organizationId: device.organizationId,
+      branchId: device.branchId,
+      timezone: device.timezone,
+    });
     return all
       .filter((r) => pinDeviceProblem(r.pin, device.protocol) === null)
-      .map((r) => ({
-        pin: r.pin,
-        // A person made from a nameless device user keeps that blank on the terminal.
-        name: displayName(r.first, r.last) === `Device user ${r.pin}` ? "" : displayName(r.first, r.last),
-        cardNumber: r.cardNo ? Number(r.cardNo) : null,
-        isAdmin: r.privilege === "ADMIN",
-      }));
+      .map((r) => {
+        const isAdmin = r.privilege === "ADMIN";
+        const decision = access.decide && !isAdmin ? access.decide(r.id) : null;
+        return {
+          pin: r.pin,
+          // A person made from a nameless device user keeps that blank on the terminal.
+          name: displayName(r.first, r.last) === `Device user ${r.pin}` ? "" : displayName(r.first, r.last),
+          cardNumber: r.cardNo ? Number(r.cardNo) : null,
+          isAdmin,
+          // Terminal admins are never switched off. With the rule off, anyone switched off earlier is switched on again.
+          ...(access.decide
+            ? { access: decision ? { disabled: !decision.allowed, timezoneSlots: decision.timezoneSlots } : { disabled: false, timezoneSlots: [] } }
+            : { restoreAccess: true }),
+        };
+      });
   }
 }

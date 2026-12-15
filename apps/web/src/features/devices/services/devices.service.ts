@@ -25,6 +25,10 @@ export interface DeviceItem {
   lastSyncAt?: string | null;
   lastSyncError?: string | null;
   isActive: boolean;
+  areaId?: string | null;
+  areaName?: string | null;
+  licenseNumber?: string | null;
+  licenseExpiresOn?: string | null;
 }
 
 export interface DevicePayload {
@@ -40,6 +44,8 @@ export interface DevicePayload {
   port: number;
   /** People enrolled on the terminal with no member become members (department Unassigned). */
   importUsers: boolean;
+  /** Zone of the gym; empty on edit clears it. */
+  areaId?: string;
 }
 
 export const devicesApi = {

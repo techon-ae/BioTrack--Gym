@@ -24,6 +24,9 @@ import { Banknote,
   Boxes,
   Truck,
   PackagePlus,
+  DoorOpen,
+  MapPin,
+  Clock3,
 } from "lucide-react";
 
 export interface PageMeta {
@@ -46,6 +49,9 @@ export const PAGE_META: Record<string, PageMeta> = {
   "plan-groups": { section: "Gym", icon: Layers },
   "payment-methods": { section: "Gym", icon: Wallet },
   discounts: { section: "Gym", icon: Percent },
+  doors: { section: "Devices", icon: DoorOpen },
+  areas: { section: "Devices", icon: MapPin },
+  timezones: { section: "Devices", icon: Clock3 },
   products: { section: "Inventory", icon: Package },
   "product-groups": { section: "Inventory", icon: Boxes },
   suppliers: { section: "Inventory", icon: Truck },

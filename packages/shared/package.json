@@ -15,7 +15,7 @@
   "scripts": {
     "build": "tsc --project tsconfig.json",
     "typecheck": "tsc --noEmit --project tsconfig.json",
-    "test": "node --experimental-strip-types --test src/access.test.ts src/company-validity.test.ts src/employment.test.ts src/password.test.ts src/pins.test.ts src/report-schedules.test.ts src/reports.test.ts src/memberships.test.ts src/inventory.test.ts"
+    "test": "node --experimental-strip-types --test src/access.test.ts src/company-validity.test.ts src/employment.test.ts src/password.test.ts src/pins.test.ts src/report-schedules.test.ts src/reports.test.ts src/memberships.test.ts src/inventory.test.ts src/access-control.test.ts"
   },
   "dependencies": {
     "zod": "^4.6.6"

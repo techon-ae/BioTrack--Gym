@@ -19,7 +19,7 @@ import { sql } from "drizzle-orm";
 import { organizations, branches } from "./organizations";
 import { members } from "./members";
 import { users } from "./auth";
-import { devices } from "./devices";
+import { areas, devices } from "./devices";
 import {
   durationUnitEnum,
   subscriptionStatusEnum,
@@ -27,6 +27,7 @@ import {
   discountTypeEnum,
   discountScopeEnum,
   paymentMethodKindEnum,
+  doorAntiPassbackEnum,
 } from "./enums-gym";
 
 // BioTrack Gym (phase 2): plans, subscriptions, payments, discounts, doors and access times.
@@ -83,6 +84,10 @@ export const doors = pgTable(
       .notNull()
       .references(() => branches.id, { onDelete: "restrict" }),
     device_id: uuid("device_id").references(() => devices.id, { onDelete: "set null" }),
+    // Zone of the gym this door belongs to (optional).
+    area_id: uuid("area_id").references(() => areas.id, { onDelete: "set null" }),
+    // IN: an entry door, OUT: an exit door, NONE: passback is not checked.
+    anti_passback: doorAntiPassbackEnum("anti_passback").default("NONE").notNull(),
     name: varchar("name", { length: 100 }).notNull(),
     // Door number on the controller (1 for a single-door terminal).
     door_no: integer("door_no").default(1).notNull(),

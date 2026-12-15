@@ -170,6 +170,7 @@ export function useDevices({
       devicePassword: "",
       port: d.port,
       importUsers: d.importUsers ?? true,
+      areaId: d.areaId ?? "",
     });
     setIsFormOpen(true);
   };

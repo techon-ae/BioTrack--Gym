@@ -10,6 +10,8 @@ export * from "./company-profile.js";
 export * from "./reports.js";
 export * from "./memberships.js";
 export * from "./inventory.js";
+export * from "./access-control.js";
+export * from "./zk-wire.js";
 
 export * from "./permissions.js";
 export * from "./member-profile.js";

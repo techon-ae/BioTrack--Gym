@@ -1,14 +1,19 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import {
+  access_timezones,
   and,
   asc,
   branches,
+  doors,
   eq,
+  inArray,
   member_subscriptions,
   sql,
   subscription_categories,
+  subscription_plan_doors,
   subscription_plans,
 } from "@biometric/db";
+import type { DbOrTx } from "../../common/utils/db-or-tx";
 import { normalizePermittedDays, type DurationUnit } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import { assertCompanyWide, scopeOf } from "../../common/scope/scope-filter";
@@ -38,6 +43,10 @@ export interface PlanItem {
   visitLimit: number | null;
   maxStopDays: number;
   permittedDays: number[] | null;
+  accessTimezoneId: string | null;
+  accessTimezoneName: string | null;
+  /** Doors the plan opens; empty = every door of its branch. */
+  doorIds: string[];
   isActive: boolean;
   membershipsCount: number;
 }
@@ -130,15 +139,25 @@ export class PlansService {
         visitLimit: subscription_plans.visit_limit,
         maxStopDays: subscription_plans.max_stop_days,
         permittedDays: subscription_plans.permitted_days,
+        accessTimezoneId: subscription_plans.access_timezone_id,
+        accessTimezoneName: access_timezones.name,
         isActive: subscription_plans.is_active,
         membershipsCount: sql<number>`(select count(*)::int from ${member_subscriptions} s where s.plan_id = ${subscription_plans}.id)`,
       })
       .from(subscription_plans)
       .leftJoin(subscription_categories, eq(subscription_categories.id, subscription_plans.category_id))
       .leftJoin(branches, eq(branches.id, subscription_plans.branch_id))
+      .leftJoin(access_timezones, eq(access_timezones.id, subscription_plans.access_timezone_id))
       .where(eq(subscription_plans.organization_id, org))
       .orderBy(asc(subscription_plans.name));
-    return rows;
+
+    const planDoors = await this.db
+      .select({ planId: subscription_plan_doors.plan_id, doorId: subscription_plan_doors.door_id })
+      .from(subscription_plan_doors)
+      .where(eq(subscription_plan_doors.organization_id, org));
+    const doorsOf = new Map<string, string[]>();
+    for (const d of planDoors) doorsOf.set(d.planId, [...(doorsOf.get(d.planId) ?? []), d.doorId]);
+    return rows.map((r) => ({ ...r, doorIds: doorsOf.get(r.id) ?? [] }));
   }
 
   /** Category and branch must belong to the same company. */
@@ -157,6 +176,32 @@ export class PlansService {
         .where(and(eq(branches.id, dto.branchId), eq(branches.organization_id, org)));
       if (!b) throw new NotFoundException("Branch not found.");
     }
+    if (dto.accessTimezoneId) {
+      const [t] = await this.db
+        .select({ id: access_timezones.id })
+        .from(access_timezones)
+        .where(and(eq(access_timezones.id, dto.accessTimezoneId), eq(access_timezones.organization_id, org)));
+      if (!t) throw new NotFoundException("Access hours not found.");
+    }
+    if (dto.doorIds?.length) {
+      const ids = [...new Set(dto.doorIds)];
+      const found = await this.db
+        .select({ id: doors.id, branchId: doors.branch_id })
+        .from(doors)
+        .where(and(inArray(doors.id, ids), eq(doors.organization_id, org)));
+      if (found.length !== ids.length) throw new NotFoundException("A door was not found.");
+      if (dto.branchId && found.some((d) => d.branchId !== dto.branchId)) {
+        throw new BadRequestException("A door is in another branch than the plan.");
+      }
+    }
+  }
+
+  /** Replaces the doors a plan opens. An empty list means every door of its branch. */
+  private async setPlanDoors(tx: DbOrTx, org: string, planId: string, doorIds: string[] | undefined) {
+    if (doorIds === undefined) return;
+    await tx.delete(subscription_plan_doors).where(eq(subscription_plan_doors.plan_id, planId));
+    const ids = [...new Set(doorIds)];
+    if (ids.length) await tx.insert(subscription_plan_doors).values(ids.map((doorId) => ({ organization_id: org, plan_id: planId, door_id: doorId })));
   }
 
   private planValues(dto: PlanDto) {
@@ -171,6 +216,7 @@ export class PlansService {
       visit_limit: dto.visitLimit ?? null,
       max_stop_days: dto.maxStopDays ?? 0,
       permitted_days: normalizePermittedDays(dto.permittedDays),
+      access_timezone_id: dto.accessTimezoneId ?? null,
       is_active: dto.isActive ?? true,
     };
   }
@@ -185,6 +231,7 @@ export class PlansService {
           .insert(subscription_plans)
           .values({ organization_id: org, ...this.planValues(dto) })
           .returning({ id: subscription_plans.id });
+        await this.setPlanDoors(tx, org, row.id, dto.doorIds);
         await writeAudit(tx, auditLine(user, "PLAN_CREATED", "subscription_plans", row.id, { name: dto.name }));
         return { id: row.id, message: `Plan "${dto.name}" added.` };
       })
@@ -204,6 +251,7 @@ export class PlansService {
           .where(and(eq(subscription_plans.id, id), eq(subscription_plans.organization_id, org)))
           .returning({ id: subscription_plans.id });
         if (!row) throw new NotFoundException("Plan not found.");
+        await this.setPlanDoors(tx, org, id, dto.doorIds);
         await writeAudit(tx, auditLine(user, "PLAN_UPDATED", "subscription_plans", id, { name: dto.name }));
         return { id, message: `Plan "${dto.name}" saved.` };
       })

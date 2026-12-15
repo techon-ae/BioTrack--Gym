@@ -7,6 +7,7 @@ import {
   whatsapp_settings,
   payment_methods,
   access_timezones,
+  areas,
   doors,
   subscription_categories,
   subscription_plans,
@@ -94,11 +95,18 @@ export async function seedGymDemo(
         { organization_id: orgId, name: "Ladies hours", device_tz_no: 3, windows: everyDay("10:00", "14:00") },
       ])
       .returning();
+    const [floor, ladiesZone] = await tx
+      .insert(areas)
+      .values([
+        { organization_id: orgId, branch_id: branchId, name: "Main floor" },
+        { organization_id: orgId, branch_id: branchId, name: "Ladies zone" },
+      ])
+      .returning();
     const [mainDoor] = await tx
       .insert(doors)
       .values([
-        { organization_id: orgId, branch_id: branchId, name: "Main entrance", access_timezone_id: opening.id },
-        { organization_id: orgId, branch_id: branchId, name: "Ladies area", door_no: 2, access_timezone_id: ladies.id },
+        { organization_id: orgId, branch_id: branchId, name: "Main entrance", area_id: floor.id, anti_passback: "IN", access_timezone_id: opening.id },
+        { organization_id: orgId, branch_id: branchId, name: "Ladies area", door_no: 2, area_id: ladiesZone.id, access_timezone_id: ladies.id },
       ])
       .returning();
 

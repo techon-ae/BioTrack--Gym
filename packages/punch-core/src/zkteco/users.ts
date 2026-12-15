@@ -1,4 +1,5 @@
 import { REQUEST_DATA } from "node-zklib/constants";
+import { readUserAccess, withUserAccess, type ZkUserAccess } from "@biometric/shared";
 import type { PullTarget } from "../types";
 import { withZkConnection } from "./connection";
 
@@ -18,6 +19,10 @@ export interface ZkUserToWrite {
   cardNumber?: number | null;
   /** True = may open the terminal menu (privilege 14); default is a normal user. */
   isAdmin?: boolean;
+  /** Door access from the member's plan: switched off, and which hours. Left out = not touched. */
+  access?: ZkUserAccess;
+  /** The company rule is off: a person an earlier sync switched off is switched on again (their hours are kept). */
+  restoreAccess?: boolean;
 }
 
 /** ZKTeco privilege byte: 0 = normal user, 14 = super admin (other values are admin levels). */
@@ -32,7 +37,8 @@ export function readZkUsers(target: PullTarget): Promise<ZkDeviceUser[]> {
       .map((u) => ({
         pin: String(u.userId ?? "").trim(),
         name: String(u.name ?? "").trim(),
-        isDeviceAdmin: u.role !== NORMAL_USER_ROLE,
+        // Bit 0 of the privilege byte means "switched off", not admin.
+        isDeviceAdmin: (u.role & ~1) !== NORMAL_USER_ROLE,
         cardNumber: u.cardno ? u.cardno : null,
       }))
       .filter((u) => u.pin.length > 0);
@@ -68,8 +74,11 @@ export function encodeZkUser(uid: number, user: ZkUserToWrite, flagsFrom?: Buffe
   if (flagsFrom && flagsFrom.length === USER_RECORD_SIZE) flagsFrom.copy(record, FLAGS_AT, FLAGS_AT, FLAGS_END);
   if (user.cardNumber) record.writeUInt32LE(user.cardNumber, CARD_AT);
   record.write(user.pin, PIN_AT, PIN_LEN - 1, "ascii");
-  return record;
+  return user.access ? Buffer.from(withUserAccess(record, user.access)) : record;
 }
+
+const sameAccess = (a: ZkUserAccess, b: ZkUserAccess) =>
+  a.disabled === b.disabled && a.timezoneSlots.length === b.timezoneSlots.length && a.timezoneSlots.every((s, i) => s === b.timezoneSlots[i]);
 
 interface RawUsers {
   records: Buffer[];
@@ -113,7 +122,16 @@ export function patchZkUser(current: Buffer, user: ZkUserToWrite): Buffer | null
   }
   if (user.cardNumber && current.readUInt32LE(CARD_AT) !== user.cardNumber) next.writeUInt32LE(user.cardNumber, CARD_AT);
   // Any non-zero privilege already lets the person into the menu: only a change of kind is written.
-  if (user.isAdmin !== undefined && (current[2] !== NORMAL_USER_ROLE) !== user.isAdmin) next[2] = user.isAdmin ? ADMIN_ROLE : NORMAL_USER_ROLE;
+  if (user.isAdmin !== undefined && ((current[2] & ~1) !== NORMAL_USER_ROLE) !== user.isAdmin) {
+    // Keep bit 0 ("switched off"): only the admin level changes here.
+    next[2] = (user.isAdmin ? ADMIN_ROLE : NORMAL_USER_ROLE) | (current[2] & 1);
+  }
+  if (user.access && !sameAccess(user.access, readUserAccess(current))) {
+    next.set(withUserAccess(next, user.access));
+  } else if (user.restoreAccess) {
+    const held = readUserAccess(current);
+    if (held.disabled) next.set(withUserAccess(next, { disabled: false, timezoneSlots: held.timezoneSlots }));
+  }
   return next.equals(current) ? null : next;
 }
 

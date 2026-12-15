@@ -3,6 +3,7 @@ import { FormDialog, FormField, FormSection, Input, Select, ToggleGroup, ToggleG
 import type { DeviceBrand, DevicePayload } from "../services/devices.service";
 import type { BranchItem } from "../../organization/services/organization.service";
 import { tr } from "@/i18n";
+import { useAreas } from "../../access-control/hooks/useAccessControl";
 
 interface DeviceFormModalProps {
   open: boolean;
@@ -25,6 +26,7 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
   onSubmit,
   isLoading,
 }) => {
+  const areas = useAreas(open);
   const isEdit = mode === "edit";
   const activeBranches = branchesList.filter((b) => b.isActive);
   const set = (patch: Partial<DevicePayload>) => onDataChange({ ...deviceData, ...patch });
@@ -78,6 +80,16 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
               {b.name}
             </option>
           ))}
+        </Select>
+        <Select label={tr("Area")} value={deviceData.areaId ?? ""} onChange={(e) => set({ areaId: e.target.value })}>
+          <option value="">{tr("None")}</option>
+          {areas.items
+            .filter((a) => a.branchId === deviceData.branchId && (a.isActive || a.id === deviceData.areaId))
+            .map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+              </option>
+            ))}
         </Select>
       </FormSection>
 

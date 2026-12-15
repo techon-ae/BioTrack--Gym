@@ -24,6 +24,9 @@ export const gym_settings = pgTable(
     // Days after the end date a member may still enter.
     grace_days: integer("grace_days").default(0).notNull(),
     allow_stop: boolean("allow_stop").default(true).notNull(),
+    // On: a terminal only lets in members with an active, paid-up plan (the others are switched off on it,
+    // never deleted, so their fingerprints stay). Off by default so nothing changes on real hardware until an admin turns it on.
+    door_access_follows_plan: boolean("door_access_follows_plan").default(false).notNull(),
     // en or ar.
     default_language: varchar("default_language", { length: 2 }).default("en").notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

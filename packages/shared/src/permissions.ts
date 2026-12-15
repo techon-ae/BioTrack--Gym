@@ -302,7 +302,7 @@ export const PERMISSION_MODULES = [
     label: "Doors",
     description: "Doors and anti-passback.",
     area: "Devices",
-    enforced: false,
+    enforced: true,
     hints: {
       read: "See doors",
       create: "Add doors",
@@ -315,7 +315,7 @@ export const PERMISSION_MODULES = [
     label: "Areas",
     description: "Zones inside a gym that group doors and devices.",
     area: "Devices",
-    enforced: false,
+    enforced: true,
     hints: {
       read: "See areas",
       create: "Add areas",
@@ -328,7 +328,7 @@ export const PERMISSION_MODULES = [
     label: "Access Timezones",
     description: "The hours members are allowed in.",
     area: "Devices",
-    enforced: false,
+    enforced: true,
     hints: {
       read: "See timezones",
       create: "Add timezones",
@@ -493,7 +493,7 @@ export const MODULE_KEYS: readonly ModuleKey[] = PERMISSION_MODULES.map((m) => m
  * devices or accounts is never stuck with empty choices. Data access still limits the lists.
  */
 export const STRUCTURE_LIST_READERS = {
-  branches: ["branches", "members", "devices", "users", "memberships", "subscription_plans", "payments", "stock_invoices", "products"],
+  branches: ["branches", "members", "devices", "users", "memberships", "subscription_plans", "payments", "stock_invoices", "products", "doors", "areas"],
   departments: ["departments", "members", "users"],
   designations: ["designations", "members"],
 } as const satisfies Record<"branches" | "departments" | "designations", readonly ModuleKey[]>;
@@ -581,6 +581,13 @@ const GYM_DESK: Overrides = {
   products: readOnly(),
 };
 
+/** Doors and areas of a branch; the access hours are company-wide, so they are only read. */
+const DOOR_DESK: Overrides = {
+  doors: fullAccess(),
+  areas: fullAccess(),
+  timezones: readOnly(),
+};
+
 /** Stock work at a branch: enter the invoices that add stock; products and suppliers are company-wide lists, read here. */
 const STOCK_KEEPER: Overrides = {
   products: readOnly(),
@@ -604,6 +611,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
     ...STRUCTURE_READ,
     ...GYM_DESK,
     ...STOCK_KEEPER,
+    ...DOOR_DESK,
     members: fullAccess(),
     member_groups: fullAccess(),
     devices: fullAccess(),
@@ -684,6 +692,9 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
     payment_methods: defaults.payment_methods,
     discounts: defaults.discounts,
     payments: defaults.payments,
+    doors: defaults.doors,
+    areas: defaults.areas,
+    timezones: defaults.timezones,
     products: defaults.products,
     suppliers: defaults.suppliers,
     stock_invoices: defaults.stock_invoices,

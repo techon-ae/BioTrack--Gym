@@ -23,6 +23,10 @@ export interface PlanItem {
   visitLimit: number | null;
   maxStopDays: number;
   permittedDays: number[] | null;
+  accessTimezoneId: string | null;
+  accessTimezoneName: string | null;
+  /** Doors the plan opens; empty = every door of its branch. */
+  doorIds: string[];
   isActive: boolean;
   membershipsCount: number;
 }
@@ -49,7 +53,7 @@ export interface DiscountItem {
   usedCount: number;
 }
 
-export type PlanInput = Omit<PlanItem, "id" | "categoryName" | "branchName" | "membershipsCount">;
+export type PlanInput = Omit<PlanItem, "id" | "categoryName" | "branchName" | "accessTimezoneName" | "membershipsCount">;
 export type PlanCategoryInput = Pick<PlanCategoryItem, "name" | "description" | "isActive">;
 export type PaymentMethodInput = Pick<PaymentMethodItem, "name" | "kind" | "sortOrder" | "isActive">;
 export type DiscountInput = Omit<DiscountItem, "id" | "usedCount">;

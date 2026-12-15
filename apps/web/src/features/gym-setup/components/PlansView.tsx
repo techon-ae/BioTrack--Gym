@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
-import { FormSection, Input, Select, type ColumnDef } from "@biometric/ui";
+import { FormField, FormSection, Input, MultiDropdown, Select, type ColumnDef } from "@biometric/ui";
+import { useDoors, useTimezones } from "../../access-control/hooks/useAccessControl";
 import { DURATION_UNITS, DURATION_UNIT_LABEL, type DurationUnit } from "@biometric/shared";
 import { useSetupList } from "../hooks/useSetupList";
 import type { PlanInput, PlanItem } from "../services/gym-setup.service";
@@ -20,19 +21,21 @@ interface PlanForm {
   visitLimit: string;
   maxStopDays: string;
   permittedDays: number[] | null;
+  accessTimezoneId: string;
+  doorIds: string[];
   isActive: boolean;
 }
 
 const EMPTY: PlanForm = {
   name: "", description: "", categoryId: "", branchId: "", durationValue: "1", durationUnit: "MONTH",
-  price: "", visitLimit: "", maxStopDays: "0", permittedDays: null, isActive: true,
+  price: "", visitLimit: "", maxStopDays: "0", permittedDays: null, accessTimezoneId: "", doorIds: [], isActive: true,
 };
 
 const toForm = (p: PlanItem): PlanForm => ({
   name: p.name, description: p.description ?? "", categoryId: p.categoryId ?? "", branchId: p.branchId ?? "",
   durationValue: String(p.durationValue), durationUnit: p.durationUnit, price: p.price,
   visitLimit: p.visitLimit == null ? "" : String(p.visitLimit), maxStopDays: String(p.maxStopDays),
-  permittedDays: p.permittedDays, isActive: p.isActive,
+  permittedDays: p.permittedDays, accessTimezoneId: p.accessTimezoneId ?? "", doorIds: p.doorIds, isActive: p.isActive,
 });
 
 const wholeNumber = (s: string) => /^\d+$/.test(s.trim());
@@ -48,7 +51,8 @@ function toInput(f: PlanForm): { input: PlanInput } | { error: string } {
       name: f.name.trim(), description: f.description.trim() || null, categoryId: f.categoryId || null,
       branchId: f.branchId || null, durationValue: Number(f.durationValue), durationUnit: f.durationUnit,
       price: f.price.trim(), visitLimit: f.visitLimit ? Number(f.visitLimit) : null,
-      maxStopDays: Number(f.maxStopDays), permittedDays: f.permittedDays, isActive: f.isActive,
+      maxStopDays: Number(f.maxStopDays), permittedDays: f.permittedDays,
+      accessTimezoneId: f.accessTimezoneId || null, doorIds: f.doorIds, isActive: f.isActive,
     },
   };
 }
@@ -57,6 +61,8 @@ function toInput(f: PlanForm): { input: PlanInput } | { error: string } {
 export const PlansView: React.FC<SetupViewProps> = ({ can, branches }) => {
   const plans = useSetupList("plans");
   const categories = useSetupList("categories");
+  const zones = useTimezones();
+  const doors = useDoors();
 
   const columns = useMemo<ColumnDef<PlanItem, unknown>[]>(
     () => [
@@ -115,6 +121,20 @@ export const PlansView: React.FC<SetupViewProps> = ({ can, branches }) => {
           <div className="sm:col-span-2">
             <WeekdayPicker value={f.permittedDays} onChange={(d) => set({ ...f, permittedDays: d })} />
           </div>
+          <Select label={tr("Access hours")} value={f.accessTimezoneId} onChange={(e) => set({ ...f, accessTimezoneId: e.target.value })}>
+            <option value="">{tr("No hours limit")}</option>
+            {zones.items.filter((z) => z.isActive || z.id === f.accessTimezoneId).map((z) => (
+              <option key={z.id} value={z.id}>{`${z.name} (${z.text})`}</option>
+            ))}
+          </Select>
+          <FormField label={tr("Doors it opens")} hint={tr("Empty opens every door of the branch.")}>
+            <MultiDropdown
+              options={doors.items.filter((d) => !f.branchId || d.branchId === f.branchId).map((d) => ({ value: d.id, label: d.name, description: d.branchName }))}
+              value={f.doorIds}
+              onChange={(ids) => set({ ...f, doorIds: ids })}
+              placeholder={tr("Every door")}
+            />
+          </FormField>
           <div className="sm:col-span-2">
             <Input label={tr("Description")} value={f.description} onChange={(e) => set({ ...f, description: e.target.value })} />
           </div>

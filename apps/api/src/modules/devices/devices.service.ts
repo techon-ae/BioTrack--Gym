@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import { randomBytes } from "crypto";
 import * as bcrypt from "bcryptjs";
-import { devices, device_users, audit_logs, branches, punches, eq, and, sql, asc, organizations, type Database } from "@biometric/db";
+import { areas, devices, device_users, audit_logs, branches, punches, eq, and, sql, asc, organizations, type Database } from "@biometric/db";
 import { DatabaseService } from "../../database/database.service";
 import { inIds } from "../../common/scope/scope-filter";
 import { DeviceUsersService } from "../device-users/device-users.service";
@@ -105,6 +105,16 @@ export class DevicesService {
     }
   }
 
+  /** The area must be in this company and in the device's branch. */
+  private async assertAreaFits(organizationId: string, areaId: string, branchId: string) {
+    const [a] = await this.db
+      .select({ branchId: areas.branch_id })
+      .from(areas)
+      .where(and(eq(areas.id, areaId), eq(areas.organization_id, organizationId)));
+    if (!a) throw new NotFoundException("Area not found.");
+    if (a.branchId !== branchId) throw new BadRequestException("The area is in another branch.");
+  }
+
   private assertBranchInScope(branchScope: string[] | null | undefined, branchId: string) {
     if (branchScope && !branchScope.includes(branchId)) {
       throw new ForbiddenException("Your data access does not let you manage devices in this branch.");
@@ -131,10 +141,15 @@ export class DevicesService {
         lastSyncAt: devices.last_sync_at,
         lastSyncError: devices.last_sync_error,
         isActive: devices.is_active,
+        areaId: devices.area_id,
+        areaName: areas.name,
+        licenseNumber: devices.license_number,
+        licenseExpiresOn: devices.license_expires_on,
         createdAt: devices.created_at,
       })
       .from(devices)
       .innerJoin(branches, eq(devices.branch_id, branches.id))
+      .leftJoin(areas, eq(areas.id, devices.area_id))
       .where(
         and(
           eq(devices.organization_id, organizationId),
@@ -166,6 +181,7 @@ export class DevicesService {
       throw new BadRequestException("A device the server reads needs its IP address.");
     }
     await this.assertUnique(organizationId, { name, serialNumber });
+    if (dto.areaId) await this.assertAreaFits(organizationId, dto.areaId, dto.branchId);
 
     // Shown to the admin once; only the hash is stored.
     const secret = this.newSecret();
@@ -178,6 +194,7 @@ export class DevicesService {
       ...(dto.devicePassword && { device_password: dto.devicePassword }),
       ...(dto.port !== undefined && { port: dto.port }),
       ...(dto.importUsers !== undefined && { import_users: dto.importUsers }),
+      ...(dto.areaId && { area_id: dto.areaId }),
       roles: typeToRoles(dto.deviceType),
       secret_hash: await bcrypt.hash(secret, 10),
       secret_rotated_at: new Date(),
@@ -289,7 +306,7 @@ export class DevicesService {
     // Nothing about a device can be set to null; a null means "leave it".
     const dto = Object.fromEntries(Object.entries(input).filter(([, value]) => value !== null)) as UpdateDeviceDto;
     const [existing] = await this.db
-      .select({ id: devices.id, protocol: devices.protocol, connectionMode: devices.connection_mode, ipAddress: devices.ip_address })
+      .select({ id: devices.id, protocol: devices.protocol, connectionMode: devices.connection_mode, ipAddress: devices.ip_address, branchId: devices.branch_id, areaId: devices.area_id })
       .from(devices)
       .where(
         and(
@@ -306,6 +323,10 @@ export class DevicesService {
     const serialNumber = dto.serialNumber?.trim();
     if (dto.branchId) await this.assertActiveBranch(organizationId, dto.branchId);
     await this.assertUnique(organizationId, { name, serialNumber }, id);
+    // An empty area clears it. The area (new or kept) must be in the device's final branch.
+    const finalBranchId = dto.branchId ?? existing.branchId;
+    const finalAreaId = dto.areaId !== undefined ? dto.areaId || null : existing.areaId;
+    if (finalAreaId && (dto.areaId || dto.branchId)) await this.assertAreaFits(organizationId, finalAreaId, finalBranchId);
     const finalIp = dto.ipAddress !== undefined ? dto.ipAddress.trim() : existing.ipAddress;
     if ((dto.connectionMode ?? existing.connectionMode) === "PULL" && !finalIp) {
       throw new BadRequestException("A device the server reads needs its IP address.");
@@ -332,6 +353,7 @@ export class DevicesService {
         ...(dto.devicePassword && { device_password: dto.devicePassword }),
         ...(dto.port !== undefined && { port: dto.port }),
         ...(dto.importUsers !== undefined && { import_users: dto.importUsers }),
+        ...((dto.areaId !== undefined || dto.branchId !== undefined) && { area_id: finalAreaId }),
         updated_at: new Date(),
       })
       .where(and(eq(devices.id, id), eq(devices.organization_id, organizationId)));

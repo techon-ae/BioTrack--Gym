@@ -24,6 +24,9 @@ export const subscriptionEventEnum = pgEnum("subscription_event", [
   "EXPIRED",
 ]);
 
+/** Anti-passback side of a door: entering (IN), leaving (OUT), or not checked (NONE). */
+export const doorAntiPassbackEnum = pgEnum("door_anti_passback", ["NONE", "IN", "OUT"]);
+
 export const discountTypeEnum = pgEnum("discount_type", ["PERCENT", "AMOUNT"]);
 
 /** What a discount may be given on. */

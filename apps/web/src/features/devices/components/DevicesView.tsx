@@ -1,6 +1,14 @@
 import { useNow } from "@/lib/useNow";
 import React, { useMemo, useState } from "react";
 import { AlertCircle, Cpu, Edit3, KeyRound, Trash2 } from "lucide-react";
+import { RefreshCw, SlidersHorizontal } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { DeviceControlDialog } from "../../access-control/components/DeviceControlDialog";
+import { BatchResultDialog } from "../../access-control/components/BatchResultDialog";
+import { useAccessSettings, accessKeys } from "../../access-control/hooks/useAccessControl";
+import { deviceControlApi, type BatchResult } from "../../access-control/services/access-control.service";
+import { errorMessage } from "@/lib/error-message";
+import { Button, Switch, toast } from "@biometric/ui";
 import { DataTable, FilterBar, Popover, PopoverContent, PopoverTrigger, FilterSelect, RowMenu, SearchField, StatCard, StatusBadge, Wifi, type ColumnDef, type RowMenuItem, formatInstantDateTime } from "@biometric/ui";
 import { deviceStatus } from "@biometric/shared";
 import type { DeviceItem } from "../services/devices.service";
@@ -37,6 +45,32 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ devices, canUpdate, ca
   useNow(10_000);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [controlling, setControlling] = useState<DeviceItem | null>(null);
+  const [syncResult, setSyncResult] = useState<BatchResult | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const queryClient = useQueryClient();
+  const accessSettings = useAccessSettings(canUpdate);
+
+  const syncMembers = async () => {
+    setSyncing(true);
+    try {
+      setSyncResult(await deviceControlApi.syncMembers());
+    } catch (err) {
+      toast.error(errorMessage(err, tr("Could not sync the members.")));
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const toggleRule = async (followsPlan: boolean) => {
+    try {
+      const res = await deviceControlApi.saveSettings(followsPlan);
+      toast.success(res.message);
+      queryClient.invalidateQueries({ queryKey: accessKeys.settings });
+    } catch (err) {
+      toast.error(errorMessage(err, tr("Could not change the rule.")));
+    }
+  };
 
   const columns = useMemo<ColumnDef<DeviceItem>[]>(() => {
     const base: ColumnDef<DeviceItem>[] = [
@@ -60,6 +94,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ devices, canUpdate, ca
         cell: ({ row }) => <span className="font-mono text-[13px] text-ink-2">{row.original.serialNumber}</span>,
       },
       { accessorKey: "branchName", header: tr("Branch"), cell: ({ row }) => <span className="text-[13px] text-ink">{row.original.branchName}</span> },
+      { id: "area", header: tr("Area"), cell: ({ row }) => <span className="text-[13px] text-ink-2">{row.original.areaName ?? ""}</span> },
       {
         id: "connection",
         header: tr("Connection"),
@@ -119,6 +154,7 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ devices, canUpdate, ca
             ...(canUpdate
               ? [
                   { label: tr("Edit device"), icon: Edit3, onSelect: () => onEdit(device) },
+                  { label: tr("Control device"), icon: SlidersHorizontal, onSelect: () => setControlling(device) },
                   // Only a device pushing to the JSON endpoint signs in with a secret.
                   ...(device.protocol === "GENERIC_JSON"
                     ? [{ label: tr("Issue a new secret"), icon: KeyRound, onSelect: () => onRotateSecret(device) }]
@@ -173,7 +209,25 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ devices, canUpdate, ca
         />
       </div>
 
-      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder={tr("Search devices...")} />}>
+      <FilterBar
+        right={
+          <>
+            {canUpdate && (
+              <label className="flex items-center gap-2 text-sm text-ink" title={tr("On: a terminal lets in only members with an active, paid-up plan. Others are switched off on it, never deleted.")}>
+                <Switch checked={accessSettings.data?.followsPlan ?? false} disabled={!accessSettings.data} onCheckedChange={toggleRule} />
+                {tr("Door access follows the plan")}
+              </label>
+            )}
+            {canUpdate && (
+              <Button variant="secondary" className="gap-1.5" disabled={syncing} onClick={syncMembers}>
+                <RefreshCw className="w-3.5 h-3.5" />
+                {tr("Sync members")}
+              </Button>
+            )}
+            <SearchField value={search} onValueChange={setSearch} placeholder={tr("Search devices...")} />
+          </>
+        }
+      >
         <FilterSelect label={tr("Status")} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="ALL">{tr("All statuses")}</option>
           <option value="ONLINE">{tr("Online")}</option>
@@ -187,6 +241,9 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ devices, canUpdate, ca
         pageSize={10}
         emptyMessage={isLoading ? tr("Loading devices...") : tr("No devices registered under this organization yet.")}
       />
+
+      <DeviceControlDialog device={controlling} onClose={() => setControlling(null)} />
+      <BatchResultDialog result={syncResult} title={tr("Members synced")} onClose={() => setSyncResult(null)} />
     </div>
   );
 };

@@ -114,6 +114,18 @@ export class PlanDto {
   @Max(6, { each: true })
   permittedDays?: number[] | null;
 
+  @ApiPropertyOptional({ description: "Hours members of this plan may come in; empty = no hours limit from the plan" })
+  @IsOptional()
+  @IsUUID()
+  accessTimezoneId?: string | null;
+
+  @ApiPropertyOptional({ description: "Doors this plan opens; empty = every door of its branch", type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsUUID("all", { each: true })
+  doorIds?: string[];
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsBoolean()

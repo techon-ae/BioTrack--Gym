@@ -7,6 +7,7 @@ import { DeviceUsersService, isUserPart } from "../device-users/device-users.ser
 import { PunchEventsService } from "../punches/punch-events.service";
 import { DeviceSyncService } from "../device-sync/device-sync.service";
 import { DeviceLiveStatus } from "../device-sync/device-sync-signal";
+import { DeviceCommandsService, isDeviceCommandPart } from "../device-commands/device-commands.service";
 import {
   ADMS_USER_QUERY,
   parseAttLog,
@@ -42,7 +43,8 @@ export class DevicePushService implements OnModuleDestroy {
     private readonly deviceUsers: DeviceUsersService,
     private readonly punchEvents: PunchEventsService,
     private readonly deviceSync: DeviceSyncService,
-    private readonly live: DeviceLiveStatus
+    private readonly live: DeviceLiveStatus,
+    private readonly deviceCommands: DeviceCommandsService
   ) {}
 
   /** Marks a machine offline when it stops calling. Per API process, like the live status itself. */
@@ -236,6 +238,8 @@ export class DevicePushService implements OnModuleDestroy {
     const commands: DeviceCommand[] = [];
     commands.push(...(await this.deviceUsers.claimAdmsCommands(this.db, device.id)));
     commands.push(...(await this.userQueryFor(device)));
+    // Commands sent from the website (read info, custom, import users).
+    commands.push(...(await this.deviceCommands.claimForPush(this.db, device.id)));
     return formatCommandLines(commands);
   }
 
@@ -250,6 +254,11 @@ export class DevicePushService implements OnModuleDestroy {
       this.db,
       device.id,
       reports.filter((r) => isUserPart(r.id % 10))
+    );
+    await this.deviceCommands.recordPushResults(
+      this.db,
+      device.id,
+      reports.filter((r) => isDeviceCommandPart(r.id % 10))
     );
   }
 }
