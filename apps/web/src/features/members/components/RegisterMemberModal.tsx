@@ -13,8 +13,10 @@ import {
   MobileField,
   PassportField,
   PrivilegeField,
+  ReferenceField,
   type MemberProfileValues,
 } from "./MemberProfileFields";
+import { useMemberRules } from "../hooks/useMemberRules";
 import { tr } from "@/i18n";
 
 interface RegisterMemberModalProps {
@@ -61,6 +63,7 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
   onSubmit,
   isLoading,
 }) => {
+  const rules = useMemberRules(open);
   const set = (patch: Partial<typeof memberData>) => onDataChange({ ...memberData, ...patch });
   useOnlyBranch(open, branchesList, memberData.branchId, (branchId) => {
     const firstDepartment = departmentsList.find((d) => d.branchId === branchId);
@@ -100,7 +103,12 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
         <TabsContent value="profile" className="space-y-5">
       <FormSection title={tr("Identity")}>
         <MemberPhotoField photo={photo} onChange={onPhotoChange} />
-        {/* One number: the member code, and the ID the person is enrolled under on the device. */}
+        {/* Without automatic numbering one number does both jobs: the member code and the ID on the device. */}
+        {rules.autoMemberCode && (
+          <FormField label={tr("Member number")} htmlFor="register-member-code" hint={tr("Given automatically when the member is saved.")}>
+            <Input id="register-member-code" value="" disabled readOnly placeholder={`${rules.memberCodePrefix}00001`} className="font-mono bg-slate-50" />
+          </FormField>
+        )}
         <FormField label={tr("User ID")} htmlFor="register-user-id" required hint={tr("The ID the person is enrolled under on the device.")}>
           <Input
             id="register-user-id"
@@ -108,7 +116,7 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
             maxLength={20}
             onChange={(e) => {
               const userId = e.target.value.trim();
-              set({ devicePin: userId, memberCode: userId });
+              set(rules.autoMemberCode ? { devicePin: userId } : { devicePin: userId, memberCode: userId });
             }}
           />
         </FormField>
@@ -145,7 +153,8 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
         <FormField label={tr("Phone")} htmlFor="register-phone">
           <Input id="register-phone" value={memberData.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+91 98765 00000" />
         </FormField>
-        <MobileField values={memberData} onChange={set} />
+        <MobileField values={memberData} onChange={set} required={rules.requireMobile} />
+        <ReferenceField values={memberData} onChange={set} required={rules.requireReferenceNo} />
       </FormSection>
 
       <FormSection title={tr("Work")}>
@@ -203,7 +212,7 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
         )}
         <TabsContent value="device">
           <FormSection title={tr("Device")} hint={tr("Active members are sent to the branch's devices automatically; making someone inactive or ending them takes them off.")}>
-            <CardField values={memberData} onChange={set} />
+            <CardField values={memberData} onChange={set} auto={rules.autoCardNo} />
             <PrivilegeField values={memberData} onChange={set} />
           </FormSection>
         </TabsContent>

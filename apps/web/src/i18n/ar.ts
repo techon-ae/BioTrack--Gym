@@ -2093,4 +2093,12 @@ export const AR: Record<string, string> = {
   "What an employee (not a Company Admin) may change.": "ما يمكن للموظف (غير مدير الشركة) تغييره.",
   "Give each new member a card number": "إعطاء كل عضو جديد رقم بطاقة",
   "A card number is filled in automatically when the member is created.": "يُملأ رقم البطاقة تلقائيًا عند إنشاء العضو.",
+  "Member number": "رقم العضو",
+  "Given automatically when the member is saved.": "يُعطى تلقائيًا عند حفظ العضو.",
+  "Reference No": "الرقم المرجعي",
+  "Left empty, a card number is given automatically.": "إن تُرك فارغًا يُعطى رقم بطاقة تلقائيًا.",
+  "The mobile number is required.": "رقم الجوال إلزامي.",
+  "The reference number is required.": "الرقم المرجعي إلزامي.",
+  "The ID on the device. Change it from the member's menu.": "المعرّف على الجهاز. غيّره من قائمة العضو.",
+  "Reference number": "الرقم المرجعي",
 };

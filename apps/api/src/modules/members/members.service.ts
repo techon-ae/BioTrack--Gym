@@ -648,6 +648,18 @@ export class MembersService {
    * Compact, capped list for pickers (group members, user-to-member link) that
    * need every member rather than one page.
    */
+  /** The gym rules a member form needs (what is automatic, what is required). Not the whole settings. */
+  async formRules(organizationId: string) {
+    const rules = await loadGymRules(this.databaseService.db, organizationId);
+    return {
+      autoMemberCode: rules.autoMemberCode,
+      memberCodePrefix: rules.memberCodePrefix,
+      autoCardNo: rules.autoCardNo,
+      requireMobile: rules.requireMobile,
+      requireReferenceNo: rules.requireReferenceNo,
+    };
+  }
+
   async getMemberOptions(organizationId: string, scope?: ResolvedScope) {
     return this.queryMembers(this.memberConditions(organizationId, { scope }), {
       limit: OPTIONS_LIMIT,

@@ -187,6 +187,13 @@ export class MembersController {
     );
   }
 
+  @Get("rules")
+  @RequirePermission(["members", "read"], ["members", "create"])
+  @ApiOperation({ summary: "Gym rules the member form follows (automatic numbers, required fields)" })
+  async formRules(@CurrentUser() user: UserResponseDto) {
+    return this.membersService.formRules(this.getOrgId(user));
+  }
+
   @Get("options")
   @RequirePermission(["members", "read"])
   @ApiOperation({
