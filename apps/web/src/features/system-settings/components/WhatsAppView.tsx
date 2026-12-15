@@ -7,8 +7,9 @@ import { TEMPLATE_KEYS, type WhatsAppSettings, type WhatsAppSettingsInput } from
 import { validateWhatsApp, type Problems } from "../lib/validate";
 import { SaveBar, SettingSection, SettingSwitchRow } from "./SettingParts";
 import { TemplateEditor } from "./TemplateEditor";
+import { WhatsAppLogTab } from "./WhatsAppLogTab";
 
-type TabId = "connection" | "reminders" | "templates";
+type TabId = "connection" | "reminders" | "templates" | "log";
 
 const REMINDER_DAYS = [1, 2, 3, 5, 7, 10, 14, 30];
 
@@ -85,6 +86,7 @@ export const WhatsAppView: React.FC = () => {
             <TabsTrigger value="connection">{tr("Connection")}</TabsTrigger>
             <TabsTrigger value="reminders">{tr("Reminders and report")}</TabsTrigger>
             <TabsTrigger value="templates">{tr("Messages")}</TabsTrigger>
+            <TabsTrigger value="log">{tr("Sent messages")}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="connection" className="mt-6 space-y-8">
@@ -131,6 +133,20 @@ export const WhatsAppView: React.FC = () => {
           </TabsContent>
 
           <TabsContent value="reminders" className="mt-6 space-y-8">
+            {!draft.enabled && (
+              <p role="note" className="rounded-xl bg-amber-50 px-4 py-3 text-[13px] text-amber-800">
+                {tr("WhatsApp sending is off, so none of these are sent. Turn it on in the Connection tab.")}
+              </p>
+            )}
+            <SettingSection title={tr("What to send")} description={tr("Switch each kind of message on or off. Each is sent at most once for a membership.")}>
+              <div className="divide-y divide-line">
+                <SettingSwitchRow title={tr("Membership reminders")} description={tr("To members whose membership is about to end, on the days chosen below.")} checked={draft.sendReminders} onChange={(sendReminders) => set({ sendReminders })} />
+                <SettingSwitchRow title={tr("Balance reminder")} description={tr("With the first reminder, to members who still owe money.")} checked={draft.sendBalance} onChange={(sendBalance) => set({ sendBalance })} />
+                <SettingSwitchRow title={tr("Renewal message")} description={tr("The day after a membership ended and was not renewed.")} checked={draft.sendRenewal} onChange={(sendRenewal) => set({ sendRenewal })} />
+                <SettingSwitchRow title={tr("Daily report to the manager")} description={tr("A short summary at the time set below. Needs the manager's number.")} checked={draft.sendDailyReport} onChange={(sendDailyReport) => set({ sendDailyReport })} />
+              </div>
+            </SettingSection>
+
             <SettingSection title={tr("Reminders")} description={tr("Sent once a day at this time (your company's time zone) to members whose membership is about to end, ended yesterday, or who owe money.")}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField label={tr("Days before the end")} error={err("remindDays")}>
@@ -159,6 +175,9 @@ export const WhatsAppView: React.FC = () => {
             {TEMPLATE_KEYS.map((key) => (
               <TemplateEditor key={key} name={key} value={draft[key]} onChange={(text) => set({ [key]: text })} error={problems[key]} />
             ))}
+          </TabsContent>
+          <TabsContent value="log" className="mt-6">
+            <WhatsAppLogTab enabled={draft.enabled} />
           </TabsContent>
         </Tabs>
       </Card>

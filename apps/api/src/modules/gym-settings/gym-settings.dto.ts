@@ -1,4 +1,5 @@
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from "class-validator";
+import { Type } from "class-transformer";
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { MAX_TEMPLATE_LENGTH } from "@biometric/shared";
 
@@ -61,6 +62,11 @@ export class WhatsAppSettingsDto {
 
   @ApiProperty({ example: "09:00" }) @IsString() remindTime: string;
 
+  @ApiProperty({ description: "Send the membership-ending reminders" }) @IsBoolean() sendReminders: boolean;
+  @ApiProperty({ description: "Send the balance reminder to members who owe money" }) @IsBoolean() sendBalance: boolean;
+  @ApiProperty({ description: "Send the message the day after a membership ended" }) @IsBoolean() sendRenewal: boolean;
+  @ApiProperty({ description: "Send the daily report to the manager (needs a manager number)" }) @IsBoolean() sendDailyReport: boolean;
+
   @ApiProperty() @IsString() @MaxLength(MAX_TEMPLATE_LENGTH) reminderTemplate: string;
   @ApiProperty() @IsString() @MaxLength(MAX_TEMPLATE_LENGTH) balanceTemplate: string;
   @ApiProperty() @IsString() @MaxLength(MAX_TEMPLATE_LENGTH) renewalTemplate: string;
@@ -71,4 +77,11 @@ export class WhatsAppSettingsDto {
   managerPhone: string;
 
   @ApiProperty({ example: "21:00" }) @IsString() dailyReportTime: string;
+}
+
+export class WhatsAppLogQueryDto {
+  @ApiPropertyOptional({ enum: ["PENDING", "SENT", "FAILED"] }) @IsOptional() @IsIn(["PENDING", "SENT", "FAILED"]) status?: "PENDING" | "SENT" | "FAILED";
+  @ApiPropertyOptional({ enum: ["REMINDER", "BALANCE", "RENEWAL", "DAILY_REPORT"] }) @IsOptional() @IsIn(["REMINDER", "BALANCE", "RENEWAL", "DAILY_REPORT"]) kind?: string;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) page?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize?: number;
 }

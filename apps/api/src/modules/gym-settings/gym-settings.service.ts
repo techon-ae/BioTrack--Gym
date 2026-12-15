@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { eq, gym_settings, whatsapp_settings, type WhatsAppTemplates } from "@biometric/db";
+import { and, desc, eq, gym_settings, members, sql, whatsapp_messages, whatsapp_settings, type WhatsAppTemplates } from "@biometric/db";
 import {
   DEFAULT_WHATSAPP_TEMPLATES,
   isCountryCode,
@@ -15,7 +15,7 @@ import { seal } from "../../common/utils/secret-box";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { auditLine, orgOf, writeAudit } from "../gym-setup/setup-util";
 import { loadGymRules, type GymRules } from "./gym-rules";
-import type { GymRulesDto, WhatsAppSettingsDto } from "./gym-settings.dto";
+import type { GymRulesDto, WhatsAppLogQueryDto, WhatsAppSettingsDto } from "./gym-settings.dto";
 
 export interface WhatsAppSettingsView {
   enabled: boolean;
@@ -25,6 +25,10 @@ export interface WhatsAppSettingsView {
   countryCode: string;
   remindDays: number[];
   remindTime: string;
+  sendReminders: boolean;
+  sendBalance: boolean;
+  sendRenewal: boolean;
+  sendDailyReport: boolean;
   reminderTemplate: string;
   balanceTemplate: string;
   renewalTemplate: string;
@@ -39,6 +43,10 @@ const DEFAULT_VIEW: WhatsAppSettingsView = {
   countryCode: "971",
   remindDays: [7, 3],
   remindTime: "09:00",
+  sendReminders: true,
+  sendBalance: true,
+  sendRenewal: true,
+  sendDailyReport: true,
   reminderTemplate: DEFAULT_WHATSAPP_TEMPLATES.reminder,
   balanceTemplate: DEFAULT_WHATSAPP_TEMPLATES.balance,
   renewalTemplate: DEFAULT_WHATSAPP_TEMPLATES.renewal,
@@ -95,11 +103,70 @@ export class GymSettingsService {
       countryCode: row.country_code,
       remindDays: row.remind_days,
       remindTime: row.remind_time,
+      sendReminders: row.send_reminders,
+      sendBalance: row.send_balance,
+      sendRenewal: row.send_renewal,
+      sendDailyReport: row.send_daily_report,
       reminderTemplate: t.reminder ?? DEFAULT_VIEW.reminderTemplate,
       balanceTemplate: t.balance ?? DEFAULT_VIEW.balanceTemplate,
       renewalTemplate: t.renewal ?? DEFAULT_VIEW.renewalTemplate,
       managerPhone: row.manager_phone ?? "",
       dailyReportTime: row.daily_report_time,
+    };
+  }
+
+  /** The messages the worker tried to send, newest first, with who they went to and why one failed. */
+  async whatsappLog(user: UserResponseDto, q: WhatsAppLogQueryDto) {
+    const org = orgOf(user);
+    const page = q.page ?? 1;
+    const pageSize = q.pageSize ?? 25;
+    const W = whatsapp_messages;
+    const where = and(eq(W.organization_id, org), q.status ? eq(W.status, q.status) : undefined, q.kind ? eq(W.kind, q.kind) : undefined);
+    const [rows, [count], counts] = await Promise.all([
+      this.db
+        .select({
+          id: W.id,
+          kind: W.kind,
+          status: W.status,
+          toNumber: W.to_number,
+          error: W.error,
+          createdAt: W.created_at,
+          memberId: W.member_id,
+          first: members.first_name,
+          last: members.last_name,
+          code: members.member_code,
+        })
+        .from(W)
+        .leftJoin(members, eq(members.id, W.member_id))
+        .where(where)
+        .orderBy(desc(W.created_at))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize),
+      this.db.select({ n: sql<number>`count(*)::int` }).from(W).where(where),
+      this.db
+        .select({ status: W.status, n: sql<number>`count(*)::int` })
+        .from(W)
+        .where(and(eq(W.organization_id, org), sql`${W.created_at} > now() - interval '30 days'`))
+        .groupBy(W.status),
+    ]);
+    const by = (s: string) => counts.find((c) => c.status === s)?.n ?? 0;
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        status: r.status,
+        toNumber: r.toNumber,
+        error: r.error,
+        createdAt: r.createdAt,
+        memberId: r.memberId,
+        memberName: r.memberId ? [r.first, r.last].filter(Boolean).join(" ") : null,
+        memberCode: r.code,
+      })),
+      total: count?.n ?? 0,
+      page,
+      pageSize,
+      /** The last 30 days, whatever the filters. */
+      last30Days: { sent: by("SENT"), failed: by("FAILED"), pending: by("PENDING") },
     };
   }
 
@@ -131,6 +198,10 @@ export class GymSettingsService {
       remind_days: [...dto.remindDays].sort((a, b) => b - a),
       remind_days_before: Math.max(...dto.remindDays),
       remind_time: dto.remindTime,
+      send_reminders: dto.sendReminders,
+      send_balance: dto.sendBalance,
+      send_renewal: dto.sendRenewal,
+      send_daily_report: dto.sendDailyReport,
       templates,
       manager_phone: managerPhone || null,
       daily_report_time: dto.dailyReportTime,

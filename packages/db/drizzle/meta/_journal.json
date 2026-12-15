@@ -57,6 +57,13 @@
       "when": 1797327434593,
       "tag": "0007_whatsapp_remind_days",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797336324253,
+      "tag": "0008_whatsapp_message_switches",
+      "breakpoints": true
     }
   ]
 }
