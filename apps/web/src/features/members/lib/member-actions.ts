@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Pencil, RefreshCw, Trash2, UserX } from "lucide-react";
+import { ArrowRightLeft, Fingerprint, Pencil, RefreshCw, Trash2, UserX } from "lucide-react";
 import type { RowMenuItem } from "@biometric/ui";
 import type { MemberRecord } from "@biometric/shared";
 import { tr } from "@/i18n";
@@ -10,6 +10,7 @@ export interface MemberActionHandlers {
   onOpenTransfer: (emp: MemberRecord) => void;
   onOpenTerminate: (emp: MemberRecord) => void;
   onReactivate: (emp: MemberRecord) => void;
+  onOpenBio?: (emp: MemberRecord) => void;
 }
 
 export const EDIT_MEMBER_LABEL = "Edit details";
@@ -31,8 +32,11 @@ export function memberActions(
         : { label: tr("Reactivate"), icon: RefreshCw, separated: true, onSelect: () => handlers.onReactivate(emp) }
     );
   }
+  if (handlers.onOpenBio) {
+    items.push({ label: tr("Biometrics"), icon: Fingerprint, separated: canUpdate || canDelete, onSelect: () => handlers.onOpenBio?.(emp) });
+  }
   if (canDelete) {
-    items.push({ label: tr("Delete member"), icon: Trash2, tone: "danger", separated: canUpdate, onSelect: () => handlers.onRequestDelete(emp) });
+    items.push({ label: tr("Delete member"), icon: Trash2, tone: "danger", separated: !handlers.onOpenBio, onSelect: () => handlers.onRequestDelete(emp) });
   }
   return items;
 }

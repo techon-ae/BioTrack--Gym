@@ -1820,4 +1820,10 @@ export const AR: Record<string, string> = {
   "Sell shop items at the counter and print the receipt.": "بع منتجات المتجر عند الصندوق واطبع الإيصال.",
   "Partly paid": "مدفوع جزئياً",
   "Unpaid": "غير مدفوع",
+  // Members biometrics (phase 3B)
+  "Biometrics": "البيومتريات",
+  "Enroll fingerprint": "تسجيل البصمة",
+  "Enroll face": "تسجيل الوجه",
+  "Note: These features are not yet available.": "ملاحظة: هذه الميزات غير متاحة حالياً.",
+  "Enroll fingerprints and face templates on the biometric devices.": "قم بتسجيل البصمات وقوالب الوجه على أجهزة البيومتريك.",
 };

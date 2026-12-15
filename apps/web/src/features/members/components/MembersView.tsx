@@ -91,11 +91,14 @@ export const MembersView: React.FC<MembersViewProps> = ({
               const m = byMember.get(row.original.id);
               if (!m) return <span className="text-[13px] text-ink-3">{tr("None")}</span>;
               return (
-                <div>
-                  <span className="text-[13px] text-ink">{m.planName}</span>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[13px] text-ink">{m.planName}</span>
+                    <StatusBadge status={m.status} label={tr(SUBSCRIPTION_STATUS_LABEL[m.status])} />
+                  </div>
                   <span className={`block text-[11px] ${m.status === "EXPIRED" || (m.daysLeft !== null && m.daysLeft <= 7) ? "text-bad" : "text-ink-3"}`}>
                     {m.daysLeft === null
-                      ? `${tr(SUBSCRIPTION_STATUS_LABEL[m.status])} . ${m.endDate}`
+                      ? m.endDate
                       : m.daysLeft === 1
                         ? tr("last day")
                         : tr("{left} days left", { left: m.daysLeft })}
@@ -136,6 +139,16 @@ export const MembersView: React.FC<MembersViewProps> = ({
             </div>
           );
         },
+      },
+      {
+        id: "contact",
+        header: tr("Phone"),
+        cell: ({ row }) => <span className="text-[13px] text-ink-2">{row.original.phone || row.original.mobile || ""}</span>,
+      },
+      {
+        id: "email",
+        header: tr("Email"),
+        cell: ({ row }) => <span className="text-[13px] text-ink-2">{row.original.email || ""}</span>,
       },
       {
         accessorKey: "gender",

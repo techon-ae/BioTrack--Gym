@@ -33,6 +33,7 @@ import { RegisterMemberModal } from "../../members/components/RegisterMemberModa
 import { TransferMemberModal } from "../../members/components/TransferMemberModal";
 import { EditMemberModal } from "../../members/components/EditMemberModal";
 import { DeleteMemberModal } from "../../members/components/DeleteMemberModal";
+import { MemberBioModal } from "../../members/components/MemberBioModal";
 import { TerminateMemberModal } from "../../members/components/TerminateMemberModal";
 import { CreateGroupModal } from "../../members/components/CreateGroupModal";
 import { SettingsHubView, type SettingsSubTab } from "../../users/components/SettingsHubView";
@@ -586,6 +587,7 @@ export const DashboardPage: React.FC = () => {
 
       <EditMemberModal {...members.editModal} />
       <DeleteMemberModal {...members.deleteModal} />
+      <MemberBioModal {...members.bioModal} />
       <TransferMemberModal {...members.transferModal} />
 
       <TerminateMemberModal {...members.terminateModal} />

@@ -391,6 +391,10 @@ export function useMembers({
     onError: (err) => toast.error(errorMessage(err, tr("Failed to reactivate member."))),
   });
 
+  // ----- Biometrics modal -----
+  const [bioMember, setBioMember] = useState<MemberRecord | null>(null);
+  const openBio = (emp: MemberRecord) => setBioMember(emp);
+
   // ----- Create / edit group -----
   const [isGroupOpen, setIsGroupOpen] = useState(false);
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
@@ -484,6 +488,7 @@ export function useMembers({
       onOpenTransfer: openTransfer,
       onOpenTerminate: openTerminate,
       onReactivate: (emp: MemberRecord) => reactivateMutation.mutate(emp),
+      onOpenBio: openBio,
     },
     /** Props for <MemberGroupsView />. */
     groupsView: {
@@ -562,6 +567,11 @@ export function useMembers({
       onSubmit: submitGroup,
       isLoading: groupMutation.isPending,
       isEdit: editingGroupId !== null,
+    },
+    /** Props for <MemberBioModal />. */
+    bioModal: {
+      member: bioMember,
+      onClose: () => setBioMember(null),
     },
   };
 }
