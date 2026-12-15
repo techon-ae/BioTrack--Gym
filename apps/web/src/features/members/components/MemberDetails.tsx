@@ -42,6 +42,7 @@ export const MemberDetails: React.FC<{ member: MemberRecord }> = ({ member: e })
         ["Gender", e.gender ? tr(GENDER[e.gender]) : null],
         ["Date of birth", e.birthDate],
         ["Passport number", e.passportNo],
+        ["Reference number", e.referenceNo],
       ]}
     />
     <Group

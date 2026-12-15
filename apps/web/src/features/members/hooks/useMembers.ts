@@ -12,6 +12,7 @@ import type {
 } from "../../organization/services/organization.service";
 import { localToday } from "@/lib/local-date";
 import type { EditMemberValues } from "../components/EditMemberModal";
+import { useMemberRules } from "./useMemberRules";
 import { tr } from "@/i18n";
 import { membershipsApi } from "@/features/memberships/services/memberships.service";
 import { EMPTY_SALE, type FirstSale } from "../components/SaleFields";
@@ -36,6 +37,7 @@ const emptyMemberForm = () => ({
   birthDate: "",
   passportNo: "",
   cardNo: "",
+  referenceNo: "",
   devicePrivilege: "USER",
   branchId: "",
   departmentId: "",
@@ -55,6 +57,7 @@ const editFormOf = (emp: MemberRecord | null): EditMemberValues => ({
   birthDate: emp?.birthDate ?? "",
   passportNo: emp?.passportNo ?? "",
   cardNo: emp?.cardNo ?? "",
+  referenceNo: emp?.referenceNo ?? "",
   devicePrivilege: emp?.devicePrivilege ?? "USER",
   designationId: emp?.designationId ?? "",
   joinDate: emp?.joinDate ?? "",
@@ -94,6 +97,7 @@ export function useMembers({
   onSearchChange,
 }: UseMembersOptions) {
   const queryClient = useQueryClient();
+  const rules = useMemberRules(enabled);
 
   const groupsQuery = useQuery({
     queryKey: membersKeys.groups,
@@ -223,7 +227,7 @@ export function useMembers({
       return { created, photoFailed, saleError };
     },
     onSuccess: ({ created, photoFailed, saleError }) => {
-      toast.success(tr("Member {firstName} ({memberCode}) registered!", { firstName: created.firstName, memberCode: created.memberCode }));
+      toast.success(tr("Member {firstName} ({memberCode}) registered!", { firstName: created.first_name, memberCode: created.member_code }));
       if (photoFailed) toast.warning(tr("The photo could not be uploaded."));
       if (saleError) toast.error(tr("The member was saved, but not the membership: {reason}", { reason: saleError }));
       queryClient.invalidateQueries({ queryKey: ["memberships"] });
@@ -237,12 +241,17 @@ export function useMembers({
   });
   const submitRegister = (e: FormEvent) => {
     e.preventDefault();
-    if (
-      !registerForm.memberCode.trim() ||
-      !registerForm.devicePin.trim() ||
-      !registerForm.firstName.trim()
-    ) {
+    // With automatic numbering the server makes the member number; the User ID is still typed.
+    if ((!rules.autoMemberCode && !registerForm.memberCode.trim()) || !registerForm.devicePin.trim() || !registerForm.firstName.trim()) {
       toast.error(tr("User ID and First Name are required"));
+      return;
+    }
+    if (rules.requireMobile && !registerForm.mobile.trim()) {
+      toast.error(tr("The mobile number is required."));
+      return;
+    }
+    if (rules.requireReferenceNo && !registerForm.referenceNo.trim()) {
+      toast.error(tr("The reference number is required."));
       return;
     }
     if (!registerForm.branchId || !registerForm.departmentId) {
@@ -260,6 +269,7 @@ export function useMembers({
     }
     registerMutation.mutate({
       ...registerForm,
+      memberCode: rules.autoMemberCode ? undefined : registerForm.memberCode,
       designationId: registerForm.designationId || undefined,
       joinDate: registerForm.joinDate || undefined,
     });
@@ -273,9 +283,15 @@ export function useMembers({
   const [removeEditPhoto, setRemoveEditPhoto] = useState(false);
   const editMutation = useMutation({
     mutationFn: async (vars: { id: string; values: EditMemberValues }) => {
-      const { designationId, joinDate, ...rest } = vars.values;
+      const { designationId, joinDate, mobile, referenceNo, ...rest } = vars.values;
+      // The gym's required / unique rules apply to a field only when it is changed here.
+      const changedContact = {
+        ...(mobile !== (editing?.mobile ?? "") ? { mobile } : {}),
+        ...(referenceNo !== (editing?.referenceNo ?? "") ? { referenceNo } : {}),
+      };
       await membersApi.updateMember(vars.id, {
         ...rest,
+        ...changedContact,
         designationId: designationId || null,
         joinDate: joinDate || undefined,
       });

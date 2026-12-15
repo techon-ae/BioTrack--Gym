@@ -1,8 +1,18 @@
 import { apiClient } from "@/lib/api-client";
 import type { MemberRecord, MemberGroupRecord } from "@biometric/shared";
 
+/** What the member form must follow: set in Settings > System settings, enforced by the API. */
+export interface MemberFormRules {
+  autoMemberCode: boolean;
+  memberCodePrefix: string;
+  autoCardNo: boolean;
+  requireMobile: boolean;
+  requireReferenceNo: boolean;
+}
+
 export interface CreateMemberPayload {
-  memberCode: string;
+  /** Left out when the gym numbers members automatically. */
+  memberCode?: string;
   devicePin: string;
   firstName: string;
   lastName?: string;
@@ -13,6 +23,7 @@ export interface CreateMemberPayload {
   birthDate?: string;
   passportNo?: string;
   cardNo?: string;
+  referenceNo?: string;
   devicePrivilege?: string;
   branchId: string;
   departmentId: string;
@@ -31,6 +42,7 @@ export interface UpdateMemberPayload {
   birthDate?: string;
   passportNo?: string;
   cardNo?: string;
+  referenceNo?: string;
   devicePrivilege?: string;
   branchId?: string;
   departmentId?: string;
@@ -64,6 +76,8 @@ export const MEMBERS_PAGE_SIZE = 25;
 
 /** What a member works today, by the schedule (assignments, weekends, holidays). */
 export const membersApi = {
+  formRules: () => apiClient<MemberFormRules>("/members/rules"),
+
   getMembers(params?: {
     branchId?: string;
     departmentId?: string;
@@ -92,8 +106,9 @@ export const membersApi = {
     return apiClient<MemberRecord>(`/members/${id}`);
   },
 
+  /** The create route answers with the saved row as the database names it (snake_case). */
   createMember(payload: CreateMemberPayload) {
-    return apiClient<MemberRecord>("/members", {
+    return apiClient<{ id: string; member_code: string; first_name: string }>("/members", {
       method: "POST",
       body: JSON.stringify(payload),
     });

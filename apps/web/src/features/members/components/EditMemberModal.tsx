@@ -11,9 +11,11 @@ import {
   GenderField,
   MobileField,
   PassportField,
+  ReferenceField,
   PrivilegeField,
   type MemberProfileValues,
 } from "./MemberProfileFields";
+import { useMemberRules } from "../hooks/useMemberRules";
 import { tr } from "@/i18n";
 
 export interface EditMemberValues extends MemberProfileValues {
@@ -61,6 +63,7 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
   onSubmit,
   isLoading,
 }) => {
+  const rules = useMemberRules(open);
   const set = (patch: Partial<EditMemberValues>) => onValuesChange({ ...values, ...patch });
   const existingUrl = member?.photoUpdatedAt
     ? `${API_BASE_URL}/members/${member.id}/photo?v=${new Date(member.photoUpdatedAt).getTime()}`
@@ -106,9 +109,14 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
           onRemoveExisting={onRemovePhoto}
         />
         <div className="space-y-3">
-          <FormField label={tr("User ID")} htmlFor="edit-member-code" hint={tr("Set when the member was registered. It cannot be changed.")}>
+          <FormField label={tr("Member number")} htmlFor="edit-member-code" hint={tr("Set when the member was registered. It cannot be changed.")}>
             <Input id="edit-member-code" value={member?.memberCode ?? ""} disabled readOnly className="font-mono bg-slate-50" />
           </FormField>
+          {member && member.devicePin !== member.memberCode && (
+            <FormField label={tr("User ID")} htmlFor="edit-user-id" hint={tr("The ID on the device. Change it from the member's menu.")}>
+              <Input id="edit-user-id" value={member.devicePin} disabled readOnly className="font-mono bg-slate-50" />
+            </FormField>
+          )}
         </div>
       </FormSection>
 
@@ -131,7 +139,8 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
         <FormField label={tr("Phone")} htmlFor="edit-phone">
           <Input id="edit-phone" value={values.phone} onChange={(e) => set({ phone: e.target.value })} />
         </FormField>
-        <MobileField values={values} onChange={set} />
+        <MobileField values={values} onChange={set} required={rules.requireMobile} />
+        <ReferenceField values={values} onChange={set} required={rules.requireReferenceNo} />
       </FormSection>
 
       <FormSection title={tr("Work")}>
