@@ -52,5 +52,6 @@ export const MemberDetails: React.FC<{ member: MemberRecord }> = ({ member: e })
         ["Terminal access", e.devicePrivilege === "ADMIN" ? tr("Administrator") : tr("User")],
       ]}
     />
+    <Group title={tr("Messages")} rows={[["WhatsApp", e.whatsappOptIn === false ? tr("Off for this member") : tr("On")]]} />
   </Card>
 );

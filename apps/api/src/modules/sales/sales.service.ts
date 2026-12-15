@@ -14,6 +14,8 @@ import { todayIn } from "../access-rules/access-rules.service";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { auditLine, orgOf, writeAudit } from "../gym-setup/setup-util";
 import type { CreateSaleDto, SaleListQueryDto, SalePaymentDto } from "./dto/sales.dto";
+import { reportToXlsx } from "../reports/report-xlsx";
+import type { ReportColumn, ReportRow } from "@biometric/shared";
 
 export interface SaleRow {
   id: string;
@@ -158,6 +160,58 @@ export class SalesService {
     const [s] = await this.db.select({ includes: gym_settings.prices_include_tax, currency: gym_settings.currency }).from(gym_settings).where(eq(gym_settings.organization_id, org));
     const [o] = await this.db.select({ currency: organizations.currency }).from(organizations).where(eq(organizations.id, org));
     return { pricesIncludeTax: s?.includes ?? true, currency: s?.currency || o?.currency || "AED" };
+  }
+
+  static readonly EXPORT_COLUMNS: ReportColumn[] = [
+    { key: "number", label: "Invoice", type: "text" },
+    { key: "invoiceDate", label: "Date", type: "date" },
+    { key: "memberName", label: "Customer", type: "text" },
+    { key: "memberCode", label: "Member code", type: "text" },
+    { key: "methods", label: "Payment method", type: "text" },
+    { key: "branchName", label: "Branch", type: "text" },
+    { key: "subtotal", label: "Sub total", type: "number" },
+    { key: "discountAmount", label: "Discount", type: "number" },
+    { key: "taxAmount", label: "Tax", type: "number" },
+    { key: "total", label: "Total", type: "number" },
+    { key: "paid", label: "Paid", type: "number" },
+    { key: "balance", label: "Balance", type: "number" },
+    { key: "status", label: "Status", type: "text" },
+  ];
+
+  /** The filtered shop sales as an Excel file (first 10,000), with the payment methods used. */
+  async exportExcel(user: UserResponseDto, q: SaleListQueryDto): Promise<Buffer> {
+    const rows: ReportRow[] = [];
+    for (let page = 1; rows.length < 10_000; page++) {
+      const { items } = await this.list(user, { ...q, page, pageSize: 200 });
+      const methods = items.length
+        ? await this.db
+            .select({ invoiceId: payments.invoice_id, name: sql<string>`string_agg(DISTINCT ${payment_methods.name}, ', ')` })
+            .from(payments)
+            .innerJoin(payment_methods, eq(payment_methods.id, payments.payment_method_id))
+            .where(and(inArray(payments.invoice_id, items.map((r) => r.id)), sql`${payments.voided_at} IS NULL`))
+            .groupBy(payments.invoice_id)
+        : [];
+      const byInvoice = new Map(methods.map((m) => [m.invoiceId, m.name]));
+      for (const r of items) {
+        rows.push({
+          number: r.number,
+          invoiceDate: r.invoiceDate,
+          memberName: r.memberName,
+          memberCode: r.memberCode ?? "",
+          methods: byInvoice.get(r.id) ?? "",
+          branchName: r.branchName,
+          subtotal: r.subtotal,
+          discountAmount: r.discountAmount,
+          taxAmount: r.taxAmount,
+          total: r.total,
+          paid: r.paid,
+          balance: r.balance,
+          status: r.status,
+        });
+      }
+      if (items.length < 200) break;
+    }
+    return reportToXlsx("Sales invoices", SalesService.EXPORT_COLUMNS, rows);
   }
 
   async list(user: UserResponseDto, q: SaleListQueryDto): Promise<SalePage> {

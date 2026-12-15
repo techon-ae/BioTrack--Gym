@@ -5,6 +5,7 @@ import { DASHBOARD_PERIOD_LABEL } from "@biometric/shared";
 import type { CanFn } from "../../auth/lib/permissions";
 import { useGymDashboard } from "../hooks/useGymDashboard";
 import { DashboardPeriodBar } from "./DashboardPeriodBar";
+import { CheckInsCard } from "./CheckInsCard";
 import { ExpiringMembersCard } from "./ExpiringMembersCard";
 import { KpiTile } from "./DashboardCharts";
 import { LowStockCard } from "./LowStockCard";
@@ -45,6 +46,8 @@ export const GymDashboardView: React.FC<Props> = ({ branchId, can, onNavigate })
         onFrom={d.setFrom}
         onTo={d.setTo}
         problem={d.problem}
+        onRefresh={() => void d.refetch()}
+        refreshing={d.isFetching}
       />
 
       {d.isError && !data && <p className="text-sm text-bad">{tr("The dashboard could not be loaded. It will try again shortly.")}</p>}
@@ -90,7 +93,7 @@ export const GymDashboardView: React.FC<Props> = ({ branchId, can, onNavigate })
               <KpiTile label={tr("Supplier payables")} value={show(data.balances.payables)} hint={tr("Owed to suppliers now")} icon={Banknote} tone="bg-orange-50" iconTone="text-orange-600" onClick={open(can("stock_invoices", "read"), "stock-invoices")} />
             )}
             {data.members?.expiringSoon != null && (
-              <KpiTile label={tr("Expiring in 7 days")} value={data.members.expiringSoon} hint={tr("Memberships ending this week")} icon={CalendarClock} tone="bg-amber-50" iconTone="text-amber-600" onClick={open(canMemberships, "memberships")} />
+              <KpiTile label={tr("Expiring in {n} days", { n: d.expiryDays })} value={data.members.expiringSoon} hint={tr("Memberships ending soon")} icon={CalendarClock} tone="bg-amber-50" iconTone="text-amber-600" onClick={open(canMemberships, "memberships")} />
             )}
             {data.members?.active != null && (
               <KpiTile label={tr("Active members")} value={data.members.active} hint={tr("With a running membership")} icon={Users} tone="bg-emerald-50" iconTone="text-emerald-600" onClick={open(canMemberships, "memberships")} />
@@ -119,6 +122,7 @@ export const GymDashboardView: React.FC<Props> = ({ branchId, can, onNavigate })
               </Card>
             )}
             {data.expiring && <ExpiringMembersCard data={data.expiring} days={d.expiryDays} onDays={d.setExpiryDays} onViewAll={open(canMemberships, "memberships")} />}
+            {data.checkIns && <CheckInsCard data={data.checkIns} onOpen={open(can("punches", "read"), "punches")} />}
             {data.stock && <LowStockCard data={data.stock} onOpen={open(can("products", "read"), "products")} />}
           </div>
         </>

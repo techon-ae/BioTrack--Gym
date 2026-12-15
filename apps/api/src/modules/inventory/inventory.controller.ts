@@ -12,7 +12,7 @@ import { RequirePermission } from "../../common/decorators/access.decorator";
 import type { UploadedImage } from "../../common/utils/image-type";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import {
-  ActiveDto, OptionsQueryDto, ProductCategoryDto, ProductDto, ProductListQueryDto, StockInvoiceDto, StockInvoiceListQueryDto, SupplierDto, VoidDto,
+  ActiveDto, OptionsQueryDto, ProductCategoryDto, ProductDto, ProductListQueryDto, StockInvoiceDto, StockInvoiceListQueryDto, SupplierDto, SupplierPaymentDto, VoidDto,
 } from "./dto/inventory.dto";
 import { CatalogService } from "./catalog.service";
 import { ProductsService } from "./products.service";
@@ -168,6 +168,19 @@ export class InventoryController {
     return this.invoices.list(user, q);
   }
 
+  @Get("stock-invoices/export")
+  @RequirePermission(["stock_invoices", "read"])
+  @ApiOperation({ summary: "The filtered purchase and opening-stock invoices as an Excel file (first 10,000 rows)" })
+  async exportInvoices(@CurrentUser() user: UserResponseDto, @Query() q: StockInvoiceListQueryDto, @Res({ passthrough: true }) res: Response) {
+    const file = await this.invoices.exportExcel(user, q);
+    res.set({
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": 'attachment; filename="purchases.xlsx"',
+      "Access-Control-Expose-Headers": "Content-Disposition",
+    });
+    return new StreamableFile(file);
+  }
+
   @Get("stock-invoices/:id")
   @RequirePermission(["stock_invoices", "read"])
   @ApiOperation({ summary: "One invoice with its lines" })
@@ -194,6 +207,13 @@ export class InventoryController {
   @ApiOperation({ summary: "Delete a draft" })
   removeInvoice(@CurrentUser() user: UserResponseDto, @Id() id: string) {
     return this.invoices.remove(user, id);
+  }
+
+  @Post("stock-invoices/:id/payments")
+  @RequirePermission(["stock_invoices", "update"])
+  @ApiOperation({ summary: "Pay the supplier against a posted purchase (never more than is owed)" })
+  payInvoice(@CurrentUser() user: UserResponseDto, @Id() id: string, @Body() dto: SupplierPaymentDto) {
+    return this.invoices.pay(user, id, dto);
   }
 
   @Post("stock-invoices/:id/post")

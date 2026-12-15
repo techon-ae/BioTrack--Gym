@@ -3,6 +3,8 @@ import {
   and,
   asc,
   branches,
+  desc,
+  devices,
   eq,
   gym_settings,
   invoices,
@@ -16,6 +18,7 @@ import {
   stock_movements,
 } from "@biometric/db";
 import {
+  CHECKIN_LIST_LIMIT,
   EXPIRING_LIST_LIMIT,
   Role,
   dashboardRange,
@@ -24,6 +27,7 @@ import {
   localDateOf,
   addDays,
   trendDates,
+  type DashboardCheckInItem,
   type DashboardExpiringItem,
   type DashboardLowStockItem,
   type GymDashboard,
@@ -117,9 +121,10 @@ export class DashboardService {
 
     const sales = await this.salesBlock({ canSubs, canShop, canBuy, range, subsSum, invoiceSum });
     const balances = await this.balancesBlock({ canSubs, canShop, canBuy, subWhere, saleWhere, byCustomer });
-    const memberBlock = await this.membersBlock({ user, canSubs, today, days: 7, subWhere, org, branchId });
+    const memberBlock = await this.membersBlock({ user, canSubs, today, days, subWhere, org, branchId });
     const trend = canSubs || canShop ? await this.trendBlock({ today, canSubs, canShop, subsSum, invoiceSum }) : null;
     const expiring = canSubs ? await this.expiringBlock({ today, days, subWhere }) : null;
+    const checkIns = await this.checkInsBlock({ user, today, org, branchId });
     const stock = allowed("products") || canBuy ? await this.stockBlock(org, narrowToBranch(scope, branchId)) : null;
 
     return {
@@ -133,6 +138,7 @@ export class DashboardService {
       members: memberBlock,
       trend,
       expiring,
+      checkIns,
       stock,
     };
   }
@@ -252,7 +258,7 @@ export class DashboardService {
   /** Memberships ending in the next `days` days (soonest first), leaving out people who already renewed. */
   private async expiringBlock(a: {
     today: string;
-    days: 7 | 10 | 15 | 30;
+    days: number;
     subWhere: (...extra: (Cond | undefined)[]) => Cond | undefined;
   }): Promise<GymDashboard["expiring"]> {
     const where = a.subWhere(
@@ -290,6 +296,52 @@ export class DashboardService {
       phone: r.phone,
     }));
     return { days: a.days, total: count?.n ?? 0, items };
+  }
+
+  /** Today's latest punches (newest first) with the member's branch clock and the terminal's name. */
+  private async checkInsBlock(a: { user: UserResponseDto; today: string; org: string; branchId?: string }): Promise<GymDashboard["checkIns"]> {
+    const scope = scopeOf(a.user);
+    const canPunches = a.user.role === Role.COMPANY_ADMIN || hasPermission(a.user.permissions?.modules, "punches", "read");
+    if (!canPunches) return null;
+    const zone = sql`COALESCE((SELECT b.timezone FROM ${branches} b WHERE b.id = ${M.branch_id}), 'UTC')`;
+    const local = sql`(${punches.punched_at} AT TIME ZONE ${zone})`;
+    const where = and(
+      eq(punches.organization_id, a.org),
+      sql`${punches.punched_at} >= (${a.today}::date - 1)::timestamptz AND ${punches.punched_at} < (${a.today}::date + 2)::timestamptz`,
+      sql`(${local})::date = ${a.today}::date`,
+      memberWhere(scope),
+      a.branchId ? eq(M.branch_id, a.branchId) : undefined
+    );
+    const [rows, [count]] = await Promise.all([
+      this.db
+        .select({
+          memberId: M.id,
+          first: M.first_name,
+          last: M.last_name,
+          code: M.member_code,
+          time: sql<string>`to_char(${local}, 'HH24:MI')`,
+          deviceName: devices.name,
+        })
+        .from(punches)
+        .innerJoin(M, eq(M.id, punches.member_id))
+        .leftJoin(devices, eq(devices.id, punches.device_id))
+        .where(where)
+        .orderBy(desc(punches.punched_at))
+        .limit(CHECKIN_LIST_LIMIT),
+      this.db
+        .select({ n: sql<number>`count(DISTINCT ${punches.member_id})::int` })
+        .from(punches)
+        .innerJoin(M, eq(M.id, punches.member_id))
+        .where(where),
+    ]);
+    const items: DashboardCheckInItem[] = rows.map((r) => ({
+      memberId: r.memberId,
+      memberName: [r.first, r.last].filter(Boolean).join(" "),
+      memberCode: r.code,
+      time: r.time,
+      deviceName: r.deviceName,
+    }));
+    return { total: count?.n ?? 0, items };
   }
 
   /** Counted products at or under their reorder level, lowest first. */

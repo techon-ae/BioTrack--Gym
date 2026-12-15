@@ -30,3 +30,9 @@ test("trend is seven days ending today, across a month change", () => {
     "2026-03-02",
   ]);
 });
+
+test("isExpiryDays accepts whole days from 1 to 90 only", async () => {
+  const { isExpiryDays } = await import("./gym-dashboard.ts");
+  for (const ok of [1, 7, 45, 90]) assert.equal(isExpiryDays(ok), true);
+  for (const bad of [0, -3, 91, 2.5, NaN, "7", null]) assert.equal(isExpiryDays(bad), false);
+});

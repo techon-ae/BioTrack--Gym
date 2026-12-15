@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Combobox, FormDialog, FormField, Input, toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
@@ -8,19 +8,28 @@ import { punchesApi } from "../services/punches.service";
 interface ManualEntranceDialogProps {
   open: boolean;
   onClose: () => void;
+  /** A member picked beforehand (from the members list); the person can still change it. */
+  member?: { id: string; label: string } | null;
 }
 
 /** Local "YYYY-MM-DDTHH:mm" for a datetime-local box. */
 const localInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
 /** Manual entrance: the desk adds a check-in for a member the terminal did not record. */
-export const ManualEntranceDialog: React.FC<ManualEntranceDialogProps> = ({ open, onClose }) => {
+export const ManualEntranceDialog: React.FC<ManualEntranceDialogProps> = ({ open, onClose, member }) => {
   const client = useQueryClient();
   const [memberId, setMemberId] = useState("");
   const [memberLabel, setMemberLabel] = useState("");
   const [search, setSearch] = useState("");
   const [at, setAt] = useState(() => localInput(new Date()));
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open && member) {
+      setMemberId(member.id);
+      setMemberLabel(member.label);
+    }
+  }, [open, member]);
 
   const options = useQuery({
     queryKey: ["punches", "member-options", search],

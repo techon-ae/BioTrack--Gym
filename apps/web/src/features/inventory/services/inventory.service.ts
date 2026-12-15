@@ -1,4 +1,5 @@
 import { API_BASE_URL, ApiError, apiClient } from "@/lib/api-client";
+import { downloadFile } from "@/lib/download-file";
 import type { CrudApi } from "@/features/gym-setup/hooks/useSetupList";
 import type { InvoiceStatus, StockInvoiceKind } from "@biometric/shared";
 
@@ -98,6 +99,25 @@ export interface StockInvoiceRow {
   taxAmount: string;
   total: string;
   linesCount: number;
+  /** Paid to the supplier so far. */
+  paid: string;
+  /** Still owed to the supplier (a posted purchase only; 0.00 otherwise). */
+  balance: string;
+}
+
+export interface StockInvoicePage {
+  items: StockInvoiceRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  /** Over every invoice the filters match. */
+  summary: { invoices: number; posted: number; postedValue: string };
+}
+
+export interface SupplierPaymentInput {
+  paymentMethodId: string;
+  amount: string;
+  reference?: string;
 }
 
 export interface StockInvoiceLine {
@@ -193,7 +213,9 @@ export const productsApi = {
 
 export const stockInvoicesApi = {
   list: (f: StockInvoiceFilters, page: number, pageSize: number) =>
-    apiClient<{ items: StockInvoiceRow[]; total: number; page: number; pageSize: number }>(`/stock-invoices${query({ ...f, page, pageSize })}`),
+    apiClient<StockInvoicePage>(`/stock-invoices${query({ ...f, page, pageSize })}`),
+  exportExcel: (f: StockInvoiceFilters) => downloadFile(`/stock-invoices/export${query({ ...f })}`, "purchases.xlsx"),
+  pay: (id: string, input: SupplierPaymentInput) => send<Saved>(`/stock-invoices/${id}/payments`, "POST", input),
   detail: (id: string) => apiClient<StockInvoiceDetail>(`/stock-invoices/${id}`),
   create: (input: StockInvoiceInput) => send<Saved & { number: string }>("/stock-invoices", "POST", input),
   update: (id: string, input: StockInvoiceInput) => send<Saved & { number: string }>(`/stock-invoices/${id}`, "PUT", input),

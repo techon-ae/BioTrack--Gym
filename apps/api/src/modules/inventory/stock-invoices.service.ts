@@ -1,9 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import {
-  and, asc, branches, desc, eq, ilike, inArray, invoice_lines, invoices, or, products, sql, stock_movements, suppliers, users,
+  and, asc, branches, desc, eq, ilike, inArray, invoice_lines, invoices, or, payment_methods, payments, products, sql, stock_movements, suppliers, users,
 } from "@biometric/db";
 import {
-  fromCents, invoiceAmounts, invoiceNumber, invoicePrefix, STOCK_INVOICE_KINDS,
+  fromCents, toCents, invoiceAmounts, invoiceNumber, invoicePrefix, STOCK_INVOICE_KINDS,
   type InvoiceStatus, type LineInput, type StockInvoiceKind,
 } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
@@ -11,7 +11,9 @@ import { assertBranchesWritable, branchWhere, scopeOf } from "../../common/scope
 import type { DbOrTx } from "../../common/utils/db-or-tx";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { auditLine, orgOf, writeAudit } from "../gym-setup/setup-util";
-import type { StockInvoiceDto, StockInvoiceListQueryDto } from "./dto/inventory.dto";
+import type { StockInvoiceDto, StockInvoiceListQueryDto, SupplierPaymentDto } from "./dto/inventory.dto";
+import { reportToXlsx } from "../reports/report-xlsx";
+import type { ReportColumn, ReportRow } from "@biometric/shared";
 
 export interface StockInvoiceRow {
   id: string;
@@ -29,6 +31,10 @@ export interface StockInvoiceRow {
   taxAmount: string;
   total: string;
   linesCount: number;
+  /** Paid to the supplier so far (a purchase only). */
+  paid: string;
+  /** Still owed to the supplier: a posted purchase's total less what was paid; 0.00 otherwise. */
+  balance: string;
 }
 
 export interface StockInvoiceLine {
@@ -74,7 +80,14 @@ const rowColumns = {
   taxAmount: I.tax_amount,
   total: I.total,
   linesCount: sql<number>`(select count(*)::int from ${invoice_lines} l where l.invoice_id = ${invoices}.id)`,
+  paid: sql<string>`(select COALESCE(SUM(p.amount), 0)::numeric(12,2)::text from ${payments} p where p.invoice_id = ${invoices}.id and p.voided_at is null)`,
 };
+
+/** Adds the balance: only a posted purchase can still be owed. */
+const withBalance = <T extends { kind: string; status: string; total: string; paid: string }>(row: T): T & { balance: string } => ({
+  ...row,
+  balance: row.kind === "PURCHASE" && row.status === "POSTED" ? fromCents(Math.max(0, toCents(row.total) - toCents(row.paid))) : "0.00",
+});
 
 /**
  * Invoices that add stock: purchases from a supplier and the opening stock of a branch.
@@ -115,12 +128,23 @@ export class StockInvoicesService {
         .limit(pageSize)
         .offset((page - 1) * pageSize),
       this.db
-        .select({ n: sql<number>`count(*)::int` })
+        .select({
+          n: sql<number>`count(*)::int`,
+          posted: sql<number>`(count(*) filter (where ${I.status} = 'POSTED'))::int`,
+          value: sql<string>`COALESCE(SUM(${I.total}) filter (where ${I.status} = 'POSTED'), 0)::numeric(14,2)::text`,
+        })
         .from(I)
         .leftJoin(suppliers, eq(suppliers.id, I.supplier_id))
         .where(where),
     ]);
-    return { items: items as StockInvoiceRow[], total: count?.n ?? 0, page, pageSize };
+    return {
+      items: items.map((r) => withBalance(r as unknown as StockInvoiceRow)) as StockInvoiceRow[],
+      total: count?.n ?? 0,
+      page,
+      pageSize,
+      /** Over every invoice the filters match, not just this page. */
+      summary: { invoices: count?.n ?? 0, posted: count?.posted ?? 0, postedValue: count?.value ?? "0.00" },
+    };
   }
 
   async detail(user: UserResponseDto, id: string): Promise<StockInvoiceDetail> {
@@ -159,7 +183,86 @@ export class StockInvoicesService {
       .leftJoin(products, eq(products.id, invoice_lines.product_id))
       .where(eq(invoice_lines.invoice_id, id))
       .orderBy(asc(invoice_lines.line_no));
-    return { ...(row as StockInvoiceRow & Omit<StockInvoiceDetail, keyof StockInvoiceRow | "lines">), lines };
+    return { ...withBalance(row as StockInvoiceRow & Omit<StockInvoiceDetail, keyof StockInvoiceRow | "lines">), lines };
+  }
+
+  /** A payment to the supplier against a posted purchase, never more than is owed. */
+  async pay(user: UserResponseDto, id: string, dto: SupplierPaymentDto) {
+    return this.db.transaction(async (tx) => {
+      const inv = await this.locked(tx, user, id);
+      if (inv.kind !== "PURCHASE") throw new BadRequestException("Only a purchase invoice is paid to a supplier.");
+      if (inv.status !== "POSTED") throw new ConflictException("Post the invoice before paying it.");
+      const [total] = await tx.select({ v: I.total }).from(I).where(eq(I.id, id));
+      const [paid] = await tx
+        .select({ n: sql<string>`COALESCE(SUM(${payments.amount}), 0)::numeric(12,2)::text` })
+        .from(payments)
+        .where(and(eq(payments.invoice_id, id), sql`${payments.voided_at} IS NULL`));
+      const owed = toCents(total?.v ?? "0") - toCents(paid?.n ?? "0");
+      const amount = toCents(dto.amount);
+      if (amount <= 0) throw new BadRequestException("A payment is more than zero.");
+      if (amount > owed) throw new BadRequestException(owed > 0 ? `Only ${fromCents(owed)} is owed.` : "This invoice is already paid.");
+      const [method] = await tx
+        .select({ isActive: payment_methods.is_active })
+        .from(payment_methods)
+        .where(and(eq(payment_methods.id, dto.paymentMethodId), eq(payment_methods.organization_id, orgOf(user))));
+      if (!method?.isActive) throw new BadRequestException("Pick a payment method that is switched on.");
+      await tx.insert(payments).values({
+        organization_id: orgOf(user),
+        branch_id: inv.branchId,
+        member_id: null,
+        invoice_id: id,
+        payment_method_id: dto.paymentMethodId,
+        amount: dto.amount,
+        reference: dto.reference?.trim() || null,
+        notes: dto.notes?.trim() || null,
+        received_by_user_id: user.id,
+      });
+      await writeAudit(tx, auditLine(user, "PURCHASE_PAYMENT_ADDED", "invoices", id, { number: inv.number }));
+      return { id, message: amount === owed ? `${inv.number} is paid in full.` : `Payment saved. ${fromCents(owed - amount)} still owed.` };
+    });
+  }
+
+  static readonly EXPORT_COLUMNS: ReportColumn[] = [
+    { key: "number", label: "Invoice", type: "text" },
+    { key: "invoiceDate", label: "Date", type: "date" },
+    { key: "kind", label: "Type", type: "text" },
+    { key: "supplierName", label: "Supplier", type: "text" },
+    { key: "supplierRef", label: "Supplier invoice", type: "text" },
+    { key: "branchName", label: "Branch", type: "text" },
+    { key: "subtotal", label: "Sub total", type: "number" },
+    { key: "discountAmount", label: "Discount", type: "number" },
+    { key: "taxAmount", label: "Tax", type: "number" },
+    { key: "total", label: "Total", type: "number" },
+    { key: "paid", label: "Paid", type: "number" },
+    { key: "balance", label: "Balance", type: "number" },
+    { key: "status", label: "Status", type: "text" },
+  ];
+
+  /** The filtered purchase and opening-stock invoices as an Excel file (first 10,000). */
+  async exportExcel(user: UserResponseDto, q: StockInvoiceListQueryDto): Promise<Buffer> {
+    const rows: ReportRow[] = [];
+    for (let page = 1; rows.length < 10_000; page++) {
+      const { items } = await this.list(user, { ...q, page, pageSize: 200 });
+      for (const r of items) {
+        rows.push({
+          number: r.number,
+          invoiceDate: r.invoiceDate,
+          kind: r.kind === "PURCHASE" ? "Purchase invoice" : "Opening stock",
+          supplierName: r.supplierName ?? "",
+          supplierRef: r.supplierRef ?? "",
+          branchName: r.branchName,
+          subtotal: r.subtotal,
+          discountAmount: r.discountAmount,
+          taxAmount: r.taxAmount,
+          total: r.total,
+          paid: r.paid,
+          balance: r.balance,
+          status: r.status,
+        });
+      }
+      if (items.length < 200) break;
+    }
+    return reportToXlsx("Purchases", StockInvoicesService.EXPORT_COLUMNS, rows);
   }
 
   async create(user: UserResponseDto, dto: StockInvoiceDto) {

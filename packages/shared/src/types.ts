@@ -71,6 +71,8 @@ export interface MemberRecord {
   /** Card number the terminal reads (digits). */
   cardNo?: string | null;
   referenceNo?: string | null;
+  /** false = no automatic WhatsApp messages to this member (default true). */
+  whatsappOptIn?: boolean;
   devicePrivilege?: "USER" | "ADMIN";
   /** When the photo was last changed (null = no photo); use it to refresh a cached image. */
   photoUpdatedAt?: string | Date | null;

@@ -111,6 +111,13 @@ export class StockInvoiceListQueryDto {
   @ApiPropertyOptional() @IsOptional() @Matches(DATE, DATE_MSG) to?: string;
 }
 
+export class SupplierPaymentDto {
+  @ApiProperty() @IsUUID() paymentMethodId!: string;
+  @ApiProperty({ example: "25.00" }) @Matches(MONEY, { message: "Enter an amount with at most two decimals." }) amount!: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) reference?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(300) notes?: string;
+}
+
 export class VoidDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(300) reason?: string;
 }

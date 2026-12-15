@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Ban, Banknote, FileText, Pencil, Printer, Receipt, Wallet } from "lucide-react";
+import { Ban, Banknote, FileDown, FileText, Pencil, Printer, Receipt, Wallet } from "lucide-react";
 import { Button, DataTable, DatePicker, FilterBar, FilterSelect, RowMenu, SearchField, StatCard, StatusBadge, ToggleGroup, ToggleGroupItem, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
 import { SALE_PAY_STATUS_LABEL } from "@biometric/shared";
 import type { SetupViewProps } from "@/features/gym-setup/components/setup-view-props";
@@ -96,7 +96,18 @@ export const InvoicesView: React.FC<SetupViewProps> = ({ can, branches }) => {
         <StatCard label={tr("Invoices")} value={`${summary?.count ?? 0}`} icon={FileText} />
       </div>
 
-      <FilterBar>
+      <FilterBar
+        right={
+          <Button
+            variant="secondary"
+            className="gap-1.5"
+            onClick={() => salesApi.exportExcel(filters).catch((err) => toast.error(errorMessage(err, tr("Could not export."))))}
+          >
+            <FileDown className="w-3.5 h-3.5" />
+            {tr("Excel")}
+          </Button>
+        }
+      >
         <SearchField value={filters.search} onValueChange={(v) => setFilters({ search: v })} placeholder={tr("Number, name or code")} className="[&>input]:w-60" />
         <ToggleGroup
           variant="segmented"
