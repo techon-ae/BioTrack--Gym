@@ -13,6 +13,7 @@ import {
 import type { Database } from "@biometric/db";
 import { pickMemberForPin, type PinCandidate } from "@biometric/shared";
 import { localToUtc } from "./local-time";
+import { refreshVisits } from "./visits";
 import type { DeviceContext, DevicePunch, IngestResult, PunchSource } from "./types";
 
 /** Device context plus the stored secret hash (only the API's push path uses the hash). */
@@ -157,6 +158,8 @@ export async function storePunches(
 
       saved = inserted.length;
       unmatched = inserted.filter((r) => !r.memberId).length;
+      // New visits count against the members' memberships (one recount per person).
+      await refreshVisits(tx, device.organizationId, inserted.flatMap((r) => (r.memberId ? [r.memberId] : [])));
     });
 
     // Flag a terminal whose clock is wrong, so the Devices page shows it; a good batch leaves the flag as it is.

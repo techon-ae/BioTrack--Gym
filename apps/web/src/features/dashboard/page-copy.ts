@@ -20,7 +20,7 @@ interface PageCopyContext {
 /** Same label as the sidebar, so the menu item and the page title always match. */
 export function punchesLabel({ canReadPunches, isManager }: Pick<PageCopyContext, "canReadPunches" | "isManager">) {
   if (!canReadPunches) return "My Punches";
-  return isManager ? "Team Punches" : "Live Punches";
+  return isManager ? "Team Punches" : "Person Log";
 }
 
 export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
@@ -32,6 +32,8 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
           ? "Every clock-in and clock-out from your devices, newest first."
           : "Your own clock-ins and clock-outs, newest first.",
       };
+    case "live-monitor":
+      return { title: "Live Monitor", description: "The member who just checked in, with what they owe and their memberships." };
     case "branches":
       return {
         title: "Branches",

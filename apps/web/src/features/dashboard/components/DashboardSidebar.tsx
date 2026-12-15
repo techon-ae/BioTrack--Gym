@@ -3,6 +3,7 @@ import React, { useEffect, useMemo } from "react";
 import { ShoppingCart, Receipt, Banknote,
   LayoutDashboard,
   Zap,
+  MonitorPlay,
   Building2,
   Users2,
   Tag,
@@ -188,6 +189,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               },
             ]
           : []),
+        ...(canReadPunches ? [{ id: "live-monitor", label: tr("Live Monitor"), icon: MonitorPlay }] : []),
       ],
     });
 

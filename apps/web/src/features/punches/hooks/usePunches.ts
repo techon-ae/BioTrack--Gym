@@ -13,22 +13,25 @@ interface UsePunchesOptions {
   branchId: string | null;
   /** True when the user may only see their own punches. */
   mine: boolean;
+  /** Person Log filters (staff only). */
+  filters?: { search?: string; deviceId?: string; verifyMode?: string; source?: string; day?: string };
 }
 
 /** Collected punches, newest first, paged on the server (the table can grow very large). */
-export function usePunches({ enabled, branchId, mine }: UsePunchesOptions) {
+export function usePunches({ enabled, branchId, mine, filters }: UsePunchesOptions) {
   const [page, setPage] = useState(1);
 
   // New punches show up as they happen; the interval below is only the backup.
   usePunchesLive(enabled);
 
   // A different branch is a different list: go back to its first page.
-  useEffect(() => setPage(1), [branchId]);
+  const filterKey = JSON.stringify(filters ?? {});
+  useEffect(() => setPage(1), [branchId, filterKey]);
 
   const query = useQuery({
-    queryKey: ["punches", { page, branchId, mine }],
+    queryKey: ["punches", { page, branchId, mine, filterKey }],
     queryFn: () =>
-      punchesApi.getPunches({ page, pageSize: PUNCHES_PAGE_SIZE, branchId: mine ? undefined : (branchId ?? undefined), mine }),
+      punchesApi.getPunches({ page, pageSize: PUNCHES_PAGE_SIZE, branchId: mine ? undefined : (branchId ?? undefined), mine, ...(mine ? {} : filters) }),
     enabled,
     placeholderData: keepPreviousData,
     // Punches arrive continuously: refresh every 30 s while the screen is open.

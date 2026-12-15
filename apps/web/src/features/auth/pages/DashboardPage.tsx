@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { usePermissions } from "../hooks/usePermissions";
@@ -19,6 +19,9 @@ import { OverviewView } from "../../dashboard/components/OverviewView";
 import { toLivePunch } from "../../dashboard/lib/live-punch";
 import { useTodayPunches } from "../../punches/hooks/useTodayPunches";
 import { PunchesView } from "../../punches/components/PunchesView";
+import { PersonLogView, type PersonLogFilters } from "../../punches/components/PersonLogView";
+import { LiveMonitorView } from "../../punches/components/LiveMonitorView";
+import { useLiveVisitors } from "../../punches/hooks/useLiveVisitors";
 import { usePunches } from "../../punches/hooks/usePunches";
 import { BranchesView } from "../../organization/components/BranchesView";
 import { DepartmentsView } from "../../organization/components/DepartmentsView";
@@ -71,7 +74,7 @@ import { tr } from "@/i18n";
 
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
-  "dashboard", "punches", "branches", "departments", "designations", "members", "groups",
+  "dashboard", "punches", "live-monitor", "branches", "departments", "designations", "members", "groups",
   "devices", "reports", "memberships", "payments", "plans", "plan-groups", "payment-methods", "discounts", "products", "product-groups", "suppliers", "stock-invoices", "pos", "invoices", "doors", "areas", "timezones", "settings", "users", "permissions", "audit", "display", "company", "profile",
 ]);
 
@@ -208,11 +211,21 @@ export const DashboardPage: React.FC = () => {
   const openMemberId = activeTab === "members" ? (routeSub ?? null) : null;
 
   const canViewAllPunches = can("punches", "read");
+  const [logFilters, setLogFilters] = useState<PersonLogFilters>({ search: "", deviceId: "", verifyMode: "", source: "", day: "" });
+  const logBranchId = selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null;
   const punchLog = usePunches({
     enabled: activeTab === "punches",
     mine: !canViewAllPunches,
-    branchId: selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null,
+    branchId: logBranchId,
+    filters: {
+      search: logFilters.search || undefined,
+      deviceId: logFilters.deviceId || undefined,
+      verifyMode: logFilters.verifyMode || undefined,
+      source: logFilters.source || undefined,
+      day: logFilters.day || undefined,
+    },
   });
+  const liveVisitors = useLiveVisitors(activeTab === "live-monitor" && canViewAllPunches, logBranchId);
 
   // Today's real punches for the dashboard (live: refetched the moment a terminal sends one).
   const today = useTodayPunches({
@@ -438,14 +451,30 @@ export const DashboardPage: React.FC = () => {
                     )
                   )}
 
-                  {activeTab === "punches" && (
-                    <PunchesView
-                      punches={punchLog.punches}
-                      total={punchLog.total}
-                      isLoading={punchLog.isLoading}
-                      mine={!canViewAllPunches}
-                      pagination={punchLog.pagination}
-                    />
+                  {activeTab === "punches" &&
+                    (canViewAllPunches ? (
+                      <PersonLogView
+                        punches={punchLog.punches}
+                        total={punchLog.total}
+                        isLoading={punchLog.isLoading}
+                        pagination={punchLog.pagination}
+                        filters={logFilters}
+                        onFiltersChange={setLogFilters}
+                        devices={devices.allDevices.map((d) => ({ id: d.id, name: d.name }))}
+                        canAdd={can("punches", "create")}
+                      />
+                    ) : (
+                      <PunchesView
+                        punches={punchLog.punches}
+                        total={punchLog.total}
+                        isLoading={punchLog.isLoading}
+                        mine
+                        pagination={punchLog.pagination}
+                      />
+                    ))}
+
+                  {activeTab === "live-monitor" && canViewAllPunches && (
+                    <LiveMonitorView visitors={liveVisitors.visitors} isLoading={liveVisitors.isLoading} />
                   )}
 
                   {activeTab === "branches" && (
