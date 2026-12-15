@@ -160,3 +160,8 @@ Reuse before writing markup (new code must follow this; migrate old screens as y
 
 ### Docker
 `apps/api/Dockerfile` and `apps/web/Dockerfile` are multi-stage builds with the repo root as context. The web container is Nginx serving the SPA (`try_files` fallback to `index.html`) and reverse-proxying `/api/` to the `api` service (`apps/web/nginx.conf`). `db-init` runs `db:push`, `db:seed` (Super Admin only, no company), then `db:rls` once before the API starts.
+
+### Dashboard and account reports (phase 6A, 2026-12-15)
+- `GET /dashboard/gym?period=today|month|year|custom&from&to&expiryDays=7|10|15|30&branchId` (`modules/dashboard`): each card is null when the account lacks the right behind it. Sales, POS, subscription and purchase totals follow the period; receivables, payables, active, expiring (7 days), low stock are as of now; check-ins are today; the trend is the last 7 days. Period maths and types are in `packages/shared/src/gym-dashboard.ts` (tests included). Web: `features/dashboard` (`GymDashboardView`, `useGymDashboard`), shown by `OverviewView`.
+- Supplier payables = posted purchases minus linked payments; there is no screen to pay a supplier yet, so it equals all posted purchases.
+- Reports `daily`, `billing`, `person_balance` (group `accounts`, `reports/queries/account-reports.ts`): membership dates are the company-time-zone day of `created_at`; shop dates are `invoice_date`.

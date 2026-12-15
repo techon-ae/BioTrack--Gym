@@ -29,7 +29,7 @@ test("each report offers dates and filters, without repeats", () => {
   for (const d of REPORT_DEFINITIONS) {
     if (d.period === "month") assert.deepEqual(reportDates(d), [], d.kind);
     else assert.ok(reportDates(d).length > 0 && new Set(reportDates(d)).size === reportDates(d).length, d.kind);
-    assert.ok(reportFilters(d).length > 0, d.kind);
+    assert.equal(new Set(reportFilters(d)).size, reportFilters(d).length, d.kind);
   }
   assert.equal(reportDates(reportDefinition("transaction")!)[0], "today");
 });

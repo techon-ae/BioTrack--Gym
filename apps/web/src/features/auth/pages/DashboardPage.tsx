@@ -224,31 +224,14 @@ export const DashboardPage: React.FC = () => {
     authApi.checkHealth().catch(() => {});
   }, []);
 
-  // Dashboard stats come from real data only (member counts, the punch feed).
-  const stats = useMemo(() => {
-    const branchObj =
-      selectedBranch !== "ALL"
-        ? branchesList.find(
-            (b) => b.name.toLowerCase() === selectedBranch.toLowerCase() || b.id === selectedBranch
-          )
-        : undefined;
-    const totalMembers = branchObj
-      ? branchObj.memberCount || 0
-      : branchesList.reduce((acc, b) => acc + (b.memberCount || 0), 0) ||
-        members.members.length;
-    return {
-      totalMembers,
-      present: today.presentCount,
-      punchCount: today.punchCount,
-      branchLabel: branchObj?.name || (selectedBranch !== "ALL" ? selectedBranch : tr("all branches")),
-    };
-  }, [selectedBranch, branchesList, members.members.length, today.presentCount, today.punchCount]);
+  // The branch picked in the sidebar: its name for headings, its id for the dashboard figures.
+  const branchLabel = activeBranchObj?.name || (selectedBranch !== "ALL" ? selectedBranch : tr("all branches"));
 
   const basePage = pageCopy(activeTab, {
     memberPortal,
     canReadPunches: canViewAllPunches,
     isManager: role === Role.MANAGER,
-    branchLabel: stats.branchLabel,
+    branchLabel,
   });
   // An opened report names itself in the page header instead of the generic "Reports".
   const openedReport = activeTab === "reports" && routeSub ? reportDefinition(routeSub as ReportKind) : undefined;
@@ -443,12 +426,10 @@ export const DashboardPage: React.FC = () => {
                       </Card>
                     ) : (
                       <OverviewView
-                        stats={stats}
+                        branchLabel={branchLabel}
+                        branchId={selectedBranch !== "ALL" ? (activeBranchObj?.id ?? null) : null}
                         userName={user?.name || accountName(user).split("@")[0]}
-                        devices={devices.devices}
-                        onViewDevices={() => setActiveTab("devices")}
                         punches={livePunches}
-                        canViewDevices={can("devices", "read")}
                         canViewPunches={can("punches", "read") || Boolean(user?.memberId)}
                         onViewAllPunches={() => setActiveTab("punches")}
                         can={can}

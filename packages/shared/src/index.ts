@@ -19,3 +19,4 @@ export * from "./password.js";
 export * from "./report-schedules.js";
 export * from "./device-status.js";
 export * from "./company-validity.js";
+export * from "./gym-dashboard.js";

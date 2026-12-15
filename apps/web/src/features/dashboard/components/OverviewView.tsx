@@ -1,24 +1,17 @@
 import { useNow } from "@/lib/useNow";
 import React from "react";
 import {
-  Users,
-  UserCheck,
-  Activity,
-  Cpu,
-  ScanFace,
   Fingerprint,
+  ScanFace,
   CreditCard,
   KeyRound,
   ArrowRight,
   ArrowDownLeft,
   ArrowUpRight,
-  BarChart3,
 } from "lucide-react";
-import { Button, StatCard, EmptyState, Avatar } from "@biometric/ui";
-import type { DeviceItem } from "../../devices/services/devices.service";
-import { getConnectionStatus } from "../../devices/components/DevicesView";
+import { Button, EmptyState, Avatar } from "@biometric/ui";
 import type { CanFn } from "../../auth/lib/permissions";
-import { KpiTile, StatusDonut } from "./DashboardCharts";
+import { GymDashboardView } from "./GymDashboardView";
 import { tr } from "@/i18n";
 
 export interface LivePunchItem {
@@ -35,26 +28,18 @@ export interface LivePunchItem {
 }
 
 interface OverviewViewProps {
-  stats: {
-    totalMembers: number;
-    /** Different people who have punched today (not the same as present: they may have left early). */
-    present: number;
-    punchCount: number;
-    branchLabel: string;
-  };
+  branchLabel: string;
+  /** The branch picked in the sidebar, or null for all of them. */
+  branchId: string | null;
   userName?: string;
-  devices: DeviceItem[];
   punches: LivePunchItem[];
   onViewAllPunches: () => void;
-  onViewDevices: () => void;
-  canViewDevices?: boolean;
   /** Shows the "View all" link to the punch log. */
   canViewPunches?: boolean;
-  can?: CanFn;
-  /** Opens a page by its tab id (quick access). */
-  onNavigate?: (tab: string) => void;
+  can: CanFn;
+  /** Opens a page by its tab id. */
+  onNavigate: (tab: string) => void;
 }
-
 
 const MODE_META = {
   FACE: { icon: ScanFace, label: "Face" },
@@ -76,35 +61,16 @@ const Card: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className = "", 
 );
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
-  stats,
+  branchLabel,
+  branchId,
   userName,
-  devices,
   punches,
   onViewAllPunches,
-  onViewDevices,
-  canViewDevices = true,
   canViewPunches = true,
   can,
   onNavigate,
 }) => {
   useNow(10_000);
-  const onlineDevices = devices.filter(
-    (d) => getConnectionStatus(d.lastSeenAt, d.liveOnline).label === "Online"
-  ).length;
-  const offlineDevices = devices.filter(
-    (d) => getConnectionStatus(d.lastSeenAt, d.liveOnline).label === "Offline"
-  ).length;
-  const neverConnected = devices.length - onlineDevices - offlineDevices;
-
-  const total = stats.totalMembers;
-  const attended = stats.present;
-  const notIn = Math.max(0, total - attended);
-  const quickLinks = [
-    { tab: "punches", label: tr("Punches"), icon: Fingerprint, color: "text-amber-600", module: "punches" },
-    { tab: "reports", label: tr("Reports"), icon: BarChart3, color: "text-rose-600", module: "reports" },
-    { tab: "devices", label: tr("Devices"), icon: Cpu, color: "text-violet-600", module: "devices" },
-  ].filter((l) => !can || can(l.module as never, "read"));
-  const opens = (module: "members" | "punches", to: string) => (can?.(module, "read") ? () => onNavigate?.(to) : undefined);
 
   return (
     <div className="space-y-6">
@@ -115,70 +81,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           {userName ? `, ${userName}` : ""}
         </h2>
         <p className="text-sm text-slate-500 mt-0.5">
-          {tr("Here is today's activity for") + " "}<span className="font-medium text-slate-700">{stats.branchLabel}</span>.
+          {tr("Here is how the gym is doing for") + " "}<span className="font-medium text-slate-700">{branchLabel}</span>.
         </p>
       </div>
 
-      {/* Totals */}
-      <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${canViewDevices ? "xl:grid-cols-3" : ""}`}>
-        <KpiTile label={tr("Total members")} value={total} hint={tr("Registered workforce")} icon={Users} tone="bg-emerald-50" iconTone="text-emerald-600" onClick={opens("members", "members")} />
-        <KpiTile
-          label={tr("Checked in today")}
-          value={attended}
-          hint={total > 0 ? tr("{v}% of total, {notIn} not in yet", { v: Math.round((attended / total) * 100), notIn }) : tr("No members yet")}
-          icon={UserCheck}
-          tone="bg-sky-100"
-          iconTone="text-sky-600"
-          onClick={opens("punches", "punches")}
-        />
-        {canViewDevices && (
-          <KpiTile
-            label={tr("Devices online")}
-            value={tr("{online} of {total}", { online: onlineDevices, total: devices.length })}
-            hint={
-              devices.length === 0
-                ? tr("No devices registered")
-                : [offlineDevices > 0 && tr("{n} offline", { n: offlineDevices }), neverConnected > 0 && tr("{n} never seen", { n: neverConnected })].filter(Boolean).join(", ") || tr("All connected")
-            }
-            icon={Cpu}
-            tone={offlineDevices > 0 ? "bg-rose-50" : "bg-emerald-50"}
-            iconTone={offlineDevices > 0 ? "text-rose-600" : "text-emerald-600"}
-            onClick={onViewDevices}
-          />
-        )}
-      </div>
-
-      {/* Quick access and today's status side by side. */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        {quickLinks.length > 0 && (
-          <Card className="border border-white bg-white p-5 shadow-card">
-            <h3 className="mb-3 text-sm font-semibold text-ink">{tr("Quick access")}</h3>
-            <div className="grid grid-cols-2 gap-3">
-              {quickLinks.map((l) => (
-                <button
-                  key={l.tab}
-                  type="button"
-                  onClick={() => onNavigate?.(l.tab)}
-                  className="flex flex-col items-center gap-1.5 rounded-2xl bg-slate-50 px-3 py-3 text-xs font-medium text-ink transition-all hover:-translate-y-0.5 hover:bg-white hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                >
-                  <l.icon className={`h-6 w-6 ${l.color}`} />
-                  {tr(l.label)}
-                </button>
-              ))}
-            </div>
-          </Card>
-        )}
-        <Card className="border border-white bg-white p-5 shadow-card">
-          <h3 className="mb-3 text-sm font-semibold text-ink">{tr("Today's status")}</h3>
-          <StatusDonut
-            centerLabel={tr("people")}
-            slices={[
-              { label: tr("Checked in"), value: attended, color: "#22c55e" },
-              { label: tr("Not in yet"), value: notIn, color: "#f59e0b" },
-            ]}
-          />
-        </Card>
-      </div>
+      <GymDashboardView branchId={branchId} can={can} onNavigate={onNavigate} />
 
       <div>
         {/* Live activity */}

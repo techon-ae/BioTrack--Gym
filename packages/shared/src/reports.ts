@@ -7,9 +7,10 @@
 import { formatMinutes } from "./dates.ts";
 
 /** Report categories, by what they are for. */
-export type ReportGroup = "punches" | "inventory";
+export type ReportGroup = "accounts" | "punches" | "inventory";
 
 export const REPORT_GROUPS: { key: ReportGroup; label: string; description: string }[] = [
+  { key: "accounts", label: "Daily and billing", description: "Day by day takings, bills and what people owe." },
   { key: "punches", label: "Punch logs", description: "Raw punches from the machines." },
   { key: "inventory", label: "Shop and stock", description: "What the shop sold." },
 ];
@@ -20,7 +21,7 @@ export const OLD_REPORT_GROUP: Record<string, ReportGroup> = {
 };
 
 /** The reports the reports home offers first. */
-export const MOST_USED_REPORTS = ["transaction"] as const;
+export const MOST_USED_REPORTS = ["daily", "billing", "person_balance", "transaction"] as const;
 
 export type ReportColumnType = "text" | "date" | "time" | "datetime" | "minutes" | "number" | "money" | "status";
 
@@ -36,7 +37,7 @@ export interface ReportColumn {
 export type ReportCell = string | number | null;
 export type ReportRow = Record<string, ReportCell>;
 
-export const REPORT_KINDS = ["transaction", "product_sales", "sales"] as const;
+export const REPORT_KINDS = ["daily", "billing", "person_balance", "transaction", "product_sales", "sales"] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
 export interface ReportDefinition {
@@ -83,6 +84,65 @@ const col = (key: string, label: string, type: ReportColumnType = "text"): Repor
 
 /** Every report, in the order the reports home lists them. The `kind` keys never change. */
 export const REPORT_DEFINITIONS: ReportDefinition[] = [
+  {
+    kind: "daily",
+    group: "accounts",
+    label: "Daily",
+    description: "One line per day: memberships sold, shop sales, purchases, money received and check-ins.",
+    period: "range",
+    dates: SALES_DATES,
+    filters: [],
+    columns: [
+      col("date", "Date", "date"),
+      col("memberships", "Memberships sold", "number"),
+      col("membership_sales", "Membership sales", "money"),
+      col("shop_sales", "Shop sales", "money"),
+      col("total_sales", "Total sales", "money"),
+      col("purchases", "Purchases", "money"),
+      col("received", "Money received", "money"),
+      col("check_ins", "Check-ins", "number"),
+    ],
+  },
+  {
+    kind: "billing",
+    group: "accounts",
+    label: "Billing",
+    description: "Every membership and shop bill: total, paid and what is still owed.",
+    period: "range",
+    dates: SALES_DATES,
+    filters: ["search"],
+    columns: [
+      col("date", "Date", "date"),
+      col("number", "Invoice"),
+      col("type", "Type"),
+      col("customer", "Customer"),
+      col("code", "Code"),
+      col("branch", "Branch"),
+      col("total", "Total", "money"),
+      col("paid", "Paid", "money"),
+      col("balance", "Balance", "money"),
+      col("status", "Status"),
+    ],
+  },
+  {
+    kind: "person_balance",
+    group: "accounts",
+    label: "Person balance",
+    description: "What each member was billed in the dates, what they paid and what they still owe.",
+    period: "range",
+    dates: SALES_DATES,
+    columns: [
+      col("code", "Code"),
+      col("member", "Member"),
+      col("branch", "Branch"),
+      col("bills", "Bills", "number"),
+      col("memberships", "Memberships", "money"),
+      col("shop", "Shop", "money"),
+      col("billed", "Billed", "money"),
+      col("paid", "Paid", "money"),
+      col("balance", "Balance", "money"),
+    ],
+  },
   {
     kind: "transaction",
     group: "punches",

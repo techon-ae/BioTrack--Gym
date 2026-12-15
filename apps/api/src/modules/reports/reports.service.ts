@@ -21,11 +21,15 @@ import { fullName, nameOrCode, type ReportContext, type ReportQuery } from "./re
 import type { ReportQueryDto } from "./dto";
 import * as punchReports from "./queries/punch-reports";
 import * as inventoryReports from "./queries/inventory-reports";
+import * as accountReports from "./queries/account-reports";
 
 type Builder = (ctx: ReportContext) => ReportQuery;
 
 /** Each report is one SQL query. */
 const QUERIES: Record<ReportKind, Builder> = {
+  daily: accountReports.daily,
+  billing: accountReports.billing,
+  person_balance: accountReports.personBalance,
   transaction: punchReports.transaction,
   product_sales: inventoryReports.productSales,
   sales: inventoryReports.sales,
