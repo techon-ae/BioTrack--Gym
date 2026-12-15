@@ -41,6 +41,8 @@ export const SEARCH_PAGES: SearchPage[] = [
   { to: "users", title: "Accounts", keywords: "login password user access settings", modules: ["users"] },
   { to: "audit", title: "Activity log", keywords: "audit history", modules: ["audit_logs"] },
   { to: "company", title: "Company profile", keywords: "name address logo phone email website", modules: [], companyAdminOnly: true },
+  { to: "system-settings", title: "System settings", keywords: "tax trn vat decimal smtp email member rules freezing mobile unique devices restart", modules: [], companyAdminOnly: true },
+  { to: "whatsapp", title: "WhatsApp", keywords: "whatsapp reminders messages templates daily report manager", modules: [], companyAdminOnly: true },
   { to: "profile", title: "My profile", keywords: "change password two-step sign-in account security", modules: [] },
   { to: "display", title: "Display settings", keywords: "time format 12 24 hour", modules: [] },
 ];

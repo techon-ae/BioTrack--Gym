@@ -15,6 +15,8 @@ import { Banknote,
   UserCog,
   Zap,
   MonitorPlay,
+  Settings2,
+  MessageCircle,
   type LucideIcon,
   IdCard,
   ClipboardList,
@@ -73,6 +75,8 @@ export const PAGE_META: Record<string, PageMeta> = {
   audit: { section: "Settings", icon: History },
   display: { section: "Settings", icon: Clock },
   company: { section: "Settings", icon: Building2 },
+  "system-settings": { section: "Settings", icon: Settings2 },
+  whatsapp: { section: "Settings", icon: MessageCircle },
   profile: { section: "Account", icon: UserCog },
 };
 

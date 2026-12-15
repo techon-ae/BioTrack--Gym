@@ -1,11 +1,13 @@
 import React from "react";
-import { Users, Shield, ShieldCheck, Building2, LayoutGrid, Plus, Lock, Clock } from "lucide-react";
+import { Users, Shield, ShieldCheck, Building2, LayoutGrid, Plus, Lock, Clock, Settings2, MessageCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, Button, EmptyState, Tabs, TabsList, TabsTrigger, TabsCount } from "@biometric/ui";
 import { UsersView } from "./UsersView";
 import { SettingsOverview } from "./SettingsOverview";
 import { DisplaySettings } from "./DisplaySettings";
 import { CompanyProfileView } from "../../organization/components/CompanyProfileView";
+import { SystemSettingsView } from "../../system-settings/components/SystemSettingsView";
+import { WhatsAppView } from "../../system-settings/components/WhatsAppView";
 import { organizationApi } from "../../organization/services/organization.service";
 import { RolePermissionsView } from "./RolePermissionsView";
 import { useCustomRoles } from "../hooks/useCustomRoles";
@@ -21,7 +23,9 @@ export type SettingsSubTab =
   | "permissions"
   | "audit"
   | "display"
-  | "company";
+  | "company"
+  | "system-settings"
+  | "whatsapp";
 
 interface SettingsHubViewProps {
   userRole?: Role | string;
@@ -86,6 +90,27 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
         color: "text-blue-600 bg-blue-50 border-blue-100",
         desc: "The company's name, contact details and logo.",
       });
+    }
+
+    if (isMaster) {
+      list.push(
+        {
+          id: "system-settings" as SettingsSubTab,
+          label: tr("System settings"),
+          shortLabel: "System",
+          icon: Settings2,
+          color: "text-slate-600 bg-slate-50 border-slate-100",
+          desc: "Company and tax details, email, member rules and device options.",
+        },
+        {
+          id: "whatsapp" as SettingsSubTab,
+          label: tr("WhatsApp"),
+          shortLabel: "WhatsApp",
+          icon: MessageCircle,
+          color: "text-green-600 bg-green-50 border-green-100",
+          desc: "Connection, reminders and the messages members receive.",
+        }
+      );
     }
 
     if (canSeeUsers) {
@@ -186,6 +211,10 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
       {activeSubTab === "display" && <DisplaySettings />}
 
       {activeSubTab === "company" && isMaster && <CompanyProfileView />}
+
+      {activeSubTab === "system-settings" && isMaster && <SystemSettingsView />}
+
+      {activeSubTab === "whatsapp" && isMaster && <WhatsAppView />}
 
       {/* 5. SUB-VIEW: USER ACCOUNTS */}
       {activeSubTab === "users" && canSeeUsers && (
