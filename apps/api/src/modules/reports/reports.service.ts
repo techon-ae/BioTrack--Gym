@@ -22,6 +22,7 @@ import type { ReportQueryDto } from "./dto";
 import * as punchReports from "./queries/punch-reports";
 import * as inventoryReports from "./queries/inventory-reports";
 import * as accountReports from "./queries/account-reports";
+import * as membershipReports from "./queries/membership-reports";
 
 type Builder = (ctx: ReportContext) => ReportQuery;
 
@@ -30,6 +31,14 @@ const QUERIES: Record<ReportKind, Builder> = {
   daily: accountReports.daily,
   billing: accountReports.billing,
   person_balance: accountReports.personBalance,
+  active_subscriptions: membershipReports.activeSubscriptions,
+  new_subscriptions: membershipReports.newSubscriptions,
+  expired_subscriptions: membershipReports.expiredSubscriptions,
+  new_clients: membershipReports.newClients,
+  old_renewing_clients: membershipReports.oldRenewingClients,
+  new_renewing_clients: membershipReports.newRenewingClients,
+  non_renewing_clients: membershipReports.nonRenewingClients,
+  trainer_sessions: membershipReports.trainerSessions,
   transaction: punchReports.transaction,
   product_sales: inventoryReports.productSales,
   sales: inventoryReports.sales,

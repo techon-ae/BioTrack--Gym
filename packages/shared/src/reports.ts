@@ -7,10 +7,11 @@
 import { formatMinutes } from "./dates.ts";
 
 /** Report categories, by what they are for. */
-export type ReportGroup = "accounts" | "punches" | "inventory";
+export type ReportGroup = "accounts" | "memberships" | "punches" | "inventory";
 
 export const REPORT_GROUPS: { key: ReportGroup; label: string; description: string }[] = [
   { key: "accounts", label: "Daily and billing", description: "Day by day takings, bills and what people owe." },
+  { key: "memberships", label: "Memberships and clients", description: "Who is active, who joined, who renewed and who left." },
   { key: "punches", label: "Punch logs", description: "Raw punches from the machines." },
   { key: "inventory", label: "Shop and stock", description: "What the shop sold." },
 ];
@@ -37,7 +38,22 @@ export interface ReportColumn {
 export type ReportCell = string | number | null;
 export type ReportRow = Record<string, ReportCell>;
 
-export const REPORT_KINDS = ["daily", "billing", "person_balance", "transaction", "product_sales", "sales"] as const;
+export const REPORT_KINDS = [
+  "daily",
+  "billing",
+  "person_balance",
+  "active_subscriptions",
+  "new_subscriptions",
+  "expired_subscriptions",
+  "new_clients",
+  "old_renewing_clients",
+  "new_renewing_clients",
+  "non_renewing_clients",
+  "trainer_sessions",
+  "transaction",
+  "product_sales",
+  "sales",
+] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
 export interface ReportDefinition {
@@ -67,6 +83,9 @@ export type ReportFilterKey = "search" | "department" | "group" | "member";
 /** Dates for business reports: a whole month by default. */
 const SALES_DATES: ReportDatePreset[] = ["month", "last_month", "today", "week"];
 
+/** Memberships that are running: this month first, since a plan usually lasts a month or more. */
+const MEMBERSHIP_DATES: ReportDatePreset[] = ["today", "month", "last_month", "week"];
+
 const PEOPLE_FILTERS: ReportFilterKey[] = ["search", "department", "group"];
 
 const PUNCH_DATES: ReportDatePreset[] = ["today", "yesterday", "week"];
@@ -81,6 +100,22 @@ export const reportFilters = (def: ReportDefinition): ReportFilterKey[] => def.f
 export const needsMember = (def: ReportDefinition): boolean => reportFilters(def).includes("member");
 
 const col = (key: string, label: string, type: ReportColumnType = "text"): ReportColumn => ({ key, label, type });
+
+/** The three client reports show the same columns. */
+const CLIENT_COLUMNS: ReportColumn[] = [
+  col("code", "Code"),
+  col("member", "Member"),
+  col("mobile", "Mobile"),
+  col("branch", "Branch"),
+  col("client_type", "Client"),
+  col("first_sale", "First sale", "date"),
+  col("last_sale", "Last sale", "date"),
+  col("plan", "Plan"),
+  col("memberships", "Memberships", "number"),
+  col("total", "Total", "money"),
+  col("paid", "Paid", "money"),
+  col("balance", "Balance", "money"),
+];
 
 /** Every report, in the order the reports home lists them. The `kind` keys never change. */
 export const REPORT_DEFINITIONS: ReportDefinition[] = [
@@ -141,6 +176,136 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
       col("billed", "Billed", "money"),
       col("paid", "Paid", "money"),
       col("balance", "Balance", "money"),
+    ],
+  },
+  {
+    kind: "active_subscriptions",
+    group: "memberships",
+    label: "Active subscriptions",
+    description: "Memberships that run at some point in the dates, ending soonest first.",
+    period: "range",
+    dates: MEMBERSHIP_DATES,
+    columns: [
+      col("code", "Code"),
+      col("member", "Member"),
+      col("mobile", "Mobile"),
+      col("plan", "Plan"),
+      col("start", "Start", "date"),
+      col("end", "End", "date"),
+      col("days_left", "Days left", "number"),
+      col("status", "Status"),
+      col("total", "Total", "money"),
+      col("paid", "Paid", "money"),
+      col("balance", "Balance", "money"),
+      col("trainer", "Trainer"),
+      col("branch", "Branch"),
+    ],
+  },
+  {
+    kind: "new_subscriptions",
+    group: "memberships",
+    label: "New subscriptions",
+    description: "Memberships sold in the dates, marked as a new client's first or a renewal.",
+    period: "range",
+    dates: SALES_DATES,
+    columns: [
+      col("date", "Sold on", "date"),
+      col("number", "Invoice"),
+      col("code", "Code"),
+      col("member", "Member"),
+      col("mobile", "Mobile"),
+      col("plan", "Plan"),
+      col("client_type", "Client"),
+      col("start", "Start", "date"),
+      col("end", "End", "date"),
+      col("total", "Total", "money"),
+      col("paid", "Paid", "money"),
+      col("balance", "Balance", "money"),
+      col("trainer", "Trainer"),
+      col("branch", "Branch"),
+    ],
+  },
+  {
+    kind: "expired_subscriptions",
+    group: "memberships",
+    label: "Expired subscriptions",
+    description: "Memberships that ended in the dates, and whether the member renewed.",
+    period: "range",
+    dates: SALES_DATES,
+    columns: [
+      col("code", "Code"),
+      col("member", "Member"),
+      col("mobile", "Mobile"),
+      col("plan", "Plan"),
+      col("start", "Start", "date"),
+      col("end", "Ended on", "date"),
+      col("days_since", "Days ago", "number"),
+      col("renewed", "Renewed"),
+      col("total", "Total", "money"),
+      col("balance", "Balance", "money"),
+      col("branch", "Branch"),
+    ],
+  },
+  {
+    kind: "new_clients",
+    group: "memberships",
+    label: "New clients",
+    description: "People who bought their first membership in the dates.",
+    period: "range",
+    dates: SALES_DATES,
+    columns: CLIENT_COLUMNS,
+  },
+  {
+    kind: "old_renewing_clients",
+    group: "memberships",
+    label: "Old renewing clients",
+    description: "Existing clients who bought another membership in the dates.",
+    period: "range",
+    dates: SALES_DATES,
+    columns: CLIENT_COLUMNS,
+  },
+  {
+    kind: "new_renewing_clients",
+    group: "memberships",
+    label: "New and renewing clients",
+    description: "Everyone who bought a membership in the dates, new or renewing.",
+    period: "range",
+    dates: SALES_DATES,
+    columns: CLIENT_COLUMNS,
+  },
+  {
+    kind: "non_renewing_clients",
+    group: "memberships",
+    label: "Non-renewing clients",
+    description: "People whose last membership ended in the dates and who have not bought another.",
+    period: "range",
+    dates: SALES_DATES,
+    columns: [
+      col("code", "Code"),
+      col("member", "Member"),
+      col("mobile", "Mobile"),
+      col("branch", "Branch"),
+      col("last_plan", "Last plan"),
+      col("ended", "Ended on", "date"),
+      col("days_since", "Days ago", "number"),
+      col("memberships", "Memberships", "number"),
+      col("balance", "Balance", "money"),
+    ],
+  },
+  {
+    kind: "trainer_sessions",
+    group: "memberships",
+    label: "Trainer sessions",
+    description: "Per trainer: clients, memberships and the days their clients came in while the membership ran.",
+    period: "range",
+    dates: SALES_DATES,
+    filters: [],
+    columns: [
+      col("trainer", "Trainer"),
+      col("clients", "Clients", "number"),
+      col("memberships", "Memberships", "number"),
+      col("sessions", "Sessions", "number"),
+      col("per_client", "Sessions per client", "number"),
     ],
   },
   {

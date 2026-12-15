@@ -8,17 +8,17 @@ const I = invoices;
 const M = members;
 
 /** The company's own time zone: a membership sale or a payment belongs to the gym's calendar day. */
-const orgZone = (ctx: ReportContext): Sql =>
+export const orgZone = (ctx: ReportContext): Sql =>
   sql`(SELECT o.default_timezone FROM organizations o WHERE o.id = ${ctx.organizationId}::uuid)`;
 
 /** Local calendar date, in the company's time zone, of a moment. */
-const localDay = (ctx: ReportContext, column: Parameters<typeof eq>[0]): Sql =>
+export const localDay = (ctx: ReportContext, column: Parameters<typeof eq>[0]): Sql =>
   sql`((${column} AT TIME ZONE ${orgZone(ctx)})::date)`;
 
-const inRange = (ctx: ReportContext, day: Sql): Sql => sql`${day} BETWEEN ${ctx.from}::date AND ${ctx.to}::date`;
+export const inRange = (ctx: ReportContext, day: Sql): Sql => sql`${day} BETWEEN ${ctx.from}::date AND ${ctx.to}::date`;
 
 /** Money received for a membership or a sale (voided payments do not count). */
-const paidFor = (target: "subscription_id" | "invoice_id", id: Parameters<typeof eq>[0]): Sql =>
+export const paidFor = (target: "subscription_id" | "invoice_id", id: Parameters<typeof eq>[0]): Sql =>
   sql`COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.${sql.raw(target)} = ${id} AND p.voided_at IS NULL), 0)`;
 
 /** Sales to walk-ins have no member: only people allowed to see every customer or a whole branch see them. */
