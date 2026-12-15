@@ -118,6 +118,10 @@ The device's `import_users` column is the form switch "Sync data from this devic
 - Report `product_sales` (group `inventory`, `reports/queries/inventory-reports.ts`): posted SALE lines per product, best sellers first. New column type `money` (two decimals; `isNumericColumn` in shared).
 - Migration `drizzle/0002_product_images.sql`. Web colour tokens are `text-bad`, `bg-panel`, `text-ink-2`; there is no `text-danger`.
 
+### Members and Payments (phase 3B, 2026-12-15)
+- **Members page:** list with phone, email and membership status badge; add/edit form with Profile, Subscription, Device settings tabs; side view (quick info), delete, and Biometrics menu (placeholder for future enroll/face/fingerprint features).
+- **Payments page:** totals per method, add/edit/delete, search by member name/code/invoice number, filters (date, method, branch, deleted), print/PDF, Excel export, share by email/WhatsApp.
+
 ### Point of sale and sales invoices (phase 4B, 2026-12-15)
 - API `modules/sales`: `/sales` (paged list with summary, create, detail, `/:id/receipt?size=full|small` PDF, `/:id/payments`, `PUT /:id/notes`, `/:id/cancel`), `/sales/settings`. Posting a sale writes SALE stock movements; cancelling puts the stock back and voids payments. Report `product_sales`.
 - Web `features/sales`: `PosView` (cart, scan, discount, pay or charge to account, print) and `InvoicesView` (summary tiles, today/week/month ranges, status and branch filters, row menu: receipt A4/80 mm, take payment, edit notes, cancel; dialogs in `InvoiceDialogs.tsx`). Pages `pos` and `invoices`, sidebar section "Sales", permission modules `pos` and `invoices`.
