@@ -352,7 +352,7 @@ export class CustomRolesService {
         .where(and(eq(branches.id, branchId), eq(branches.organization_id, organizationId)));
       if (!b) throw new NotFoundException("Selected branch does not belong to this company.");
     }
-    if (role === Role.EMPLOYEE && !memberId) {
+    if ((role === Role.EMPLOYEE || role === Role.CUSTOMER) && !memberId) {
       throw new BadRequestException("This role sees only the person's own records. Link a member record.");
     }
     await this.db.transaction(async (tx) => {

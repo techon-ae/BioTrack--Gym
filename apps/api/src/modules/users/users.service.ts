@@ -187,10 +187,10 @@ export class UsersService {
       }
     }
 
-    // Safety Rule 1: BRANCH_ADMIN requires branchId
-    if (dto.role === Role.BRANCH_ADMIN) {
+    // Safety Rule 1: roles that work inside one branch need a branch
+    if (dto.role === Role.BRANCH_ADMIN || dto.role === Role.TRAINER || dto.role === Role.MONITOR) {
       if (!dto.branchId) {
-        throw new BadRequestException("BRANCH_ADMIN role requires an assigned branch.");
+        throw new BadRequestException(`The ${dto.role} role requires an assigned branch.`);
       }
       const [branchExists] = await this.databaseService.db
         .select({ id: branches.id })
@@ -203,10 +203,10 @@ export class UsersService {
       }
     }
 
-    // Safety Rule 2: EMPLOYEE requires memberId
-    if (dto.role === Role.EMPLOYEE) {
+    // Safety Rule 2: the self-service portal roles need a member record
+    if (dto.role === Role.EMPLOYEE || dto.role === Role.CUSTOMER) {
       if (!dto.memberId) {
-        throw new BadRequestException("EMPLOYEE role requires linking to a member record.");
+        throw new BadRequestException(`The ${dto.role} role requires linking to a member record.`);
       }
       const [empExists] = await this.databaseService.db
         .select({ id: members.id })
@@ -369,6 +369,9 @@ export class UsersService {
       Role.HR_ADMIN,
       Role.MANAGER,
       Role.EMPLOYEE,
+      Role.CUSTOMER,
+      Role.TRAINER,
+      Role.MONITOR,
     ];
 
     return allRoles.map((role) => ({
@@ -389,7 +392,7 @@ export class UsersService {
     if (role === Role.COMPANY_ADMIN) {
       throw new BadRequestException("Company Admin master permissions cannot be altered or restricted.");
     }
-    if (role === Role.EMPLOYEE) {
+    if (role === Role.EMPLOYEE || role === Role.CUSTOMER) {
       throw new BadRequestException(
         "The Member login is the self-service portal and cannot be changed. To give a member more, make a custom role."
       );
@@ -435,7 +438,7 @@ export class UsersService {
   // 6. RESET ROLE PERMISSIONS TO DEFAULT
   // =========================================================================
   async resetRolePermissions(organizationId: string, role: Role, actorId?: string): Promise<RolePermissionsConfig> {
-    if (role === Role.COMPANY_ADMIN || role === Role.EMPLOYEE) {
+    if (role === Role.COMPANY_ADMIN || role === Role.EMPLOYEE || role === Role.CUSTOMER) {
       return { role, modules: resolveRoleModules(role) };
     }
 

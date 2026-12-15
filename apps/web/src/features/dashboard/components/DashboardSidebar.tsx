@@ -51,6 +51,7 @@ import {
 import type { BranchItem } from "../../organization/services/organization.service";
 import { useIsNarrowScreen } from "../../../lib/useIsNarrowScreen";
 import { SidebarNavGroup } from "./SidebarNavGroup";
+import { useGymNavCounts } from "../hooks/useGymNavCounts";
 import { accountName } from "../../users/lib/account-name";
 import { tr } from "@/i18n";
 
@@ -134,6 +135,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   const role = (user?.role as Role) || Role.EMPLOYEE;
   const isMaster = role === Role.COMPANY_ADMIN;
   const can = useMemo(() => createCan(user), [user]);
+  // The badge beside each gym page, like Branches and Departments have.
+  const gymCounts = useGymNavCounts(can);
 
   const canAccessSettings =
     isMaster || can("users", "read") || can("audit_logs", "read");
@@ -187,26 +190,26 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
     // Gym: memberships sold at the desk.
     const deskItems: NavSection["items"] = [];
-    if (can("memberships", "read")) deskItems.push({ id: "memberships", label: "Memberships", icon: IdCard });
-    if (can("payments", "read")) deskItems.push({ id: "payments", label: "Payments", icon: Banknote });
+    if (can("memberships", "read")) deskItems.push({ id: "memberships", label: "Memberships", icon: IdCard, count: gymCounts["memberships"] });
+    if (can("payments", "read")) deskItems.push({ id: "payments", label: "Payments", icon: Banknote, count: gymCounts["payments"] });
     if (deskItems.length > 0) sections.push({ category: "Gym", icon: IdCard, items: deskItems });
     // Inventory: products, suppliers and the invoices that add stock.
     const inventoryItems: NavSection["items"] = [];
     if (can("products", "read")) {
-      inventoryItems.push({ id: "products", label: "Products", icon: Package });
-      inventoryItems.push({ id: "product-groups", label: "Product groups", icon: Boxes });
+      inventoryItems.push({ id: "products", label: "Products", icon: Package, count: gymCounts["products"] });
+      inventoryItems.push({ id: "product-groups", label: "Product groups", icon: Boxes, count: gymCounts["product-groups"] });
     }
-    if (can("suppliers", "read")) inventoryItems.push({ id: "suppliers", label: "Suppliers", icon: Truck });
-    if (can("stock_invoices", "read")) inventoryItems.push({ id: "stock-invoices", label: "Purchases", icon: PackagePlus });
+    if (can("suppliers", "read")) inventoryItems.push({ id: "suppliers", label: "Suppliers", icon: Truck, count: gymCounts["suppliers"] });
+    if (can("stock_invoices", "read")) inventoryItems.push({ id: "stock-invoices", label: "Purchases", icon: PackagePlus, count: gymCounts["stock-invoices"] });
     if (inventoryItems.length > 0) sections.push({ category: "Inventory", icon: Package, items: inventoryItems });
     // Gym setup lists, each following its own module.
     const gymSetupItems: NavSection["items"] = [];
     if (can("subscription_plans", "read")) {
-      gymSetupItems.push({ id: "plans", label: "Plans", icon: ClipboardList });
-      gymSetupItems.push({ id: "plan-groups", label: "Plan groups", icon: Layers });
+      gymSetupItems.push({ id: "plans", label: "Plans", icon: ClipboardList, count: gymCounts["plans"] });
+      gymSetupItems.push({ id: "plan-groups", label: "Plan groups", icon: Layers, count: gymCounts["plan-groups"] });
     }
-    if (can("payment_methods", "read")) gymSetupItems.push({ id: "payment-methods", label: "Payment methods", icon: Wallet });
-    if (can("discounts", "read")) gymSetupItems.push({ id: "discounts", label: "Discounts", icon: Percent });
+    if (can("payment_methods", "read")) gymSetupItems.push({ id: "payment-methods", label: "Payment methods", icon: Wallet, count: gymCounts["payment-methods"] });
+    if (can("discounts", "read")) gymSetupItems.push({ id: "discounts", label: "Discounts", icon: Percent, count: gymCounts["discounts"] });
     if (gymSetupItems.length > 0) sections.push({ category: "Gym setup", icon: ClipboardList, items: gymSetupItems });
 
     // 2. ORGANIZATION (AREA A): every item follows its own module
@@ -313,6 +316,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     groupsCount,
     usersCount,
     devicesCount,
+    gymCounts,
     user,
   ]);
 
@@ -361,7 +365,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   const initials = (accountName(user) || "AD").slice(0, 2).toUpperCase();
   const builtInDisplay = {
     COMPANY_ADMIN: {
-      label: tr("Company Admin"),
+      label: tr("Administrator"),
       color: "text-purple-700 bg-purple-50 border-purple-200/60",
     },
     BRANCH_ADMIN: {
@@ -379,6 +383,18 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     EMPLOYEE: {
       label: tr("Staff Member"),
       color: "text-slate-700 bg-slate-100 border-slate-200/60",
+    },
+    CUSTOMER: {
+      label: tr("Customer"),
+      color: "text-slate-700 bg-slate-100 border-slate-200/60",
+    },
+    TRAINER: {
+      label: tr("Trainer"),
+      color: "text-sky-700 bg-sky-50 border-sky-200/60",
+    },
+    MONITOR: {
+      label: tr("Monitor"),
+      color: "text-indigo-700 bg-indigo-50 border-indigo-200/60",
     },
   }[role] || {
     label: role,

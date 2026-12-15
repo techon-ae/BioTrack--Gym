@@ -32,7 +32,7 @@ export function resolveRoleModules(role: Role, row?: RolePermission | null): Mod
   // The plain Member login is the fixed self-service portal (own records via /mine routes),
   // so the server must not grant company lists the screen never shows. A saved row is ignored;
   // giving a member more is done with a custom role.
-  if (role === Role.EMPLOYEE) return cloneModules(DEFAULT_ROLE_PERMISSIONS[Role.EMPLOYEE]);
+  if (role === Role.EMPLOYEE || role === Role.CUSTOMER) return cloneModules(DEFAULT_ROLE_PERMISSIONS[role]);
 
   const defaults = DEFAULT_ROLE_PERMISSIONS[role] ?? DEFAULT_ROLE_PERMISSIONS[Role.EMPLOYEE];
   if (!row) return cloneModules(defaults);

@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { FormDialog, FormSection, Input, Select } from "@biometric/ui";
-import { Role, defaultAccessKind, generatePassword, PASSWORD_HINT, type CustomRoleItem, type MemberRecord } from "@biometric/shared";
+import { Role, defaultAccessKind, generatePassword, isPortalRole, PASSWORD_HINT, type CustomRoleItem, type MemberRecord } from "@biometric/shared";
 import { Shield, User, Sparkles } from "lucide-react";
 import { AccessField } from "./AccessField";
 import type { BranchItem } from "../../organization/services/organization.service";
@@ -35,7 +35,7 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
   isLoading,
 }) => {
   const canAssign = (r: Role) => !allowedRoles || allowedRoles.includes(r);
-  const isMemberLogin = userData.role === Role.EMPLOYEE && !userData.customRoleId;
+  const isMemberLogin = isPortalRole(userData.role) && !userData.customRoleId;
   const [showPassword, setShowPassword] = useState(false);
 
   const handleGeneratePassword = () => {
@@ -129,11 +129,15 @@ export const CreateUserModal: React.FC<CreateUserModalProps> = ({
           }}
           required
         >
-          {canAssign(Role.COMPANY_ADMIN) && <option value={Role.COMPANY_ADMIN}>{tr("Company Admin (full control)")}</option>}
+          {canAssign(Role.COMPANY_ADMIN) && <option value={Role.COMPANY_ADMIN}>{tr("Administrator (full control)")}</option>}
+          {canAssign(Role.TRAINER) && <option value={Role.TRAINER}>{tr("Trainer (coaches members)")}</option>}
+          {canAssign(Role.MONITOR) && <option value={Role.MONITOR}>{tr("Monitor (watches the floor)")}</option>}
+          {canAssign(Role.EMPLOYEE) && <option value={Role.EMPLOYEE}>{tr("Employee (self-service only)")}</option>}
+          {canAssign(Role.CUSTOMER) && <option value={Role.CUSTOMER}>{tr("Customer (self-service only)")}</option>}
           {canAssign(Role.HR_ADMIN) && <option value={Role.HR_ADMIN}>{tr("HR Admin (people and attendance)")}</option>}
           {canAssign(Role.BRANCH_ADMIN) && <option value={Role.BRANCH_ADMIN}>{tr("Branch Admin (runs branches)")}</option>}
           {canAssign(Role.MANAGER) && <option value={Role.MANAGER}>{tr("Department Manager (approves requests)")}</option>}
-          {canAssign(Role.EMPLOYEE) && <option value={Role.EMPLOYEE}>{tr("Member (self-service only)")}</option>}
+
                             {customRoles.map((r) => (
                 <option key={r.id} value={`custom:${r.id}`}>
                   {r.name}

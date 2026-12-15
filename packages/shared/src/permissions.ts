@@ -620,6 +620,23 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, ModulePermissions> = {
   }),
   // No company lists by default; give a member more with a custom role.
   EMPLOYEE: buildRole({}),
+  // A gym member's own login: the same self-service portal as Employee.
+  CUSTOMER: buildRole({}),
+  // Coaches: see members, their memberships and the plans; cannot sell or change anything.
+  TRAINER: buildRole({
+    ...STRUCTURE_READ,
+    memberships: readOnly(),
+    subscription_plans: readOnly(),
+    members: readOnly(),
+    member_groups: readOnly(),
+    punches: readOnly(),
+  }),
+  // Floor monitor: sees who comes in (members, memberships, punches), nothing else.
+  MONITOR: buildRole({
+    memberships: readOnly(),
+    members: readOnly(),
+    punches: readOnly(),
+  }),
 };
 
 /** The seven combined flags used before per-module permissions existed. */
@@ -644,7 +661,7 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
     on ? whenOn : whenOff;
   const manager = ["COMPANY_ADMIN", "HR_ADMIN", "BRANCH_ADMIN"].includes(role);
   // Members do not read the company structure by default.
-  const structureRead = role === "EMPLOYEE" ? noAccess() : readOnly();
+  const structureRead = role === "EMPLOYEE" || role === "CUSTOMER" ? noAccess() : readOnly();
 
   // Modules newer than the old flags (the gym ones) start with no access.
   return {

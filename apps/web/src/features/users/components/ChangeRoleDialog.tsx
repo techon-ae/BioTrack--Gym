@@ -7,6 +7,7 @@ import {
   defaultAccessKind,
   type AccessScopeInput,
   type CustomRoleItem,
+  isPortalRole,
 } from "@biometric/shared";
 import { membersApi } from "../../members/services/members.service";
 import type { ChangeRoleInput, UserAccountItem } from "../services/users.service";
@@ -15,11 +16,14 @@ import { accountName } from "../lib/account-name";
 import { tr } from "@/i18n";
 
 const BUILT_IN: { role: Role; label: string }[] = [
-  { role: Role.COMPANY_ADMIN, label: "Company Admin (full control)" },
+  { role: Role.COMPANY_ADMIN, label: "Administrator (full control)" },
+  { role: Role.TRAINER, label: "Trainer (coaches members)" },
+  { role: Role.MONITOR, label: "Monitor (watches the floor)" },
+  { role: Role.EMPLOYEE, label: "Employee (self-service only)" },
+  { role: Role.CUSTOMER, label: "Customer (self-service only)" },
   { role: Role.HR_ADMIN, label: "HR Admin (people and attendance)" },
   { role: Role.BRANCH_ADMIN, label: "Branch Admin (runs branches)" },
   { role: Role.MANAGER, label: "Department Manager (approves requests)" },
-  { role: Role.EMPLOYEE, label: "Member (self-service only)" },
 ];
 
 interface ChangeRoleDialogProps {
@@ -46,7 +50,7 @@ export const ChangeRoleDialog: React.FC<ChangeRoleDialogProps> = ({ user, custom
   const custom = customRoles.find((r) => `custom:${r.id}` === choice);
   const role = custom ? Role.EMPLOYEE : (choice as Role);
   const isCompanyAdmin = !custom && role === Role.COMPANY_ADMIN;
-  const needsMember = (!custom && role === Role.EMPLOYEE) || access.kind === "SELF" || access.kind === "OWN_TEAM";
+  const needsMember = (!custom && isPortalRole(role)) || access.kind === "SELF" || access.kind === "OWN_TEAM";
 
   const members = useQuery({
     queryKey: ["members", "options"],

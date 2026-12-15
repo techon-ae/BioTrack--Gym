@@ -58,7 +58,7 @@ function describeReach(modules?: ModulePermissions): string {
 export const RolePermissionsView: React.FC = () => {
   const permissions = useRolePermissions();
   const roleMutations = useCustomRoleMutations();
-  const [role, setRole] = useState<RoleKey>(Role.BRANCH_ADMIN);
+  const [role, setRole] = useState<RoleKey>(Role.TRAINER);
   const [mode, setMode] = useState<ViewMode>("edit");
   const [search, setSearch] = useState("");
   const [dialog, setDialog] = useState<"add" | "rename" | null>(null);
@@ -66,7 +66,7 @@ export const RolePermissionsView: React.FC = () => {
 
   const customRole = permissions.customRoles.find((r) => customKey(r.id) === role) ?? null;
   const tabs: RoleTab[] = [
-    ...ROLE_META.map((r) => ({ key: r.id as RoleKey, label: r.label, locked: r.locked, custom: false })),
+    ...ROLE_META.filter((r) => r.listed).map((r) => ({ key: r.id as RoleKey, label: r.label, locked: r.locked, custom: false })),
     ...permissions.customRoles.map((r) => ({
       key: customKey(r.id),
       label: r.name,
@@ -306,7 +306,7 @@ export const RolePermissionsView: React.FC = () => {
           roleMutations.remove.mutate(customRole.id, {
             onSuccess: () => {
               setConfirmDelete(false);
-              setRole(Role.BRANCH_ADMIN);
+              setRole(Role.TRAINER);
             },
             onError: () => setConfirmDelete(false),
           })

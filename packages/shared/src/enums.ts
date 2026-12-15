@@ -9,8 +9,14 @@ export const Role = {
   BRANCH_ADMIN: "BRANCH_ADMIN",
   MANAGER: "MANAGER",
   EMPLOYEE: "EMPLOYEE",
+  CUSTOMER: "CUSTOMER",
+  TRAINER: "TRAINER",
+  MONITOR: "MONITOR",
 } as const;
 export type Role = (typeof Role)[keyof typeof Role];
+
+/** Employee and Customer logins are the self-service portal: their own records only, fixed rights. */
+export const isPortalRole = (role: string | null | undefined): boolean => role === Role.EMPLOYEE || role === Role.CUSTOMER;
 
 // Backward-compatible alias for existing auth code
 export const UserRole = Role;

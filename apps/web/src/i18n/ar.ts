@@ -1676,4 +1676,20 @@ export const AR: Record<string, string> = {
   "Contact person": "جهة الاتصال",
   "Pcs": "قطعة",
 
+
+  // Default roles (Administrator, Employee, Customer, Trainer, Monitor)
+  "Customer": "عميل",
+  "Monitor": "مراقب",
+  "Self-service portal: their own dashboard, punches and profile, nothing about the company. This cannot be changed; to give someone more, make a custom role.": "بوابة الخدمة الذاتية: لوحتهم وبصماتهم وملفهم فقط، دون أي شيء عن الشركة. لا يمكن تغييرها؛ ولمنح المزيد أنشئ دوراً مخصصاً.",
+  "Coaches members. Sees members, their memberships and the plans of their branch.": "يدرّب الأعضاء. يرى الأعضاء واشتراكاتهم وباقات فرعه.",
+  "Watches the floor. Sees who comes in: members, memberships and punches of their branch.": "يراقب الصالة. يرى من يدخل: الأعضاء والاشتراكات والبصمات في فرعه.",
+  "Administrator (full control)": "المدير (تحكم كامل)",
+  "Trainer (coaches members)": "مدرب (يدرّب الأعضاء)",
+  "Monitor (watches the floor)": "مراقب (يراقب الصالة)",
+  "Employee (self-service only)": "موظف (خدمة ذاتية فقط)",
+  "Customer (self-service only)": "عميل (خدمة ذاتية فقط)",
+  "System role, cannot be changed": "دور النظام، لا يمكن تغييره",
+  "System role": "دور النظام",
+  "sys": "نظام",
+
 };

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
-import { ACCESS_KINDS_WITH_ITEMS, CRUD_ACTIONS, MODULE_KEYS, Role, defaultAccessKind, type MemberRecord, type ModulePermissions } from "@biometric/shared";
+import { ACCESS_KINDS_WITH_ITEMS, CRUD_ACTIONS, MODULE_KEYS, Role, defaultAccessKind, isPortalRole, type MemberRecord, type ModulePermissions } from "@biometric/shared";
 import type { CanFn } from "../../auth/lib/permissions";
 import { errorMessage } from "@/lib/error-message";
 import {
@@ -24,7 +24,7 @@ function rolesAssignableBy(actor: Role): Role[] {
     case Role.COMPANY_ADMIN:
       return Object.values(Role);
     case Role.BRANCH_ADMIN:
-      return [Role.HR_ADMIN, Role.MANAGER, Role.EMPLOYEE];
+      return [Role.TRAINER, Role.MONITOR, Role.HR_ADMIN, Role.MANAGER, Role.EMPLOYEE, Role.CUSTOMER];
     default:
       return Object.values(Role).filter((r) => r !== Role.COMPANY_ADMIN);
   }
@@ -165,7 +165,7 @@ export function useUsers({
       toast.error(tr("Choose at least one branch, department or group under data access."));
       return;
     }
-    if (form.role === Role.EMPLOYEE && !form.customRoleId && !form.memberId) {
+    if (isPortalRole(form.role) && !form.customRoleId && !form.memberId) {
       toast.error(tr("Please link a member record for this Member login."));
       return;
     }

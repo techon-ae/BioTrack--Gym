@@ -7,6 +7,9 @@ export const roleEnum = pgEnum("role", [
   "BRANCH_ADMIN",
   "MANAGER",
   "EMPLOYEE",
+  "CUSTOMER",
+  "TRAINER",
+  "MONITOR",
 ]);
 
 // Data access of an account: whose data it sees (see @biometric/shared access.ts).

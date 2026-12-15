@@ -75,3 +75,9 @@ test("access summaries in plain words", () => {
   assert.equal(describeAccess({ kind: "OWN_TEAM", items: [{ id: "d", name: "Sales" }] }), "Own team (Sales)");
   assert.equal(describeAccess({ kind: "DEPARTMENTS", items: [] }), "Nothing chosen");
 });
+
+test("trainer and monitor see their branches, customer only themselves", () => {
+  assert.equal(defaultAccessKind("TRAINER"), "BRANCHES");
+  assert.equal(defaultAccessKind("MONITOR"), "BRANCHES");
+  assert.equal(defaultAccessKind("CUSTOMER"), "SELF");
+});

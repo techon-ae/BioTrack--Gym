@@ -32,6 +32,8 @@ export function defaultAccessKind(role: Role | string): AccessScopeKind {
     case "HR_ADMIN":
       return "ALL";
     case "BRANCH_ADMIN":
+    case "TRAINER":
+    case "MONITOR":
       return "BRANCHES";
     case "MANAGER":
       return "OWN_TEAM";

@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Role, type AuthUser, type ModuleKey } from "@biometric/shared";
+import { Role, isPortalRole, type AuthUser, type ModuleKey } from "@biometric/shared";
 import { createCan, resolveUserModules, type CanFn } from "../lib/permissions";
 
 /** Which module a sidebar tab belongs to. Every tab has exactly one module. */
@@ -35,7 +35,7 @@ export const canReadAny = (can: CanFn, modules: readonly ModuleKey[]) => modules
 export const EMPLOYEE_PORTAL_TABS = new Set(["dashboard", "punches", "profile"]);
 
 /** A plain Member login (a custom role stored as EMPLOYEE gets its own permissions instead). */
-export const isMemberPortal = (user: AuthUser | null) => user?.role === Role.EMPLOYEE && !user?.customRoleId;
+export const isMemberPortal = (user: AuthUser | null) => isPortalRole(user?.role) && !user?.customRoleId;
 
 /**
  * Single place for "what may this user see/do" in the portal. Every check is one
