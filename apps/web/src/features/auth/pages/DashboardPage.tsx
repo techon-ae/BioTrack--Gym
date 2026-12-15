@@ -75,7 +75,7 @@ import { tr } from "@/i18n";
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
   "dashboard", "punches", "live-monitor", "branches", "departments", "designations", "members", "groups",
-  "devices", "reports", "memberships", "payments", "plans", "plan-groups", "payment-methods", "discounts", "products", "product-groups", "suppliers", "stock-invoices", "pos", "invoices", "doors", "areas", "timezones", "settings", "users", "permissions", "audit", "display", "company", "profile",
+  "devices", "reports", "memberships", "payments", "plans", "plan-groups", "payment-methods", "discounts", "products", "product-groups", "suppliers", "stock-invoices", "pos", "invoices", "doors", "areas", "timezones", "settings", "system-settings", "whatsapp", "users", "permissions", "audit", "display", "company", "profile",
 ]);
 
 export const DashboardPage: React.FC = () => {
@@ -99,7 +99,9 @@ export const DashboardPage: React.FC = () => {
     activeTab === "permissions" ||
     activeTab === "audit" ||
     activeTab === "display" ||
-    activeTab === "company";
+    activeTab === "company" ||
+    activeTab === "system-settings" ||
+    activeTab === "whatsapp";
 
   // Global UI Store
   const {
@@ -549,7 +551,9 @@ export const DashboardPage: React.FC = () => {
                     activeTab === "permissions" ||
                     activeTab === "audit" ||
                     activeTab === "display" ||
-                    activeTab === "company") && (
+                    activeTab === "company" ||
+                    activeTab === "system-settings" ||
+                    activeTab === "whatsapp") && (
                     <SettingsHubView
                       userRole={role}
                       can={can}

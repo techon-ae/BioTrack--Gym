@@ -1,5 +1,5 @@
 import React from "react";
-import { Briefcase, Building2, Clock, Shield, ShieldCheck, Users } from "lucide-react";
+import { Briefcase, Building2, Clock, MessageCircle, Settings2, Shield, ShieldCheck, Users } from "lucide-react";
 import { SettingRow, SettingsPanel } from "@/components/SettingRow";
 import { tr } from "@/i18n";
 
@@ -13,7 +13,7 @@ interface SettingsOverviewProps {
   accounts: { total: number; active: number };
   roleCount: number;
   branchCount: number | null;
-  onOpenTab: (tab: "users" | "permissions" | "audit" | "display" | "company") => void;
+  onOpenTab: (tab: "users" | "permissions" | "audit" | "display" | "company" | "system-settings" | "whatsapp") => void;
   onOpenPage: (tab: string) => void;
 }
 
@@ -67,6 +67,22 @@ export const SettingsOverview: React.FC<SettingsOverviewProps> = (props) => {
               description={tr("Name, address, contact details and logo.")}
               onOpen={() => onOpenTab("company")}
             />
+          )}
+          {isCompanyAdmin && (
+            <>
+              <SettingRow
+                icon={Settings2}
+                title={tr("System settings")}
+                description={tr("Tax, email, member rules and device options.")}
+                onOpen={() => onOpenTab("system-settings")}
+              />
+              <SettingRow
+                icon={MessageCircle}
+                title={tr("WhatsApp")}
+                description={tr("Reminders and the messages members receive.")}
+                onOpen={() => onOpenTab("whatsapp")}
+              />
+            </>
           )}
           {canSeeBranches && (
             <SettingRow

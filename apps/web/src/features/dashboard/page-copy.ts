@@ -100,6 +100,10 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
       return { title: "Activity log", description: "Who signed in or changed something, and when." };
     case "profile":
       return { title: "My profile", description: "Your password and two-step sign-in." };
+    case "system-settings":
+      return { title: "System settings", description: "Company and tax details, email, member rules and device options." };
+    case "whatsapp":
+      return { title: "WhatsApp", description: "Connection, reminders and the messages members receive." };
     case "company":
       return { title: "Company", description: "Name, contact details and logo of your company." };
     case "display":

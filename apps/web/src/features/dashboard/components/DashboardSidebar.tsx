@@ -151,7 +151,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     activeTab === "permissions" ||
     activeTab === "audit" ||
     activeTab === "display" ||
-    activeTab === "company";
+    activeTab === "company" ||
+    activeTab === "system-settings" ||
+    activeTab === "whatsapp";
 
   // Dynamic Navigation Sections strictly scoped to User Role & Active Feature Toggles
   const allNavSections = useMemo((): NavSection[] => {

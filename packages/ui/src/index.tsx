@@ -38,6 +38,7 @@ export {
   type TimeFormat,
 } from "./time-format";
 export { Select, type SelectProps } from "./components/select";
+export { Textarea, type TextareaProps } from "./components/textarea";
 export { Card, type CardProps } from "./components/card";
 export { Badge, type BadgeProps } from "./components/badge";
 

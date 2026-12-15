@@ -62,7 +62,8 @@ export function usePermissions(user: AuthUser | null, activeTab: string) {
     if (isMaster) return true;
     // Strict member portal: only their own pages.
     if (memberPortal) return EMPLOYEE_PORTAL_TABS.has(activeTab);
-    if (activeTab === "permissions") return false;
+    // Company Admin only (the hub also checks it).
+    if (activeTab === "permissions" || activeTab === "system-settings" || activeTab === "whatsapp") return false;
     if (activeTab === "settings") return canOpenSettings;
     // Own punches need a linked member record, not a module right.
     if (activeTab === "punches") return can("punches", "read") || Boolean(user?.memberId);
