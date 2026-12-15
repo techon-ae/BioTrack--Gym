@@ -1888,6 +1888,7 @@ export const AR: Record<string, string> = {
   "Machine (push)": "الجهاز (إرسال)",
   "Machine (pull)": "الجهاز (سحب)",
   "check-ins": "عمليات الدخول",
+  "check-in": "عملية دخول",
   "No check-ins found. They appear here as soon as a registered device sends them.": "لا توجد عمليات دخول. تظهر هنا فور أن يرسلها جهاز مسجل.",
   "Person Log": "سجل الأشخاص",
   "Live Monitor": "الشاشة المباشرة",

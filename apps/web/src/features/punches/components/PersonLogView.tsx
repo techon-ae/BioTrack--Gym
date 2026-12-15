@@ -151,7 +151,7 @@ export const PersonLogView: React.FC<PersonLogViewProps> = ({ punches, total, is
           </Button>
         )}
         <span className="text-[13px] text-ink-2">
-          {isLoading ? tr("Loading punches...") : <><strong className="font-semibold text-ink">{total}</strong>{" " + tr("{v}, updating live", { v: tr("check-ins") })}</>}
+          {isLoading ? tr("Loading punches...") : <><strong className="font-semibold text-ink">{total}</strong>{" " + tr("{v}, updating live", { v: total === 1 ? tr("check-in") : tr("check-ins") })}</>}
         </span>
       </FilterBar>
 

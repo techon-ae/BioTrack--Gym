@@ -6,7 +6,7 @@ import { TimmyHttpPullDriver, ZktecoPullDriver } from "@biometric/punch-core";
 
 /**
  * Entry point of the pull worker (`node dist/index.js`). Same database as the API, but it
- * serves no HTTP: it only polls PULL devices of every company. Run as many copies as needed.
+ * serves no HTTP: it polls PULL devices of every company and sends the WhatsApp messages. Run as many copies as needed.
  */
 const appUrl = process.env.APP_DATABASE_URL;
 const ownerUrl = process.env.DATABASE_URL ?? "postgresql://postgres:password123@127.0.0.1:5432/biometric?schema=public";
@@ -18,8 +18,13 @@ scheduler.registerDriver(new ZktecoPullDriver());
 scheduler.registerDriver(new TimmyHttpPullDriver());
 scheduler.start();
 
+// WhatsApp reminders and the manager's daily report (needs the same SECRETS_KEY as the API).
+const whatsapp = new WhatsAppScheduler(db);
+whatsapp.start();
+
 const stop = () => {
   scheduler.stop();
+  whatsapp.stop();
   process.exit(0);
 };
 process.on("SIGTERM", stop);

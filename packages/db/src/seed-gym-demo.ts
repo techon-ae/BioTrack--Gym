@@ -299,11 +299,11 @@ export async function seedGymDemo(
     // Gym fields on the demo members.
     await tx
       .update(members)
-      .set({ nationality: "Indian", city: "Abu Dhabi", emergency_contact_name: "Jane Doe", emergency_contact_phone: "+971500000002", blood_group: "O+", height_cm: "178.0", weight_kg: "82.5" })
+      .set({ mobile: "0500000001", nationality: "Indian", city: "Abu Dhabi", emergency_contact_name: "Jane Doe", emergency_contact_phone: "+971500000002", blood_group: "O+", height_cm: "178.0", weight_kg: "82.5" })
       .where(eq(members.id, johnId));
     await tx
       .update(members)
-      .set({ city: "Abu Dhabi", preferred_language: "ar", referred_by_member_id: johnId })
+      .set({ mobile: "0500000002", city: "Abu Dhabi", preferred_language: "ar", referred_by_member_id: johnId })
       .where(eq(members.id, sarahId));
   });
   console.log("✅ Gym demo data: plans, subscriptions, payments, doors, products, stock and invoices");
