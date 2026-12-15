@@ -65,6 +65,10 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
       return { title: "Suppliers", description: "Companies the gym buys stock from." };
     case "stock-invoices":
       return { title: "Purchases and opening stock", description: "Invoices that add stock to a branch." };
+    case "pos":
+      return { title: "Point of sale", description: "Sell shop items at the counter and print the receipt." };
+    case "invoices":
+      return { title: "Sales invoices", description: "Shop sales, what is owed and receipts." };
     case "designations":
       return { title: "Designations", description: "Job titles, and the branches and departments that use them." };
     case "members":

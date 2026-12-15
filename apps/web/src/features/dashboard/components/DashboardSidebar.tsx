@@ -1,6 +1,6 @@
 import { BrandLogo, BrandMark } from "@/components/BrandMark";
 import React, { useEffect, useMemo } from "react";
-import { Banknote,
+import { ShoppingCart, Receipt, Banknote,
   LayoutDashboard,
   Zap,
   Building2,
@@ -63,7 +63,7 @@ const SETTINGS_CATEGORY = "Settings";
 /** The sidebar's labelled groups. Each section of the menu belongs to one; the order inside a group follows the menu. */
 // Daily work first, then the one-time setup.
 const NAV_GROUPS: { id: string; label: string; categories: string[] }[] = [
-  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Gym", "Inventory", "Reports"] },
+  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Gym", "Sales", "Inventory", "Reports"] },
   { id: "people", label: "People and devices", categories: ["Workforce", "My Department", "Devices"] },
   { id: "setup", label: "Setup", categories: ["Gym setup", "Organization"] },
 ];
@@ -196,6 +196,11 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     if (can("memberships", "read")) deskItems.push({ id: "memberships", label: "Memberships", icon: IdCard, count: gymCounts["memberships"] });
     if (can("payments", "read")) deskItems.push({ id: "payments", label: "Payments", icon: Banknote, count: gymCounts["payments"] });
     if (deskItems.length > 0) sections.push({ category: "Gym", icon: IdCard, items: deskItems });
+    // Sales: the counter and its invoices.
+    const salesItems: NavSection["items"] = [];
+    if (can("pos", "read")) salesItems.push({ id: "pos", label: "Point of sale", icon: ShoppingCart });
+    if (can("invoices", "read")) salesItems.push({ id: "invoices", label: "Sales invoices", icon: Receipt });
+    if (salesItems.length > 0) sections.push({ category: "Sales", icon: ShoppingCart, items: salesItems });
     // Inventory: products, suppliers and the invoices that add stock.
     const inventoryItems: NavSection["items"] = [];
     if (can("products", "read")) {

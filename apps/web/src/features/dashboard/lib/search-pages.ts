@@ -28,6 +28,8 @@ export const SEARCH_PAGES: SearchPage[] = [
   { to: "product-groups", title: "Product groups", keywords: "shop category inventory", modules: ["products"] },
   { to: "suppliers", title: "Suppliers", keywords: "vendor purchase", modules: ["suppliers"] },
   { to: "stock-invoices", title: "Purchases and opening stock", keywords: "purchase invoice stock supplier inventory", modules: ["stock_invoices"] },
+  { to: "pos", title: "Point of sale", keywords: "sell shop cart checkout scan barcode receipt", modules: ["pos"] },
+  { to: "invoices", title: "Sales invoices", keywords: "sale receipt shop owing cancel", modules: ["invoices"] },
   { to: "reports", title: "Reports", keywords: "export excel csv pdf punch log", modules: ["reports"] },
   { to: "members", title: "Members", keywords: "staff people workforce register user id", modules: ["members"] },
   { to: "groups", title: "Member Groups", keywords: "team", modules: ["member_groups"] },

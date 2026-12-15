@@ -27,6 +27,8 @@ import { Banknote,
   DoorOpen,
   MapPin,
   Clock3,
+  ShoppingCart,
+  Receipt,
 } from "lucide-react";
 
 export interface PageMeta {
@@ -56,6 +58,8 @@ export const PAGE_META: Record<string, PageMeta> = {
   "product-groups": { section: "Inventory", icon: Boxes },
   suppliers: { section: "Inventory", icon: Truck },
   "stock-invoices": { section: "Inventory", icon: PackagePlus },
+  pos: { section: "Sales", icon: ShoppingCart },
+  invoices: { section: "Sales", icon: Receipt },
   members: { section: "Workforce", icon: Users },
   groups: { section: "Workforce", icon: FolderKanban },
   pins: { section: "Workforce", icon: Binary },
