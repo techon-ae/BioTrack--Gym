@@ -1,3 +1,4 @@
+import { IsDay } from "../../../common/decorators/field.decorator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform, Type } from "class-transformer";
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
@@ -5,7 +6,6 @@ import { QUANTITY_PATTERN } from "@biometric/shared";
 
 const MONEY = /^\d{1,10}(\.\d{1,2})?$/;
 const MONEY_MSG = { message: "Enter an amount with at most two decimals." };
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export class SaleLineDto {
   @ApiProperty() @IsUUID() productId!: string;
@@ -55,8 +55,8 @@ export class SaleListQueryDto {
   @ApiPropertyOptional({ enum: ["PAID", "PARTIAL", "UNPAID", "VOID"] }) @IsOptional() @IsIn(["PAID", "PARTIAL", "UNPAID", "VOID"]) status?: "PAID" | "PARTIAL" | "UNPAID" | "VOID";
   @ApiPropertyOptional() @IsOptional() @IsUUID() branchId?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() memberId?: string;
-  @ApiPropertyOptional() @IsOptional() @Matches(DATE, { message: "Use a date like 2026-12-31." }) from?: string;
-  @ApiPropertyOptional() @IsOptional() @Matches(DATE, { message: "Use a date like 2026-12-31." }) to?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDay({ message: "Use a date like 2026-12-31." }) from?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDay({ message: "Use a date like 2026-12-31." }) to?: string;
   @ApiPropertyOptional({ description: "true: only sales with money still owed" })
   @IsOptional()
   @Transform(({ value }) => value === true || value === "true")

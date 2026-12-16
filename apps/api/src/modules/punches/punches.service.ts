@@ -39,7 +39,7 @@ const VERIFY_SQL = sql<string | null>`coalesce(${punches.verify_mode}::text, cas
 const DOOR_SQL = sql<string | null>`(select string_agg(dr.name, ', ' order by dr.door_no) from doors dr where dr.device_id = ${devices.id} and dr.is_active)`;
 
 const SOURCES = ["DEVICE_PULL", "DEVICE_PUSH", "MANUAL"];
-const VERIFY_MODES = ["FACE", "FINGERPRINT", "PASSWORD", "CARD", "OTHER"];
+export const VERIFY_MODES = ["FACE", "FINGERPRINT", "PASSWORD", "CARD", "OTHER"];
 
 /** A manual punch has no device: its branch is the member's. */
 const PUNCH_BRANCH = sql`coalesce(${devices.branch_id}, ${members.branch_id})`;

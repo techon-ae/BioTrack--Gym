@@ -1,17 +1,17 @@
+import { IsDay } from "../../../common/decorators/field.decorator";
 import { Type } from "class-transformer";
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from "class-validator";
+import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_MESSAGE = "Use a date like 2026-11-10.";
 
 export class ReportQueryDto {
   @ApiProperty({ example: "2026-11-01", description: "First day. A monthly report uses the whole month of this date." })
-  @Matches(DATE, { message: DATE_MESSAGE })
+  @IsDay({ message: DATE_MESSAGE })
   from: string;
 
   @ApiProperty({ example: "2026-11-30" })
-  @Matches(DATE, { message: DATE_MESSAGE })
+  @IsDay({ message: DATE_MESSAGE })
   to: string;
 
   @ApiPropertyOptional()

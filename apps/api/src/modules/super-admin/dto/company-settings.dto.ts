@@ -1,3 +1,4 @@
+import { IsDay } from "../../../common/decorators/field.decorator";
 import { Type } from "class-transformer";
 import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
@@ -62,6 +63,6 @@ export class CompanySettingsDto {
 
   @ApiPropertyOptional({ example: "2027-12-31", description: "Last day the company may use the app" })
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "Use a date like 2027-12-31" })
+  @IsDay({ message: "Use a date like 2027-12-31" })
   validUntil?: string | null;
 }

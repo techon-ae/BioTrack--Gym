@@ -1,3 +1,4 @@
+import { IsDay } from "../../../common/decorators/field.decorator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import {
@@ -20,7 +21,6 @@ import {
 import { DISCOUNT_SCOPES, DISCOUNT_TYPES, DURATION_UNITS, PAYMENT_METHOD_KINDS } from "@biometric/shared";
 import { Trimmed } from "../../../common/decorators/field.decorator";
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Money as text with at most two decimals, e.g. "300" or "299.50". */
 const MONEY = /^\d{1,10}(\.\d{1,2})?$/;
 
@@ -191,13 +191,13 @@ export class DiscountDto {
   @ApiPropertyOptional({ example: "2026-12-01" })
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
-  @Matches(DATE)
+  @IsDay()
   validFrom?: string | null;
 
   @ApiPropertyOptional({ example: "2026-12-31" })
   @IsOptional()
   @ValidateIf((_, v) => v !== null)
-  @Matches(DATE)
+  @IsDay()
   validUntil?: string | null;
 
   @ApiPropertyOptional()

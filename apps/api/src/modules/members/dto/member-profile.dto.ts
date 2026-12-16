@@ -1,3 +1,4 @@
+import { IsDay } from "../../../common/decorators/field.decorator";
 import { IsIn, IsOptional, IsString, Matches, MaxLength } from "class-validator";
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { DEVICE_PRIVILEGES, GENDERS } from "@biometric/shared";
@@ -20,7 +21,7 @@ export class MemberProfileDto {
 
   @ApiPropertyOptional({ example: "1990-05-20", description: "Birthday (YYYY-MM-DD)" })
   @IsOptional()
-  @Matches(/^(\d{4}-\d{2}-\d{2})?$/, { message: "birthDate must be in format YYYY-MM-DD" })
+  @IsDay({ message: "birthDate must be in format YYYY-MM-DD" })
   birthDate?: string;
 
   @ApiPropertyOptional({ example: "N1234567", description: "Passport number" })
