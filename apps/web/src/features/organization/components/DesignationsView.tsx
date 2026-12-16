@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Pencil, PowerOff } from "lucide-react";
-import { Avatar, ConfirmDialog, DataTable, FilterBar, FilterSelect, FormDialog, FormField, Input, MultiDropdown, RowMenu, SearchField, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
+import { Pencil, Plus, PowerOff } from "lucide-react";
+import { Avatar, Button, ConfirmDialog, DataTable, FilterBar, FilterSelect, FormDialog, FormField, Input, MultiDropdown, RowMenu, SearchField, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { organizationApi, type BranchItem, type DepartmentItem, type DesignationItem } from "../services/organization.service";
 import { organizationKeys } from "../hooks/useOrganization";
@@ -14,12 +14,14 @@ interface DesignationsViewProps {
   /** For the edit form: where a designation can be used. */
   branches?: BranchItem[];
   departments?: DepartmentItem[];
+  /** Opens the add form; left out when the person may not add. */
+  onAdd?: () => void;
 }
 
 const count = (n: number, one: string, many: string) => (n === 0 ? <span className="text-ink-3">{tr("None")}</span> : `${n} ${n === 1 ? one : many}`);
 
 /** Job titles and where they can be used. A title is switched off, never deleted. */
-export const DesignationsView: React.FC<DesignationsViewProps> = ({ designations, canUpdate = false, branches = [], departments = [] }) => {
+export const DesignationsView: React.FC<DesignationsViewProps> = ({ onAdd, designations, canUpdate = false, branches = [], departments = [] }) => {
   const queryClient = useQueryClient();
   const [deactivating, setDeactivating] = useState<DesignationItem | null>(null);
   const [editing, setEditing] = useState<DesignationItem | null>(null);
@@ -124,7 +126,17 @@ export const DesignationsView: React.FC<DesignationsViewProps> = ({ designations
 
   return (
     <>
-      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder={tr("Search designations...")} />}>
+      <FilterBar right={
+          <>
+            <SearchField value={search} onValueChange={setSearch} placeholder={tr("Search designations...")} />
+            {onAdd && (
+          <Button variant="primary" className="gap-1.5" onClick={onAdd}>
+            <Plus className="w-3.5 h-3.5" />
+            {tr("Add designation")}
+          </Button>
+        )}
+          </>
+        }>
         <FilterSelect label={tr("Branch")} value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
           <option value="ALL">{tr("All branches")}</option>
           {branches.map((b) => (

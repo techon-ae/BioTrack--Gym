@@ -6,7 +6,7 @@ import { authApi } from "../services/auth.service";
 import { useUiStore } from "../../../stores/useUiStore";
 import { REPORT_GROUPS, Role, STRUCTURE_LIST_READERS, reportDefinition, type ReportKind } from "@biometric/shared";
 import { Button, Card, ConfirmDialog, EmptyState } from "@biometric/ui";
-import { Plus, UserPlus, Building, Search, Lock, Fingerprint } from "lucide-react";
+import { UserPlus, Building, Search, Lock, Fingerprint } from "lucide-react";
 import { pageCopy } from "../../dashboard/page-copy";
 import { FilterChip } from "../../dashboard/components/FilterChip";
 
@@ -30,7 +30,6 @@ import { CreateBranchModal } from "../../organization/components/CreateBranchMod
 import { CreateDepartmentModal } from "../../organization/components/CreateDepartmentModal";
 import { CreateDesignationModal } from "../../organization/components/CreateDesignationModal";
 import { MembersView } from "../../members/components/MembersView";
-import { ImportMembersButton } from "../../members/components/ImportMembersButton";
 import { MemberGroupsView } from "../../members/components/MemberGroupsView";
 import { RegisterMemberModal } from "../../members/components/RegisterMemberModal";
 import { TransferMemberModal } from "../../members/components/TransferMemberModal";
@@ -253,67 +252,10 @@ export const DashboardPage: React.FC = () => {
       ]
     : [{ label: meta.section }, ...(page.title !== meta.section ? [{ label: page.title }] : [])];
   const translatedCrumbs = crumbs.map((crumb) => ({ ...crumb, label: t(crumb.label) }));
-  // The page's main action sits in the top bar, beside the breadcrumb.
+  // The Dashboard's own action sits in the top bar; every other page keeps its Add button in its toolbar.
   const pageActions = !isSettingsTab ? (
       isTabPermitted && (<>
-        {activeTab === "branches" && can("branches", "create") ? (
-          <Button
-            variant="primary"
-            onClick={() => org.openCreateBranch()}
-            className="gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            {tr("Add branch")}
-          </Button>
-        ) : activeTab === "departments" && can("departments", "create") ? (
-          <Button
-            variant="primary"
-            onClick={() => org.openCreateDept()}
-            className="gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            {tr("Add department")}
-          </Button>
-        ) : activeTab === "designations" && can("designations", "create") ? (
-          <Button
-            variant="primary"
-            onClick={() => org.openCreateDesig()}
-            className="gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            {tr("Add designation")}
-          </Button>
-        ) : activeTab === "members" && can("members", "create") ? (
-          <>
-            <ImportMembersButton />
-            <Button
-              variant="primary"
-              onClick={() => members.openRegister()}
-              className="gap-1.5"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              {tr("Register member")}
-            </Button>
-          </>
-        ) : activeTab === "groups" && can("member_groups", "create") ? (
-          <Button
-            variant="primary"
-            onClick={() => members.openCreateGroup()}
-            className="gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            {tr("Add group")}
-          </Button>
-        ) : activeTab === "devices" && can("devices", "create") ? (
-          <Button
-            variant="primary"
-            onClick={devices.openCreate}
-            className="gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            {tr("Add device")}
-          </Button>
-        ) : activeTab === "dashboard" && !memberPortal ? (
+        {activeTab === "dashboard" && !memberPortal ? (
           <>
             {can("members", "create") && (
               <Button
@@ -468,6 +410,7 @@ export const DashboardPage: React.FC = () => {
 
                   {activeTab === "branches" && (
                     <BranchesView
+                      onAdd={can("branches", "create") ? () => org.openCreateBranch() : undefined}
                       branches={org.filteredBranches}
                       canEdit={can("branches", "update")}
                     />
@@ -475,6 +418,7 @@ export const DashboardPage: React.FC = () => {
 
                   {activeTab === "departments" && (
                     <DepartmentsView
+                      onAdd={can("departments", "create") ? () => org.openCreateDept() : undefined}
                       departments={org.filteredDepartments}
                       canUpdate={can("departments", "update")}
                       branches={org.branches}
@@ -483,6 +427,7 @@ export const DashboardPage: React.FC = () => {
 
                   {activeTab === "designations" && (
                     <DesignationsView
+                      onAdd={can("designations", "create") ? () => org.openCreateDesig() : undefined}
                       designations={org.filteredDesignations}
                       canUpdate={can("designations", "update")}
                       branches={org.branches}
@@ -493,6 +438,7 @@ export const DashboardPage: React.FC = () => {
                   {activeTab === "members" && (
                     <MembersView
                       {...members.membersView}
+                      onRegister={can("members", "create") ? () => members.openRegister() : undefined}
                       selectedId={openMemberId}
                       onSelect={openMember}
                       canUpdate={can("members", "update")}
@@ -503,6 +449,7 @@ export const DashboardPage: React.FC = () => {
                   {activeTab === "groups" && (
                     <MemberGroupsView
                       {...members.groupsView}
+                      onAdd={can("member_groups", "create") ? () => members.openCreateGroup() : undefined}
                       canUpdate={can("member_groups", "update")}
                       canDelete={can("member_groups", "delete")}
                     />
@@ -510,6 +457,7 @@ export const DashboardPage: React.FC = () => {
 
                   {activeTab === "devices" && (
                     <DevicesView
+                      onAdd={can("devices", "create") ? devices.openCreate : undefined}
                       devices={devices.devices}
                       canUpdate={can("devices", "update")}
                       canDelete={can("devices", "delete")}
