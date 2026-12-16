@@ -86,6 +86,11 @@ export const whatsapp_settings = pgTable(
     country_code: varchar("country_code", { length: 3 }).default("971").notNull(),
     // HH:MM in the company's time zone.
     remind_time: varchar("remind_time", { length: 5 }).default("09:00").notNull(),
+    // Which messages go out. The master switch `enabled` still turns everything off.
+    send_reminders: boolean("send_reminders").default(true).notNull(),
+    send_balance: boolean("send_balance").default(true).notNull(),
+    send_renewal: boolean("send_renewal").default(true).notNull(),
+    send_daily_report: boolean("send_daily_report").default(true).notNull(),
     // Gets the daily report; empty = no report.
     manager_phone: varchar("manager_phone", { length: 40 }),
     daily_report_time: varchar("daily_report_time", { length: 5 }).default("21:00").notNull(),

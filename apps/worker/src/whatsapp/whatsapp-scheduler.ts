@@ -28,6 +28,10 @@ interface Company {
   country_code: string;
   remind_days: number[];
   remind_time: string;
+  send_reminders: boolean;
+  send_balance: boolean;
+  send_renewal: boolean;
+  send_daily_report: boolean;
   templates: WhatsAppTemplates | null;
   manager_phone: string | null;
   daily_report_time: string;
@@ -124,6 +128,7 @@ export class WhatsAppScheduler {
     const result = await this.db.execute(sql`
       SELECT w.organization_id, o.name, o.default_timezone AS timezone, COALESCE(g.currency, o.currency) AS currency,
              w.api_url, w.access_token_sealed AS key_sealed, w.country_code, w.remind_days, w.remind_time,
+             w.send_reminders, w.send_balance, w.send_renewal, w.send_daily_report,
              w.templates, w.manager_phone, w.daily_report_time, w.last_reminder_on::text AS last_reminder_on,
              w.last_report_on::text AS last_report_on
       FROM whatsapp_settings w
@@ -138,8 +143,8 @@ export class WhatsAppScheduler {
   private async runCompany(c: Company, now: Date): Promise<void> {
     const today = dateIn(c.timezone, now);
     const clock = timeIn(c.timezone, now);
-    if (dailyJobDue(clock, c.remind_time, today, c.last_reminder_on)) await this.reminders(c, today);
-    if (c.manager_phone && dailyJobDue(clock, c.daily_report_time, today, c.last_report_on)) await this.dailyReport(c, today);
+    if ((c.send_reminders || c.send_balance || c.send_renewal) && dailyJobDue(clock, c.remind_time, today, c.last_reminder_on)) await this.reminders(c, today);
+    if (c.send_daily_report && c.manager_phone && dailyJobDue(clock, c.daily_report_time, today, c.last_report_on)) await this.dailyReport(c, today);
   }
 
   // -------------------------------------------------------------------------
@@ -184,11 +189,12 @@ export class WhatsAppScheduler {
       };
       // One reminder per configured day (the slot is that day), so 7 days and 3 days before are two messages.
       const slot = row.kind === "REMINDER" ? row.days_left : 0;
-      const jobs: { kind: WhatsAppMessageKind; text: string }[] = [
-        { kind: row.kind, text: row.kind === "REMINDER" ? templates.reminder : templates.renewal },
-      ];
+      const jobs: { kind: WhatsAppMessageKind; text: string }[] = [];
+      // Each kind has its own switch in Settings > WhatsApp; a switched-off kind is simply not sent.
+      if (row.kind === "REMINDER" && c.send_reminders) jobs.push({ kind: "REMINDER", text: templates.reminder });
+      if (row.kind === "RENEWAL" && c.send_renewal) jobs.push({ kind: "RENEWAL", text: templates.renewal });
       // A member who still owes for a membership that is about to end also gets the balance message, once (with the first reminder).
-      if (row.kind === "REMINDER" && row.days_left === firstDay && Number(row.balance) > 0) jobs.push({ kind: "BALANCE", text: templates.balance });
+      if (c.send_balance && row.kind === "REMINDER" && row.days_left === firstDay && Number(row.balance) > 0) jobs.push({ kind: "BALANCE", text: templates.balance });
       for (const job of jobs) {
         const outcome = await this.deliver(c, apiKey, { kind: job.kind, slot, memberId: row.member_id, subId: row.sub_id, to, text: fillTemplate(job.text, values) });
         if (outcome === "sent") sent += 1;

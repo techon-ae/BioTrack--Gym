@@ -15,7 +15,9 @@ import {
   UseInterceptors,
   NotFoundException,
   ParseUUIDPipe,
+  Res,
 } from "@nestjs/common";
+import type { Response } from "express";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { MEMBER_PHOTO_MAX_BYTES } from "@biometric/shared";
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiCookieAuth, ApiQuery } from "@nestjs/swagger";
@@ -33,6 +35,7 @@ import { DeviceSyncSignal } from "../device-sync/device-sync-signal";
 import {
   CreateMemberDto,
   UpdateMemberDto,
+  WhatsAppOptInDto,
   CreateGroupDto,
   UpdateGroupDto,
 } from "./dto";
@@ -162,6 +165,7 @@ export class MembersController {
   @ApiQuery({ name: "departmentId", required: false })
   @ApiQuery({ name: "status", required: false, enum: ["ACTIVE", "INACTIVE", "TERMINATED", "ALL"] })
   @ApiQuery({ name: "search", required: false })
+  @ApiQuery({ name: "identity", required: false, description: "Part of the name or code, or the whole User ID (never email or phone)" })
   @ApiQuery({ name: "page", required: false, description: "1-based page number (default 1)" })
   @ApiQuery({ name: "pageSize", required: false, description: "Rows per page (default 50, max 200)" })
   async getMembers(
@@ -170,6 +174,7 @@ export class MembersController {
     @Query("departmentId") departmentId?: string,
     @Query("status") status?: string,
     @Query("search") search?: string,
+    @Query("identity") identity?: string,
     @Query("page") page?: string,
     @Query("pageSize") pageSize?: string
   ) {
@@ -180,6 +185,7 @@ export class MembersController {
         departmentId,
         status,
         search,
+        identity,
         scope: scopeOf(user),
       },
       Number(page),
@@ -192,6 +198,27 @@ export class MembersController {
   @ApiOperation({ summary: "Gym rules the member form follows (automatic numbers, required fields)" })
   async formRules(@CurrentUser() user: UserResponseDto) {
     return this.membersService.formRules(this.getOrgId(user));
+  }
+
+  @Get("export")
+  @RequirePermission(["members", "read"])
+  @ApiOperation({ summary: "The filtered member list as an Excel file (first 10,000 rows)" })
+  async exportMembers(
+    @CurrentUser() user: UserResponseDto,
+    @Res({ passthrough: true }) res: Response,
+    @Query("branchId") branchId?: string,
+    @Query("departmentId") departmentId?: string,
+    @Query("status") status?: string,
+    @Query("search") search?: string,
+    @Query("identity") identity?: string
+  ) {
+    const file = await this.membersService.exportExcel(this.getOrgId(user), { branchId, departmentId, status, search, identity, scope: scopeOf(user) });
+    res.set({
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": 'attachment; filename="members.xlsx"',
+      "Access-Control-Expose-Headers": "Content-Disposition",
+    });
+    return new StreamableFile(file);
   }
 
   @Get("options")
@@ -252,6 +279,15 @@ export class MembersController {
     const member = await this.membersService.getMemberById(this.getOrgId(user), id);
     await this.assertVisible(user, id);
     return member;
+  }
+
+  @Patch(":id/whatsapp")
+  @RequirePermission(["members", "update"])
+  @ApiOperation({ summary: "Turn automatic WhatsApp messages on or off for one member" })
+  async setWhatsapp(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) id: string, @Body() dto: WhatsAppOptInDto) {
+    await this.assertVisible(user, id);
+    await this.membersService.setWhatsappOptIn(this.getOrgId(user), id, dto.optIn);
+    return { id, whatsappOptIn: dto.optIn, message: dto.optIn ? "WhatsApp messages are on for this member." : "WhatsApp messages are off for this member." };
   }
 
   @Patch(":id")

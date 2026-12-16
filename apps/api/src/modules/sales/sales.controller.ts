@@ -38,6 +38,19 @@ export class SalesController {
     return this.sales.list(user, q);
   }
 
+  @Get("export")
+  @RequirePermission(["invoices", "read"], ["pos", "read"])
+  @ApiOperation({ summary: "The filtered shop sales as an Excel file (first 10,000 rows)" })
+  async export(@CurrentUser() user: UserResponseDto, @Query() q: SaleListQueryDto, @Res({ passthrough: true }) res: Response) {
+    const file = await this.sales.exportExcel(user, q);
+    res.set({
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": 'attachment; filename="sales-invoices.xlsx"',
+      "Access-Control-Expose-Headers": "Content-Disposition",
+    });
+    return new StreamableFile(file);
+  }
+
   @Post()
   @RequirePermission(["pos", "create"])
   @ApiOperation({ summary: "Make a sale: stock goes down; pay now or charge the rest to the member's account" })

@@ -1,6 +1,6 @@
 import React from "react";
 import { DASHBOARD_PERIODS, DASHBOARD_PERIOD_LABEL, type DashboardPeriod } from "@biometric/shared";
-import { FormField, Input, ToggleGroup, ToggleGroupItem } from "@biometric/ui";
+import { Button, FormField, Input, RefreshCw, ToggleGroup, ToggleGroupItem } from "@biometric/ui";
 import { tr } from "@/i18n";
 
 interface Props {
@@ -11,10 +11,12 @@ interface Props {
   onFrom: (v: string) => void;
   onTo: (v: string) => void;
   problem: string | null;
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }
 
 /** Today / Month / Year / Custom, with two dates when Custom is picked. */
-export const DashboardPeriodBar: React.FC<Props> = ({ period, onPeriod, from, to, onFrom, onTo, problem }) => (
+export const DashboardPeriodBar: React.FC<Props> = ({ period, onPeriod, from, to, onFrom, onTo, problem, onRefresh, refreshing }) => (
   <div className="flex flex-wrap items-end gap-3">
     <ToggleGroup
       type="single"
@@ -39,6 +41,12 @@ export const DashboardPeriodBar: React.FC<Props> = ({ period, onPeriod, from, to
         </FormField>
         {problem && <p className="pb-2 text-xs text-bad">{tr(problem)}</p>}
       </>
+    )}
+    {onRefresh && (
+      <Button type="button" variant="outline" size="sm" onClick={onRefresh} disabled={refreshing} className="ms-auto gap-1.5">
+        <RefreshCw className={refreshing ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} aria-hidden="true" />
+        {tr("Refresh")}
+      </Button>
     )}
   </div>
 );

@@ -37,6 +37,11 @@ export interface ServerPagination {
   /** Total rows across all pages. */
   total: number;
   onPageChange: (page: number) => void;
+  /** With both, the footer offers a "Rows per page" choice. */
+  pageSizeOptions?: readonly number[];
+  onPageSizeChange?: (pageSize: number) => void;
+  /** Adds a box to jump to a page number. */
+  jump?: boolean;
 }
 
 interface DataTableProps<TData, TValue> {
@@ -324,6 +329,9 @@ export function DataTable<TData, TValue>({
             total={isLoading ? 0 : (serverPagination ? serverPagination.total : table.getFilteredRowModel().rows.length)}
             pageSize={table.getState().pagination.pageSize}
             noun={noun}
+            pageSizeOptions={serverPagination?.pageSizeOptions}
+            onPageSizeChange={serverPagination?.onPageSizeChange}
+            jump={serverPagination?.jump}
           />
           </div>
         </div>

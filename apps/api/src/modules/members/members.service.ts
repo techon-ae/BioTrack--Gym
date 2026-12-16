@@ -29,6 +29,8 @@ import { assertContactRules, nextCardNo, nextMemberCode } from "./member-rules";
 import { loadGymRules } from "../gym-settings/gym-rules";
 import { memberWhere } from "../../common/scope/scope-filter";
 import { nameOrCode } from "../reports/report-sql";
+import { reportToXlsx } from "../reports/report-xlsx";
+import type { ReportColumn, ReportRow } from "@biometric/shared";
 import {
   CreateMemberDto,
   UpdateMemberDto,
@@ -47,6 +49,7 @@ export interface MemberFilters {
 
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
+const EXPORT_LIMIT = 10_000;
 const OPTIONS_LIMIT = 1000;
 
 @Injectable()
@@ -563,6 +566,7 @@ export class MembersService {
         passportNo: members.passport_no,
         referenceNo: members.reference_no,
         cardNo: members.card_no,
+        whatsappOptIn: members.whatsapp_opt_in,
         devicePrivilege: members.device_privilege,
         photoUpdatedAt: member_photos.updated_at,
         branchId: members.branch_id,
@@ -653,6 +657,54 @@ export class MembersService {
     return { items, total, page: current, pageSize: size };
   }
 
+  static readonly EXPORT_COLUMNS: ReportColumn[] = [
+    { key: "memberCode", label: "Member code", type: "text" },
+    { key: "devicePin", label: "User ID", type: "text" },
+    { key: "name", label: "Name", type: "text" },
+    { key: "gender", label: "Gender", type: "text" },
+    { key: "phone", label: "Phone", type: "text" },
+    { key: "mobile", label: "Mobile", type: "text" },
+    { key: "email", label: "Email", type: "text" },
+    { key: "branchName", label: "Branch", type: "text" },
+    { key: "departmentName", label: "Department", type: "text" },
+    { key: "birthDate", label: "Birth date", type: "date" },
+    { key: "referenceNo", label: "Reference number", type: "text" },
+    { key: "cardNo", label: "Card number", type: "text" },
+    { key: "joinDate", label: "Joined", type: "date" },
+    { key: "endDate", label: "Ended", type: "date" },
+    { key: "status", label: "Status", type: "text" },
+  ];
+
+  /** The filtered members as an Excel file (the first 10,000, same filters as the list). */
+  async exportExcel(organizationId: string, filters?: MemberFilters): Promise<Buffer> {
+    const conditions = this.memberConditions(organizationId, filters);
+    const rows: ReportRow[] = [];
+    for (let offset = 0; offset < EXPORT_LIMIT; offset += MAX_PAGE_SIZE) {
+      const batch = await this.queryMembers(conditions, { limit: Math.min(MAX_PAGE_SIZE, EXPORT_LIMIT - offset), offset });
+      for (const m of batch) {
+        rows.push({
+          memberCode: m.memberCode,
+          devicePin: m.devicePin,
+          name: [m.firstName, m.lastName].filter(Boolean).join(" "),
+          gender: m.gender ?? "",
+          phone: m.phone ?? "",
+          mobile: m.mobile ?? "",
+          email: m.email ?? "",
+          branchName: m.branchName,
+          departmentName: m.departmentName,
+          birthDate: m.birthDate ?? "",
+          referenceNo: m.referenceNo ?? "",
+          cardNo: m.cardNo ?? "",
+          joinDate: m.joinDate ?? "",
+          endDate: m.endDate ?? "",
+          status: m.status,
+        });
+      }
+      if (batch.length < MAX_PAGE_SIZE) break;
+    }
+    return reportToXlsx("Members", MembersService.EXPORT_COLUMNS, rows);
+  }
+
   /**
    * Compact, capped list for pickers (group members, user-to-member link) that
    * need every member rather than one page.
@@ -677,6 +729,14 @@ export class MembersService {
   }
 
   /** Is this member within the person's data access (branch, department, group or self)? */
+  /** Stops (or restarts) the automatic WhatsApp messages to one member. */
+  async setWhatsappOptIn(organizationId: string, memberId: string, optIn: boolean): Promise<void> {
+    await this.databaseService.db
+      .update(members)
+      .set({ whatsapp_opt_in: optIn, updated_at: new Date() })
+      .where(and(eq(members.id, memberId), eq(members.organization_id, organizationId)));
+  }
+
   async isInScope(organizationId: string, memberId: string, scope: ResolvedScope): Promise<boolean> {
     const [row] = await this.databaseService.db
       .select({ id: members.id })
@@ -703,6 +763,7 @@ export class MembersService {
         passportNo: members.passport_no,
         referenceNo: members.reference_no,
         cardNo: members.card_no,
+        whatsappOptIn: members.whatsapp_opt_in,
         devicePrivilege: members.device_privilege,
         photoUpdatedAt: member_photos.updated_at,
         branchId: members.branch_id,

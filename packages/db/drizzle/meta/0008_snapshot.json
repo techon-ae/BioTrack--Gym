@@ -1,5 +1,5 @@
 {
-  "id": "4d9d0d7f-320b-47ca-a5c4-51207cae7ee1",
+  "id": "527632b9-39e7-42ff-ab16-defb4c6d1cd9",
   "prevId": "4d3ce07f-c9ff-4d77-a91b-93cdfdd2f94c",
   "version": "7",
   "dialect": "postgresql",
@@ -3039,13 +3039,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "access_blocked": {
-          "name": "access_blocked",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "updated_at": {
           "name": "updated_at",
@@ -7285,6 +7278,34 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'09:00'"
+        },
+        "send_reminders": {
+          "name": "send_reminders",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "send_balance": {
+          "name": "send_balance",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "send_renewal": {
+          "name": "send_renewal",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "send_daily_report": {
+          "name": "send_daily_report",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         },
         "manager_phone": {
           "name": "manager_phone",

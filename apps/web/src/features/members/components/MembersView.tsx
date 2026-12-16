@@ -1,9 +1,9 @@
-import React, { useCallback, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import React, { useCallback, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { usePermissions } from "@/features/auth/hooks/usePermissions";
 import { membershipsApi } from "@/features/memberships/services/memberships.service";
-import { AvatarChip, Button, DataTable, FilterBar, FilterSelect, RowMenu, SearchField, StatusBadge, type ColumnDef, type ServerPagination } from "@biometric/ui";
+import { AvatarChip, Button, DataTable, FileDown, toast, FilterBar, FilterSelect, RowMenu, SearchField, StatusBadge, type ColumnDef, type ServerPagination } from "@biometric/ui";
 import { GENDER_LABEL, SUBSCRIPTION_STATUS_LABEL, toCents, type MemberRecord } from "@biometric/shared";
 import type { BranchItem, DepartmentItem } from "../../organization/services/organization.service";
 import { memberActions, type MemberActionHandlers } from "../lib/member-actions";
@@ -11,6 +11,10 @@ import { MEMBER_STATUS_LABEL, memberName, memberPhotoUrl } from "../lib/member-d
 import { MemberDetailPanel } from "./MemberDetailPanel";
 import { MemberSideList } from "./MemberSideList";
 import { tr } from "@/i18n";
+import { errorMessage } from "@/lib/error-message";
+import { membersApi } from "../services/members.service";
+import { deviceControlApi } from "@/features/access-control/services/access-control.service";
+import { ManualEntranceDialog } from "@/features/punches/components/ManualEntranceDialog";
 
 interface MembersViewProps extends MemberActionHandlers {
   /** The current page of members (filtering and paging happen on the server). */
@@ -28,7 +32,12 @@ interface MembersViewProps extends MemberActionHandlers {
   onStatusFilterChange: (status: string) => void;
   searchText: string;
   onSearchTextChange: (text: string) => void;
+  /** The "Search ID" box: part of the name or code, or the whole User ID. */
+  idText?: string;
+  onIdTextChange?: (text: string) => void;
   onResetFilters: () => void;
+  /** Downloads the filtered list as an Excel file. */
+  onExport?: () => void;
   /** The member shown beside the list (from the address); null shows the full table. */
   selectedId: string | null;
   /** Opens a member, or the table with null. */
@@ -52,7 +61,10 @@ export const MembersView: React.FC<MembersViewProps> = ({
   onStatusFilterChange,
   searchText,
   onSearchTextChange,
+  idText = "",
+  onIdTextChange,
   onResetFilters,
+  onExport,
   onOpenEdit,
   onRequestDelete,
   onOpenTransfer,
@@ -65,13 +77,41 @@ export const MembersView: React.FC<MembersViewProps> = ({
 }) => {
   const close = useCallback(() => onSelect(null), [onSelect]);
   const open = useCallback((emp: MemberRecord) => onSelect(emp.id), [onSelect]);
+  const { user } = useAuth();
+  const perms = usePermissions(user, "members");
+  const canSeeMemberships = perms.can("memberships", "read");
+  const canEnter = perms.can("punches", "create");
+  const canSyncDevices = perms.can("devices", "update");
+  const [entranceFor, setEntranceFor] = useState<MemberRecord | null>(null);
+  const syncDevices = useMutation({
+    mutationFn: () => deviceControlApi.syncMembers(),
+    onSuccess: (res) => toast.success(res.message),
+    onError: (err) => toast.error(errorMessage(err, tr("Could not send the members to the devices."))),
+  });
+  const queryClient = useQueryClient();
+  const whatsapp = useMutation({
+    mutationFn: (v: { id: string; optIn: boolean }) => membersApi.setWhatsapp(v.id, v.optIn),
+    onSuccess: (res) => {
+      toast.success(res.message);
+      void queryClient.invalidateQueries({ queryKey: ["members"] });
+    },
+    onError: (err) => toast.error(errorMessage(err, tr("Could not change the WhatsApp setting."))),
+  });
   const actions = useMemo<MemberActionHandlers>(
-    () => ({ onOpenEdit, onRequestDelete, onOpenTransfer, onOpenTerminate, onReactivate }),
-    [onOpenEdit, onRequestDelete, onOpenTransfer, onOpenTerminate, onReactivate]
+    () => ({
+      onOpenEdit,
+      onRequestDelete,
+      onOpenTransfer,
+      onOpenTerminate,
+      onReactivate,
+      onOpenDetails: open,
+      onManualEntrance: canEnter ? setEntranceFor : undefined,
+      onSyncDevices: canSyncDevices ? () => syncDevices.mutate() : undefined,
+      onToggleWhatsapp: (emp, optIn) => whatsapp.mutate({ id: emp.id, optIn }),
+    }),
+    [onOpenEdit, onRequestDelete, onOpenTransfer, onOpenTerminate, onReactivate, open, canEnter, canSyncDevices, syncDevices, whatsapp]
   );
 
-  const { user } = useAuth();
-  const canSeeMemberships = usePermissions(user, "members").can("memberships", "read");
   const ids = members.map((m) => m.id);
   const summaries = useQuery({
     // Under the memberships key, so selling or paying refreshes it.
@@ -208,7 +248,15 @@ export const MembersView: React.FC<MembersViewProps> = ({
 
   const branchValue =
     branchesList.find((b) => b.name.toLowerCase() === branchFilter.toLowerCase())?.name ?? branchFilter;
-  const filtered = branchFilter !== "ALL" || deptFilter !== "ALL" || statusFilter !== "ALL" || searchText;
+  const filtered = branchFilter !== "ALL" || deptFilter !== "ALL" || statusFilter !== "ALL" || searchText || idText;
+
+  const entrance = (
+    <ManualEntranceDialog
+      open={entranceFor !== null}
+      onClose={() => setEntranceFor(null)}
+      member={entranceFor ? { id: entranceFor.id, label: memberName(entranceFor) } : null}
+    />
+  );
 
   if (selectedId) {
     return (
@@ -230,12 +278,14 @@ export const MembersView: React.FC<MembersViewProps> = ({
           canUpdate={canUpdate}
           canDelete={canDelete}
         />
+        {entrance}
       </div>
     );
   }
 
   return (
     <div className="space-y-5">
+      {entrance}
       <FilterBar
         right={
           <>
@@ -247,6 +297,13 @@ export const MembersView: React.FC<MembersViewProps> = ({
                 {tr("Reset")}
               </Button>
             )}
+            {onExport && (
+              <Button variant="secondary" size="sm" className="gap-1.5" onClick={onExport}>
+                <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
+                {tr("Excel")}
+              </Button>
+            )}
+            {onIdTextChange && <SearchField value={idText} onValueChange={onIdTextChange} placeholder={tr("Search ID")} className="[&>input]:w-32" />}
             <SearchField value={searchText} onValueChange={onSearchTextChange} placeholder={tr("Search code, name, ID...")} />
           </>
         }

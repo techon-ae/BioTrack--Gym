@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api-client";
+import { downloadFile } from "@/lib/download-file";
 import type { MemberRecord, MemberGroupRecord } from "@biometric/shared";
 
 /** What the member form must follow: set in Settings > System settings, enforced by the API. */
@@ -73,16 +74,30 @@ export interface Page<T> {
 }
 
 export const MEMBERS_PAGE_SIZE = 25;
+/** Rows-per-page choices on the members list. */
+export const MEMBERS_PAGE_SIZES = [20, 25, 40, 60, 80, 100] as const;
 
 /** What a member works today, by the schedule (assignments, weekends, holidays). */
 export const membersApi = {
   formRules: () => apiClient<MemberFormRules>("/members/rules"),
+  /** Downloads the filtered list as an Excel file (the server keeps to the first 10,000 rows). */
+  exportExcel(params: { branchId?: string; departmentId?: string; status?: string; search?: string; identity?: string }) {
+    const query = new URLSearchParams();
+    if (params.branchId) query.append("branchId", params.branchId);
+    if (params.departmentId) query.append("departmentId", params.departmentId);
+    if (params.status) query.append("status", params.status);
+    if (params.search) query.append("search", params.search);
+    if (params.identity) query.append("identity", params.identity);
+    const text = query.toString();
+    return downloadFile(`/members/export${text ? `?${text}` : ""}`, "members.xlsx");
+  },
 
   getMembers(params?: {
     branchId?: string;
     departmentId?: string;
     status?: string;
     search?: string;
+    identity?: string;
     page?: number;
     pageSize?: number;
   }) {
@@ -91,6 +106,7 @@ export const membersApi = {
     if (params?.departmentId) query.append("departmentId", params.departmentId);
     if (params?.status) query.append("status", params.status);
     if (params?.search) query.append("search", params.search);
+    if (params?.identity) query.append("identity", params.identity);
     if (params?.page) query.append("page", String(params.page));
     if (params?.pageSize) query.append("pageSize", String(params.pageSize));
     const qs = query.toString();
@@ -119,6 +135,13 @@ export const membersApi = {
     const body = new FormData();
     body.append("photo", photo, "photo.jpg");
     return apiClient<{ photoUpdatedAt: string }>(`/members/${id}/photo`, { method: "POST", body });
+  },
+
+  setWhatsapp(id: string, optIn: boolean) {
+    return apiClient<{ id: string; whatsappOptIn: boolean; message: string }>(`/members/${id}/whatsapp`, {
+      method: "PATCH",
+      body: JSON.stringify({ optIn }),
+    });
   },
 
   deleteMember(id: string) {

@@ -14,9 +14,16 @@ export const DASHBOARD_PERIOD_LABEL: Record<DashboardPeriod, string> = {
   custom: "Custom",
 };
 
-/** Days ahead the "expiring" list can look. */
+/** Quick choices for how many days ahead the "expiring" list looks. Any whole number up to MAX_EXPIRY_DAYS also works. */
 export const EXPIRY_DAY_CHOICES = [7, 10, 15, 30] as const;
-export type ExpiryDays = (typeof EXPIRY_DAY_CHOICES)[number];
+export const MAX_EXPIRY_DAYS = 90;
+export type ExpiryDays = number;
+
+/** True for a whole number of days the dashboard accepts (1 to 90). */
+export const isExpiryDays = (n: unknown): n is ExpiryDays => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= MAX_EXPIRY_DAYS;
+
+/** Rows in the check-ins list. */
+export const CHECKIN_LIST_LIMIT = 8;
 
 /** Longest custom range, so a request stays small. */
 export const MAX_DASHBOARD_RANGE_DAYS = 366;
@@ -68,6 +75,15 @@ export interface DashboardExpiringItem {
   phone: string | null;
 }
 
+export interface DashboardCheckInItem {
+  memberId: string;
+  memberName: string;
+  memberCode: string;
+  /** Local time at the member's branch, 24-hour "HH:MM". */
+  time: string;
+  deviceName: string | null;
+}
+
 export interface DashboardLowStockItem {
   productId: string;
   name: string;
@@ -91,5 +107,7 @@ export interface GymDashboard {
   members: { active: number | null; expiringSoon: number | null; checkInsToday: number | null } | null;
   trend: { date: string; total: string }[] | null;
   expiring: { days: ExpiryDays; total: number; items: DashboardExpiringItem[] } | null;
+  /** Today's latest punches, newest first; total counts different members. */
+  checkIns: { total: number; items: DashboardCheckInItem[] } | null;
   stock: { lowCount: number; items: DashboardLowStockItem[] } | null;
 }

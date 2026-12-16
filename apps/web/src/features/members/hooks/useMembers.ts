@@ -4,7 +4,7 @@ import { toast } from "@biometric/ui";
 import type { MemberGroupRecord, MemberRecord } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
-import { MEMBERS_PAGE_SIZE, membersApi } from "../services/members.service";
+import { MEMBERS_PAGE_SIZE, MEMBERS_PAGE_SIZES, membersApi } from "../services/members.service";
 import type {
   BranchItem,
   DepartmentItem,
@@ -111,6 +111,8 @@ export function useMembers({
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [searchText, setSearchText] = useState("");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(MEMBERS_PAGE_SIZE);
+  const [idText, setIdText] = useState("");
 
   // Keep the screen branch filter in sync with the header branch switcher.
   useEffect(() => {
@@ -118,6 +120,7 @@ export function useMembers({
   }, [selectedBranch]);
 
   const debouncedSearch = useDebouncedValue(searchText.trim() || searchQuery.trim());
+  const debouncedId = useDebouncedValue(idText.trim());
   const targetBranch = branchFilter !== "ALL" ? branchFilter : selectedBranch;
   const branchId = useMemo(() => {
     if (targetBranch === "ALL") return undefined;
@@ -136,15 +139,16 @@ export function useMembers({
   // A new filter always starts from the first page.
   useEffect(() => {
     setPage(1);
-  }, [branchId, departmentId, status, debouncedSearch]);
+  }, [branchId, departmentId, status, debouncedSearch, debouncedId, pageSize]);
 
   const listParams = {
     branchId,
     departmentId,
     status,
     search: debouncedSearch || undefined,
+    identity: debouncedId || undefined,
     page,
-    pageSize: MEMBERS_PAGE_SIZE,
+    pageSize,
   };
   const membersQuery = useQuery({
     queryKey: [...membersKeys.members, listParams],
@@ -474,10 +478,15 @@ export function useMembers({
       isLoading: membersQuery.isLoading,
       pagination: {
         page,
-        pageSize: MEMBERS_PAGE_SIZE,
+        pageSize,
         total,
         onPageChange: setPage,
+        pageSizeOptions: MEMBERS_PAGE_SIZES,
+        onPageSizeChange: setPageSize,
+        jump: true,
       },
+      idText,
+      onIdTextChange: setIdText,
       branchesList: branches,
       departmentsList: departments,
       branchFilter,
@@ -491,12 +500,17 @@ export function useMembers({
       onStatusFilterChange: setStatusFilter,
       searchText,
       onSearchTextChange: setSearchText,
+      onExport: () =>
+        membersApi
+          .exportExcel({ branchId, departmentId, status, search: debouncedSearch || undefined, identity: debouncedId || undefined })
+          .catch((err) => toast.error(errorMessage(err, tr("Could not export.")))),
       onResetFilters: () => {
         setBranchFilter("ALL");
         onSelectBranch("ALL");
         setDeptFilter("ALL");
         setStatusFilter("ALL");
         setSearchText("");
+        setIdText("");
         onSearchChange("");
       },
       onOpenEdit: openEdit,

@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Ban, CheckCircle2, Eye, Pencil, Plus, Trash2 } from "lucide-react";
+import { Ban, Banknote, CheckCircle2, ClipboardList, Eye, FileDown, Pencil, Plus, Trash2, Wallet } from "lucide-react";
 import {
-  Button, ConfirmDialog, DataTable, FilterBar, FilterSelect, FormDialog, Input, RowMenu, SearchField, StatusBadge,
+  Button, ConfirmDialog, DataTable, FilterBar, FilterSelect, FormDialog, Input, RowMenu, SearchField, StatCard, StatusBadge, toast,
   type ColumnDef, type RowMenuItem,
 } from "@biometric/ui";
 import { INVOICE_KIND_LABEL, INVOICE_STATUS_LABEL, STOCK_INVOICE_KINDS, type InvoiceStatus } from "@biometric/shared";
@@ -12,6 +12,9 @@ import { stockInvoicesApi, type StockInvoiceRow } from "../services/inventory.se
 import { StockInvoiceDetailDialog } from "./StockInvoiceDetailDialog";
 import { StockInvoiceDialog, type StockInvoiceTarget } from "./StockInvoiceDialog";
 import { tr } from "@/i18n";
+import { errorMessage } from "@/lib/error-message";
+import { useSaleSettings } from "@/features/sales/hooks/useSales";
+import { SupplierPaymentDialog } from "./SupplierPaymentDialog";
 
 const STATUS_TONE: Record<InvoiceStatus, "warning" | "success" | "danger"> = { DRAFT: "warning", POSTED: "success", VOID: "danger" };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -26,6 +29,8 @@ export const StockInvoicesView: React.FC<SetupViewProps> = ({ can, branches }) =
   const [voiding, setVoiding] = useState<StockInvoiceRow | null>(null);
   const [reason, setReason] = useState("");
   const [deleting, setDeleting] = useState<StockInvoiceRow | null>(null);
+  const [paying, setPaying] = useState<StockInvoiceRow | null>(null);
+  const currency = useSaleSettings().data?.currency ?? "";
   const post = useInventoryAction(stockInvoicesApi.post, "Could not post the invoice.");
   const remove = useInventoryAction(stockInvoicesApi.remove, "Could not delete the invoice.");
   const doVoid = useInventoryAction((id: string) => stockInvoicesApi.void(id, reason.trim()), "Could not void the invoice.");
@@ -41,6 +46,9 @@ export const StockInvoicesView: React.FC<SetupViewProps> = ({ can, branches }) =
       if (i.status === "DRAFT" && canUpdate) {
         items.push({ label: tr("Edit"), icon: Pencil, onSelect: () => void edit(i.id) });
         items.push({ label: tr("Post (add stock)"), icon: CheckCircle2, onSelect: () => post.mutate(i.id) });
+      }
+      if (i.kind === "PURCHASE" && i.status === "POSTED" && canUpdate && Number(i.balance) > 0) {
+        items.push({ label: tr("Pay supplier"), icon: Banknote, onSelect: () => setPaying(i) });
       }
       if (i.status === "POSTED" && canUpdate) items.push({ label: tr("Void"), icon: Ban, tone: "danger", separated: true, onSelect: () => { setReason(""); setVoiding(i); } });
       if (i.status === "DRAFT" && canDelete) items.push({ label: tr("Delete draft"), icon: Trash2, tone: "danger", separated: true, onSelect: () => setDeleting(i) });
@@ -64,6 +72,12 @@ export const StockInvoicesView: React.FC<SetupViewProps> = ({ can, branches }) =
       { accessorKey: "linesCount", header: tr("Lines") },
       { accessorKey: "taxAmount", header: tr("Tax") },
       { accessorKey: "total", header: tr("Total") },
+      { id: "paid", header: tr("Paid"), cell: ({ row }) => (row.original.kind === "PURCHASE" ? row.original.paid : "") },
+      {
+        id: "balance",
+        header: tr("Balance"),
+        cell: ({ row }) => (Number(row.original.balance) > 0 ? <span className="font-medium text-bad">{row.original.balance}</span> : row.original.kind === "PURCHASE" && row.original.status === "POSTED" ? tr("Paid") : ""),
+      },
       { id: "status", header: tr("Status"), cell: ({ row }) => <StatusBadge status={row.original.status} label={tr(INVOICE_STATUS_LABEL[row.original.status])} tone={STATUS_TONE[row.original.status]} /> },
       { id: "actions", header: "", enableHiding: false, cell: ({ row }) => <RowMenu items={menu(row.original)} label={`Actions for ${row.original.number}`} /> },
     ];
@@ -76,7 +90,16 @@ export const StockInvoicesView: React.FC<SetupViewProps> = ({ can, branches }) =
     <div className="space-y-3">
       <FilterBar
         right={
-          can("stock_invoices", "create") && (
+          <>
+            <Button
+              variant="secondary"
+              className="gap-1.5"
+              onClick={() => stockInvoicesApi.exportExcel(list.filters).catch((err) => toast.error(errorMessage(err, tr("Could not export."))))}
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              {tr("Excel")}
+            </Button>
+          {can("stock_invoices", "create") && (
             <>
               <Button variant="secondary" className="gap-1.5" onClick={() => setTarget({ kind: "OPENING_STOCK" })}>
                 <Plus className="w-3.5 h-3.5" />
@@ -87,7 +110,8 @@ export const StockInvoicesView: React.FC<SetupViewProps> = ({ can, branches }) =
                 {tr("Purchase invoice")}
               </Button>
             </>
-          )
+          )}
+          </>
         }
       >
         <SearchField value={f.search} onValueChange={(v) => list.setFilters({ search: v })} placeholder={tr("Number, supplier or supplier invoice no.")} />
@@ -117,6 +141,12 @@ export const StockInvoicesView: React.FC<SetupViewProps> = ({ can, branches }) =
         </FilterSelect>
       </FilterBar>
 
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <StatCard label={tr("Total invoices")} value={list.data?.summary.invoices ?? 0} icon={ClipboardList} />
+        <StatCard label={tr("Confirmed")} value={list.data?.summary.posted ?? 0} hint={tr("Posted, stock added")} icon={CheckCircle2} />
+        <StatCard label={tr("Total value")} value={`${currency} ${list.data?.summary.postedValue ?? "0.00"}`} hint={tr("Confirmed invoices")} icon={Wallet} featured />
+      </div>
+
       <DataTable
         columns={columns}
         data={list.data?.items ?? []}
@@ -130,6 +160,7 @@ export const StockInvoicesView: React.FC<SetupViewProps> = ({ can, branches }) =
 
       <StockInvoiceDialog target={target} today={today()} branches={branches} onClose={() => setTarget(null)} />
       <StockInvoiceDetailDialog id={viewing} onClose={() => setViewing(null)} />
+      <SupplierPaymentDialog row={paying} currency={currency} onClose={() => setPaying(null)} />
 
       <FormDialog
         open={voiding !== null}

@@ -1,4 +1,5 @@
 import { API_BASE_URL, ApiError, apiClient } from "@/lib/api-client";
+import { downloadFile } from "@/lib/download-file";
 import type { SalePayStatus } from "@biometric/shared";
 
 export type SaleStatus = SalePayStatus | "VOID";
@@ -85,6 +86,7 @@ const send = <T>(path: string, method: "POST" | "PUT", body: unknown) => apiClie
 export const salesApi = {
   settings: () => apiClient<{ pricesIncludeTax: boolean; currency: string }>("/sales/settings"),
   list: (f: SaleFilters, page: number, pageSize: number) => apiClient<SalePage>(`/sales${query({ ...f, page, pageSize })}`),
+  exportExcel: (f: SaleFilters) => downloadFile(`/sales/export${query({ ...f })}`, "sales-invoices.xlsx"),
   detail: (id: string) => apiClient<SaleDetail>(`/sales/${id}`),
   create: (input: CreateSaleInput) => send<{ id: string; number: string; total: string; paid: string; balance: string; message: string }>("/sales", "POST", input),
   pay: (id: string, input: SalePaymentInput) => send<{ message: string }>(`/sales/${id}/payments`, "POST", input),
