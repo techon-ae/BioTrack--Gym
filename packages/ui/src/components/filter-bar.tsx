@@ -16,7 +16,7 @@ export interface FilterBarProps {
 export const FilterBar: React.FC<FilterBarProps> = ({ children, right, className }) => (
   <div className={cn("flex flex-wrap items-center justify-between gap-3", className)}>
     <div className="flex flex-wrap items-center gap-2">{children}</div>
-    {right && <div className="flex flex-wrap items-center gap-2">{right}</div>}
+    {right && <div className="ms-auto flex max-w-full shrink-0 flex-wrap items-center gap-2">{right}</div>}
   </div>
 );
 

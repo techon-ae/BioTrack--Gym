@@ -222,7 +222,9 @@ export function DataTable<TData, TValue>({
                           dark ? "border-slate-900 bg-slate-800" : "border-white bg-slate-100/80",
                           canSort
                             ? "cursor-pointer hover:text-ink"
-                            : ""
+                            : "",
+                          // The row-actions column stays in view when a wide table scrolls sideways.
+                          header.column.id === "actions" && (dark ? "sticky end-0 z-[1] bg-slate-800" : "sticky end-0 z-[1] bg-slate-100")
                         )}
                         onClick={header.column.getToggleSortingHandler()}
                         title={canSort ? "Click to sort column" : undefined}
@@ -293,7 +295,11 @@ export function DataTable<TData, TValue>({
                         key={cell.id}
                         className={cn(
                           "h-[60px] px-4 align-middle border-b transition-colors first:rounded-s-2xl last:rounded-e-2xl first:ps-5",
-                          dark ? "border-slate-800 group-hover:bg-slate-800/50" : "border-slate-100 group-hover:bg-primary-soft/60"
+                          dark ? "border-slate-800 group-hover:bg-slate-800/50" : "border-slate-100 group-hover:bg-primary-soft/60",
+                          cell.column.id === "actions" &&
+                            (dark
+                              ? "sticky end-0 bg-slate-900 group-hover:bg-slate-800"
+                              : "sticky end-0 bg-white group-hover:bg-primary-soft shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.12)]")
                         )}
                       >
                         {flexRender(
