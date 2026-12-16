@@ -37,3 +37,79 @@ jobs:
       - name: Build Workspace
         run: pnpm build
 
+  api-tests:
+    name: API tests (real database)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: biometric
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/biometric
+      APP_DATABASE_URL: postgresql://app:app_password_123@127.0.0.1:5432/biometric
+      JWT_SECRET: ci-only-secret-key-for-the-api-tests
+      SECRETS_KEY: ci-only-secrets-key-for-the-api-tests
+      SUPER_ADMIN_EMAIL: superadmin@mphasis.com
+      SUPER_ADMIN_PASSWORD: admin123
+      API_PORT: "4000"
+      TEST_API_URL: http://127.0.0.1:4000
+      THROTTLE_DISABLED: "true"
+      DEVICE_REALTIME: "false"
+      EXPIRY_CHECK_INTERVAL_SECONDS: "0"
+      REPORT_SCHEDULE_INTERVAL_SECONDS: "0"
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.16.1
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "pnpm"
+
+      - name: Install Dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Workspace
+        run: pnpm build
+
+      - name: Create the database (tables, security rules, demo data)
+        run: |
+          pnpm --filter @biometric/db db:push
+          pnpm --filter @biometric/db db:rls
+          pnpm --filter @biometric/db db:seed:demo
+
+      - name: Start the API
+        run: |
+          node apps/api/dist/main.js > api.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fs http://127.0.0.1:4000/api/health > /dev/null && exit 0
+            sleep 2
+          done
+          cat api.log
+          exit 1
+
+      - name: Run the API tests
+        run: pnpm test:api
+
+      - name: Show the API log when a test failed
+        if: failure()
+        run: tail -n 100 api.log
+

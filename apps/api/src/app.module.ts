@@ -34,12 +34,16 @@ import { TenantContextInterceptor } from "./common/interceptors/tenant-context.i
       isGlobal: true,
       envFilePath: ".env",
     }),
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60000,
-        limit: 100, // 100 requests per minute global baseline
-      },
-    ]),
+    ThrottlerModule.forRoot({
+      throttlers: [
+        {
+          ttl: 60000,
+          limit: 100, // 100 requests per minute global baseline
+        },
+      ],
+      // Only the automated API tests turn the limits off (THROTTLE_DISABLED=true); never in production.
+      skipIf: () => process.env.THROTTLE_DISABLED === "true" && process.env.NODE_ENV !== "production",
+    }),
     DatabaseModule,
     AuthModule,
     SuperAdminModule,
