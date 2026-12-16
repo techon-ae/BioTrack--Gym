@@ -111,7 +111,9 @@ export const PersonLogView: React.FC<PersonLogViewProps> = ({ punches, total, is
       <FilterBar
         right={
           <>
-            <Input value={filters.search} onChange={(e) => set({ search: e.target.value })} placeholder={tr("Search name, code, mobile or ID")} className="w-64" aria-label={tr("Search")} />
+            <div className="w-64 shrink-0">
+              <Input value={filters.search} onChange={(e) => set({ search: e.target.value })} placeholder={tr("Search name, code, mobile or ID")} aria-label={tr("Search")} />
+            </div>
             {canAdd && (
               <Button size="sm" onClick={() => setAdding(true)}>
                 <Plus className="me-1 h-4 w-4" />

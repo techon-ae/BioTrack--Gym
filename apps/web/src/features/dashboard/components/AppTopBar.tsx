@@ -46,11 +46,11 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
           <ArrowLeft className="h-[18px] w-[18px]" aria-hidden="true" />
         </button>
       )}
-      <Breadcrumb items={crumbs} onHome={onHome} className="flex-1" />
+      <Breadcrumb items={crumbs} onHome={onHome} className="min-w-0 flex-1" />
 
       {search && <GlobalSearch {...search} />}
 
-      <div className="hidden xl:block">
+      <div className="hidden shrink-0 whitespace-nowrap 2xl:block">
         <LiveClock />
       </div>
 
@@ -70,7 +70,7 @@ export const AppTopBar: React.FC<AppTopBarProps> = ({
 
       {notifications}
 
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 items-center gap-2 [&_button]:whitespace-nowrap">{actions}</div>}
     </header>
   );
 };

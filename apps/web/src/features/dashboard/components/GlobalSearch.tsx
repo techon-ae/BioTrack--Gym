@@ -155,7 +155,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ can, activeTab, page
             onFocus={() => setOpen(true)}
             onBlur={() => setOpen(false)}
             onKeyDown={onKeyDown}
-            className="h-10 w-72 rounded-full border border-transparent bg-white ps-10 pe-16 text-[13px] text-ink shadow-card placeholder:text-ink-2 focus:outline-none focus:ring-2 focus:ring-primary/15"
+            className="h-10 w-60 2xl:w-72 rounded-full border border-transparent bg-white ps-10 pe-16 text-[13px] text-ink shadow-card placeholder:text-ink-2 focus:outline-none focus:ring-2 focus:ring-primary/15"
           />
           {text ? (
             <button
