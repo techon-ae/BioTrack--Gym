@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from "react";
-import { FolderKanban, Trash2, Pencil, Users, UserX } from "lucide-react";
-import { Avatar, DataTable, FilterBar, FilterSelect, RowMenu, SearchField, type ColumnDef, type RowMenuItem, StatCard } from "@biometric/ui";
+import { FolderKanban, Plus, Trash2, Pencil, Users, UserX } from "lucide-react";
+import { Avatar, Button, DataTable, FilterBar, FilterSelect, RowMenu, SearchField, type ColumnDef, type RowMenuItem, StatCard } from "@biometric/ui";
 import type { MemberGroupRecord } from "@biometric/shared";
 import { tr } from "@/i18n";
 
 interface MemberGroupsViewProps {
+  /** Opens the add form; left out when the person may not add. */
+  onAdd?: () => void;
   groups: MemberGroupRecord[];
   onEditGroup: (grp: MemberGroupRecord) => void;
   onDeleteGroup: (id: string, name: string) => void;
@@ -16,6 +18,7 @@ const memberCountOf = (g: MemberGroupRecord) => g.memberCount || g.members?.leng
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${tr(n === 1 ? one : many)}`;
 
 export const MemberGroupsView: React.FC<MemberGroupsViewProps> = ({
+  onAdd,
   groups,
   onEditGroup,
   onDeleteGroup,
@@ -127,7 +130,17 @@ export const MemberGroupsView: React.FC<MemberGroupsViewProps> = ({
         />
       </div>
 
-      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder={tr("Search groups...")} />}>
+      <FilterBar right={
+          <>
+            <SearchField value={search} onValueChange={setSearch} placeholder={tr("Search groups...")} />
+            {onAdd && (
+          <Button variant="primary" className="gap-1.5" onClick={onAdd}>
+            <Plus className="w-3.5 h-3.5" />
+            {tr("Add group")}
+          </Button>
+        )}
+          </>
+        }>
         <FilterSelect label={tr("Members")} value={sizeFilter} onChange={(e) => setSizeFilter(e.target.value)}>
           <option value="ALL">{tr("All groups")}</option>
           <option value="WITH">{tr("With people")}</option>

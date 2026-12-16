@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { usePermissions } from "@/features/auth/hooks/usePermissions";
 import { membershipsApi } from "@/features/memberships/services/memberships.service";
+import { UserPlus } from "lucide-react";
+import { ImportMembersButton } from "./ImportMembersButton";
 import { AvatarChip, Button, DataTable, FileDown, toast, FilterBar, FilterSelect, RowMenu, SearchField, StatusBadge, type ColumnDef, type ServerPagination } from "@biometric/ui";
 import { GENDER_LABEL, SUBSCRIPTION_STATUS_LABEL, toCents, type MemberRecord } from "@biometric/shared";
 import type { BranchItem, DepartmentItem } from "../../organization/services/organization.service";
@@ -45,6 +47,8 @@ interface MembersViewProps extends MemberActionHandlers {
   /** Edit, transfer, terminate and reactivate need the members update right; without it there is no actions column. */
   canUpdate: boolean;
   canDelete?: boolean;
+  /** Opens the register form (with the Excel import beside it); left out when the person may not register. */
+  onRegister?: () => void;
 }
 
 export const MembersView: React.FC<MembersViewProps> = ({
@@ -72,6 +76,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
   onReactivate,
   canUpdate,
   canDelete = false,
+  onRegister,
   selectedId,
   onSelect,
 }) => {
@@ -305,6 +310,15 @@ export const MembersView: React.FC<MembersViewProps> = ({
             )}
             {onIdTextChange && <SearchField value={idText} onValueChange={onIdTextChange} placeholder={tr("Search ID")} className="[&>input]:w-32" />}
             <SearchField value={searchText} onValueChange={onSearchTextChange} placeholder={tr("Search code, name, ID...")} />
+            {onRegister && (
+              <>
+                <ImportMembersButton />
+                <Button variant="primary" className="gap-1.5" onClick={onRegister}>
+                  <UserPlus className="w-3.5 h-3.5" />
+                  {tr("Register member")}
+                </Button>
+              </>
+            )}
           </>
         }
       >

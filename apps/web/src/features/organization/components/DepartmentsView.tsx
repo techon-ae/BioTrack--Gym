@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Building2, Pencil, PowerOff } from "lucide-react";
-import { Avatar, ConfirmDialog, DataTable, FilterBar, FilterSelect, FormDialog, FormField, Input, RowMenu, SearchField, Select, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
+import { Building2, Pencil, Plus, PowerOff } from "lucide-react";
+import { Avatar, Button, ConfirmDialog, DataTable, FilterBar, FilterSelect, FormDialog, FormField, Input, RowMenu, SearchField, Select, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { organizationApi, type BranchItem, type DepartmentItem } from "../services/organization.service";
 import { organizationKeys } from "../hooks/useOrganization";
@@ -13,10 +13,12 @@ interface DepartmentsViewProps {
   canUpdate?: boolean;
   /** Branches a department can be moved to. */
   branches?: BranchItem[];
+  /** Opens the add form; left out when the person may not add. */
+  onAdd?: () => void;
 }
 
 /** The departments of each branch: rename one, or switch it off (it is never deleted). */
-export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ departments, canUpdate = false, branches = [] }) => {
+export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ onAdd, departments, canUpdate = false, branches = [] }) => {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<DepartmentItem | null>(null);
   const [name, setName] = useState("");
@@ -122,7 +124,17 @@ export const DepartmentsView: React.FC<DepartmentsViewProps> = ({ departments, c
 
   return (
     <>
-      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder={tr("Search departments...")} />}>
+      <FilterBar right={
+          <>
+            <SearchField value={search} onValueChange={setSearch} placeholder={tr("Search departments...")} />
+            {onAdd && (
+          <Button variant="primary" className="gap-1.5" onClick={onAdd}>
+            <Plus className="w-3.5 h-3.5" />
+            {tr("Add department")}
+          </Button>
+        )}
+          </>
+        }>
         <FilterSelect label={tr("Branch")} value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)}>
           <option value="ALL">{tr("All branches")}</option>
           {branches.map((b) => (

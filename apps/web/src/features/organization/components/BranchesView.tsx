@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Pencil, PowerOff } from "lucide-react";
-import { Avatar, ConfirmDialog, DataTable, FilterBar, FilterSelect, FormDialog, FormField, Input, RowMenu, SearchField, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
+import { Pencil, Plus, PowerOff } from "lucide-react";
+import { Avatar, Button, ConfirmDialog, DataTable, FilterBar, FilterSelect, FormDialog, FormField, Input, RowMenu, SearchField, toast, type ColumnDef, type RowMenuItem } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { organizationApi, type BranchItem } from "../services/organization.service";
 import { organizationKeys } from "../hooks/useOrganization";
@@ -11,10 +11,12 @@ interface BranchesViewProps {
   branches: BranchItem[];
   /** Can change branches: rename, set the app's punching area and deactivate. */
   canEdit?: boolean;
+  /** Opens the add form; left out when the person may not add. */
+  onAdd?: () => void;
 }
 
 /** The company's locations: time zone, headcount and where people may clock in from the app. */
-export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = false }) => {
+export const BranchesView: React.FC<BranchesViewProps> = ({ onAdd, branches, canEdit = false }) => {
   const queryClient = useQueryClient();
   const [deactivating, setDeactivating] = useState<BranchItem | null>(null);
   const [editing, setEditing] = useState<BranchItem | null>(null);
@@ -115,7 +117,17 @@ export const BranchesView: React.FC<BranchesViewProps> = ({ branches, canEdit = 
 
   return (
     <>
-      <FilterBar right={<SearchField value={search} onValueChange={setSearch} placeholder={tr("Search branches...")} />}>
+      <FilterBar right={
+          <>
+            <SearchField value={search} onValueChange={setSearch} placeholder={tr("Search branches...")} />
+            {onAdd && (
+          <Button variant="primary" className="gap-1.5" onClick={onAdd}>
+            <Plus className="w-3.5 h-3.5" />
+            {tr("Add branch")}
+          </Button>
+        )}
+          </>
+        }>
         <FilterSelect label={tr("Status")} value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="ALL">{tr("All statuses")}</option>
           <option value="ACTIVE">{tr("Active")}</option>

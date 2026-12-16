@@ -1,7 +1,7 @@
 import { useNow } from "@/lib/useNow";
 import React, { useMemo, useState } from "react";
 import { AlertCircle, Cpu, Edit3, KeyRound, Trash2 } from "lucide-react";
-import { RefreshCw, SlidersHorizontal } from "lucide-react";
+import { Plus, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DeviceControlDialog } from "../../access-control/components/DeviceControlDialog";
 import { BatchResultDialog } from "../../access-control/components/BatchResultDialog";
@@ -32,6 +32,8 @@ export function getConnectionStatus(
 }
 
 interface DevicesViewProps {
+  /** Opens the add form; left out when the person may not add. */
+  onAdd?: () => void;
   devices: DeviceItem[];
   canUpdate: boolean;
   canDelete: boolean;
@@ -41,7 +43,7 @@ interface DevicesViewProps {
   onRotateSecret: (device: DeviceItem) => void;
 }
 
-export const DevicesView: React.FC<DevicesViewProps> = ({ devices, canUpdate, canDelete, isLoading, onEdit, onDelete, onRotateSecret }) => {
+export const DevicesView: React.FC<DevicesViewProps> = ({ onAdd, devices, canUpdate, canDelete, isLoading, onEdit, onDelete, onRotateSecret }) => {
   useNow(10_000);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -225,6 +227,12 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ devices, canUpdate, ca
               </Button>
             )}
             <SearchField value={search} onValueChange={setSearch} placeholder={tr("Search devices...")} />
+            {onAdd && (
+          <Button variant="primary" className="gap-1.5" onClick={onAdd}>
+            <Plus className="w-3.5 h-3.5" />
+            {tr("Add device")}
+          </Button>
+        )}
           </>
         }
       >
