@@ -1,9 +1,9 @@
+import { IsDay } from "../../../common/decorators/field.decorator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from "class-validator";
 import { DEVICE_COMMAND_KINDS } from "@biometric/shared";
 import { Trimmed } from "../../../common/decorators/field.decorator";
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** What the screen can ask a terminal to do. Which fields are needed depends on `kind` (checked in the service). */
 export class RunDeviceCommandDto {
@@ -34,5 +34,5 @@ export class RunDeviceCommandDto {
   @Trimmed() @IsOptional() @IsString() @MaxLength(120) licenseNumber?: string;
 
   @ApiPropertyOptional({ description: "EDIT_LICENSE: expiry date, empty = none" })
-  @IsOptional() @Matches(DATE, { message: "Use a date like 2026-12-31." }) licenseExpiresOn?: string;
+  @IsOptional() @IsDay({ message: "Use a date like 2026-12-31." }) licenseExpiresOn?: string;
 }

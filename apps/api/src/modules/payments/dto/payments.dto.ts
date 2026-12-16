@@ -1,9 +1,9 @@
+import { IsDay } from "../../../common/decorators/field.decorator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform, Type } from "class-transformer";
 import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from "class-validator";
 import { Trimmed } from "../../../common/decorators/field.decorator";
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MONEY = /^\d{1,10}(\.\d{1,2})?$/;
 const DATE_MSG = { message: "Use a date like 2026-12-31." };
 const MONEY_MSG = { message: "Enter an amount with at most two decimals." };
@@ -11,8 +11,8 @@ const MONEY_MSG = { message: "Enter an amount with at most two decimals." };
 export class PaymentFiltersDto {
   @ApiPropertyOptional({ description: "Member name or code, invoice number or reference" })
   @IsOptional() @IsString() @MaxLength(100) search?: string;
-  @ApiPropertyOptional() @IsOptional() @Matches(DATE, DATE_MSG) from?: string;
-  @ApiPropertyOptional() @IsOptional() @Matches(DATE, DATE_MSG) to?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDay(DATE_MSG) from?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDay(DATE_MSG) to?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() methodId?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() branchId?: string;
   @ApiPropertyOptional({ description: "true: also show deleted payments" })
@@ -34,7 +34,7 @@ export class UpdatePaymentDto {
   @ApiProperty() @IsUUID() paymentMethodId!: string;
   @ApiProperty({ example: "300.00" }) @Matches(MONEY, MONEY_MSG) amount!: string;
   @ApiPropertyOptional({ description: "Day the money came in; empty = today" })
-  @IsOptional() @Matches(DATE, DATE_MSG) paidOn?: string;
+  @IsOptional() @IsDay(DATE_MSG) paidOn?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) reference?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(300) notes?: string;
 }

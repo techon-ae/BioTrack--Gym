@@ -1,4 +1,5 @@
-import { IsString, IsUUID, IsOptional, IsEmail, ValidateIf, MaxLength, IsEnum, Matches, IsNotEmpty } from "class-validator";
+import { IsDay } from "../../../common/decorators/field.decorator";
+import { IsString, IsUUID, IsOptional, IsEmail, ValidateIf, MaxLength, IsEnum, IsNotEmpty } from "class-validator";
 import { ApiPropertyOptional } from "@nestjs/swagger";
 import { MemberStatusInput } from "./create-member.dto";
 import { MemberProfileDto } from "./member-profile.dto";
@@ -50,12 +51,12 @@ export class UpdateMemberDto extends MemberProfileDto {
 
   @ApiPropertyOptional({ example: "2026-01-15", description: "Join date (YYYY-MM-DD)" })
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "joinDate must be in format YYYY-MM-DD" })
+  @IsDay({ message: "joinDate must be in format YYYY-MM-DD" })
   joinDate?: string;
 
   @ApiPropertyOptional({ example: "2026-11-30", description: "End date for termination (YYYY-MM-DD)" })
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "endDate must be in format YYYY-MM-DD" })
+  @IsDay({ message: "endDate must be in format YYYY-MM-DD" })
   endDate?: string | null;
 
   @ApiPropertyOptional({ enum: MemberStatusInput })

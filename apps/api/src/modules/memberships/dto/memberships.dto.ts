@@ -1,3 +1,4 @@
+import { IsDay } from "../../../common/decorators/field.decorator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform, Type } from "class-transformer";
 import {
@@ -17,7 +18,6 @@ import {
 } from "class-validator";
 import { EXPIRY_FILTERS, SUBSCRIPTION_STATUSES } from "@biometric/shared";
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MONEY = /^\d{1,10}(\.\d{1,2})?$/;
 const DATE_MSG = { message: "Use a date like 2026-12-31." };
 const MONEY_MSG = { message: "Enter an amount with at most two decimals." };
@@ -34,10 +34,10 @@ export class MembershipListQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsUUID() categoryId?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() trainerId?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() memberId?: string;
-  @ApiPropertyOptional({ description: "Start date from" }) @IsOptional() @Matches(DATE, DATE_MSG) startFrom?: string;
-  @ApiPropertyOptional({ description: "Start date to" }) @IsOptional() @Matches(DATE, DATE_MSG) startTo?: string;
-  @ApiPropertyOptional({ description: "End date from" }) @IsOptional() @Matches(DATE, DATE_MSG) endFrom?: string;
-  @ApiPropertyOptional({ description: "End date to" }) @IsOptional() @Matches(DATE, DATE_MSG) endTo?: string;
+  @ApiPropertyOptional({ description: "Start date from" }) @IsOptional() @IsDay(DATE_MSG) startFrom?: string;
+  @ApiPropertyOptional({ description: "Start date to" }) @IsOptional() @IsDay(DATE_MSG) startTo?: string;
+  @ApiPropertyOptional({ description: "End date from" }) @IsOptional() @IsDay(DATE_MSG) endFrom?: string;
+  @ApiPropertyOptional({ description: "End date to" }) @IsOptional() @IsDay(DATE_MSG) endTo?: string;
   @ApiPropertyOptional({ description: "true: only memberships with money still owed" })
   @IsOptional()
   @Transform(({ value }) => value === true || value === "true")
@@ -68,20 +68,20 @@ export class CreateMembershipDto extends MembershipTermsDto {
   @ApiProperty() @IsUUID() memberId!: string;
   @ApiProperty() @IsUUID() planId!: string;
   @ApiPropertyOptional({ description: "Empty = the member's branch" }) @IsOptional() @IsUUID() branchId?: string;
-  @ApiProperty({ example: "2026-12-14" }) @Matches(DATE, DATE_MSG) startDate!: string;
-  @ApiPropertyOptional({ description: "Empty = worked out from the plan" }) @IsOptional() @Matches(DATE, DATE_MSG) endDate?: string;
+  @ApiProperty({ example: "2026-12-14" }) @IsDay(DATE_MSG) startDate!: string;
+  @ApiPropertyOptional({ description: "Empty = worked out from the plan" }) @IsOptional() @IsDay(DATE_MSG) endDate?: string;
   @ApiPropertyOptional({ type: PaymentInputDto }) @IsOptional() @ValidateNested() @Type(() => PaymentInputDto) payment?: PaymentInputDto;
 }
 
 export class UpdateMembershipDto extends MembershipTermsDto {
-  @ApiProperty() @Matches(DATE, DATE_MSG) startDate!: string;
-  @ApiProperty() @Matches(DATE, DATE_MSG) endDate!: string;
+  @ApiProperty() @IsDay(DATE_MSG) startDate!: string;
+  @ApiProperty() @IsDay(DATE_MSG) endDate!: string;
 }
 
 export class RenewMembershipDto extends MembershipTermsDto {
   @ApiPropertyOptional({ description: "Empty = the same plan" }) @IsOptional() @IsUUID() planId?: string;
   @ApiPropertyOptional({ description: "Empty = the day after the old end, or today" })
-  @IsOptional() @Matches(DATE, DATE_MSG) startDate?: string;
+  @IsOptional() @IsDay(DATE_MSG) startDate?: string;
   @ApiPropertyOptional({ type: PaymentInputDto }) @IsOptional() @ValidateNested() @Type(() => PaymentInputDto) payment?: PaymentInputDto;
 }
 

@@ -1,3 +1,4 @@
+import { IsDay } from "../../../common/decorators/field.decorator";
 import {
   IsNotEmpty,
   IsString,
@@ -7,7 +8,6 @@ import {
   ValidateIf,
   MaxLength,
   IsEnum,
-  Matches,
 } from "class-validator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { MemberProfileDto } from "./member-profile.dto";
@@ -76,7 +76,7 @@ export class CreateMemberDto extends MemberProfileDto {
 
   @ApiPropertyOptional({ example: "2026-01-15", description: "Join date (YYYY-MM-DD)" })
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: "joinDate must be in format YYYY-MM-DD" })
+  @IsDay({ message: "joinDate must be in format YYYY-MM-DD" })
   joinDate?: string;
 
   @ApiPropertyOptional({ enum: MemberStatusInput, default: MemberStatusInput.ACTIVE })

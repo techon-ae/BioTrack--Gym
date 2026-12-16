@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   ForbiddenException,
   Body,
@@ -20,7 +21,7 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { RequirePermission } from "../../common/decorators/access.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { PunchEventsService } from "./punch-events.service";
-import { PunchesService } from "./punches.service";
+import { PunchesService, VERIFY_MODES } from "./punches.service";
 import { CheckinsService } from "./checkins.service";
 import { ManualPunchDto } from "./dto/manual-punch.dto";
 
@@ -132,6 +133,7 @@ export class PunchesController {
     @Query("source") source?: string,
     @Query("matched") matched?: string,
   ) {
+    if (verifyMode && !VERIFY_MODES.includes(verifyMode)) throw new BadRequestException("Choose a verify type: face, fingerprint, password, card or other.");
     if (!user.organizationId) throw new UnauthorizedException("No active organization context.");
     return this.punchesService.list(
       user.organizationId,

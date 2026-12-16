@@ -1,3 +1,4 @@
+import { IsDay } from "../../../common/decorators/field.decorator";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Transform, Type } from "class-transformer";
 import {
@@ -16,11 +17,11 @@ import {
   MaxLength,
   Min,
   ValidateNested,
+  IsNotEmpty,
 } from "class-validator";
 import { QUANTITY_PATTERN, STOCK_INVOICE_KINDS, INVOICE_STATUSES } from "@biometric/shared";
 import { Trimmed } from "../../../common/decorators/field.decorator";
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_MSG = { message: "Use a date like 2026-12-31." };
 const MONEY = /^\d{1,10}(\.\d{1,2})?$/;
 const MONEY_MSG = { message: "Enter an amount with at most two decimals." };
@@ -45,7 +46,7 @@ export class SupplierDto {
 
 export class ProductDto {
   @ApiProperty() @Trimmed() @IsString() @MaxLength(150) name!: string;
-  @ApiProperty({ description: "Stock code, unique in the company" }) @Trimmed() @IsString() @MaxLength(50) sku!: string;
+  @ApiProperty({ description: "Stock code, unique in the company" }) @Trimmed() @IsString() @IsNotEmpty() @MaxLength(50) sku!: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(64) barcode?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsUUID() categoryId?: string | null;
   @ApiPropertyOptional({ example: "pcs" }) @IsOptional() @IsString() @MaxLength(20) unit?: string;
@@ -85,7 +86,7 @@ export class InvoiceLineDto {
 export class StockInvoiceDto {
   @ApiProperty({ enum: STOCK_INVOICE_KINDS }) @IsIn(STOCK_INVOICE_KINDS) kind!: (typeof STOCK_INVOICE_KINDS)[number];
   @ApiProperty() @IsUUID() branchId!: string;
-  @ApiProperty({ example: "2026-12-14" }) @Matches(DATE, DATE_MSG) invoiceDate!: string;
+  @ApiProperty({ example: "2026-12-14" }) @IsDay(DATE_MSG) invoiceDate!: string;
   @ApiPropertyOptional({ description: "Needed for a purchase" }) @IsOptional() @IsUUID() supplierId?: string | null;
   @ApiPropertyOptional({ description: "The supplier's own invoice number" }) @IsOptional() @IsString() @MaxLength(60) supplierRef?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) notes?: string | null;
@@ -107,8 +108,8 @@ export class StockInvoiceListQueryDto {
   @ApiPropertyOptional({ enum: INVOICE_STATUSES }) @IsOptional() @IsIn(INVOICE_STATUSES) status?: (typeof INVOICE_STATUSES)[number];
   @ApiPropertyOptional() @IsOptional() @IsUUID() supplierId?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() branchId?: string;
-  @ApiPropertyOptional() @IsOptional() @Matches(DATE, DATE_MSG) from?: string;
-  @ApiPropertyOptional() @IsOptional() @Matches(DATE, DATE_MSG) to?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDay(DATE_MSG) from?: string;
+  @ApiPropertyOptional() @IsOptional() @IsDay(DATE_MSG) to?: string;
 }
 
 export class SupplierPaymentDto {
