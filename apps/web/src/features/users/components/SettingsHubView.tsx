@@ -171,7 +171,7 @@ export const SettingsHubView: React.FC<SettingsHubViewProps> = ({
       {/* Only the tab strip stays pinned while the page scrolls */}
       <div className="sticky -top-2 z-20 -mx-6 flex flex-wrap items-center justify-between gap-3 bg-panel/90 px-6 py-2 backdrop-blur lg:-top-2 lg:-mx-8 lg:px-8">
         <Tabs value={activeSubTab} onValueChange={(v) => onSubTabChange(v as SettingsSubTab)}>
-          <TabsList aria-label={tr("Settings sections")} className="h-auto max-w-full justify-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <TabsList aria-label={tr("Settings sections")} className="h-auto max-w-full flex-wrap justify-start rounded-3xl">
             {sections.map((sec) => {
               const SecIcon = sec.icon;
               return (
