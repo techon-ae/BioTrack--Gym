@@ -179,6 +179,9 @@ export const device_users = pgTable(
     // ZKTeco ADMS: when the member's photo was last sent to this machine as their face. A photo
     // saved later (`member_photos.updated_at`) is sent again.
     photo_sent_at: timestamp("photo_sent_at", { withTimezone: true }),
+    // Door access follows the plan: this member has no right to enter now, so they are kept off a
+    // push (ADMS) machine, which cannot switch a person off without deleting them.
+    access_blocked: boolean("access_blocked").default(false).notNull(),
     updated_at: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

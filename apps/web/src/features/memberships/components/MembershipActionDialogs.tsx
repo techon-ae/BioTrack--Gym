@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { FormDialog, FormSection, Input, Select } from "@biometric/ui";
+import { FormDialog, FormSection, Input, Select, Switch } from "@biometric/ui";
 import { fromCents, toCents } from "@biometric/shared";
 import { useSetupList } from "@/features/gym-setup/hooks/useSetupList";
 import { useMembershipAction } from "../hooks/useMemberships";
@@ -11,6 +11,8 @@ export type ReasonAction = "stop" | "cancel";
 interface ReasonDialogProps {
   action: { kind: ReasonAction; row: MembershipRow } | null;
   onClose: () => void;
+  /** The person may delete payments, so a cancel can give the money back. */
+  canRefund?: boolean;
 }
 
 const REASON_TEXT: Record<ReasonAction, { title: string; button: string; note: string }> = {
@@ -19,12 +21,19 @@ const REASON_TEXT: Record<ReasonAction, { title: string; button: string; note: s
 };
 
 /** Stop or cancel a membership, with an optional reason kept in its history. */
-export const ReasonDialog: React.FC<ReasonDialogProps> = ({ action, onClose }) => {
+export const ReasonDialog: React.FC<ReasonDialogProps> = ({ action, onClose, canRefund }) => {
   const [reason, setReason] = useState("");
-  useEffect(() => setReason(""), [action]);
+  const [refund, setRefund] = useState(true);
+  useEffect(() => {
+    setReason("");
+    setRefund(true);
+  }, [action]);
   const stop = useMembershipAction((id: string) => membershipsApi.stop(id, reason.trim()), tr("Could not stop it."));
-  const cancel = useMembershipAction((id: string) => membershipsApi.cancel(id, reason.trim()), tr("Could not cancel it."));
+  const cancel = useMembershipAction((id: string) => membershipsApi.cancel(id, reason.trim(), refundable && refund), tr("Could not cancel it."));
   if (!action) return null;
+  const paid = toCents(action.row.paidAmount);
+  // Only a cancel with money paid can give it back.
+  const refundable = action.kind === "cancel" && !!canRefund && paid > 0;
   const text = REASON_TEXT[action.kind];
   const run = action.kind === "stop" ? stop : cancel;
   return (
@@ -42,6 +51,15 @@ export const ReasonDialog: React.FC<ReasonDialogProps> = ({ action, onClose }) =
       }}
     >
       <Input label={tr("Reason")} placeholder={tr("Optional")} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
+      {refundable && (
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-line bg-surface px-4 py-3">
+          <div className="min-w-0">
+            <div className="text-[14px] font-medium text-ink">{tr("Give the money back")}</div>
+            <div className="mt-0.5 text-[13px] text-ink-3">{tr("Deletes the {v} paid for it, so the reports do not count it. The lines stay, marked as deleted.", { v: fromCents(paid) })}</div>
+          </div>
+          <Switch checked={refund} onCheckedChange={setRefund} aria-label={tr("Give the money back")} />
+        </div>
+      )}
     </FormDialog>
   );
 };
