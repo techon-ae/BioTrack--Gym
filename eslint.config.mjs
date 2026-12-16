@@ -32,7 +32,7 @@ export default tseslint.config(
 
   // Node: API and database tooling
   {
-    files: ["apps/api/**/*.ts", "packages/db/**/*.{ts,mjs}", "packages/config/**/*.ts"],
+    files: ["apps/api/**/*.ts", "apps/api/test/**/*.mjs", "packages/db/**/*.{ts,mjs}", "packages/config/**/*.ts"],
     languageOptions: { globals: globals.node },
     rules: {
       // Seed/reset/test scripts are CLI tools that report progress with console.log.
