@@ -422,7 +422,7 @@ export const AR: Record<string, string> = {
   "Search code, name, ID...": "ابحث بالرمز أو الاسم أو الرقم...",
   "All departments": "كل الأقسام",
   "No members found matching filter criteria.": "لا يوجد أعضاء مطابقون للتصفية.",
-  "Add a person to your payroll. Punches already made with their User ID on or after the join date are linked to them automatically.": "أضف شخصًا. تُربط به تلقائيًا التسجيلات السابقة برقم المستخدم من تاريخ الانضمام فصاعدًا.",
+  "Add a person to the gym. Punches already made with their User ID on or after the join date are linked to them automatically.": "أضف شخصًا. تُربط به تلقائيًا التسجيلات السابقة برقم المستخدم من تاريخ الانضمام فصاعدًا.",
   "Registering...": "جارٍ التسجيل...",
   "Punches with User ID": "التسجيلات برقم المستخدم",
   "from {v} on are linked to this person.": "من {v} فصاعدًا تُربط بهذا الشخص.",
