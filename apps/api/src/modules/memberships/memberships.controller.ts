@@ -12,6 +12,7 @@ import {
   InvoiceQueryDto,
   MembershipListQueryDto,
   PaymentInputDto,
+  CancelMembershipDto,
   ReasonDto,
   RenewMembershipDto,
   UpdateMembershipDto,
@@ -140,8 +141,8 @@ export class MembershipsController {
   @Post(":id/cancel")
   @HttpCode(HttpStatus.OK)
   @RequirePermission(["memberships", "delete"])
-  @ApiOperation({ summary: "Cancel a membership (kept, with its payments)" })
-  cancel(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) id: string, @Body() dto: ReasonDto) {
+  @ApiOperation({ summary: "Cancel a membership (kept). refundPayments also deletes its payments, which are kept marked with the reason" })
+  cancel(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) id: string, @Body() dto: CancelMembershipDto) {
     return this.actions.cancel(user, id, dto);
   }
 

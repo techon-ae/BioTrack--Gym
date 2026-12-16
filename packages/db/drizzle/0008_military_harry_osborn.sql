@@ -1,0 +1,1 @@
+ALTER TABLE "device_users" ADD COLUMN "access_blocked" boolean DEFAULT false NOT NULL;

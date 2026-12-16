@@ -18,6 +18,7 @@ import {
   discountCents,
   discountUsable,
   fromCents,
+  hasPermission,
   membershipInvoiceNumber,
   normalizePermittedDays,
   planEndDate,
@@ -32,7 +33,7 @@ import type { DbOrTx } from "../../common/utils/db-or-tx";
 import { assertBranchesWritable, memberWhere, scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { auditLine, orgOf, writeAudit } from "../gym-setup/setup-util";
-import type { CreateMembershipDto, PaymentInputDto, ReasonDto, RenewMembershipDto, UpdateMembershipDto } from "./dto/memberships.dto";
+import type { CancelMembershipDto, CreateMembershipDto, PaymentInputDto, ReasonDto, RenewMembershipDto, UpdateMembershipDto } from "./dto/memberships.dto";
 import { MembershipsService } from "./memberships.service";
 import { loadGymRules } from "../gym-settings/gym-rules";
 
@@ -363,17 +364,36 @@ export class MembershipActionsService {
     return { ...saved, message: `Renewed as ${saved.invoiceNumber}.` };
   }
 
-  async cancel(user: UserResponseDto, id: string, dto: ReasonDto) {
+  async cancel(user: UserResponseDto, id: string, dto: CancelMembershipDto) {
+    if (dto.refundPayments && !hasPermission(user.permissions?.modules, "payments", "delete")) {
+      throw new ForbiddenException("You need the right to delete payments to give the money back. Cancel without it, or ask someone who has it.");
+    }
     const today = await this.memberships.today(orgOf(user));
+    let refunded = { count: 0, cents: 0 };
     await this.db.transaction(async (tx) => {
       const sub = await this.locked(tx, user, id);
       if (sub.status === "CANCELLED") throw new BadRequestException("This membership is already cancelled.");
       await this.assertStaffMayChange(tx, user, sub);
       await tx.update(s).set({ status: "CANCELLED", stopped_on: null, updated_at: new Date() }).where(eq(s.id, id));
       await this.event(tx, user, id, "CANCELLED", today, sub.endDate, sub.endDate, dto.reason);
-      await writeAudit(tx, auditLine(user, "MEMBERSHIP_CANCELLED", "member_subscriptions", id, { invoice: sub.invoiceNumber }));
+      if (dto.refundPayments) {
+        // The lines stay, marked with the reason, so the money trail is complete (same as deleting a payment).
+        const voided = await tx
+          .update(payments)
+          .set({ voided_at: new Date(), void_reason: `Membership ${sub.invoiceNumber} cancelled${dto.reason ? `: ${dto.reason}` : ""}`.slice(0, 300) })
+          .where(and(eq(payments.subscription_id, id), sql`${payments.voided_at} IS NULL`))
+          .returning({ amount: payments.amount });
+        refunded = { count: voided.length, cents: voided.reduce((sum, v) => sum + toCents(v.amount), 0) };
+      }
+      await writeAudit(
+        tx,
+        auditLine(user, "MEMBERSHIP_CANCELLED", "member_subscriptions", id, { invoice: sub.invoiceNumber, ...(dto.refundPayments ? { paymentsDeleted: refunded.count, amount: fromCents(refunded.cents) } : {}) })
+      );
     });
-    return { id, message: "Membership cancelled." };
+    return {
+      id,
+      message: refunded.count ? `Membership cancelled. ${refunded.count} payment(s) totalling ${fromCents(refunded.cents)} were deleted: give the money back.` : "Membership cancelled.",
+    };
   }
 
   /** Take (part of) what is still owed. */

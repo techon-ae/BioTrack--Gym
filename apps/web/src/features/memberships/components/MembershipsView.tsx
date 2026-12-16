@@ -152,7 +152,7 @@ export const MembershipsView: React.FC<MembershipsViewProps> = ({ can, branches 
       />
 
       <MembershipDialog mode={dialog} today={today} onClose={() => setDialog(null)} />
-      <ReasonDialog action={reason} onClose={() => setReason(null)} />
+      <ReasonDialog action={reason} onClose={() => setReason(null)} canRefund={can("payments", "delete")} />
       <PaymentDialog row={paying} onClose={() => setPaying(null)} />
       <MembershipDetailDialog id={viewing} onClose={() => setViewing(null)} />
     </div>

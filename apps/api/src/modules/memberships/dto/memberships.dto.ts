@@ -3,6 +3,7 @@ import { Transform, Type } from "class-transformer";
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsOptional,
@@ -86,6 +87,13 @@ export class RenewMembershipDto extends MembershipTermsDto {
 
 export class ReasonDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(300) reason?: string;
+}
+
+export class CancelMembershipDto extends ReasonDto {
+  @ApiPropertyOptional({ description: "Also delete (void) the payments taken for it, because the money is given back. Needs the payments delete right. The lines are kept, marked with the reason." })
+  @IsOptional()
+  @IsBoolean()
+  refundPayments?: boolean;
 }
 
 export class InvoiceQueryDto {

@@ -171,7 +171,7 @@ export const membershipsApi = {
   renew: (id: string, input: RenewMembershipInput) => post<Saved & { invoiceNumber: string }>(`/memberships/${id}/renew`, input),
   stop: (id: string, reason: string) => post<Saved>(`/memberships/${id}/stop`, { reason: reason || undefined }),
   activate: (id: string) => post<Saved>(`/memberships/${id}/activate`, {}),
-  cancel: (id: string, reason: string) => post<Saved>(`/memberships/${id}/cancel`, { reason: reason || undefined }),
+  cancel: (id: string, reason: string, refundPayments = false) => post<Saved>(`/memberships/${id}/cancel`, { reason: reason || undefined, refundPayments: refundPayments || undefined }),
   pay: (id: string, input: PaymentInput) => post<Saved>(`/memberships/${id}/payments`, input),
   exportExcel: (f: MembershipFilters) => downloadFile(`/memberships/export${filterQuery(f)}`, "memberships.xlsx"),
   /** Opens the invoice PDF in a new tab. */

@@ -5,6 +5,7 @@ import { deviceName, endedPins, pinDeviceProblem, pinProblem } from "@biometric/
 import { DatabaseService } from "../../database/database.service";
 import { MembersService } from "../members/members.service";
 import { AccessRulesService } from "../access-rules/access-rules.service";
+import { DeviceUsersService } from "../device-users/device-users.service";
 import { DeviceSyncSignal } from "./device-sync-signal";
 
 /** Department that members found on a device are put in until HR moves them. */
@@ -71,7 +72,8 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     private readonly databaseService: DatabaseService,
     private readonly membersService: MembersService,
     private readonly signal: DeviceSyncSignal,
-    private readonly accessRules: AccessRulesService
+    private readonly accessRules: AccessRulesService,
+    private readonly deviceUsers: DeviceUsersService
   ) {}
 
   private get db() {
@@ -155,6 +157,7 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
 
   /** Syncs every PULL terminal (of one company when given). One failing terminal never stops the rest. */
   async syncAll(organizationId?: string) {
+    await this.gatePushTerminals(organizationId);
     let list: SyncDevice[];
     try {
       list = await this.pullDevices(organizationId);
@@ -173,6 +176,79 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
         this.busy.delete(device.id);
       }
     }
+  }
+
+  /**
+   * Door access follows the plan on push (ADMS) terminals. They cannot switch a person off, so a member
+   * with no right to enter is taken off the terminal (their fingerprints there go with them) and put back
+   * when the right returns. Terminal admins stay. With the rule off, everyone held back is put back.
+   */
+  async gatePushTerminals(organizationId?: string) {
+    let terminals: { id: string; organizationId: string; branchId: string; timezone: string }[];
+    try {
+      terminals = await this.db
+        .select({ id: devices.id, organizationId: devices.organization_id, branchId: devices.branch_id, timezone: branches.timezone })
+        .from(devices)
+        .innerJoin(organizations, eq(devices.organization_id, organizations.id))
+        .innerJoin(branches, eq(devices.branch_id, branches.id))
+        .where(
+          and(
+            eq(devices.protocol, "ZKTECO_ADMS"),
+            eq(devices.is_active, true),
+            eq(devices.sync_users, true),
+            sql`${devices.removed_at} IS NULL`,
+            inArray(organizations.status, ["TRIAL", "ACTIVE"]),
+            organizationId ? eq(devices.organization_id, organizationId) : undefined
+          )
+        );
+    } catch (err) {
+      this.log.warn(`Could not list push terminals for door access: ${errorText(err)}`);
+      return;
+    }
+    for (const t of terminals) {
+      try {
+        await runWithTenant(t.organizationId, () => this.gatePushTerminal(t));
+      } catch (err) {
+        this.reportOnce(`gate:${t.id}`, `Door access on push terminal ${t.id} failed: ${errorText(err)}`);
+      }
+    }
+  }
+
+  private async gatePushTerminal(t: { id: string; organizationId: string; branchId: string; timezone: string }) {
+    const access = await this.accessRules.forTerminal(t);
+    const held = await this.db.execute<{ member_id: string }>(
+      sql`SELECT member_id FROM device_users WHERE device_id = ${t.id}::uuid AND access_blocked`
+    );
+    const heldIds = new Set(held.rows.map((r) => r.member_id));
+    let blocked = new Set<string>();
+    if (access.decide) {
+      const rows = await this.db
+        .select({ id: members.id, privilege: members.device_privilege })
+        .from(members)
+        .where(and(eq(members.organization_id, t.organizationId), eq(members.branch_id, t.branchId), eq(members.status, "ACTIVE")));
+      blocked = new Set(rows.filter((r) => r.privilege !== "ADMIN" && !access.decide!(r.id).allowed).map((r) => r.id));
+    }
+    const toBlock = [...blocked].filter((id) => !heldIds.has(id));
+    const toUnblock = [...heldIds].filter((id) => !blocked.has(id));
+    if (toBlock.length === 0 && toUnblock.length === 0) return;
+    const uuids = (ids: string[]) => sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
+    await this.db.transaction(async (tx) => {
+      if (toBlock.length > 0) {
+        // A person who was never on the terminal still gets a row, or the next member change would add them.
+        await tx.execute(sql`
+          INSERT INTO device_users (organization_id, device_id, member_id, pin, name, wanted, state, access_blocked, done_at)
+          SELECT e.organization_id, ${t.id}::uuid, e.id, e.device_pin, left(concat_ws(' ', e.first_name, e.last_name), 100), 'ABSENT', 'DONE', true, now()
+          FROM members e WHERE e.id IN (${uuids(toBlock)})
+          ON CONFLICT (device_id, member_id) DO UPDATE SET access_blocked = true, updated_at = now()`);
+        await this.deviceUsers.planMembers(tx, t.organizationId, toBlock);
+        this.log.log(`Door access: ${toBlock.length} member(s) taken off push terminal ${t.id} (no right to enter now)`);
+      }
+      if (toUnblock.length > 0) {
+        await tx.execute(sql`UPDATE device_users SET access_blocked = false, updated_at = now() WHERE device_id = ${t.id}::uuid AND member_id IN (${uuids(toUnblock)})`);
+        await this.deviceUsers.planMembers(tx, t.organizationId, toUnblock);
+        this.log.log(`Door access: ${toUnblock.length} member(s) put back on push terminal ${t.id}`);
+      }
+    });
   }
 
   /** Syncs one PULL terminal now and says what changed; null when it is not one the server reads. */

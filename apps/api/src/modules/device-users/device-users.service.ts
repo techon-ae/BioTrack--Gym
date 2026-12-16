@@ -49,6 +49,7 @@ export class DeviceUsersService {
       JOIN devices d ON d.organization_id = e.organization_id AND d.branch_id = e.branch_id
                     AND d.is_active AND d.sync_users
       WHERE e.organization_id = ${organizationId}::uuid AND e.id IN (${ids}) AND e.status = 'ACTIVE'
+        AND NOT EXISTS (SELECT 1 FROM device_users b WHERE b.device_id = d.id AND b.member_id = e.id AND b.access_blocked)
       ON CONFLICT (device_id, member_id) DO UPDATE SET
         previous_pin = CASE
           WHEN device_users.pin = excluded.pin THEN device_users.previous_pin
@@ -74,11 +75,11 @@ export class DeviceUsersService {
     // machine are simply dropped, the rest get a delete command.
     const notWanted = sql`
       device_users.organization_id = ${organizationId}::uuid AND device_users.member_id IN (${ids})
-      AND NOT EXISTS (
+      AND (device_users.access_blocked OR NOT EXISTS (
         SELECT 1 FROM members e JOIN devices d ON d.organization_id = e.organization_id AND d.branch_id = e.branch_id
                                               AND d.is_active AND d.sync_users
         WHERE e.id = device_users.member_id AND d.id = device_users.device_id AND e.status = 'ACTIVE'
-      )`;
+      ))`;
     await db.execute(sql`DELETE FROM device_users WHERE ${notWanted} AND state = 'UNSUPPORTED'`);
     await db.execute(sql`
       UPDATE device_users SET wanted = 'ABSENT', state = 'PENDING', command_seq = nextval('device_user_cmd_seq'),
@@ -256,7 +257,9 @@ export class DeviceUsersService {
           })
           .where(current);
       } else if (part === USER_PART.DELETE) {
-        await db.delete(device_users).where(and(current, eq(device_users.wanted, "ABSENT")));
+        // A person held back by door access keeps their row (state DONE): it remembers that they are off the machine.
+        await db.update(device_users).set({ state: "DONE", last_error: null, done_at: sql`now()`, updated_at: sql`now()` }).where(and(current, eq(device_users.wanted, "ABSENT"), eq(device_users.access_blocked, true)));
+        await db.delete(device_users).where(and(current, eq(device_users.wanted, "ABSENT"), eq(device_users.access_blocked, false)));
       } else {
         await db
           .update(device_users)

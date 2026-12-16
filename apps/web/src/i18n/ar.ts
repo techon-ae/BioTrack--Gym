@@ -1386,6 +1386,8 @@ export const AR: Record<string, string> = {
   "Stop": "إيقاف مؤقت",
   "The days it stays stopped are added to the end date when it is activated again.": "تُضاف أيام الإيقاف إلى تاريخ الانتهاء عند إعادة التفعيل.",
   "Cancel membership": "إلغاء العضوية",
+  "Give the money back": "إرجاع المبلغ",
+  "Deletes the {v} paid for it, so the reports do not count it. The lines stay, marked as deleted.": "يحذف المبلغ المدفوع {v} لهذه العضوية حتى لا تحتسبه التقارير. تبقى السطور محفوظة وعليها علامة الحذف.",
   "A cancelled membership cannot be used or activated again.": "لا يمكن استخدام العضوية الملغاة أو إعادة تفعيلها.",
   "Could not stop it.": "تعذّر الإيقاف.",
   "Could not cancel it.": "تعذّر الإلغاء.",
