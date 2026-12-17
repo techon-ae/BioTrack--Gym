@@ -12,6 +12,8 @@ interface ReportFilterBarProps {
   onChange: (patch: Partial<ReportFilterState>) => void;
   /** A monthly report: one month is picked instead of a range of dates. */
   monthly: boolean;
+  /** A report as of today: no dates to pick. */
+  asOf?: boolean;
   /** The quick date choices this report offers ("Custom" is added). */
   dates: ReportDatePreset[];
   /** The "who" filters this report offers. */
@@ -50,13 +52,13 @@ const MemberPicker: React.FC<{ value: ReportFilterState; onChange: (patch: Parti
 };
 
 /** Which days (or which month), then who: name, department and group (or one member). */
-export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChange, monthly, dates, filters, options, branchPicked, problem }) => {
+export const ReportFilterBar: React.FC<ReportFilterBarProps> = ({ value, onChange, monthly, asOf, dates, filters, options, branchPicked, problem }) => {
   const max = today();
   const has = (key: ReportFilterKey) => filters.includes(key);
   return (
     <div className="space-y-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-        {monthly ? (
+        {asOf ? null : monthly ? (
           <div className="sm:w-44">
             <label htmlFor="report-month" className="sr-only">
               {tr("Month")}

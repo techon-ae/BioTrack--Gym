@@ -10,6 +10,20 @@ export interface MemberProfileValues {
   passportNo: string;
   cardNo: string;
   referenceNo: string;
+  nationality: string;
+  nationalId: string;
+  idExpiryDate: string;
+  address: string;
+  city: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+  bloodGroup: string;
+  heightCm: string;
+  weightKg: string;
+  medicalNotes: string;
+  fitnessGoal: string;
+  source: string;
+  notes: string;
   devicePrivilege: string;
 }
 

@@ -78,6 +78,13 @@
       "when": 1797504055596,
       "tag": "0010_next_due_date",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797506610747,
+      "tag": "0011_member_fitness",
+      "breakpoints": true
     }
   ]
 }

@@ -54,6 +54,11 @@ export const REPORT_KINDS = [
   "product_sales",
   "sales",
   "day_passes",
+  "collections",
+  "outstanding_dues",
+  "member_list",
+  "absent_members",
+  "stock_on_hand",
 ] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
@@ -62,8 +67,8 @@ export interface ReportDefinition {
   group: ReportGroup;
   label: string;
   description: string;
-  /** "month": the dates are one calendar month, picked as a month. */
-  period: "range" | "month";
+  /** "month": the dates are one calendar month, picked as a month. "now": no dates, the report is as of today. */
+  period: "range" | "month" | "now";
   /**
    * Quick date choices for a range report, the first being the one it opens on ("Custom" is always
    * offered too). A month report has none: it picks a month.
@@ -92,7 +97,7 @@ const PEOPLE_FILTERS: ReportFilterKey[] = ["search", "department", "group"];
 const PUNCH_DATES: ReportDatePreset[] = ["today", "yesterday", "week"];
 
 /** The quick date choices a report offers (none for a month report). */
-export const reportDates = (def: ReportDefinition): ReportDatePreset[] => (def.period === "month" ? [] : (def.dates ?? PUNCH_DATES));
+export const reportDates = (def: ReportDefinition): ReportDatePreset[] => (def.period === "month" || def.period === "now" ? [] : (def.dates ?? PUNCH_DATES));
 
 /** The "who" filters a report offers. */
 export const reportFilters = (def: ReportDefinition): ReportFilterKey[] => def.filters ?? PEOPLE_FILTERS;
@@ -389,6 +394,103 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
       col("fee", "Fee", "money"),
       col("status", "Status"),
       col("by", "Sold by"),
+    ],
+  },
+  {
+    kind: "collections",
+    group: "accounts",
+    label: "Collections",
+    description: "Money received per day, payment method and cashier.",
+    period: "range",
+    dates: SALES_DATES,
+    filters: [],
+    columns: [
+      col("date", "Date"),
+      col("method", "Paid by"),
+      col("received_by", "Received by"),
+      col("branch", "Branch"),
+      col("payments", "Payments", "number"),
+      col("amount", "Amount", "money"),
+    ],
+  },
+  {
+    kind: "outstanding_dues",
+    group: "accounts",
+    label: "Outstanding dues",
+    description: "Every membership and shop sale with money still owed, oldest promise first.",
+    period: "now",
+    filters: ["search"],
+    columns: [
+      col("type", "Type"),
+      col("number", "Number"),
+      col("code", "Code"),
+      col("member", "Member"),
+      col("mobile", "Mobile"),
+      col("branch", "Branch"),
+      col("sold", "Sold", "date"),
+      col("total", "Total", "money"),
+      col("paid", "Paid", "money"),
+      col("balance", "Owed", "money"),
+      col("due", "Promised for", "date"),
+      col("days_overdue", "Days overdue", "number"),
+    ],
+  },
+  {
+    kind: "member_list",
+    group: "memberships",
+    label: "Member list",
+    description: "Every member with the plan they are on, when it ends and what they owe.",
+    period: "now",
+    filters: ["search", "group"],
+    columns: [
+      col("code", "Code"),
+      col("member", "Member"),
+      col("mobile", "Mobile"),
+      col("email", "Email"),
+      col("branch", "Branch"),
+      col("status", "Status"),
+      col("joined", "Joined", "date"),
+      col("plan", "Plan"),
+      col("plan_ends", "Plan ends", "date"),
+      col("balance", "Owed", "money"),
+    ],
+  },
+  {
+    kind: "absent_members",
+    group: "memberships",
+    label: "Absent members",
+    description: "Members with a running plan who have not been in for 7 days or more, longest away first.",
+    period: "now",
+    filters: ["search"],
+    columns: [
+      col("code", "Code"),
+      col("member", "Member"),
+      col("mobile", "Mobile"),
+      col("branch", "Branch"),
+      col("plan", "Plan"),
+      col("plan_ends", "Plan ends", "date"),
+      col("last_visit", "Last visit", "date"),
+      col("days_absent", "Days away", "number"),
+    ],
+  },
+  {
+    kind: "stock_on_hand",
+    group: "inventory",
+    label: "Stock on hand",
+    description: "What is in stock per product and branch, with its value at cost price.",
+    period: "now",
+    filters: ["search"],
+    columns: [
+      col("product", "Product"),
+      col("sku", "SKU"),
+      col("category", "Group"),
+      col("branch", "Branch"),
+      col("on_hand", "On hand", "number"),
+      col("unit", "Unit"),
+      col("cost", "Cost", "money"),
+      col("value", "Value", "money"),
+      col("reorder_level", "Reorder at", "number"),
+      col("status", "Status"),
     ],
   },
 ];

@@ -22,7 +22,7 @@ export const paidFor = (target: "subscription_id" | "invoice_id", id: Parameters
   sql`COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.${sql.raw(target)} = ${id} AND p.voided_at IS NULL), 0)`;
 
 /** Sales to walk-ins have no member: only people allowed to see every customer or a whole branch see them. */
-function shopCustomerWhere(scope: ResolvedScope): Sql | undefined {
+export function shopCustomerWhere(scope: ResolvedScope): Sql | undefined {
   const by = scope.members.by;
   return by === "ALL" || by === "BRANCH" ? undefined : memberWhere(scope);
 }

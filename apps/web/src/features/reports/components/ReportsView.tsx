@@ -25,7 +25,7 @@ import { errorMessage } from "@/lib/error-message";
 import type { CanFn } from "../../auth/lib/permissions";
 import { useAuth } from "../../auth/hooks/useAuth";
 import { ScheduledReportsButton } from "./schedules/ScheduledReportsButton";
-import { presetRange, rangeProblem } from "@/lib/dates";
+import { presetRange, rangeProblem, today } from "@/lib/dates";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { datesFor, useReportFilters } from "../hooks/useReportFilters";
 import { useReport, useReportColumns, useReportDownload, useReportOptions } from "../hooks/useReports";
@@ -62,6 +62,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
   const { filters, change, clear, page, setPage } = useReportFilters();
   const definition = reportDefinition(kind)!;
   const monthly = definition.period === "month";
+  // "As of now" reports have no dates: they are read for today.
+  const asOf = definition.period === "now";
   const options = useReportOptions();
   const download = useReportDownload();
   // Hidden columns per report, kept in this browser; the files are made with the same columns.
@@ -84,8 +86,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, startOn]);
 
-  const { from, to } = datesFor(filters, monthly);
-  const problem = monthly ? null : rangeProblem(from, to, MAX_REPORT_RANGE_DAYS);
+  const { from, to } = asOf ? { from: today(), to: today() } : datesFor(filters, monthly);
+  const problem = monthly || asOf ? null : rangeProblem(from, to, MAX_REPORT_RANGE_DAYS);
   const params = useMemo(
     () => ({
       kind,
@@ -139,6 +141,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({ can, branch, search })
                 value={filters}
                 onChange={change}
                 monthly={monthly}
+                asOf={asOf}
                 dates={dateChoices}
                 filters={allowed}
                 options={options.data}

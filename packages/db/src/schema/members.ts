@@ -64,6 +64,11 @@ export const members = pgTable(
     height_cm: numeric("height_cm", { precision: 5, scale: 1 }),
     weight_kg: numeric("weight_kg", { precision: 5, scale: 1 }),
     medical_notes: text("medical_notes"),
+    // The date the national ID or Emirates ID runs out.
+    id_expiry_date: date("id_expiry_date"),
+    // What they train for (FITNESS_GOALS in shared) and how they first heard of the gym (MEMBER_SOURCES).
+    fitness_goal: varchar("fitness_goal", { length: 30 }),
+    source: varchar("source", { length: 30 }),
     notes: text("notes"),
     // Who brought them (another member).
     referred_by_member_id: uuid("referred_by_member_id").references((): AnyPgColumn => members.id, {

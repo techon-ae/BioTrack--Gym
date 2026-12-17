@@ -1,4 +1,4 @@
-import { and, eq, invoice_lines, invoices, product_categories, products, sql } from "@biometric/db";
+import { and, branches, eq, invoice_lines, invoices, product_categories, products, sql } from "@biometric/db";
 import { branchWhere } from "../../../common/scope/scope-filter";
 import type { ReportContext, ReportQuery } from "../report-sql";
 
@@ -112,5 +112,37 @@ export function dayPasses(ctx: ReportContext): ReportQuery {
         like ? sql`(${I.number} ILIKE ${like} OR COALESCE(${I.notes}, '') ILIKE ${like} OR m.first_name ILIKE ${like} OR m.last_name ILIKE ${like})` : undefined
       )}`,
     order: sql.raw(`r."date" DESC, r."_at" DESC, r."_id" DESC`),
+  };
+}
+
+/**
+ * Stock on hand per product and branch (the sum of every stock movement), with its value at cost price.
+ * Only products that are counted; a product with no movements at a branch shows 0.
+ */
+export function stockOnHand(ctx: ReportContext): ReportQuery {
+  return {
+    inner: sql`SELECT
+        ${P.name} AS "product", ${P.sku} AS "sku", COALESCE(${product_categories.name}, '') AS "category", ${branches.name} AS "branch",
+        COALESCE(sm.qty, 0)::float8 AS "on_hand", ${P.unit} AS "unit",
+        ${P.cost_price}::float8 AS "cost",
+        round(COALESCE(sm.qty, 0) * ${P.cost_price}, 2)::float8 AS "value",
+        COALESCE(${P.reorder_level}, 0)::float8 AS "reorder_level",
+        (CASE WHEN COALESCE(sm.qty, 0) <= 0 THEN 'Out of stock'
+              WHEN ${P.reorder_level} IS NOT NULL AND COALESCE(sm.qty, 0) <= ${P.reorder_level} THEN 'Low' ELSE 'OK' END) AS "status"
+      FROM ${P}
+      CROSS JOIN ${branches}
+      LEFT JOIN ${product_categories} ON ${product_categories.id} = ${P.category_id}
+      LEFT JOIN LATERAL (
+        SELECT SUM(m.quantity) AS qty FROM stock_movements m WHERE m.product_id = ${P.id} AND m.branch_id = ${branches.id}
+      ) sm ON true
+      WHERE ${and(
+        eq(P.organization_id, ctx.organizationId),
+        sql`${P.track_stock} AND ${P.is_active}`,
+        and(eq(branches.organization_id, ctx.organizationId), eq(branches.is_active, true)),
+        branchWhere(ctx.scope, branches.id),
+        ctx.filters.branchId ? eq(branches.id, ctx.filters.branchId) : undefined,
+        productSearch(ctx.filters.search)
+      )}`,
+    order: sql.raw(`r."product", r."branch"`),
   };
 }

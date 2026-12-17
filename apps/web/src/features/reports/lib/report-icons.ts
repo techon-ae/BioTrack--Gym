@@ -29,4 +29,9 @@ export const REPORT_ICON: Record<ReportKind, ReportIcon> = {
   product_sales: TrendingUp,
   sales: Receipt,
   day_passes: Ticket,
+  collections: Wallet,
+  outstanding_dues: Receipt,
+  member_list: Users,
+  absent_members: UserMinus,
+  stock_on_hand: Package,
 };

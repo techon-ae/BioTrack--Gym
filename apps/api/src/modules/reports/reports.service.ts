@@ -20,6 +20,7 @@ import { departmentWhere, memberWhere } from "../../common/scope/scope-filter";
 import { fullName, nameOrCode, type ReportContext, type ReportQuery } from "./report-sql";
 import type { ReportQueryDto } from "./dto";
 import * as punchReports from "./queries/punch-reports";
+import * as deskReports from "./queries/desk-reports";
 import * as inventoryReports from "./queries/inventory-reports";
 import * as accountReports from "./queries/account-reports";
 import { optionPaging, type OptionPaging } from "../../common/utils/option-paging";
@@ -44,6 +45,11 @@ const QUERIES: Record<ReportKind, Builder> = {
   product_sales: inventoryReports.productSales,
   sales: inventoryReports.sales,
   day_passes: inventoryReports.dayPasses,
+  collections: deskReports.collections,
+  outstanding_dues: deskReports.outstandingDues,
+  member_list: deskReports.memberList,
+  absent_members: deskReports.absentMembers,
+  stock_on_hand: inventoryReports.stockOnHand,
 };
 
 const DEFAULT_PAGE_SIZE = 50;
@@ -69,6 +75,8 @@ export class ReportsService {
   private dates(kind: ReportKind, q: ReportQueryDto): { from: string; to: string } {
     if (!isRealDate(q.from) || !isRealDate(q.to)) throw new BadRequestException("Enter valid dates.");
     if (reportDefinition(kind)?.period === "month") return monthRange(q.from);
+    // A report "as of now" has no dates: the day the client sends (its today) is the day it is read for.
+    if (reportDefinition(kind)?.period === "now") return { from: q.to, to: q.to };
     if (q.to < q.from) throw new BadRequestException("The end date cannot be before the start date.");
     if (daysBetween(q.from, q.to) + 1 > MAX_REPORT_RANGE_DAYS) {
       throw new BadRequestException(`Choose at most ${MAX_REPORT_RANGE_DAYS} days.`);

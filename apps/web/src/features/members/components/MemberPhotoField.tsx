@@ -51,12 +51,12 @@ export const MemberPhotoField: React.FC<MemberPhotoFieldProps> = ({
   const hasPhoto = Boolean(photo) || (Boolean(existingUrl) && !removeExisting);
 
   return (
-    <FormField label={tr("Photo")} htmlFor="member-photo" hint={tr("Shown as the member picture in the app.")}>
-      <div className="flex items-center gap-3">
-        <div className="w-16 h-16 rounded-full bg-slate-50 border border-dashed border-slate-300 overflow-hidden flex items-center justify-center shrink-0">
-          {shown ? <img src={shown} alt={tr("Member")} className="w-full h-full object-cover" /> : <User className="w-7 h-7 text-slate-400" />}
+    <div className="flex flex-col items-center gap-2" title={tr("Shown as the member picture in the app.")}>
+      <div className="flex flex-col items-center gap-2">
+        <div className="w-24 h-24 rounded-full bg-slate-50 border border-dashed border-slate-300 overflow-hidden flex items-center justify-center shrink-0">
+          {shown ? <img src={shown} alt={tr("Member")} className="w-full h-full object-cover" /> : <User className="w-9 h-9 text-slate-400" />}
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-1">
           <Button variant="outline" size="sm" type="button" onClick={() => input.current?.click()}>
             {hasPhoto ? tr("Change") : tr("Upload photo")}
           </Button>
@@ -86,6 +86,6 @@ export const MemberPhotoField: React.FC<MemberPhotoFieldProps> = ({
           }}
         />
       </div>
-    </FormField>
+    </div>
   );
 };

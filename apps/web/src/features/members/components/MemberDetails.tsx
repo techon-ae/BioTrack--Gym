@@ -1,6 +1,7 @@
 import React from "react";
 import { Card } from "@biometric/ui";
 import type { MemberRecord } from "@biometric/shared";
+import { FITNESS_GOAL_LABEL, MEMBER_SOURCE_LABEL, ageOn, bmiBand, bmiOf } from "@biometric/shared";
 import { tr } from "@/i18n";
 
 const GENDER = { MALE: "Male", FEMALE: "Female", OTHER: "Other" } as const;
@@ -20,7 +21,10 @@ const Group: React.FC<{ title: string; rows: [string, string | null | undefined]
 );
 
 /** Everything saved about the person. */
-export const MemberDetails: React.FC<{ member: MemberRecord }> = ({ member: e }) => (
+export const MemberDetails: React.FC<{ member: MemberRecord }> = ({ member: e }) => {
+  const age = e.birthDate ? ageOn(e.birthDate, new Date().toISOString().slice(0, 10)) : null;
+  const bmi = bmiOf(Number(e.heightCm), Number(e.weightKg));
+  return (
   <Card className="space-y-6 border border-slate-200 bg-white p-5">
     <Group
       title={tr("Work")}
@@ -39,8 +43,27 @@ export const MemberDetails: React.FC<{ member: MemberRecord }> = ({ member: e })
         ["Phone", e.phone],
         ["Gender", e.gender ? tr(GENDER[e.gender]) : null],
         ["Date of birth", e.birthDate],
+        ["Age", age === null ? null : String(age)],
+        ["Nationality", e.nationality],
+        ["ID number", e.nationalId],
+        ["ID expires", e.idExpiryDate],
         ["Passport number", e.passportNo],
         ["Reference number", e.referenceNo],
+        ["Address", [e.address, e.city].filter(Boolean).join(", ")],
+        ["Emergency contact", [e.emergencyContactName, e.emergencyContactPhone].filter(Boolean).join(" · ")],
+        ["How they heard of us", e.source ? tr(MEMBER_SOURCE_LABEL[e.source as keyof typeof MEMBER_SOURCE_LABEL] ?? e.source) : null],
+      ]}
+    />
+    <Group
+      title={tr("Fitness and health")}
+      rows={[
+        ["Height", e.heightCm ? `${e.heightCm} cm` : null],
+        ["Weight", e.weightKg ? `${e.weightKg} kg` : null],
+        ["BMI", bmi ? `${bmi.toFixed(1)} (${tr(bmiBand(bmi))})` : null],
+        ["Blood group", e.bloodGroup],
+        ["Goal", e.fitnessGoal ? tr(FITNESS_GOAL_LABEL[e.fitnessGoal as keyof typeof FITNESS_GOAL_LABEL] ?? e.fitnessGoal) : null],
+        ["Medical notes", e.medicalNotes],
+        ["Notes", e.notes],
       ]}
     />
     <Group
@@ -52,4 +75,5 @@ export const MemberDetails: React.FC<{ member: MemberRecord }> = ({ member: e })
     />
     <Group title={tr("Messages")} rows={[["WhatsApp", e.whatsappOptIn === false ? tr("Off for this member") : tr("On")]]} />
   </Card>
-);
+  );
+};

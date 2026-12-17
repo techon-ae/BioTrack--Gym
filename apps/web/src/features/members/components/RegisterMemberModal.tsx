@@ -17,6 +17,7 @@ import {
   ReferenceField,
   type MemberProfileValues,
 } from "./MemberProfileFields";
+import { ContactExtraFields, FitnessSection, IdentityFields, SourceField } from "./MemberFitnessFields";
 import { useMemberRules } from "../hooks/useMemberRules";
 import { tr } from "@/i18n";
 
@@ -104,9 +105,9 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
         </TabsList>
         <TabsContent value="profile" className="space-y-5">
       <FormSection title={tr("Personal")}>
-        <div className="sm:col-span-2">
+        <div className="flex gap-5 sm:col-span-2">
           <MemberPhotoField photo={photo} onChange={onPhotoChange} />
-        </div>
+          <div className="grid flex-1 content-start gap-4 sm:grid-cols-2">
         <FormField label={tr("First Name")} htmlFor="register-first-name" required>
           <Input
             id="register-first-name"
@@ -136,9 +137,12 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
             }}
           />
         </FormField>
+          </div>
+        </div>
         <GenderField values={memberData} onChange={set} />
         <BirthdayField values={memberData} onChange={set} />
         <PassportField values={memberData} onChange={set} />
+        <IdentityFields values={memberData} onChange={set} />
       </FormSection>
 
       <FormSection title={tr("Contact")}>
@@ -149,7 +153,10 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
         <FormField label={tr("Other phone")} htmlFor="register-phone">
           <Input id="register-phone" value={memberData.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+971 4 123 4567" />
         </FormField>
+        <ContactExtraFields values={memberData} onChange={set} />
       </FormSection>
+
+      <FitnessSection values={memberData} onChange={set} />
 
       <FormSection title={tr("Membership details")}>
         {branchesList.filter((b) => b.isActive).length > 1 && (
@@ -166,6 +173,7 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
           <DatePicker id="register-join-date" value={memberData.joinDate} onChange={(v) => set({ joinDate: v })} />
         </FormField>
         <ReferenceField values={memberData} onChange={set} required={rules.requireReferenceNo} />
+        <SourceField values={memberData} onChange={set} />
       </FormSection>
 
         </TabsContent>

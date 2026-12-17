@@ -27,7 +27,7 @@ test("every category has reports, and old category addresses and quick links poi
 
 test("each report offers dates and filters, without repeats", () => {
   for (const d of REPORT_DEFINITIONS) {
-    if (d.period === "month") assert.deepEqual(reportDates(d), [], d.kind);
+    if (d.period === "month" || d.period === "now") assert.deepEqual(reportDates(d), [], d.kind);
     else assert.ok(reportDates(d).length > 0 && new Set(reportDates(d)).size === reportDates(d).length, d.kind);
     assert.equal(new Set(reportFilters(d)).size, reportFilters(d).length, d.kind);
   }

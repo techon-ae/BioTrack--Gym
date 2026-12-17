@@ -68,6 +68,23 @@ export interface MemberRecord {
   gender?: "MALE" | "FEMALE" | "OTHER" | null;
   birthDate?: string | null;
   passportNo?: string | null;
+  nationality?: string | null;
+  /** National or Emirates ID number. */
+  nationalId?: string | null;
+  idExpiryDate?: string | null;
+  address?: string | null;
+  city?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
+  bloodGroup?: string | null;
+  /** Centimetres and kilograms, as text with at most one decimal. */
+  heightCm?: string | null;
+  weightKg?: string | null;
+  medicalNotes?: string | null;
+  fitnessGoal?: string | null;
+  /** How they first heard of the gym. */
+  source?: string | null;
+  notes?: string | null;
   /** Card number the terminal reads (digits). */
   cardNo?: string | null;
   referenceNo?: string | null;

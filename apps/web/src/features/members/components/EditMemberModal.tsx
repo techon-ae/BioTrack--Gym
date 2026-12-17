@@ -15,6 +15,7 @@ import {
   PrivilegeField,
   type MemberProfileValues,
 } from "./MemberProfileFields";
+import { ContactExtraFields, FitnessSection, IdentityFields, SourceField } from "./MemberFitnessFields";
 import { useMemberRules } from "../hooks/useMemberRules";
 import { tr } from "@/i18n";
 
@@ -102,7 +103,7 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
         </TabsList>
         <TabsContent value="profile" className="space-y-5">
       <FormSection title={tr("Personal")}>
-        <div className="sm:col-span-2">
+        <div className="flex gap-5 sm:col-span-2">
           <MemberPhotoField
             photo={photo}
             onChange={onPhotoChange}
@@ -110,16 +111,19 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
             removeExisting={removePhoto}
             onRemoveExisting={onRemovePhoto}
           />
-        </div>
+          <div className="grid flex-1 content-start gap-4 sm:grid-cols-2">
         <FormField label={tr("First Name")} htmlFor="edit-first-name" required>
           <Input id="edit-first-name" value={values.firstName} onChange={(e) => set({ firstName: e.target.value })} required />
         </FormField>
         <FormField label={tr("Last Name")} htmlFor="edit-last-name">
           <Input id="edit-last-name" value={values.lastName} onChange={(e) => set({ lastName: e.target.value })} />
         </FormField>
+          </div>
+        </div>
         <GenderField values={values} onChange={set} />
         <BirthdayField values={values} onChange={set} />
         <PassportField values={values} onChange={set} />
+        <IdentityFields values={values} onChange={set} />
       </FormSection>
 
       <FormSection title={tr("Contact")}>
@@ -130,7 +134,10 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
         <FormField label={tr("Other phone")} htmlFor="edit-phone">
           <Input id="edit-phone" value={values.phone} onChange={(e) => set({ phone: e.target.value })} />
         </FormField>
+        <ContactExtraFields values={values} onChange={set} />
       </FormSection>
+
+      <FitnessSection values={values} onChange={set} />
 
       <FormSection title={tr("Membership details")}>
         <FormField label={tr("Member number")} htmlFor="edit-member-code" hint={tr("Set when the member was registered. It cannot be changed.")}>
@@ -145,6 +152,7 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
           <DatePicker id="edit-join-date" value={values.joinDate} onChange={(v) => set({ joinDate: v })} />
         </FormField>
         <ReferenceField values={values} onChange={set} required={rules.requireReferenceNo} />
+        <SourceField values={values} onChange={set} />
       </FormSection>
 
         </TabsContent>
