@@ -16,7 +16,7 @@ export const LoginPage: React.FC = () => {
   return (
     <AuthLayout>
       {/* Read by screen readers; the logo and the button say it for everyone else. */}
-      <h1 className="sr-only">{tr("Sign in to BioTrack Gym")}</h1>
+      <h1 className="sr-only">{tr("Sign in to Tecgym")}</h1>
       <LoginForm onSuccess={() => navigate("/")} />
     </AuthLayout>
   );

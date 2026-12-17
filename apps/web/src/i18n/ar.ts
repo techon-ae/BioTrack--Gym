@@ -4,7 +4,7 @@
  */
 export const AR: Record<string, string> = {
   // Sign-in pages
-  "Sign in to BioTrack Gym": "تسجيل الدخول إلى BioTrack Gym",
+  "Sign in to Tecgym": "تسجيل الدخول إلى Tecgym",
   "Sign in": "تسجيل الدخول",
   "Back to sign in": "العودة إلى تسجيل الدخول",
   "All rights reserved.": "جميع الحقوق محفوظة.",
@@ -49,6 +49,8 @@ export const AR: Record<string, string> = {
 
   // Sidebar
   "Daily operation": "العمل اليومي",
+  "Stock and reports": "المخزون والتقارير",
+  "Access control": "التحكم في الدخول",
   "People and devices": "الأشخاص والأجهزة",
   "Setup": "الإعداد",
   "System options": "خيارات النظام",
@@ -118,7 +120,7 @@ export const AR: Record<string, string> = {
   'Nothing found for "{query}".': 'لا توجد نتائج لـ "{query}".',
 
   // Page contents
-  "BioTrack Gym": "BioTrack Gym",
+  "Tecgym": "Tecgym",
   "Could not read the file.": "تعذّرت قراءة الملف.",
   "Could not import the file.": "تعذّر استيراد الملف.",
   "Import": "استيراد",
@@ -136,7 +138,7 @@ export const AR: Record<string, string> = {
   "Row {row}:": "السطر {row}:",
   "...and {v} more.": "...و{v} أخرى.",
   "Lines with a problem are skipped. Fix them in the file and upload again, or import the ready ones now.": "تُتخطّى الأسطر التي بها مشكلة. أصلحها في الملف وارفعه من جديد، أو استورد الجاهزة الآن.",
-  "© {v} BioTrack Gym. {v2}": "© {v} BioTrack Gym. {v2}",
+  "© {v} Tecgym. {v2}": "© {v} Tecgym. {v2}",
   "Change password": "تغيير كلمة المرور",
   "Other devices signed in to your account will be signed out.": "سيتم تسجيل خروج الأجهزة الأخرى المسجّلة في حسابك.",
   "Saving...": "جارٍ الحفظ...",
@@ -187,8 +189,8 @@ export const AR: Record<string, string> = {
   "Your check-ins from the gym's machines are listed under Punches.": "تظهر تسجيلات حضورك من أجهزة النادي ضمن سجل الحضور.",
   "Open my punches": "فتح سجل حضوري",
   "Open {v}": "فتح {v}",
-  "Your BioTrack Gym access ends {when}": "ينتهي اشتراكك في BioTrack Gym {when}",
-  "({v}). The day after, nobody can sign in until it is renewed. Contact your BioTrack Gym provider.": "({v}). بعد ذلك اليوم لن يتمكن أحد من تسجيل الدخول حتى التجديد. تواصل مع مزوّد BioTrack Gym.",
+  "Your Tecgym access ends {when}": "ينتهي اشتراكك في Tecgym {when}",
+  "({v}). The day after, nobody can sign in until it is renewed. Contact your Tecgym provider.": "({v}). بعد ذلك اليوم لن يتمكن أحد من تسجيل الدخول حتى التجديد. تواصل مع مزوّد Tecgym.",
   "Face": "الوجه",
   "Fingerprint": "البصمة",
   "Card": "البطاقة",
@@ -785,7 +787,7 @@ export const AR: Record<string, string> = {
   "Close the menu": "إغلاق القائمة",
   "Super Admin": "المشرف العام",
   "Manage": "الإدارة",
-  "Add and edit the companies that use BioTrack Gym: limits, price and end date.": "أضف وعدّل الشركات التي تستخدم BioTrack Gym: الحدود والسعر وتاريخ الانتهاء.",
+  "Add and edit the companies that use Tecgym: limits, price and end date.": "أضف وعدّل الشركات التي تستخدم Tecgym: الحدود والسعر وتاريخ الانتهاء.",
   "Every registered terminal, in every company.": "كل الأجهزة المسجّلة في كل الشركات.",
   "The latest 200 sign-ins and changes, across all companies.": "آخر 200 عملية دخول وتغيير في كل الشركات.",
   "Could not suspend the company.": "تعذّر تعليق الشركة.",
@@ -1558,6 +1560,8 @@ export const AR: Record<string, string> = {
   "From date": "من تاريخ",
   "To date": "إلى تاريخ",
   "All methods": "كل الطرق",
+  "Active payments": "المدفوعات النشطة",
+  "Active and deleted payments": "المدفوعات النشطة والمحذوفة",
   "Current": "الحالية",
   "With deleted": "مع المحذوفة",
   "No payments match.": "لا توجد دفعات مطابقة.",

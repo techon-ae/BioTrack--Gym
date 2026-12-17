@@ -188,7 +188,7 @@ export function DataTable<TData, TValue>({
       <div
         ref={cardRef}
         className={cn(
-          "flex flex-col rounded-3xl border overflow-hidden shadow-card",
+          "flex flex-col rounded-3xl border overflow-hidden",
           dark ? "border-slate-800 bg-slate-900" : "border-white bg-white"
         )}
       >
@@ -299,7 +299,7 @@ export function DataTable<TData, TValue>({
                           cell.column.id === "actions" &&
                             (dark
                               ? "sticky end-0 bg-slate-900 group-hover:bg-slate-800"
-                              : "sticky end-0 bg-white group-hover:bg-primary-soft shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.12)]")
+                              : "sticky end-0 bg-white group-hover:bg-primary-soft")
                         )}
                       >
                         {flexRender(

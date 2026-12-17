@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Banknote, FileDown, Mail, MessageCircle, Pencil, Plus, Printer, Trash2, Wallet } from "lucide-react";
 import {
-  Button, DataTable, DatePicker, FilterBar, FilterSelect, RowMenu, SearchField, StatCard, StatusBadge, ToggleGroup, ToggleGroupItem, toast,
+  Button, DataTable, DatePicker, FilterBar, FilterSelect, RowMenu, SearchField, StatCard, StatusBadge, toast,
   type ColumnDef, type RowMenuItem,
 } from "@biometric/ui";
 import type { CanFn } from "@/features/auth/lib/permissions";
@@ -149,10 +149,12 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({ can, branches }) => 
             </option>
           ))}
         </FilterSelect>
-        <ToggleGroup variant="segmented" type="single" value={filters.voided ? "all" : "kept"} onValueChange={(v: string) => v && setFilters({ voided: v === "all" })}>
-          <ToggleGroupItem value="kept">{tr("Current")}</ToggleGroupItem>
-          <ToggleGroupItem value="all">{tr("With deleted")}</ToggleGroupItem>
-        </ToggleGroup>
+        {canDelete && (
+          <FilterSelect label={tr("Show")} value={filters.voided ? "all" : "kept"} onChange={(e) => setFilters({ voided: e.target.value === "all" })}>
+            <option value="kept">{tr("Active payments")}</option>
+            <option value="all">{tr("Active and deleted payments")}</option>
+          </FilterSelect>
+        )}
         {filtered && (
           <Button variant="ghost" size="sm" onClick={() => setFilters(EMPTY)}>
             {tr("Reset")}

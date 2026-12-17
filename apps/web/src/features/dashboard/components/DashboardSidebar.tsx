@@ -63,11 +63,12 @@ import { tr } from "@/i18n";
 const SETTINGS_CATEGORY = "Settings";
 
 /** The sidebar's labelled groups. Each section of the menu belongs to one; the order inside a group follows the menu. */
-// Daily work first, then the one-time setup.
+// What the front desk does all day first, then the shop, the doors, and the one-time setup.
 const NAV_GROUPS: { id: string; label: string; categories: string[] }[] = [
-  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Gym", "Sales", "Inventory", "Reports"] },
-  { id: "people", label: "People and devices", categories: ["Workforce", "My Department", "Devices"] },
-  { id: "setup", label: "Setup", categories: ["Gym setup", "Organization"] },
+  { id: "daily", label: "Daily operation", categories: ["My work", "Overview", "Members", "My Department", "Gym", "Reports"] },
+  { id: "shop", label: "Shop", categories: ["Sales", "Inventory"] },
+  { id: "access", label: "Access control", categories: ["Devices"] },
+  { id: "setup", label: "Setup", categories: ["Company"] },
 ];
 
 /** "DAILY OPERATION  -": a muted heading that folds its group of pages. */
@@ -199,6 +200,11 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     // Gym: memberships sold at the desk.
     const deskItems: NavSection["items"] = [];
     if (can("memberships", "read")) deskItems.push({ id: "memberships", label: "Memberships", icon: IdCard, count: gymCounts["memberships"] });
+    // What the desk sells sits beside the sales.
+    if (can("subscription_plans", "read")) {
+      deskItems.push({ id: "plans", label: "Plans", icon: ClipboardList, count: gymCounts["plans"] });
+      deskItems.push({ id: "plan-groups", label: "Plan groups", icon: Layers, count: gymCounts["plan-groups"] });
+    }
     if (can("payments", "read")) deskItems.push({ id: "payments", label: "Payments", icon: Banknote, count: gymCounts["payments"] });
     if (deskItems.length > 0) sections.push({ category: "Gym", icon: IdCard, items: deskItems });
     // Sales: the counter and its invoices.
@@ -217,13 +223,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     if (inventoryItems.length > 0) sections.push({ category: "Inventory", icon: Package, items: inventoryItems });
     // Gym setup lists, each following its own module.
     const gymSetupItems: NavSection["items"] = [];
-    if (can("subscription_plans", "read")) {
-      gymSetupItems.push({ id: "plans", label: "Plans", icon: ClipboardList, count: gymCounts["plans"] });
-      gymSetupItems.push({ id: "plan-groups", label: "Plan groups", icon: Layers, count: gymCounts["plan-groups"] });
-    }
     if (can("payment_methods", "read")) gymSetupItems.push({ id: "payment-methods", label: "Payment methods", icon: Wallet, count: gymCounts["payment-methods"] });
     if (can("discounts", "read")) gymSetupItems.push({ id: "discounts", label: "Discounts", icon: Percent, count: gymCounts["discounts"] });
-    if (gymSetupItems.length > 0) sections.push({ category: "Gym setup", icon: ClipboardList, items: gymSetupItems });
 
     // 2. ORGANIZATION (AREA A): every item follows its own module
     const organizationItems: NavSection["items"] = [];
@@ -236,8 +237,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     if (can("designations", "read")) {
       organizationItems.push({ id: "designations", label: tr("Designations"), icon: Tag, count: `${designationsCount}` });
     }
-    if (organizationItems.length > 0) {
-      sections.push({ category: "Organization", icon: Building2, items: organizationItems });
+    // One Setup section: the company's structure, then the lists the desk picks from.
+    const companyItems = [...organizationItems, ...gymSetupItems];
+    if (companyItems.length > 0) {
+      sections.push({ category: "Company", icon: Building2, items: companyItems });
     }
 
     // 3. WORKFORCE (AREA C): every item follows its own module
@@ -255,7 +258,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     }
     // The Biometric PINs page is not in the menu (the page itself and its permission stay).
     if (workforceItems.length > 0) {
-      sections.push({ category: role === Role.MANAGER ? "My Department" : "Workforce", icon: Users, items: workforceItems });
+      sections.push({ category: role === Role.MANAGER ? "My Department" : "Members", icon: Users, items: workforceItems });
     }
 
     // 4. DEVICES & HARDWARE (AREA D): every item follows its own module
@@ -354,7 +357,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     const known = new Set(NAV_GROUPS.flatMap((g) => g.categories));
     return NAV_GROUPS.map((g) => ({
       ...g,
-      sections: filteredNavSections.filter((sec) => g.categories.includes(sec.category) || (g.id === "daily" && !known.has(sec.category))),
+      // The order inside a group is the order written in NAV_GROUPS, not the order the pages were added.
+      sections: filteredNavSections
+        .filter((sec) => g.categories.includes(sec.category) || (g.id === "daily" && !known.has(sec.category)))
+        .sort((a, b) => g.categories.indexOf(a.category) - g.categories.indexOf(b.category)),
     })).filter((g) => g.sections.length > 0);
   }, [filteredNavSections]);
 

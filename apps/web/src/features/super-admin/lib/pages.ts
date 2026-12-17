@@ -22,7 +22,7 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
 ];
 
 export const PAGE_TEXT: Record<SuperAdminTab, { title: string; description: string }> = {
-  companies: { title: "Companies", description: "Add and edit the companies that use BioTrack Gym: limits, price and end date." },
+  companies: { title: "Companies", description: "Add and edit the companies that use Tecgym: limits, price and end date." },
   devices: { title: "Devices", description: "Every registered terminal, in every company." },
   audit: { title: "Activity log", description: "The latest 200 sign-ins and changes, across all companies." },
 };

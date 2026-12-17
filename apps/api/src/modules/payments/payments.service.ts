@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import {
   and,
   asc,
@@ -15,7 +15,7 @@ import {
   sql,
   users,
 } from "@biometric/db";
-import { fromCents, localDateOf, toCents, type ReportColumn, type ReportRow } from "@biometric/shared";
+import { fromCents, hasPermission, localDateOf, toCents, type ReportColumn, type ReportRow } from "@biometric/shared";
 import { DatabaseService } from "../../database/database.service";
 import type { DbOrTx } from "../../common/utils/db-or-tx";
 import { assertBranchesWritable, branchWhere, memberWhere, scopeOf } from "../../common/scope/scope-filter";
@@ -167,6 +167,10 @@ export class PaymentsService {
   }
 
   async list(user: UserResponseDto, q: PaymentListQueryDto) {
+    // Deleted (voided) payments are the audit trail: only someone who may delete payments looks at them.
+    if (q.voided && !hasPermission(user.permissions?.modules, "payments", "delete")) {
+      throw new ForbiddenException("You need the right to delete payments to see deleted payments.");
+    }
     const { tz, currency, today } = await this.company(orgOf(user));
     const page = q.page ?? 1;
     const pageSize = q.pageSize ?? 25;

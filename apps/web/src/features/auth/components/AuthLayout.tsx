@@ -58,7 +58,7 @@ export const AuthLayout: React.FC<{ children: React.ReactNode; backToSignIn?: bo
       </div>
 
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-slate-600">{tr("© {v} BioTrack Gym. {v2}", { v: new Date().getFullYear(), v2: t("All rights reserved.") })}</p>
+        <p className="text-xs text-slate-600">{tr("© {v} Tecgym. {v2}", { v: new Date().getFullYear(), v2: t("All rights reserved.") })}</p>
         <LanguageSwitch />
       </div>
     </section>
