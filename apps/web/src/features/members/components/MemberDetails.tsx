@@ -27,8 +27,6 @@ export const MemberDetails: React.FC<{ member: MemberRecord }> = ({ member: e })
       rows={[
         ["User ID", e.memberCode],
         ["Branch", e.branchName],
-        ["Department", e.departmentName],
-        ["Designation", e.designationName],
         ["Joined", e.joinDate],
         ["Ended", e.endDate ?? tr("Still employed")],
       ]}

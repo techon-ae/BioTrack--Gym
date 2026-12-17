@@ -2,6 +2,7 @@ import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
+import { tr } from "@/i18n";
 import { membershipsApi, type MembershipFilters } from "../services/memberships.service";
 
 export const membershipKeys = {
@@ -42,12 +43,24 @@ export const useTrainerOptions = () =>
  * Wraps one membership action with a toast and a refresh of every membership query.
  * `fn` gets the action's input and returns the API answer with a message.
  */
-export function useMembershipAction<Input>(fn: (input: Input) => Promise<{ message: string }>, failText: string) {
+/** With `receipt`, the success message has a "Print receipt" button for the membership that was just sold. */
+export const receiptToast = (message: string, membershipId: string) =>
+  toast.success(message, {
+    duration: 12_000,
+    action: {
+      label: tr("Print receipt"),
+      // The click is a fresh user gesture, so the new tab is not blocked.
+      onClick: () => void membershipsApi.openInvoice(membershipId, "full").catch((err) => toast.error(errorMessage(err, tr("Could not open the invoice.")))),
+    },
+  });
+
+export function useMembershipAction<Input>(fn: (input: Input) => Promise<{ message: string; id?: string }>, failText: string, options: { receipt?: boolean } = {}) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSuccess: (res) => {
-      toast.success(res.message);
+      if (options.receipt && res.id) receiptToast(res.message, res.id);
+      else toast.success(res.message);
       queryClient.invalidateQueries({ queryKey: membershipKeys.all });
     },
     onError: (err) => toast.error(errorMessage(err, failText)),

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useUiStore } from "@/stores/useUiStore";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@biometric/ui";
 import type { MemberGroupRecord, MemberRecord } from "@biometric/shared";
@@ -15,6 +16,7 @@ import type { EditMemberValues } from "../components/EditMemberModal";
 import { useMemberRules } from "./useMemberRules";
 import { tr } from "@/i18n";
 import { membershipsApi } from "@/features/memberships/services/memberships.service";
+import { receiptToast } from "@/features/memberships/hooks/useMemberships";
 import { EMPTY_SALE, type FirstSale } from "../components/SaleFields";
 export const membersKeys = {
   members: ["members", "list"] as const,
@@ -103,7 +105,6 @@ export function useMembers({
 
   // Local filters of the Members screen (declared early: they drive the server query)
   const [branchFilter, setBranchFilter] = useState("ALL");
-  const [deptFilter, setDeptFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [searchText, setSearchText] = useState("");
   const [page, setPage] = useState(1);
@@ -124,22 +125,15 @@ export function useMembers({
       (b) => b.id === targetBranch || b.name.toLowerCase() === targetBranch.toLowerCase(),
     )?.id;
   }, [targetBranch, branches]);
-  const departmentId = useMemo(() => {
-    if (deptFilter === "ALL") return undefined;
-    return departments.find(
-      (d) => d.id === deptFilter || d.name.toLowerCase() === deptFilter.toLowerCase(),
-    )?.id;
-  }, [deptFilter, departments]);
   const status = statusFilter === "ALL" ? undefined : statusFilter;
 
   // A new filter always starts from the first page.
   useEffect(() => {
     setPage(1);
-  }, [branchId, departmentId, status, debouncedSearch, debouncedId, pageSize]);
+  }, [branchId, status, debouncedSearch, debouncedId, pageSize]);
 
   const listParams = {
     branchId,
-    departmentId,
     status,
     search: debouncedSearch || undefined,
     identity: debouncedId || undefined,
@@ -198,6 +192,12 @@ export function useMembers({
 
   // ----- Register member -----
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
+  const pendingAction = useUiStore((s) => s.pendingAction);
+  useEffect(() => {
+    if (pendingAction !== "register-member") return;
+    useUiStore.getState().setPendingAction(null);
+    setIsRegisterOpen(true);
+  }, [pendingAction]);
   const [registerForm, setRegisterForm] = useState(emptyMemberForm);
   const [registerPhoto, setRegisterPhoto] = useState<Blob | null>(null);
   const [registerSale, setRegisterSale] = useState<FirstSale>(EMPTY_SALE);
@@ -209,6 +209,7 @@ export function useMembers({
       if (registerPhoto) await membersApi.uploadPhoto(created.id, registerPhoto).catch(() => (photoFailed = true));
       // The membership is sold after the member exists; a refusal never undoes the registration.
       let saleError = "";
+      let soldId = "";
       if (registerSale.planId) {
         const paid = registerSale.payAmount.trim();
         await membershipsApi
@@ -222,12 +223,15 @@ export function useMembers({
             notes: null,
             payment: paid ? { paymentMethodId: registerSale.paymentMethodId, amount: paid } : undefined,
           })
+          .then((sold) => (soldId = sold.id))
           .catch((err) => (saleError = errorMessage(err, tr("Could not save the membership."))));
       }
-      return { created, photoFailed, saleError };
+      return { created, photoFailed, saleError, soldId };
     },
-    onSuccess: ({ created, photoFailed, saleError }) => {
-      toast.success(tr("Member {firstName} ({memberCode}) registered!", { firstName: created.first_name, memberCode: created.member_code }));
+    onSuccess: ({ created, photoFailed, saleError, soldId }) => {
+      const registered = tr("Member {firstName} ({memberCode}) registered!", { firstName: created.first_name, memberCode: created.member_code });
+      if (soldId) receiptToast(registered, soldId);
+      else toast.success(registered);
       if (photoFailed) toast.warning(tr("The photo could not be uploaded."));
       if (saleError) toast.error(tr("The member was saved, but not the membership: {reason}", { reason: saleError }));
       queryClient.invalidateQueries({ queryKey: ["memberships"] });
@@ -477,26 +481,22 @@ export function useMembers({
       idText,
       onIdTextChange: setIdText,
       branchesList: branches,
-      departmentsList: departments,
       branchFilter,
       onBranchFilterChange: (branch: string) => {
         setBranchFilter(branch);
         onSelectBranch(branch);
       },
-      deptFilter,
-      onDeptFilterChange: setDeptFilter,
       statusFilter,
       onStatusFilterChange: setStatusFilter,
       searchText,
       onSearchTextChange: setSearchText,
       onExport: () =>
         membersApi
-          .exportExcel({ branchId, departmentId, status, search: debouncedSearch || undefined, identity: debouncedId || undefined })
+          .exportExcel({ branchId, status, search: debouncedSearch || undefined, identity: debouncedId || undefined })
           .catch((err) => toast.error(errorMessage(err, tr("Could not export.")))),
       onResetFilters: () => {
         setBranchFilter("ALL");
         onSelectBranch("ALL");
-        setDeptFilter("ALL");
         setStatusFilter("ALL");
         setSearchText("");
         setIdText("");

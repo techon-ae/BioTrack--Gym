@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useUiStore } from "@/stores/useUiStore";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Banknote, FileDown, Mail, MessageCircle, Pencil, Plus, Printer, Trash2, Wallet } from "lucide-react";
 import {
@@ -29,6 +30,12 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({ can, branches }) => 
     setPage(1);
   };
   const [editing, setEditing] = useState<"new" | PaymentRow | null>(null);
+  const pendingAction = useUiStore((s) => s.pendingAction);
+  useEffect(() => {
+    if (pendingAction !== "add-payment") return;
+    useUiStore.getState().setPendingAction(null);
+    setEditing("new");
+  }, [pendingAction]);
   const [deleting, setDeleting] = useState<PaymentRow | null>(null);
 
   const list = useQuery({

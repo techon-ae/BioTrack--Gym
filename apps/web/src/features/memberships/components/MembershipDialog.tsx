@@ -87,9 +87,9 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
   const offCents = discountCents(priceCents, discount) + (form && MONEY.test(form.extraDiscount) ? toCents(form.extraDiscount) : 0);
   const totalCents = priceCents - offCents;
 
-  const create = useMembershipAction(membershipsApi.create, tr("Could not save the membership."));
+  const create = useMembershipAction(membershipsApi.create, tr("Could not save the membership."), { receipt: true });
   const update = useMembershipAction(({ id, input }: { id: string; input: Parameters<typeof membershipsApi.update>[1] }) => membershipsApi.update(id, input), tr("Could not save the membership."));
-  const renew = useMembershipAction(({ id, input }: { id: string; input: Parameters<typeof membershipsApi.renew>[1] }) => membershipsApi.renew(id, input), tr("Could not renew."));
+  const renew = useMembershipAction(({ id, input }: { id: string; input: Parameters<typeof membershipsApi.renew>[1] }) => membershipsApi.renew(id, input), tr("Could not renew."), { receipt: true });
 
   if (!mode || !form) return null;
   const set = (patch: Partial<Form>) => setForm({ ...form, ...patch });

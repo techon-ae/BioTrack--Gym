@@ -218,7 +218,7 @@ export function DataTable<TData, TValue>({
                       <th
                         key={header.id}
                         className={cn(
-                          "h-11 px-4 select-none transition-colors whitespace-nowrap border-y-4 bg-clip-padding first:rounded-s-full last:rounded-e-full first:ps-5",
+                          "h-11 px-4 text-start select-none transition-colors whitespace-nowrap border-y-4 bg-clip-padding first:rounded-s-full last:rounded-e-full first:ps-5",
                           dark ? "border-slate-900 bg-slate-800" : "border-white bg-slate-100/80",
                           canSort
                             ? "cursor-pointer hover:text-ink"

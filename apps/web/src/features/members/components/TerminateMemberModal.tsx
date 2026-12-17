@@ -26,7 +26,7 @@ export const TerminateMemberModal: React.FC<TerminateMemberModalProps> = ({
     open={open}
     onOpenChange={onOpenChange}
     size="sm"
-    title={tr("End employment")}
+    title={tr("Mark as left")}
     description={
       <>
         {tr("Record termination for") + " "}
@@ -37,7 +37,7 @@ export const TerminateMemberModal: React.FC<TerminateMemberModalProps> = ({
       </>
     }
     onSubmit={onSubmit}
-    submitLabel={tr("End employment")}
+    submitLabel={tr("Mark as left")}
     loadingLabel={tr("Ending...")}
     submitVariant="danger"
     isLoading={isLoading}

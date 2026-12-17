@@ -1,5 +1,5 @@
 import React from "react";
-import { Pencil, X } from "lucide-react";
+import { ArrowLeft, Pencil, X } from "lucide-react";
 import { Avatar, Button, Card, RowMenu, Skeleton, StatusBadge } from "@biometric/ui";
 import type { MemberRecord } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
@@ -41,6 +41,10 @@ export const MemberDetailPanel: React.FC<MemberDetailPanelProps> = (props) => {
 
   return (
     <div className="min-w-0 space-y-4">
+      <Button variant="ghost" size="sm" className="-ms-2 gap-1.5" onClick={onClose}>
+        <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
+        {tr("Back to members")}
+      </Button>
       <Card className="flex flex-wrap items-center gap-4 border border-slate-200 bg-white p-4">
         {photo ? (
           <img src={photo} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
@@ -53,7 +57,7 @@ export const MemberDetailPanel: React.FC<MemberDetailPanelProps> = (props) => {
             <StatusBadge status={member.status} label={tr(MEMBER_STATUS_LABEL[member.status])} />
           </div>
           <p className="truncate text-sm text-ink-2">
-            {[`ID ${member.memberCode}`, member.designationName, member.departmentName, member.branchName]
+            {[`ID ${member.memberCode}`, member.branchName]
               .filter(Boolean)
               .join(" · ")}
           </p>

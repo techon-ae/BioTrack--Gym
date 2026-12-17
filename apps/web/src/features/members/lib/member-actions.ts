@@ -1,4 +1,4 @@
-import { ArrowRightLeft, Fingerprint, Info, LogIn, MessageCircle, MessageCircleOff, Pencil, RefreshCw, Send, Trash2, UserX } from "lucide-react";
+import { ArrowRightLeft, Fingerprint, LogIn, MessageCircle, MessageCircleOff, Pencil, RefreshCw, Send, Trash2, UserX } from "lucide-react";
 import type { RowMenuItem } from "@biometric/ui";
 import type { MemberRecord } from "@biometric/shared";
 import { tr } from "@/i18n";
@@ -31,9 +31,6 @@ export function memberActions(
   canDelete: boolean
 ): RowMenuItem[] {
   const items: RowMenuItem[] = [];
-  if (handlers.onOpenDetails) {
-    items.push({ label: tr("Details, memberships and payments"), icon: Info, onSelect: () => handlers.onOpenDetails?.(emp) });
-  }
   if (handlers.onManualEntrance) {
     items.push({ label: tr("Manual entrance"), icon: LogIn, onSelect: () => handlers.onManualEntrance?.(emp) });
   }
@@ -42,7 +39,7 @@ export function memberActions(
       { label: tr(EDIT_MEMBER_LABEL), icon: Pencil, separated: items.length > 0, onSelect: () => handlers.onOpenEdit(emp) },
       { label: tr("Transfer"), icon: ArrowRightLeft, onSelect: () => handlers.onOpenTransfer(emp) },
       emp.status !== "TERMINATED"
-        ? { label: tr("End employment"), icon: UserX, tone: "danger", separated: true, onSelect: () => handlers.onOpenTerminate(emp) }
+        ? { label: tr("Mark as left"), icon: UserX, tone: "danger", separated: true, onSelect: () => handlers.onOpenTerminate(emp) }
         : { label: tr("Reactivate"), icon: RefreshCw, separated: true, onSelect: () => handlers.onReactivate(emp) }
     );
   }

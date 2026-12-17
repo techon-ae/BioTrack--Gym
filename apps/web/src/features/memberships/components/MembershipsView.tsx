@@ -1,4 +1,5 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useUiStore } from "@/stores/useUiStore";
 import { Ban, Banknote, Eye, FileDown, FileText, Pause, Pencil, Play, Plus, Receipt, RefreshCw } from "lucide-react";
 import {
   Button, DataTable, FilterBar, SearchField, StatusBadge, ToggleGroup, ToggleGroupItem, toast,
@@ -38,6 +39,12 @@ export const MembershipsView: React.FC<MembershipsViewProps> = ({ can, branches 
   const list = useMembershipList();
   const today = list.data?.today ?? new Date().toISOString().slice(0, 10);
   const [dialog, setDialog] = useState<MembershipDialogMode | null>(null);
+  const pendingAction = useUiStore((s) => s.pendingAction);
+  useEffect(() => {
+    if (pendingAction !== "sell-membership") return;
+    useUiStore.getState().setPendingAction(null);
+    setDialog({ kind: "new" });
+  }, [pendingAction]);
   const [reason, setReason] = useState<{ kind: ReasonAction; row: MembershipRow } | null>(null);
   const [paying, setPaying] = useState<MembershipRow | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);

@@ -19,8 +19,8 @@ interface PageCopyContext {
 
 /** Same label as the sidebar, so the menu item and the page title always match. */
 export function punchesLabel({ canReadPunches, isManager }: Pick<PageCopyContext, "canReadPunches" | "isManager">) {
-  if (!canReadPunches) return "My Punches";
-  return isManager ? "Team Punches" : "Person Log";
+  if (!canReadPunches) return "My Check-ins";
+  return isManager ? "Team Check-ins" : "Check-in Log";
 }
 
 export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
@@ -75,7 +75,7 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
       return { title: "Designations", description: "Job titles, and the branches and departments that use them." };
     case "members":
       return {
-        title: ctx.isManager ? "Department Staff" : "Members",
+        title: ctx.isManager ? "My Team" : "Members",
         description: "Everyone you register. Add, transfer or end them here.",
       };
     case "groups":

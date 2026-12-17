@@ -21,7 +21,7 @@ export const DeleteMemberModal: React.FC<DeleteMemberModalProps> = ({ member, on
         {tr("Permanently delete") + " "}
         <strong className="text-slate-800">
           {member?.firstName} {member?.lastName}
-        </strong>{" " + tr("({memberCode}). They are also removed from the branch's devices, with their fingerprints and face. Their earlier punches stay in the log as unmatched. This cannot be undone. Anyone with attendance history cannot be deleted; use End employment for them.", { memberCode: member?.memberCode })}
+        </strong>{" " + tr("({memberCode}). They are also removed from the branch's devices, with their fingerprints and face. Their earlier punches stay in the log as unmatched. This cannot be undone. Anyone with attendance history cannot be deleted; use Mark as left for them.", { memberCode: member?.memberCode })}
       </>
     }
     confirmLabel={tr("Delete member")}

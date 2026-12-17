@@ -24,6 +24,10 @@ interface UiState {
   /** Opens one section and closes every other (accordion). */
   openOnlyNavSection: (category: string, all: string[]) => void;
 
+  /** A one-time "open the add form" request from the dashboard; the target page reads it once and clears it. */
+  pendingAction: string | null;
+  setPendingAction: (action: string | null) => void;
+
   // Navigation tab state
   activeTab: string;
   setActiveTab: (tab: string) => void;
@@ -68,6 +72,9 @@ export const useUiStore = create<UiState>()(
         }),
 
       openOnlyNavSection: (category, all) => set({ closedNavSections: all.filter((name) => name !== category) }),
+
+      pendingAction: null,
+      setPendingAction: (action) => set({ pendingAction: action }),
 
       activeTab: "dashboard",
       setActiveTab: (tab) => set({ activeTab: tab }),

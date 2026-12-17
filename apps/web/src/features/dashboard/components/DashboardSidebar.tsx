@@ -163,7 +163,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
           icon: LayoutDashboard,
           items: [
             { id: "dashboard", label: tr("My Dashboard"), icon: LayoutDashboard },
-            { id: "punches", label: tr("My Punches"), icon: Zap },
+            { id: "punches", label: tr("My Check-ins"), icon: Zap },
           ],
         },
       ];
@@ -240,7 +240,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     if (can("members", "read")) {
       workforceItems.push({
         id: "members",
-        label: role === Role.MANAGER ? tr("Department Staff") : tr("Members"),
+        label: role === Role.MANAGER ? tr("My Team") : tr("Members"),
         icon: UserCheck,
         count: `${membersCount}`,
       });

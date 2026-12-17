@@ -6,8 +6,8 @@ import { membershipsApi } from "@/features/memberships/services/memberships.serv
 import { UserPlus } from "lucide-react";
 import { ImportMembersButton } from "./ImportMembersButton";
 import { AvatarChip, Button, DataTable, FileDown, toast, FilterBar, FilterSelect, RowMenu, SearchField, StatusBadge, type ColumnDef, type ServerPagination } from "@biometric/ui";
-import { GENDER_LABEL, SUBSCRIPTION_STATUS_LABEL, toCents, type MemberRecord } from "@biometric/shared";
-import type { BranchItem, DepartmentItem } from "../../organization/services/organization.service";
+import { SUBSCRIPTION_STATUS_LABEL, toCents, type MemberRecord } from "@biometric/shared";
+import type { BranchItem } from "../../organization/services/organization.service";
 import { memberActions, type MemberActionHandlers } from "../lib/member-actions";
 import { MEMBER_STATUS_LABEL, memberName, memberPhotoUrl } from "../lib/member-display";
 import { MemberDetailPanel } from "./MemberDetailPanel";
@@ -25,11 +25,8 @@ interface MembersViewProps extends MemberActionHandlers {
   pagination: ServerPagination;
   /** Today's shift of each person on this page (missing until it loads). */
   branchesList: BranchItem[];
-  departmentsList: DepartmentItem[];
   branchFilter: string;
   onBranchFilterChange: (branchId: string) => void;
-  deptFilter: string;
-  onDeptFilterChange: (deptId: string) => void;
   statusFilter: string;
   onStatusFilterChange: (status: string) => void;
   searchText: string;
@@ -56,11 +53,8 @@ export const MembersView: React.FC<MembersViewProps> = ({
   isLoading,
   pagination,
   branchesList,
-  departmentsList,
   branchFilter,
   onBranchFilterChange,
-  deptFilter,
-  onDeptFilterChange,
   statusFilter,
   onStatusFilterChange,
   searchText,
@@ -186,46 +180,11 @@ export const MembersView: React.FC<MembersViewProps> = ({
         },
       },
       {
-        id: "contact",
-        header: tr("Phone"),
-        cell: ({ row }) => <span className="text-[13px] text-ink-2">{row.original.phone || row.original.mobile || ""}</span>,
-      },
-      {
-        id: "email",
-        header: tr("Email"),
-        cell: ({ row }) => <span className="text-[13px] text-ink-2">{row.original.email || ""}</span>,
-      },
-      {
-        accessorKey: "gender",
-        header: tr("Gender"),
-        cell: ({ row }) => <span className="text-[13px] text-ink-2">{row.original.gender ? tr(GENDER_LABEL[row.original.gender]) : ""}</span>,
-      },
-      {
-        accessorKey: "departmentName",
-        header: tr("Department"),
-        cell: ({ row }) => (
-          <div>
-            <span className="text-[13px] text-ink">{row.original.departmentName || tr("Unassigned")}</span>
-            <span className="block text-[11px] text-ink-3">{row.original.branchName || tr("No branch")}</span>
-          </div>
-        ),
-      },
-      {
-        accessorKey: "designationName",
-        header: tr("Designation"),
-        cell: ({ row }) => <span className="text-[13px] text-ink-2">{row.original.designationName || tr("Not set")}</span>,
+        accessorKey: "branchName",
+        header: tr("Branch"),
+        cell: ({ row }) => <span className="text-[13px] text-ink">{row.original.branchName || tr("No branch")}</span>,
       },
       ...membershipColumns,
-      {
-        accessorKey: "joinDate",
-        header: tr("Joined"),
-        cell: ({ row }) => (
-          <div className="text-[13px] text-ink-2">
-            {row.original.joinDate || "N/A"}
-            {row.original.endDate && <span className="block text-[11px] text-bad">{tr("Ended {endDate}", { endDate: row.original.endDate })}</span>}
-          </div>
-        ),
-      },
       {
         accessorKey: "status",
         header: tr("Status"),
@@ -253,7 +212,7 @@ export const MembersView: React.FC<MembersViewProps> = ({
 
   const branchValue =
     branchesList.find((b) => b.name.toLowerCase() === branchFilter.toLowerCase())?.name ?? branchFilter;
-  const filtered = branchFilter !== "ALL" || deptFilter !== "ALL" || statusFilter !== "ALL" || searchText || idText;
+  const filtered = branchFilter !== "ALL" || statusFilter !== "ALL" || searchText || idText;
 
   const entrance = (
     <ManualEntranceDialog
@@ -329,16 +288,6 @@ export const MembersView: React.FC<MembersViewProps> = ({
               {b.name}
             </option>
           ))}
-        </FilterSelect>
-        <FilterSelect label={tr("Department")} value={deptFilter} onChange={(e) => onDeptFilterChange(e.target.value)}>
-          <option value="ALL">{tr("All departments")}</option>
-          {departmentsList
-            .filter((d) => branchFilter === "ALL" || d.branchId === branchFilter || d.branchName.toLowerCase() === branchFilter.toLowerCase())
-            .map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name} {branchFilter === "ALL" ? `(${d.branchName})` : ""}
-              </option>
-            ))}
         </FilterSelect>
         <FilterSelect label={tr("Status")} value={statusFilter} onChange={(e) => onStatusFilterChange(e.target.value)}>
           <option value="ALL">{tr("All statuses")}</option>

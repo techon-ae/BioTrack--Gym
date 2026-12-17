@@ -69,18 +69,18 @@ export const GymDashboardView: React.FC<Props> = ({ branchId, can, onNavigate })
                   value={show(data.sales.total)}
                   hint={`${tr("Memberships and shop")}, ${periodLabel}`}
                   icon={CircleDollarSign}
-                  tone="bg-emerald-50"
-                  iconTone="text-emerald-600"
+                  tone="bg-primary-soft"
+                  iconTone="text-primary"
                 />
               ) : null}
               {show(data.sales.pos) && (
-                <KpiTile label={tr("POS sales")} value={show(data.sales.pos)} hint={periodLabel} icon={ShoppingCart} tone="bg-sky-100" iconTone="text-sky-600" onClick={open(canInvoices, "invoices")} />
+                <KpiTile label={tr("POS sales")} value={show(data.sales.pos)} hint={periodLabel} icon={ShoppingCart} tone="bg-primary-soft" iconTone="text-primary" onClick={open(canInvoices, "invoices")} />
               )}
               {show(data.sales.subscriptions) && (
-                <KpiTile label={tr("Subscription sales")} value={show(data.sales.subscriptions)} hint={periodLabel} icon={Receipt} tone="bg-violet-50" iconTone="text-violet-600" onClick={open(canMemberships, "memberships")} />
+                <KpiTile label={tr("Subscription sales")} value={show(data.sales.subscriptions)} hint={periodLabel} icon={Receipt} tone="bg-primary-soft" iconTone="text-primary" onClick={open(canMemberships, "memberships")} />
               )}
               {show(data.sales.purchases) && (
-                <KpiTile label={tr("Purchases")} value={show(data.sales.purchases)} hint={periodLabel} icon={Truck} tone="bg-amber-50" iconTone="text-amber-600" onClick={open(can("stock_invoices", "read"), "stock-invoices")} />
+                <KpiTile label={tr("Purchases")} value={show(data.sales.purchases)} hint={periodLabel} icon={Truck} tone="bg-primary-soft" iconTone="text-primary" onClick={open(can("stock_invoices", "read"), "stock-invoices")} />
               )}
             </div>
           )}
@@ -96,10 +96,10 @@ export const GymDashboardView: React.FC<Props> = ({ branchId, can, onNavigate })
               <KpiTile label={tr("Expiring in {n} days", { n: d.expiryDays })} value={data.members.expiringSoon} hint={tr("Memberships ending soon")} icon={CalendarClock} tone="bg-amber-50" iconTone="text-amber-600" onClick={open(canMemberships, "memberships")} />
             )}
             {data.members?.active != null && (
-              <KpiTile label={tr("Active members")} value={data.members.active} hint={tr("With a running membership")} icon={Users} tone="bg-emerald-50" iconTone="text-emerald-600" onClick={open(canMemberships, "memberships")} />
+              <KpiTile label={tr("Active members")} value={data.members.active} hint={tr("With a running membership")} icon={Users} tone="bg-primary-soft" iconTone="text-primary" onClick={open(canMemberships, "memberships")} />
             )}
             {data.members?.checkInsToday != null && (
-              <KpiTile label={tr("Check-ins today")} value={data.members.checkInsToday} hint={tr("Different members")} icon={UserCheck} tone="bg-sky-100" iconTone="text-sky-600" onClick={open(can("punches", "read"), "punches")} />
+              <KpiTile label={tr("Check-ins today")} value={data.members.checkInsToday} hint={tr("Different members")} icon={UserCheck} tone="bg-primary-soft" iconTone="text-primary" onClick={open(can("punches", "read"), "punches")} />
             )}
             {data.stock && (
               <KpiTile
