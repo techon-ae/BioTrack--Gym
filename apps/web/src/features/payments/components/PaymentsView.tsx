@@ -148,14 +148,16 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({ can, branches }) => 
             </option>
           ))}
         </FilterSelect>
-        <FilterSelect label={tr("Branch")} value={filters.branchId} onChange={(e) => setFilters({ branchId: e.target.value })}>
-          <option value="">{tr("All branches")}</option>
-          {branches.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </FilterSelect>
+        {branches.length > 1 && (
+          <FilterSelect label={tr("Branch")} value={filters.branchId} onChange={(e) => setFilters({ branchId: e.target.value })}>
+            <option value="">{tr("All branches")}</option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </FilterSelect>
+        )}
         {canDelete && (
           <FilterSelect label={tr("Show")} value={filters.voided ? "all" : "kept"} onChange={(e) => setFilters({ voided: e.target.value === "all" })}>
             <option value="kept">{tr("Active payments")}</option>

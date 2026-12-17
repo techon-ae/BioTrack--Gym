@@ -44,7 +44,7 @@ interface UiState {
 }
 
 /** Menu sections that start folded, so the first screen shows short headings instead of every page. */
-export const DEFAULT_CLOSED_NAV = ["Inventory", "Members", "Company", "My Department"];
+export const DEFAULT_CLOSED_NAV = ["Inventory", "Company"];
 
 export const useUiStore = create<UiState>()(
   persist(

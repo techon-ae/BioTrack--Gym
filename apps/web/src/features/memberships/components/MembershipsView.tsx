@@ -130,7 +130,7 @@ export const MembershipsView: React.FC<MembershipsViewProps> = ({ can, branches 
             {canCreate && (
               <Button variant="primary" className="gap-1.5" onClick={() => setDialog({ kind: "new" })}>
                 <Plus className="w-3.5 h-3.5" />
-                {tr("Sell membership")}
+                {tr("Add membership")}
               </Button>
             )}
           </>

@@ -24,7 +24,7 @@ export const WeekdayPicker: React.FC<WeekdayPickerProps> = ({ value, onChange, l
         }}
       >
         {WEEKDAY_SHORT.map((day, i) => (
-          <ToggleGroupItem key={day} value={String(i)} aria-label={tr(day)} className="h-8 min-w-12 px-3">
+          <ToggleGroupItem key={day} value={String(i)} aria-label={tr(day)} className="h-8 min-w-12 px-3 data-[state=on]:border-primary data-[state=on]:bg-primary-soft data-[state=on]:text-primary data-[state=off]:text-slate-400">
             {tr(day)}
           </ToggleGroupItem>
         ))}

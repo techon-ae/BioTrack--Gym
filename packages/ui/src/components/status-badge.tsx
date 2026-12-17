@@ -33,13 +33,13 @@ const TONES: Record<string, Tone> = {
   SUSPENDED: "danger",
   CANCELLED: "danger",
   EXPIRED: "danger",
+  STOPPED: "danger",
   // blue
   LEAVE: "info",
   HOLIDAY: "info",
   WEEKEND: "info",
   INFO: "info",
   REVOKED: "info",
-  STOPPED: "info",
 };
 
 const toKey = (status: string) => status.trim().toUpperCase().replace(/[\s-]+/g, "_");

@@ -46,12 +46,14 @@ export const MembershipFiltersPopover: React.FC<Props> = ({ filters: f, onChange
               <option key={s} value={s}>{tr(SUBSCRIPTION_STATUS_LABEL[s])}</option>
             ))}
           </Select>
-          <Select label={tr("Branch")} value={f.branchId} onChange={(e) => onChange({ branchId: e.target.value })}>
-            <option value="">{tr("Any")}</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>{b.name}</option>
-            ))}
-          </Select>
+          {branches.length > 1 && (
+            <Select label={tr("Branch")} value={f.branchId} onChange={(e) => onChange({ branchId: e.target.value })}>
+              <option value="">{tr("Any")}</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </Select>
+          )}
           <Select label={tr("Plan")} value={f.planId} onChange={(e) => onChange({ planId: e.target.value })}>
             <option value="">{tr("Any")}</option>
             {plans.items.map((p) => (

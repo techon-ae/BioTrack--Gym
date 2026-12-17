@@ -230,6 +230,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     // Departments are not in the menu: a member without one goes to the branch's Unassigned department. The page stays, reachable from search.
     // Designations are job titles, which a gym does not use: the page stays, reachable from the search box.
     // One Setup section: the company's structure, then the lists the desk picks from.
+    // Member Groups is a setup list, so it sits here and Members stays a single plain entry.
+    if (can("member_groups", "read")) {
+      organizationItems.push({ id: "groups", label: tr("Member Groups"), icon: FolderKanban, count: `${groupsCount}` });
+    }
     const companyItems = [...organizationItems, ...gymSetupItems];
     if (companyItems.length > 0) {
       sections.push({ category: "Company", icon: Building2, items: companyItems });
@@ -244,9 +248,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         icon: UserCheck,
         count: `${membersCount}`,
       });
-    }
-    if (can("member_groups", "read")) {
-      workforceItems.push({ id: "groups", label: tr("Member Groups"), icon: FolderKanban, count: `${groupsCount}` });
     }
     // The Biometric PINs page is not in the menu (the page itself and its permission stay).
     if (workforceItems.length > 0) {
@@ -358,7 +359,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   const toMenuItems = (sections: NavSection[]): BranchedMenuItem[] =>
     sections.map((sec) =>
       // A section that is just one page (Reports, Devices) is a plain entry, with nothing to open.
-      ["Reports", "Devices"].includes(sec.category) && sec.items.length === 1
+      ["Reports", "Devices", "Members", "My Department"].includes(sec.category) && sec.items.length === 1
         ? { label: t(sec.category), icon: <sec.icon className="h-[18px] w-[18px]" />, value: sec.items[0].id }
         : {
             label: t(sec.category),

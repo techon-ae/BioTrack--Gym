@@ -1,71 +1,57 @@
 import React from "react";
-import { DatePicker, FormField, FormSection, Input, Select } from "@biometric/ui";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Button } from "@biometric/ui";
 import { useSetupList } from "@/features/gym-setup/hooks/useSetupList";
-import { durationLabel } from "@/features/gym-setup/components/duration";
+import type { DraftSale } from "@/features/memberships/components/MembershipDialog";
 import { tr } from "@/i18n";
 
-/** A first membership sold while the member is being registered. No plan means none. */
-export interface FirstSale {
-  planId: string;
-  /** The plan's weekdays, copied when the plan is picked. */
-  permittedDays: number[] | null;
-  startDate: string;
-  paymentMethodId: string;
-  payAmount: string;
-}
+/** A first membership chosen while the member is being registered. No sale means none. */
+export type FirstSale = DraftSale | null;
 
-export const EMPTY_SALE: FirstSale = { planId: "", permittedDays: null, startDate: "", paymentMethodId: "", payAmount: "" };
+export const EMPTY_SALE: FirstSale = null;
 
 interface SaleFieldsProps {
   sale: FirstSale;
-  onChange: (sale: FirstSale) => void;
-  /** Only plans sold everywhere or at this branch are offered. */
-  branchId: string;
+  /** Opens the sell form (the same one used from Edit member). */
+  onSell: () => void;
+  onRemove: () => void;
 }
 
-/** The Subscription tab of the register form. */
-export const SaleFields: React.FC<SaleFieldsProps> = ({ sale, onChange, branchId }) => {
+/** The Subscription tab of the register form: the same heading and sell form as when editing a member. */
+export const SaleFields: React.FC<SaleFieldsProps> = ({ sale, onSell, onRemove }) => {
   const plans = useSetupList("plans", true);
-  const methods = useSetupList("paymentMethods", true);
-  const set = (patch: Partial<FirstSale>) => onChange({ ...sale, ...patch });
-  const offered = plans.items.filter((p) => p.isActive && (!p.branchId || p.branchId === branchId));
-  const plan = offered.find((p) => p.id === sale.planId);
+  const plan = sale ? plans.items.find((p) => p.id === sale.planId) : undefined;
 
   return (
-    <FormSection title={tr("First membership")} hint={tr("Optional. Discounts and trainer can be set later on the Memberships page.")}>
-      <Select
-        label={tr("Plan")}
-        value={sale.planId}
-        onChange={(e) => {
-          const picked = offered.find((p) => p.id === e.target.value);
-          set({ planId: e.target.value, permittedDays: picked?.permittedDays ?? null });
-        }}
-      >
-        <option value="">{tr("No membership now")}</option>
-        {offered.map((p) => (
-          <option key={p.id} value={p.id}>{`${p.name} - ${durationLabel(p.durationValue, p.durationUnit)} - ${p.price}`}</option>
-        ))}
-      </Select>
-      {sale.planId && (
-        <>
-          <FormField label={tr("Start date")} htmlFor="sale-start" hint={tr("Empty: today.")}>
-            <DatePicker id="sale-start" value={sale.startDate} onChange={(v) => set({ startDate: v })} />
-          </FormField>
-          <Select label={tr("Paid by")} value={sale.paymentMethodId} onChange={(e) => set({ paymentMethodId: e.target.value })}>
-            <option value="">{tr("Not paid now")}</option>
-            {methods.items
-              .filter((m) => m.isActive)
-              .map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-          </Select>
-          <FormField label={tr("Amount paid")} htmlFor="sale-paid">
-            <Input id="sale-paid" inputMode="decimal" placeholder={plan?.price ?? "0.00"} value={sale.payAmount} onChange={(e) => set({ payAmount: e.target.value })} />
-          </FormField>
-        </>
+    <section className="space-y-3">
+      <div className="flex items-center gap-3">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-2">{tr("Memberships")}</h3>
+        {!sale && (
+          <Button type="button" variant="secondary" size="sm" className="gap-1.5" onClick={onSell}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            {tr("Add membership")}
+          </Button>
+        )}
+      </div>
+      {!sale ? (
+        <p className="text-sm text-ink-3">{tr("No membership yet.")}</p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm">
+          <span className="font-medium text-ink">{plan?.name ?? tr("Plan")}</span>
+          <span className="text-ink-2">{`${tr("Starts")} ${sale.startDate}`}</span>
+          {sale.payment && <span className="text-ink-2">{tr("Paid {amount}", { amount: sale.payment.amount })}</span>}
+          <span className="ms-auto flex items-center gap-1">
+            <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={onSell}>
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              {tr("Edit")}
+            </Button>
+            <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={onRemove}>
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {tr("Remove")}
+            </Button>
+          </span>
+        </div>
       )}
-    </FormSection>
+    </section>
   );
 };

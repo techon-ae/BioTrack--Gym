@@ -3,6 +3,7 @@ import { FormDialog, FormField, FormSection, Input, Select, ToggleGroup, ToggleG
 import type { DeviceBrand, DevicePayload } from "../services/devices.service";
 import type { BranchItem } from "../../organization/services/organization.service";
 import { tr } from "@/i18n";
+import { useOnlyBranch } from "@/lib/useOnlyBranch";
 import { useAreas } from "../../access-control/hooks/useAccessControl";
 
 interface DeviceFormModalProps {
@@ -29,6 +30,7 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
   const areas = useAreas(open);
   const isEdit = mode === "edit";
   const activeBranches = branchesList.filter((b) => b.isActive);
+  useOnlyBranch(open, branchesList, deviceData.branchId, (branchId) => set({ branchId }));
   const set = (patch: Partial<DevicePayload>) => onDataChange({ ...deviceData, ...patch });
 
   return (
@@ -73,14 +75,16 @@ export const DeviceFormModal: React.FC<DeviceFormModalProps> = ({
             <Input id="device-ip" value={deviceData.ipAddress ?? ""} onChange={(e) => set({ ipAddress: e.target.value })} placeholder="192.168.1.201" className="font-mono" required />
           </FormField>
         )}
-        <Select label={tr("Branch *")} value={deviceData.branchId} required onChange={(e) => set({ branchId: e.target.value })}>
-          <option value="">{tr("Select branch...")}</option>
-          {activeBranches.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </Select>
+        {activeBranches.length > 1 && (
+          <Select label={tr("Branch *")} value={deviceData.branchId} required onChange={(e) => set({ branchId: e.target.value })}>
+            <option value="">{tr("Select branch...")}</option>
+            {activeBranches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </Select>
+        )}
         <Select label={tr("Area")} value={deviceData.areaId ?? ""} onChange={(e) => set({ areaId: e.target.value })}>
           <option value="">{tr("None")}</option>
           {areas.items

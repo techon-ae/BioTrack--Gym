@@ -132,14 +132,16 @@ export const ScheduleFormDialog: React.FC<{
         )}
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Select id="schedule-branch" label={tr("Branch")} value={form.branchId} onChange={(e) => change({ branchId: e.target.value })}>
-            <option value="">{tr("All branches")}</option>
-            {(branches.data ?? []).map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </Select>
+          {(branches.data ?? []).length > 1 && (
+            <Select id="schedule-branch" label={tr("Branch")} value={form.branchId} onChange={(e) => change({ branchId: e.target.value })}>
+              <option value="">{tr("All branches")}</option>
+              {(branches.data ?? []).map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </Select>
+          )}
           <Select id="schedule-department" label={tr("Department")} value={form.departmentId} onChange={(e) => change({ departmentId: e.target.value })}>
             <option value="">{tr("All departments")}</option>
             {(options.data?.departments ?? []).map((d) => (

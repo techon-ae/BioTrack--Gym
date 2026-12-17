@@ -281,14 +281,16 @@ export const MembersView: React.FC<MembersViewProps> = ({
           </>
         }
       >
-        <FilterSelect label={tr("Branch")} value={branchValue} onChange={(e) => onBranchFilterChange(e.target.value)}>
-          <option value="ALL">{tr("All branches")}</option>
-          {branchesList.map((b) => (
-            <option key={b.id} value={b.name}>
-              {b.name}
-            </option>
-          ))}
-        </FilterSelect>
+        {branchesList.length > 1 && (
+          <FilterSelect label={tr("Branch")} value={branchValue} onChange={(e) => onBranchFilterChange(e.target.value)}>
+            <option value="ALL">{tr("All branches")}</option>
+            {branchesList.map((b) => (
+              <option key={b.id} value={b.name}>
+                {b.name}
+              </option>
+            ))}
+          </FilterSelect>
+        )}
         <FilterSelect label={tr("Status")} value={statusFilter} onChange={(e) => onStatusFilterChange(e.target.value)}>
           <option value="ALL">{tr("All statuses")}</option>
           <option value="ACTIVE">{tr("Active")}</option>

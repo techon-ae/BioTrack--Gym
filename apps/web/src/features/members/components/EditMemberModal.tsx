@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Badge, FormDialog, FormField, FormSection, Input, DatePicker, Tabs, TabsContent, TabsList, TabsTrigger } from "@biometric/ui";
 import { MemberMemberships } from "./MemberMemberships";
+import { MembershipDialog, type MembershipDialogMode } from "@/features/memberships/components/MembershipDialog";
 import type { MemberRecord } from "@biometric/shared";
 import { API_BASE_URL } from "@/lib/api-client";
 import { MemberPhotoField } from "./MemberPhotoField";
@@ -66,20 +67,24 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
     : null;
   const status = member ? STATUS_BADGE[member.status] : null;
 
+  // Selling hides this form and brings it back, on the same tab, when the sale form closes.
+  const [sale, setSale] = useState<{ mode: MembershipDialogMode; today: string } | null>(null);
   const [tab, setTab] = useState("profile");
   useEffect(() => {
     if (open) setTab("profile");
+    else setSale(null);
   }, [open]);
 
   return (
+    <>
     <FormDialog
-      open={open}
+      open={open && !sale}
       onOpenChange={onOpenChange}
       title={member ? `${member.firstName} ${member.lastName ?? ""}`.trim() : tr("Edit member")}
       badge={status && <Badge variant={status.variant}>{tr(status.label)}</Badge>}
       description={
         <>
-          {tr("{branchName} · {departmentName}. Use Transfer to change branch or department.", { branchName: member?.branchName, departmentName: member?.departmentName })}
+          {tr("{branchName}. Use Transfer to change the branch.", { branchName: member?.branchName })}
         </>
       }
       size="xl"
@@ -96,27 +101,16 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
           <TabsTrigger value="device">{tr("Device settings")}</TabsTrigger>
         </TabsList>
         <TabsContent value="profile" className="space-y-5">
-      <FormSection title={tr("Identity")} hint={tr("Fixed: set when the person was registered")}>
-        <MemberPhotoField
-          photo={photo}
-          onChange={onPhotoChange}
-          existingUrl={existingUrl}
-          removeExisting={removePhoto}
-          onRemoveExisting={onRemovePhoto}
-        />
-        <div className="space-y-3">
-          <FormField label={tr("Member number")} htmlFor="edit-member-code" hint={tr("Set when the member was registered. It cannot be changed.")}>
-            <Input id="edit-member-code" value={member?.memberCode ?? ""} disabled readOnly className="font-mono bg-slate-50" />
-          </FormField>
-          {member && member.devicePin !== member.memberCode && (
-            <FormField label={tr("User ID")} htmlFor="edit-user-id" hint={tr("The ID on the device. Change it from the member's menu.")}>
-              <Input id="edit-user-id" value={member.devicePin} disabled readOnly className="font-mono bg-slate-50" />
-            </FormField>
-          )}
-        </div>
-      </FormSection>
-
       <FormSection title={tr("Personal")}>
+        <div className="sm:col-span-2">
+          <MemberPhotoField
+            photo={photo}
+            onChange={onPhotoChange}
+            existingUrl={existingUrl}
+            removeExisting={removePhoto}
+            onRemoveExisting={onRemovePhoto}
+          />
+        </div>
         <FormField label={tr("First Name")} htmlFor="edit-first-name" required>
           <Input id="edit-first-name" value={values.firstName} onChange={(e) => set({ firstName: e.target.value })} required />
         </FormField>
@@ -129,25 +123,37 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
       </FormSection>
 
       <FormSection title={tr("Contact")}>
-        <FormField label={tr("Work Email")} htmlFor="edit-email">
-          <Input id="edit-email" type="email" value={values.email} onChange={(e) => set({ email: e.target.value })} placeholder={tr("name@company.com")} />
+        <MobileField values={values} onChange={set} required={rules.requireMobile} />
+        <FormField label={tr("Email")} htmlFor="edit-email">
+          <Input id="edit-email" type="email" value={values.email} onChange={(e) => set({ email: e.target.value })} placeholder="name@example.com" />
         </FormField>
-        <FormField label={tr("Phone")} htmlFor="edit-phone">
+        <FormField label={tr("Other phone")} htmlFor="edit-phone">
           <Input id="edit-phone" value={values.phone} onChange={(e) => set({ phone: e.target.value })} />
         </FormField>
-        <MobileField values={values} onChange={set} required={rules.requireMobile} />
-        <ReferenceField values={values} onChange={set} required={rules.requireReferenceNo} />
       </FormSection>
 
-      <FormSection title={tr("Work")}>
+      <FormSection title={tr("Membership details")}>
+        <FormField label={tr("Member number")} htmlFor="edit-member-code" hint={tr("Set when the member was registered. It cannot be changed.")}>
+          <Input id="edit-member-code" value={member?.memberCode ?? ""} disabled readOnly className="font-mono bg-slate-50" />
+        </FormField>
+        {member && member.devicePin !== member.memberCode && (
+          <FormField label={tr("User ID")} htmlFor="edit-user-id" hint={tr("The ID on the device. Change it from the member's menu.")}>
+            <Input id="edit-user-id" value={member.devicePin} disabled readOnly className="font-mono bg-slate-50" />
+          </FormField>
+        )}
         <FormField label={tr("Join Date")} htmlFor="edit-join-date">
           <DatePicker id="edit-join-date" value={values.joinDate} onChange={(v) => set({ joinDate: v })} />
         </FormField>
+        <ReferenceField values={values} onChange={set} required={rules.requireReferenceNo} />
       </FormSection>
 
         </TabsContent>
         <TabsContent value="subscription">
-          {member && <MemberMemberships memberId={member.id} memberLabel={`${member.firstName} ${member.lastName ?? ""} (${member.memberCode})`} />}
+          {member && <MemberMemberships
+            memberId={member.id}
+            memberLabel={`${member.firstName} ${member.lastName ?? ""} (${member.memberCode})`}
+            onSell={(today) => setSale({ today, mode: { kind: "new", member: { id: member.id, label: `${member.firstName} ${member.lastName ?? ""} (${member.memberCode})` } } })}
+          />}
         </TabsContent>
         <TabsContent value="device">
           <FormSection title={tr("Device")} hint={tr("Active members are sent to the branch's devices automatically; making someone inactive or ending them takes them off.")}>
@@ -157,5 +163,7 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
         </TabsContent>
       </Tabs>
     </FormDialog>
+    {open && <MembershipDialog mode={sale?.mode ?? null} today={sale?.today ?? ""} onClose={() => setSale(null)} />}
+    </>
   );
 };

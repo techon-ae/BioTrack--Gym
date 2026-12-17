@@ -133,12 +133,14 @@ export const StockInvoicesView: React.FC<SetupViewProps> = ({ can, branches }) =
             <option key={s.id} value={s.id}>{s.name}</option>
           ))}
         </FilterSelect>
-        <FilterSelect label={tr("Branch")} value={f.branchId} onChange={(e) => list.setFilters({ branchId: e.target.value })}>
-          <option value="">{tr("All branches")}</option>
-          {branches.map((b) => (
-            <option key={b.id} value={b.id}>{b.name}</option>
-          ))}
-        </FilterSelect>
+        {branches.length > 1 && (
+          <FilterSelect label={tr("Branch")} value={f.branchId} onChange={(e) => list.setFilters({ branchId: e.target.value })}>
+            <option value="">{tr("All branches")}</option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>{b.name}</option>
+            ))}
+          </FilterSelect>
+        )}
       </FilterBar>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { FormDialog, FormField, FormSection, Input, Select, DatePicker, Tabs, TabsContent, TabsList, TabsTrigger } from "@biometric/ui";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { usePermissions } from "@/features/auth/hooks/usePermissions";
 import { SaleFields, type FirstSale } from "./SaleFields";
+import { MembershipDialog, type MembershipDialogMode } from "@/features/memberships/components/MembershipDialog";
 import type { BranchItem } from "../../organization/services/organization.service";
 import { useOnlyBranch } from "@/lib/useOnlyBranch";
 import { MemberPhotoField } from "./MemberPhotoField";
@@ -64,13 +65,23 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
   const { user } = useAuth();
   const canSell = usePermissions(user, "members").can("memberships", "create");
   const [tab, setTab] = useState("profile");
+  // Selling hides this form and brings it back on the same tab; what was typed lives in the parent, so nothing is lost.
+  const [selling, setSelling] = useState(false);
   useEffect(() => {
     if (open) setTab("profile");
+    else setSelling(false);
   }, [open]);
+  const sellMode = useMemo<MembershipDialogMode | null>(
+    () => (selling ? { kind: "draft", initial: sale, onSave: onSaleChange } : null),
+    // onSaleChange is a state setter in the parent, so it never changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selling, sale]
+  );
 
   return (
+    <>
     <FormDialog
-      open={open}
+      open={open && !selling}
       onOpenChange={onOpenChange}
       title={tr("Register member")}
       description={tr("Add a person to the gym. Punches already made with their User ID on or after the join date are linked to them automatically.")}
@@ -92,8 +103,22 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
           <TabsTrigger value="device">{tr("Device settings")}</TabsTrigger>
         </TabsList>
         <TabsContent value="profile" className="space-y-5">
-      <FormSection title={tr("Identity")}>
-        <MemberPhotoField photo={photo} onChange={onPhotoChange} />
+      <FormSection title={tr("Personal")}>
+        <div className="sm:col-span-2">
+          <MemberPhotoField photo={photo} onChange={onPhotoChange} />
+        </div>
+        <FormField label={tr("First Name")} htmlFor="register-first-name" required>
+          <Input
+            id="register-first-name"
+            value={memberData.firstName}
+            onChange={(e) => set({ firstName: e.target.value })}
+            placeholder={tr("e.g. Liam")}
+            required
+          />
+        </FormField>
+        <FormField label={tr("Last Name")} htmlFor="register-last-name">
+          <Input id="register-last-name" value={memberData.lastName} onChange={(e) => set({ lastName: e.target.value })} placeholder={tr("e.g. Vance")} />
+        </FormField>
         {/* Without automatic numbering one number does both jobs: the member code and the ID on the device. */}
         {rules.autoMemberCode && (
           <FormField label={tr("Member number")} htmlFor="register-member-code" hint={tr("Given automatically when the member is saved.")}>
@@ -111,66 +136,42 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
             }}
           />
         </FormField>
-      </FormSection>
-
-      <FormSection title={tr("Personal")}>
-        <FormField label={tr("First Name")} htmlFor="register-first-name" required>
-          <Input
-            id="register-first-name"
-            value={memberData.firstName}
-            onChange={(e) => set({ firstName: e.target.value })}
-            placeholder={tr("e.g. Liam")}
-            required
-          />
-        </FormField>
-        <FormField label={tr("Last Name")} htmlFor="register-last-name">
-          <Input id="register-last-name" value={memberData.lastName} onChange={(e) => set({ lastName: e.target.value })} placeholder={tr("e.g. Vance")} />
-        </FormField>
         <GenderField values={memberData} onChange={set} />
         <BirthdayField values={memberData} onChange={set} />
         <PassportField values={memberData} onChange={set} />
       </FormSection>
 
       <FormSection title={tr("Contact")}>
-        <FormField label={tr("Work Email")} htmlFor="register-email">
-          <Input
-            id="register-email"
-            type="email"
-            value={memberData.email}
-            onChange={(e) => set({ email: e.target.value })}
-            placeholder={tr("liam.vance@mphasis.com")}
-          />
-        </FormField>
-        <FormField label={tr("Phone")} htmlFor="register-phone">
-          <Input id="register-phone" value={memberData.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+91 98765 00000" />
-        </FormField>
         <MobileField values={memberData} onChange={set} required={rules.requireMobile} />
-        <ReferenceField values={memberData} onChange={set} required={rules.requireReferenceNo} />
+        <FormField label={tr("Email")} htmlFor="register-email">
+          <Input id="register-email" type="email" value={memberData.email} onChange={(e) => set({ email: e.target.value })} placeholder="name@example.com" />
+        </FormField>
+        <FormField label={tr("Other phone")} htmlFor="register-phone">
+          <Input id="register-phone" value={memberData.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+971 4 123 4567" />
+        </FormField>
       </FormSection>
 
-      <FormSection title={tr("Work")}>
-        <Select
-          label={tr("Branch *")}
-          value={memberData.branchId}
-          required
-          onChange={(e) => set({ branchId: e.target.value })}
-        >
-          <option value="">{tr("Select branch...")}</option>
-          {branchesList.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </Select>
+      <FormSection title={tr("Membership details")}>
+        {branchesList.filter((b) => b.isActive).length > 1 && (
+          <Select label={tr("Branch *")} value={memberData.branchId} required onChange={(e) => set({ branchId: e.target.value })}>
+            <option value="">{tr("Select branch...")}</option>
+            {branchesList.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </Select>
+        )}
         <FormField label={tr("Join Date")} htmlFor="register-join-date">
           <DatePicker id="register-join-date" value={memberData.joinDate} onChange={(v) => set({ joinDate: v })} />
         </FormField>
+        <ReferenceField values={memberData} onChange={set} required={rules.requireReferenceNo} />
       </FormSection>
 
         </TabsContent>
         {canSell && (
           <TabsContent value="subscription">
-            <SaleFields sale={sale} onChange={onSaleChange} branchId={memberData.branchId} />
+            <SaleFields sale={sale} onSell={() => setSelling(true)} onRemove={() => onSaleChange(null)} />
           </TabsContent>
         )}
         <TabsContent value="device">
@@ -181,5 +182,7 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
         </TabsContent>
       </Tabs>
     </FormDialog>
+    {open && <MembershipDialog mode={sellMode} today={new Date().toLocaleDateString("en-CA")} onClose={() => setSelling(false)} />}
+    </>
   );
 };

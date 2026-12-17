@@ -27,7 +27,7 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 export const DialogContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { dark?: boolean }
->(({ className, children, dark = false, style, ...props }, ref) => (
+>(({ className, children, dark = false, style, onInteractOutside, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <div className="fixed inset-0 z-[100] flex min-h-screen items-center justify-center p-4 sm:p-6 overflow-y-auto pointer-events-none">
@@ -42,6 +42,11 @@ export const DialogContent = React.forwardRef<
           className
         )}
         {...props}
+        // A click outside never closes a dialog (nothing typed is lost by accident); the X, Cancel and Esc still do.
+        onInteractOutside={(e) => {
+          e.preventDefault();
+          onInteractOutside?.(e);
+        }}
       >
         {children}
         <DialogPrimitive.Close className="absolute end-4 top-4 rounded-full p-1.5 opacity-70 transition-opacity hover:opacity-100 focus:outline-none text-slate-400 hover:text-slate-600 hover:bg-slate-100">

@@ -150,11 +150,13 @@ export const StockInvoiceDialog: React.FC<Props> = ({ target, today, branches, o
       footerNote={error ? <span className="text-bad">{error}</span> : <span>{tr("Total")} <strong className="text-ink">{fromCents(totals.totalCents)}</strong>{totals.taxCents ? ` (${tr("Tax").toLowerCase()} ${fromCents(totals.taxCents)})` : ""}</span>}
     >
       <FormSection columns={3}>
-        <Select label={tr("Branch")} required value={form.branchId} onChange={(e) => set({ branchId: e.target.value })} disabled={!!editId}>
-          {branches.map((b) => (
-            <option key={b.id} value={b.id}>{b.name}</option>
-          ))}
-        </Select>
+        {branches.length > 1 && (
+          <Select label={tr("Branch")} required value={form.branchId} onChange={(e) => set({ branchId: e.target.value })} disabled={!!editId}>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>{b.name}</option>
+            ))}
+          </Select>
+        )}
         <FormField label={tr("Invoice date")} required>
           <DatePicker value={form.invoiceDate} onChange={(v) => set({ invoiceDate: v })} max={today} />
         </FormField>

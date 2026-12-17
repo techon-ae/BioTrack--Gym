@@ -113,11 +113,13 @@ export const DoorsView: React.FC<SetupViewProps> = ({ can, branches }) => {
       }
       renderForm={(f, set) => (
         <FormSection columns={2}>
-          <Select label={tr("Branch")} required value={f.branchId} onChange={(e) => set({ ...f, branchId: e.target.value, deviceId: "", areaId: "" })}>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>{b.name}</option>
-            ))}
-          </Select>
+          {branches.length > 1 && (
+            <Select label={tr("Branch")} required value={f.branchId} onChange={(e) => set({ ...f, branchId: e.target.value, deviceId: "", areaId: "" })}>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </Select>
+          )}
           <Input label={tr("Name")} required value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />
           <Select label={tr("Device")} value={f.deviceId} onChange={(e) => set({ ...f, deviceId: e.target.value })}>
             <option value="">{tr("None")}</option>

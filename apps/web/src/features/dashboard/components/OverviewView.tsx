@@ -85,7 +85,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   };
   const quick = [
     can("members", "create") && { icon: UserPlus, label: "Register member", run: () => go("members", "register-member") },
-    can("memberships", "create") && { icon: ReceiptText, label: "Sell membership", run: () => go("memberships", "sell-membership") },
+    can("memberships", "create") && { icon: ReceiptText, label: "Add membership", run: () => go("memberships", "sell-membership") },
     can("payments", "create") && { icon: Wallet, label: "Add payment", run: () => go("payments", "add-payment") },
     can("pos", "create") && { icon: ShoppingCart, label: "Open POS", run: () => go("pos") },
     can("punches", "read") && { icon: Tv, label: "Live monitor", run: () => go("live-monitor") },

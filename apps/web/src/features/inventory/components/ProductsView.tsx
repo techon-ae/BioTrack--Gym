@@ -98,12 +98,14 @@ export const ProductsView: React.FC<SetupViewProps> = ({ can, branches }) => {
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
         </FilterSelect>
+        {branches.length > 1 && (
         <FilterSelect label={tr("Stock at")} value={list.filters.branchId} onChange={(e) => list.setFilters({ branchId: e.target.value })}>
           <option value="">{tr("All branches")}</option>
           {branches.map((b) => (
             <option key={b.id} value={b.id}>{b.name}</option>
           ))}
         </FilterSelect>
+        )}
         <Button variant={list.filters.lowStock ? "primary" : "secondary"} className="gap-1.5" onClick={() => list.setFilters({ lowStock: !list.filters.lowStock })}>
           {tr("Low stock")}{low > 0 ? ` (${low})` : ""}
         </Button>

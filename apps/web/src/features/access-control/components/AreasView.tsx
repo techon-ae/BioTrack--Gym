@@ -50,11 +50,13 @@ export const AreasView: React.FC<SetupViewProps> = ({ can, branches }) => {
       canDelete={can("areas", "delete")}
       renderForm={(f, set) => (
         <FormSection>
-          <Select label={tr("Branch")} required value={f.branchId} onChange={(e) => set({ ...f, branchId: e.target.value })}>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>{b.name}</option>
-            ))}
-          </Select>
+          {branches.length > 1 && (
+            <Select label={tr("Branch")} required value={f.branchId} onChange={(e) => set({ ...f, branchId: e.target.value })}>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </Select>
+          )}
           <Input label={tr("Name")} required value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />
           <Input label={tr("Description")} value={f.description} onChange={(e) => set({ ...f, description: e.target.value })} />
         </FormSection>

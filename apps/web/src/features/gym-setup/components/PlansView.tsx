@@ -112,12 +112,14 @@ export const PlansView: React.FC<SetupViewProps> = ({ can, branches }) => {
           <Input label={tr("Price")} required inputMode="decimal" value={f.price} onChange={(e) => set({ ...f, price: e.target.value })} />
           <Input label={tr("Visit limit")} inputMode="numeric" placeholder={tr("No limit")} value={f.visitLimit} onChange={(e) => set({ ...f, visitLimit: e.target.value })} />
           <Input label={tr("Stop days allowed")} inputMode="numeric" value={f.maxStopDays} onChange={(e) => set({ ...f, maxStopDays: e.target.value })} />
-          <Select label={tr("Branch")} value={f.branchId} onChange={(e) => set({ ...f, branchId: e.target.value })}>
-            <option value="">{tr("All branches")}</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>{b.name}</option>
-            ))}
-          </Select>
+          {branches.length > 1 && (
+            <Select label={tr("Branch")} value={f.branchId} onChange={(e) => set({ ...f, branchId: e.target.value })}>
+              <option value="">{tr("All branches")}</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </Select>
+          )}
           <div className="sm:col-span-2">
             <WeekdayPicker value={f.permittedDays} onChange={(d) => set({ ...f, permittedDays: d })} />
           </div>

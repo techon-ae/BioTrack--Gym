@@ -13,7 +13,12 @@ import { errorMessage } from "@/lib/error-message";
 import { tr } from "@/i18n";
 
 /** One member's memberships, newest first, with a button to sell another. */
-export const MemberMemberships: React.FC<{ memberId: string; memberLabel: string }> = ({ memberId, memberLabel }) => {
+export const MemberMemberships: React.FC<{
+  memberId: string;
+  memberLabel: string;
+  /** When given, the sell form is opened by the parent (so it can step out of the way) instead of on top of it here. */
+  onSell?: (today: string) => void;
+}> = ({ memberId, memberLabel, onSell }) => {
   const { user } = useAuth();
   const { can } = usePermissions(user, "members");
   const canRead = can("memberships", "read");
@@ -34,12 +39,12 @@ export const MemberMemberships: React.FC<{ memberId: string; memberLabel: string
 
   return (
     <section className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-2">{tr("Memberships")}</h3>
         {can("memberships", "create") && (
-          <Button type="button" variant="secondary" size="sm" className="gap-1.5" onClick={() => setSelling(true)}>
+          <Button type="button" variant="secondary" size="sm" className="gap-1.5" onClick={() => (onSell ? onSell(list.data?.today ?? new Date().toISOString().slice(0, 10)) : setSelling(true))}>
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            {tr("Sell membership")}
+            {tr("Add membership")}
           </Button>
         )}
       </div>
@@ -74,11 +79,11 @@ export const MemberMemberships: React.FC<{ memberId: string; memberLabel: string
           })}
         </ul>
       )}
-      <MembershipDialog
+      {!onSell && <MembershipDialog
         mode={sale}
         today={list.data?.today ?? new Date().toISOString().slice(0, 10)}
         onClose={() => setSelling(false)}
-      />
+      />}
     </section>
   );
 };
