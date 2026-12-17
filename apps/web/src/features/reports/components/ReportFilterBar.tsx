@@ -1,6 +1,6 @@
 import React from "react";
 import { Combobox, Input, Search, Select, DatePicker } from "@biometric/ui";
-import { REPORT_MEMBER_OPTIONS_LIMIT, type ReportDatePreset, type ReportFilterKey } from "@biometric/shared";
+import { type ReportDatePreset, type ReportFilterKey } from "@biometric/shared";
 import { PRESET_LABEL, presetRange, today, type RangePreset } from "@/lib/dates";
 import type { ReportOptions } from "../services/reports.service";
 import type { ReportFilterState } from "../hooks/useReportFilters";
@@ -39,13 +39,11 @@ const MemberPicker: React.FC<{ value: ReportFilterState; onChange: (patch: Parti
         onChange={(id, option) => onChange({ memberId: id, memberLabel: option?.label ?? "" })}
         onSearchChange={search.onSearchChange}
         isLoading={search.isLoading}
+        hasMore={search.hasMore}
+        onLoadMore={search.loadMore}
+        isLoadingMore={search.isLoadingMore}
         placeholder={tr("Search member by name or code")}
         emptyText={tr("No one you can see matches.")}
-        footer={
-          search.results.length >= REPORT_MEMBER_OPTIONS_LIMIT
-            ? tr("Showing the first {n}. Type a name or code to narrow the list.", { n: REPORT_MEMBER_OPTIONS_LIMIT })
-            : undefined
-        }
       />
     </div>
   );

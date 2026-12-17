@@ -1310,6 +1310,7 @@ export const AR: Record<string, string> = {
   "No results.": "لا توجد نتائج.",
   "Clear selection": "مسح الاختيار",
   "Searching...": "جارٍ البحث...",
+  "Loading more...": "جارٍ تحميل المزيد...",
   "No records found.": "لا توجد سجلات.",
   "Search the list": "ابحث في القائمة",
   "Select": "اختر",

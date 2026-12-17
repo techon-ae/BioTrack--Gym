@@ -36,7 +36,8 @@ export const reportsApi = {
   run: (p: ReportParams, page: number, pageSize: number) =>
     apiClient<ReportResult>(`/reports/${p.kind}?${query({ ...filterQuery(p), page, pageSize })}`),
   options: () => apiClient<ReportOptions>("/reports/options"),
-  memberOptions: (search: string) => apiClient<ComboboxOption[]>(`/reports/member-options?${query({ search })}`),
+  memberOptions: (search: string, page = 1, pageSize = 20) =>
+    apiClient<ComboboxOption[]>(`/reports/member-options?${query({ search, page, pageSize })}`),
 
   /** Downloads the report as a file. Returns true when the file was cut at the row limit. */
   async download(p: ReportParams, format: ExportFormat, hide: string[] = []): Promise<boolean> {

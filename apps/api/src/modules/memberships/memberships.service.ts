@@ -35,6 +35,7 @@ import { DatabaseService } from "../../database/database.service";
 import { branchWhere, memberWhere, scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { orgOf } from "../gym-setup/setup-util";
+import { optionPaging, type OptionPaging } from "../../common/utils/option-paging";
 import type { MembershipListQueryDto } from "./dto/memberships.dto";
 
 /** One membership as the list, the detail and the invoice show it. */
@@ -168,6 +169,7 @@ const membershipColumns = (today: string) => ({
 
 const MAX_EXPORT_ROWS = 10_000;
 const MEMBER_OPTIONS_LIMIT = 50;
+
 
 /** Reading memberships: list with filters, one membership with its history, pickers, export. */
 @Injectable()
@@ -380,7 +382,7 @@ export class MembershipsService {
   }
 
   /** Members the person may sell to, by name, code or phone (for the picker). */
-  memberOptions(user: UserResponseDto, search?: string): Promise<(Option & { code: string; phone: string | null; branchId: string })[]> {
+  memberOptions(user: UserResponseDto, search?: string, paging: OptionPaging = optionPaging(undefined, undefined, MEMBER_OPTIONS_LIMIT)): Promise<(Option & { code: string; phone: string | null; branchId: string })[]> {
     const scope = scopeOf(user);
     const q = search?.trim();
     const like = q ? `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
@@ -401,8 +403,9 @@ export class MembershipsService {
           like ? or(ilike(memberNameSql, like), ilike(members.member_code, like), ilike(members.mobile, like), ilike(members.phone, like)) : undefined
         )
       )
-      .orderBy(asc(members.first_name))
-      .limit(MEMBER_OPTIONS_LIMIT);
+      .orderBy(asc(members.first_name), asc(members.id))
+      .limit(paging.limit)
+      .offset(paging.offset);
   }
 
   /** Accounts that can be named as a trainer (active logins of the company). */

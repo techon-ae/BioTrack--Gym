@@ -8,6 +8,7 @@ import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { auditLine, orgOf, writeAudit } from "../gym-setup/setup-util";
 import { PunchEventsService } from "./punch-events.service";
 import { PunchesService } from "./punches.service";
+import { optionPaging, type OptionPaging } from "../../common/utils/option-paging";
 import type { ManualPunchDto } from "./dto/manual-punch.dto";
 
 const s = member_subscriptions;
@@ -145,7 +146,7 @@ export class CheckinsService {
   }
 
   /** Members the person may add a check-in for (name, code or mobile; at most 20). */
-  async memberOptions(user: UserResponseDto, search?: string) {
+  async memberOptions(user: UserResponseDto, search?: string, paging: OptionPaging = optionPaging(undefined, undefined, 20)) {
     const text = search?.trim().slice(0, 60);
     const like = text ? `%${text.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : undefined;
     const rows = await this.db
@@ -158,8 +159,9 @@ export class CheckinsService {
           like ? sql`(concat_ws(' ', ${members.first_name}, ${members.last_name}) ILIKE ${like} OR ${members.member_code} ILIKE ${like} OR ${members.mobile} ILIKE ${like} OR ${members.phone} ILIKE ${like})` : undefined
         )
       )
-      .orderBy(members.first_name, members.last_name)
-      .limit(20);
+      .orderBy(members.first_name, members.last_name, members.id)
+      .limit(paging.limit)
+      .offset(paging.offset);
     return rows.map((r) => ({ id: r.id, name: r.code ? `${r.name} (${r.code})` : r.name }));
   }
 

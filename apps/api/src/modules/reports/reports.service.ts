@@ -22,6 +22,7 @@ import type { ReportQueryDto } from "./dto";
 import * as punchReports from "./queries/punch-reports";
 import * as inventoryReports from "./queries/inventory-reports";
 import * as accountReports from "./queries/account-reports";
+import { optionPaging, type OptionPaging } from "../../common/utils/option-paging";
 import * as membershipReports from "./queries/membership-reports";
 
 type Builder = (ctx: ReportContext) => ReportQuery;
@@ -128,7 +129,7 @@ export class ReportsService {
   }
 
   /** People in the viewer's reach for the member picker (name or code, at most `REPORT_MEMBER_OPTIONS_LIMIT`). */
-  async memberOptions(organizationId: string, scope: ResolvedScope, search?: string) {
+  async memberOptions(organizationId: string, scope: ResolvedScope, search?: string, paging: OptionPaging = optionPaging(undefined, undefined, REPORT_MEMBER_OPTIONS_LIMIT)) {
     return this.db
       .select({
         value: members.id,
@@ -138,8 +139,9 @@ export class ReportsService {
       .from(members)
       .leftJoin(departments, eq(members.department_id, departments.id))
       .where(and(eq(members.organization_id, organizationId), memberWhere(scope), nameOrCode(search)))
-      .orderBy(asc(members.first_name), asc(members.member_code))
-      .limit(REPORT_MEMBER_OPTIONS_LIMIT);
+      .orderBy(asc(members.first_name), asc(members.member_code), asc(members.id))
+      .limit(paging.limit)
+      .offset(paging.offset);
   }
 
   /**

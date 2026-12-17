@@ -9,6 +9,8 @@ import { scopeOf } from "../../common/scope/scope-filter";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { ExportReportQueryDto, ReportQueryDto } from "./dto";
 import { ReportFileService } from "./report-file.service";
+import { optionPaging } from "../../common/utils/option-paging";
+import { REPORT_MEMBER_OPTIONS_LIMIT } from "@biometric/shared";
 import { ReportsService } from "./reports.service";
 
 const orgOf = (user: UserResponseDto): string => {
@@ -36,8 +38,13 @@ export class ReportsController {
 
   @Get("member-options")
   @ApiOperation({ summary: "People I can pick in a one-member report (search by name or code)" })
-  memberOptions(@CurrentUser() user: UserResponseDto, @Query("search") search?: string) {
-    return this.reports.memberOptions(orgOf(user), scopeOf(user), search);
+  memberOptions(
+    @CurrentUser() user: UserResponseDto,
+    @Query("search") search?: string,
+    @Query("page") page?: string,
+    @Query("pageSize") pageSize?: string
+  ) {
+    return this.reports.memberOptions(orgOf(user), scopeOf(user), search, optionPaging(page, pageSize, REPORT_MEMBER_OPTIONS_LIMIT));
   }
 
   @Get(":kind")

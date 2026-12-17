@@ -194,7 +194,7 @@ export const suppliersApi = crud<SupplierItem, SupplierInput>("/suppliers");
 
 export const productsApi = {
   list: (f: ProductFilters, page: number, pageSize: number) => apiClient<ProductPage>(`/products${query({ ...f, page, pageSize })}`),
-  options: (search: string) => apiClient<ProductOption[]>(`/products/options${query({ search })}`),
+  options: (search: string, page = 1, pageSize = 20) => apiClient<ProductOption[]>(`/products/options${query({ search, page, pageSize })}`),
   save: (id: string | null, input: ProductInput) => (id ? send<Saved>(`/products/${id}`, "PUT", input) : send<Saved>("/products", "POST", input)),
   setActive: (id: string, isActive: boolean) => send<Saved>(`/products/${id}/active`, "PATCH", { isActive }),
   remove: (id: string) => send<Saved>(`/products/${id}`, "DELETE"),

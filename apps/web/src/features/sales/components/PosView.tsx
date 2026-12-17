@@ -13,6 +13,7 @@ import { newPaymentRow, usePosCart } from "../hooks/usePosCart";
 import { saleKeys, useSaleSettings } from "../hooks/useSales";
 import { salesApi } from "../services/sales.service";
 import { PosCartPanel } from "./PosCart";
+import { usePagedOptions } from "@/lib/usePagedOptions";
 import { PosProductGrid } from "./PosProductGrid";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -40,7 +41,7 @@ export const PosView: React.FC<SetupViewProps> = ({ can, branches }) => {
     enabled: !!activeBranch,
     placeholderData: (prev) => prev,
   });
-  const members = useQuery({ queryKey: ["sales", "member-options", member.search], queryFn: () => membershipsApi.memberOptions(member.search) });
+  const members = usePagedOptions(["sales", "member-options"], membershipsApi.memberOptions);
 
   const usable = presets.items.filter((d) => discountUsable(d, today(), "PRODUCT"));
   const create = useMutation({ mutationFn: salesApi.create });
@@ -106,15 +107,18 @@ export const PosView: React.FC<SetupViewProps> = ({ can, branches }) => {
             <div className="flex gap-2">
               <div className="min-w-0 flex-1">
                 <Combobox
-                  options={(members.data ?? []).map((m) => ({ value: m.id, label: m.name }))}
+                  options={members.items.map((m) => ({ value: m.id, label: m.name }))}
                   value={member.id}
                   selectedLabel={member.id ? member.label : tr("Walk-in customer")}
                   onChange={(value, option) => {
                     setMember((m) => ({ ...m, id: value, label: option?.label ?? "" }));
                     cart.setCharge(false);
                   }}
-                  onSearchChange={(s) => setMember((m) => ({ ...m, search: s }))}
-                  isLoading={members.isFetching}
+                  onSearchChange={members.onSearchChange}
+                  isLoading={members.isLoading}
+                  hasMore={members.hasMore}
+                  onLoadMore={members.loadMore}
+                  isLoadingMore={members.isLoadingMore}
                   placeholder={tr("Walk-in customer")}
                 />
               </div>

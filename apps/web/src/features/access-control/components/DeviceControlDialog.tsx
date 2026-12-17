@@ -11,6 +11,7 @@ import { errorMessage } from "@/lib/error-message";
 import { formatInstantDateTime } from "@biometric/ui";
 import { tr } from "@/i18n";
 import { accessKeys } from "../hooks/useAccessControl";
+import { usePagedOptions } from "@/lib/usePagedOptions";
 import { deviceControlApi, type CommandInput } from "../services/access-control.service";
 
 const ERASE_WORD = "ERASE";
@@ -61,11 +62,7 @@ export const DeviceControlDialog: React.FC<Props> = ({ device, onClose }) => {
     // A push terminal answers a few seconds later: keep looking while the dialog is open.
     refetchInterval: 4000,
   });
-  const members = useQuery({
-    queryKey: ["access-control", "member-options", member.search],
-    queryFn: () => membershipsApi.memberOptions(member.search),
-    enabled: !!device && kind === "ENROLL",
-  });
+  const members = usePagedOptions(["access-control", "member-options"], membershipsApi.memberOptions, { enabled: !!device && kind === "ENROLL" });
 
   const run = useMutation({
     mutationFn: (input: CommandInput) => deviceControlApi.run(device!.id, input),
@@ -147,12 +144,15 @@ export const DeviceControlDialog: React.FC<Props> = ({ device, onClose }) => {
           <div className="grid gap-3 sm:grid-cols-2">
             <FormField label={tr("Member")} required>
               <Combobox
-                options={(members.data ?? []).map((m) => ({ value: m.id, label: m.name }))}
+                options={members.items.map((m) => ({ value: m.id, label: m.name }))}
                 value={member.id}
                 selectedLabel={member.label}
                 onChange={(value, option) => setMember((m) => ({ ...m, id: value, label: option?.label ?? "" }))}
-                onSearchChange={(search) => setMember((m) => ({ ...m, search }))}
-                isLoading={members.isFetching}
+                onSearchChange={members.onSearchChange}
+                isLoading={members.isLoading}
+                hasMore={members.hasMore}
+                onLoadMore={members.loadMore}
+                isLoadingMore={members.isLoadingMore}
                 placeholder={tr("Search name, code or phone")}
               />
             </FormField>

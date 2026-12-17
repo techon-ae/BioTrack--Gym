@@ -3,13 +3,13 @@ import { Combobox, DatePicker, FormDialog, FormField, FormSection, Input, Select
 import {
   discountCents, discountUsable, fromCents, planEndDate, renewalStart, toCents,
 } from "@biometric/shared";
-import { useQuery } from "@tanstack/react-query";
 import { useSetupList } from "@/features/gym-setup/hooks/useSetupList";
 import { WeekdayPicker } from "@/features/gym-setup/components/WeekdayPicker";
 import { useMembershipAction, useTrainerOptions } from "../hooks/useMemberships";
 import type { DiscountItem } from "@/features/gym-setup/services/gym-setup.service";
 import { membershipsApi, type MembershipRow, type MembershipTerms, type PaymentInput } from "../services/memberships.service";
 import { tr } from "@/i18n";
+import { usePagedOptions } from "@/lib/usePagedOptions";
 import { durationLabel } from "../../gym-setup/components/duration";
 
 /** new: sell one; edit: change terms and dates; renew: sell the next one after `row`. */
@@ -62,7 +62,6 @@ function initialForm(mode: MembershipDialogMode, today: string, discounts: Disco
 export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today, onClose }) => {
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [memberSearch, setMemberSearch] = useState("");
   const plans = useSetupList("plans", !!mode);
   const discounts = useSetupList("discounts", !!mode);
   // Editing waits for the discounts, to split the saved discount into picked and typed parts.
@@ -75,11 +74,7 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
   }, [mode, today, ready]);
   const methods = useSetupList("paymentMethods", !!mode);
   const trainers = useTrainerOptions();
-  const members = useQuery({
-    queryKey: ["memberships", "member-options", memberSearch],
-    queryFn: () => membershipsApi.memberOptions(memberSearch),
-    enabled: mode?.kind === "new" && !mode.member,
-  });
+  const members = usePagedOptions(["memberships", "member-options"], membershipsApi.memberOptions, { enabled: mode?.kind === "new" && !mode.member });
 
   const plan = plans.items.find((p) => p.id === form?.planId);
   const usableDiscounts = useMemo(
@@ -151,12 +146,15 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
         <FormField label={tr("Member")} required>
           {mode.kind === "new" && !mode.member ? (
             <Combobox
-              options={(members.data ?? []).map((m) => ({ value: m.id, label: m.name }))}
+              options={members.items.map((m) => ({ value: m.id, label: m.name }))}
               value={form.memberId}
               selectedLabel={form.memberLabel}
               onChange={(value, option) => set({ memberId: value, memberLabel: option?.label ?? "" })}
-              onSearchChange={setMemberSearch}
-              isLoading={members.isFetching}
+              onSearchChange={members.onSearchChange}
+              isLoading={members.isLoading}
+              hasMore={members.hasMore}
+              onLoadMore={members.loadMore}
+              isLoadingMore={members.isLoadingMore}
               placeholder={tr("Search name, code or phone")}
             />
           ) : (

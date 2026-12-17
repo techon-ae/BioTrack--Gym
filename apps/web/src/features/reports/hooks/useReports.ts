@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
-import { useDebouncedValue } from "@/lib/useDebouncedValue";
 import { toast } from "@biometric/ui";
 import { MAX_REPORT_EXPORT_ROWS, MAX_REPORT_PDF_ROWS } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import { reportsApi, type ExportFormat, type ReportParams } from "../services/reports.service";
+import { usePagedOptions } from "@/lib/usePagedOptions";
 import { tr } from "@/i18n";
 
 /** One page of the chosen report. Reports are read on demand, so there is no polling. */
@@ -18,16 +18,10 @@ export function useReport(params: ReportParams, page: number, pageSize: number, 
   });
 }
 
-/** Member picker for one-person reports: searches as the person types (debounced). */
+/** Member picker for one-person reports: searches as the person types, and loads more as the list is scrolled. */
 export function useReportMemberSearch() {
-  const [text, setText] = useState("");
-  const debounced = useDebouncedValue(text.trim());
-  const query = useQuery({
-    queryKey: ["reports", "member-options", debounced] as const,
-    queryFn: () => reportsApi.memberOptions(debounced),
-    staleTime: 30_000,
-  });
-  return { results: query.data ?? [], isLoading: query.isFetching, onSearchChange: setText };
+  const paged = usePagedOptions(["reports", "member-options"], reportsApi.memberOptions);
+  return { ...paged, results: paged.items };
 }
 
 /** Departments and groups for the filter bar (only those the person can see). */

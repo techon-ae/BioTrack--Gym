@@ -24,6 +24,12 @@ const SuperAdminDashboardPage = React.lazy(() =>
   })),
 );
 
+const LiveMonitorPage = React.lazy(() =>
+  import("./features/punches/pages/LiveMonitorPage").then((m) => ({ default: m.LiveMonitorPage })),
+);
+
+import { LiveMonitorSkeleton } from "./features/punches/components/LiveMonitorView";
+
 const PageFallback = PageSkeleton;
 
 export const App: React.FC = () => {
@@ -58,6 +64,12 @@ export const App: React.FC = () => {
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route element={<ProtectedRoute />}>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
+                {/* The reception TV screen: a page of its own, no menus */}
+                <Route path="/live-monitor" element={
+                    <Suspense fallback={<LiveMonitorSkeleton />}>
+                      <LiveMonitorPage />
+                    </Suspense>
+                  } />
                 {/* One URL per page: /members, /devices, /punches, ... (the tab id is the path) */}
                 <Route path="/:tab" element={<DashboardPage />} />
                 {/* A page with its own tabs: /settings/users, /members/<id>, ... */}

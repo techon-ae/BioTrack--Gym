@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Combobox, FormDialog, FormField, Input, toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { tr } from "@/i18n";
+import { usePagedOptions } from "@/lib/usePagedOptions";
 import { punchesApi } from "../services/punches.service";
 
 interface ManualEntranceDialogProps {
@@ -20,7 +21,6 @@ export const ManualEntranceDialog: React.FC<ManualEntranceDialogProps> = ({ open
   const client = useQueryClient();
   const [memberId, setMemberId] = useState("");
   const [memberLabel, setMemberLabel] = useState("");
-  const [search, setSearch] = useState("");
   const [at, setAt] = useState(() => localInput(new Date()));
   const [error, setError] = useState<string | null>(null);
 
@@ -31,11 +31,7 @@ export const ManualEntranceDialog: React.FC<ManualEntranceDialogProps> = ({ open
     }
   }, [open, member]);
 
-  const options = useQuery({
-    queryKey: ["punches", "member-options", search],
-    queryFn: () => punchesApi.memberOptions(search),
-    enabled: open,
-  });
+  const options = usePagedOptions(["punches", "member-options"], punchesApi.memberOptions, { enabled: open });
 
   const save = useMutation({
     mutationFn: () => punchesApi.addManual({ memberId, punchedAt: new Date(at).toISOString() }),
@@ -80,15 +76,18 @@ export const ManualEntranceDialog: React.FC<ManualEntranceDialogProps> = ({ open
       <div className="space-y-4">
         <FormField label={tr("Member")} required>
           <Combobox
-            options={(options.data ?? []).map((m) => ({ value: m.id, label: m.name }))}
+            options={options.items.map((m) => ({ value: m.id, label: m.name }))}
             value={memberId}
             selectedLabel={memberLabel}
             onChange={(value, option) => {
               setMemberId(value);
               setMemberLabel(option?.label ?? "");
             }}
-            onSearchChange={setSearch}
-            isLoading={options.isFetching}
+            onSearchChange={options.onSearchChange}
+            isLoading={options.isLoading}
+            hasMore={options.hasMore}
+            onLoadMore={options.loadMore}
+            isLoadingMore={options.isLoadingMore}
             placeholder={tr("Search name, code or phone")}
           />
         </FormField>

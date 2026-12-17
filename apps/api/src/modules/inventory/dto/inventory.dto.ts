@@ -125,4 +125,6 @@ export class VoidDto {
 
 export class OptionsQueryDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(100) search?: string;
+  @ApiPropertyOptional({ description: "Page number, from 1" }) @IsOptional() @IsString() @MaxLength(6) page?: string;
+  @ApiPropertyOptional({ description: "Rows a page, at most 50" }) @IsOptional() @IsString() @MaxLength(3) pageSize?: string;
 }

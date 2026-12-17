@@ -1,6 +1,6 @@
 import React from "react";
 import { DASHBOARD_PERIODS, DASHBOARD_PERIOD_LABEL, type DashboardPeriod } from "@biometric/shared";
-import { Button, FormField, Input, RefreshCw, ToggleGroup, ToggleGroupItem } from "@biometric/ui";
+import { Button, FilterSelect, FormField, Input, RefreshCw } from "@biometric/ui";
 import { tr } from "@/i18n";
 
 interface Props {
@@ -15,22 +15,9 @@ interface Props {
   refreshing?: boolean;
 }
 
-/** Today / Month / Year / Custom, with two dates when Custom is picked. */
+/** A dropdown of Today / Month / Year / Custom at the end of the row, with two dates when Custom is picked. */
 export const DashboardPeriodBar: React.FC<Props> = ({ period, onPeriod, from, to, onFrom, onTo, problem, onRefresh, refreshing }) => (
-  <div className="flex flex-wrap items-end gap-3">
-    <ToggleGroup
-      type="single"
-      variant="segmented"
-      value={period}
-      onValueChange={(v) => v && onPeriod(v as DashboardPeriod)}
-      aria-label={tr("Period")}
-    >
-      {DASHBOARD_PERIODS.map((p) => (
-        <ToggleGroupItem key={p} value={p}>
-          {tr(DASHBOARD_PERIOD_LABEL[p])}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+  <div className="flex flex-wrap items-end justify-end gap-3">
     {period === "custom" && (
       <>
         <FormField label={tr("From")}>
@@ -42,8 +29,15 @@ export const DashboardPeriodBar: React.FC<Props> = ({ period, onPeriod, from, to
         {problem && <p className="pb-2 text-xs text-bad">{tr(problem)}</p>}
       </>
     )}
+    <FilterSelect label={tr("Period")} value={period} onChange={(e) => onPeriod(e.target.value as DashboardPeriod)}>
+      {DASHBOARD_PERIODS.map((p) => (
+        <option key={p} value={p}>
+          {tr(DASHBOARD_PERIOD_LABEL[p])}
+        </option>
+      ))}
+    </FilterSelect>
     {onRefresh && (
-      <Button type="button" variant="outline" size="sm" onClick={onRefresh} disabled={refreshing} className="ms-auto gap-1.5">
+      <Button type="button" variant="outline" size="sm" onClick={onRefresh} disabled={refreshing} className="gap-1.5">
         <RefreshCw className={refreshing ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} aria-hidden="true" />
         {tr("Refresh")}
       </Button>

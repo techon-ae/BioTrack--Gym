@@ -3,6 +3,7 @@ import React, { useEffect, useMemo } from "react";
 import { ShoppingCart, Receipt, Banknote,
   LayoutDashboard,
   Zap,
+  ArrowUpRight,
   MonitorPlay,
   Building2,
   Users2,
@@ -367,7 +368,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             label: t(sec.category),
             icon: <sec.icon className="h-[18px] w-[18px]" />,
             // Pages are plain text under their section, like a tree.
-            children: sec.items.map(({ id, label, count }) => ({ value: id, label: t(label), badge: count })),
+            children: sec.items.map(({ id, label, count }) => ({ value: id, label: t(label), badge: id === "live-monitor" ? <ArrowUpRight className="h-3.5 w-3.5" aria-label={t("Opens in a new tab")} /> : count })),
           }
     );
 

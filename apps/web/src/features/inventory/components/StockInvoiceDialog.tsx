@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
 import { Button, Combobox, DatePicker, FormDialog, FormField, FormSection, Input, Select, Switch } from "@biometric/ui";
 import { fromCents, invoiceAmounts, QUANTITY_PATTERN, type StockInvoiceKind } from "@biometric/shared";
 import { useInventoryAction, useSuppliers } from "../hooks/useInventory";
 import { productsApi, stockInvoicesApi, type StockInvoiceDetail, type StockInvoiceInput } from "../services/inventory.service";
+import { usePagedOptions } from "@/lib/usePagedOptions";
 import { tr } from "@/i18n";
 
 interface LineForm {
@@ -66,9 +66,8 @@ interface Props {
 export const StockInvoiceDialog: React.FC<Props> = ({ target, today, branches, onClose }) => {
   const [form, setForm] = useState<Form | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
   const suppliers = useSuppliers(!!target);
-  const products = useQuery({ queryKey: ["inventory", "product-options", search], queryFn: () => productsApi.options(search), enabled: !!target });
+  const products = usePagedOptions(["inventory", "product-options"], productsApi.options, { enabled: !!target });
 
   useEffect(() => {
     if (!target) return setForm(null);
@@ -182,15 +181,18 @@ export const StockInvoiceDialog: React.FC<Props> = ({ target, today, branches, o
         {form.lines.map((l) => (
           <div key={l.key} className="grid gap-2 sm:grid-cols-[minmax(0,3fr)_5rem_6rem_6rem_5rem_2rem] items-start">
             <Combobox
-              options={(products.data ?? []).map((p) => ({ value: p.id, label: p.name, description: p.sku }))}
+              options={products.items.map((p) => ({ value: p.id, label: p.name, description: p.sku }))}
               value={l.productId}
               selectedLabel={l.label}
               onChange={(value, option) => {
-                const p = products.data?.find((x) => x.id === value);
+                const p = products.items.find((x) => x.id === value);
                 setLine(l.key, { productId: value, label: option?.label ?? "", unitPrice: l.unitPrice || p?.costPrice || "", taxRate: opening ? "0" : p?.taxRate ? String(Number(p.taxRate)) : l.taxRate });
               }}
-              onSearchChange={setSearch}
-              isLoading={products.isFetching}
+              onSearchChange={products.onSearchChange}
+              isLoading={products.isLoading}
+              hasMore={products.hasMore}
+              onLoadMore={products.loadMore}
+              isLoadingMore={products.isLoadingMore}
               placeholder={tr("Search name, SKU or barcode")}
             />
             <Input aria-label={tr("Quantity")} inputMode="decimal" value={l.quantity} onChange={(e) => setLine(l.key, { quantity: e.target.value })} />

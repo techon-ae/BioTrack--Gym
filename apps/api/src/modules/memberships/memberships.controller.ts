@@ -19,6 +19,7 @@ import {
 } from "./dto/memberships.dto";
 import { MembershipsService } from "./memberships.service";
 import { MembershipActionsService } from "./membership-actions.service";
+import { optionPaging } from "../../common/utils/option-paging";
 import { MembershipFilesService } from "./membership-files.service";
 
 /** Plans attached to members: list, sell, change, stop, activate, renew, invoices. */
@@ -56,9 +57,14 @@ export class MembershipsController {
 
   @Get("member-options")
   @RequirePermission(["memberships", "create"], ["memberships", "update"], ["pos", "read"])
-  @ApiOperation({ summary: "Members to sell to (search by name, code or phone, at most 50)" })
-  memberOptions(@CurrentUser() user: UserResponseDto, @Query("search") search?: string) {
-    return this.memberships.memberOptions(user, search);
+  @ApiOperation({ summary: "Members to sell to (search by name, code or phone, paged with page and pageSize, at most 50 a page)" })
+  memberOptions(
+    @CurrentUser() user: UserResponseDto,
+    @Query("search") search?: string,
+    @Query("page") page?: string,
+    @Query("pageSize") pageSize?: string
+  ) {
+    return this.memberships.memberOptions(user, search, optionPaging(page, pageSize));
   }
 
   @Get("member-summary")

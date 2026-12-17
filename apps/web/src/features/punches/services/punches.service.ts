@@ -135,7 +135,8 @@ export const punchesApi = {
     return apiClient<PunchPage>(`${mine ? "/punches/mine" : "/punches"}?${params.toString()}`);
   },
   live: (branchId?: string) => apiClient<{ visitors: Visitor[] }>(`/punches/live${branchId ? `?branchId=${branchId}` : ""}`),
-  memberOptions: (search: string) => apiClient<{ id: string; name: string }[]>(`/punches/member-options?search=${encodeURIComponent(search)}`),
+  memberOptions: (search: string, page = 1, pageSize = 20) =>
+    apiClient<{ id: string; name: string }[]>(`/punches/member-options?search=${encodeURIComponent(search)}&page=${page}&pageSize=${pageSize}`),
   addManual: (body: { memberId: string; punchedAt?: string }) =>
     apiClient<{ message: string; warning: string | null }>("/punches/manual", { method: "POST", body: JSON.stringify(body) }),
   getToday(branchId?: string) {

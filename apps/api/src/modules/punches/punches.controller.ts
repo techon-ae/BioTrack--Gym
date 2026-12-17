@@ -23,6 +23,7 @@ import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { PunchEventsService } from "./punch-events.service";
 import { PunchesService, VERIFY_MODES } from "./punches.service";
 import { CheckinsService } from "./checkins.service";
+import { optionPaging } from "../../common/utils/option-paging";
 import { ManualPunchDto } from "./dto/manual-punch.dto";
 
 /** A "YYYY-MM-DD" query value that is a real date, else nothing. */
@@ -80,9 +81,14 @@ export class PunchesController {
 
   @Get("member-options")
   @RequirePermission(["punches", "create"])
-  @ApiOperation({ summary: "Members to add a manual check-in for (search by name, code or mobile, at most 20)" })
-  memberOptions(@CurrentUser() user: UserResponseDto, @Query("search") search?: string) {
-    return this.checkins.memberOptions(user, search);
+  @ApiOperation({ summary: "Members to add a manual check-in for (search by name, code or mobile, paged with page and pageSize)" })
+  memberOptions(
+    @CurrentUser() user: UserResponseDto,
+    @Query("search") search?: string,
+    @Query("page") page?: string,
+    @Query("pageSize") pageSize?: string
+  ) {
+    return this.checkins.memberOptions(user, search, optionPaging(page, pageSize, 20));
   }
 
   @Post("manual")

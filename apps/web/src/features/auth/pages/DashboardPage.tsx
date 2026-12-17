@@ -20,8 +20,6 @@ import { toLivePunch } from "../../dashboard/lib/live-punch";
 import { useTodayPunches } from "../../punches/hooks/useTodayPunches";
 import { PunchesView } from "../../punches/components/PunchesView";
 import { PersonLogView, type PersonLogFilters } from "../../punches/components/PersonLogView";
-import { LiveMonitorView } from "../../punches/components/LiveMonitorView";
-import { useLiveVisitors } from "../../punches/hooks/useLiveVisitors";
 import { usePunches } from "../../punches/hooks/usePunches";
 import { BranchesView } from "../../organization/components/BranchesView";
 import { DepartmentsView } from "../../organization/components/DepartmentsView";
@@ -77,6 +75,13 @@ const PAGE_IDS = new Set([
   "devices", "reports", "memberships", "payments", "plans", "plan-groups", "payment-methods", "discounts", "products", "product-groups", "suppliers", "stock-invoices", "pos", "invoices", "doors", "areas", "timezones", "settings", "system-settings", "whatsapp", "users", "permissions", "audit", "display", "company", "profile",
 ]);
 
+/** The Live Monitor is a TV screen: it opens in a new browser tab, and the menu stays where it was. */
+const openLiveMonitorTab = (tab: string) => {
+  if (tab !== "live-monitor") return false;
+  window.open("/live-monitor", "_blank", "noopener");
+  return true;
+};
+
 export const DashboardPage: React.FC = () => {
   const t = useT();
   const { user, logout } = useAuth();
@@ -117,11 +122,13 @@ export const DashboardPage: React.FC = () => {
   // A page filter belongs to the page it was typed for: opening another page clears it.
   const handleTabChange = (tab: string) => {
     setSearchQuery("");
+    if (openLiveMonitorTab(tab)) return;
     setActiveTab(tab);
   };
   /** A search result: open its page, narrowed to the picked person, device or text. */
   const openFromSearch = (to: string, filter: string) => {
     setSearchQuery(filter);
+    if (openLiveMonitorTab(to)) return;
     setActiveTab(to);
   };
 
@@ -213,7 +220,6 @@ export const DashboardPage: React.FC = () => {
       day: logFilters.day || undefined,
     },
   });
-  const liveVisitors = useLiveVisitors(activeTab === "live-monitor" && canViewAllPunches, logBranchId);
 
   // Today's real punches for the dashboard (live: refetched the moment a terminal sends one).
   const today = useTodayPunches({
@@ -403,10 +409,6 @@ export const DashboardPage: React.FC = () => {
                         pagination={punchLog.pagination}
                       />
                     ))}
-
-                  {activeTab === "live-monitor" && canViewAllPunches && (
-                    <LiveMonitorView visitors={liveVisitors.visitors} isLoading={liveVisitors.isLoading} />
-                  )}
 
                   {activeTab === "branches" && (
                     <BranchesView

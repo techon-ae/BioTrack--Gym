@@ -7,6 +7,7 @@ import { assertCompanyWide, narrowToBranch, scopeOf } from "../../common/scope/s
 import { imageType, type UploadedImage } from "../../common/utils/image-type";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
 import { auditLine, deleteUnused, orgOf, uniqueName, writeAudit } from "../gym-setup/setup-util";
+import { optionPaging, type OptionPaging } from "../../common/utils/option-paging";
 import type { ProductDto, ProductListQueryDto } from "./dto/inventory.dto";
 
 export interface ProductItem {
@@ -130,7 +131,7 @@ export class ProductsService {
   }
 
   /** Active products for an invoice line picker: name, SKU or barcode, at most 50. */
-  options(user: UserResponseDto, search?: string): Promise<ProductOption[]> {
+  options(user: UserResponseDto, search?: string, paging: OptionPaging = optionPaging()): Promise<ProductOption[]> {
     return this.db
       .select({
         id: products.id,
@@ -150,8 +151,9 @@ export class ProductsService {
           search?.trim() ? or(ilike(products.name, like(search)), ilike(products.sku, like(search)), eq(products.barcode, search.trim())) : undefined
         )
       )
-      .orderBy(asc(products.name))
-      .limit(50);
+      .orderBy(asc(products.name), asc(products.id))
+      .limit(paging.limit)
+      .offset(paging.offset);
   }
 
   async save(user: UserResponseDto, id: string | null, dto: ProductDto) {

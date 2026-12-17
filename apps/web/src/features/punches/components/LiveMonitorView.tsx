@@ -1,13 +1,15 @@
-import React, { useEffect, useRef, useState } from "react";
-import { Cpu, DoorOpen, Maximize2, Minimize2, Phone, UserRound } from "lucide-react";
-import { Badge, Button, EmptyState, Skeleton, cn, formatInstantDateTime, formatInstantTime } from "@biometric/ui";
+import React, { useEffect, useState } from "react";
+import { ArrowLeft, DoorOpen, Dumbbell, Fingerprint, Flame, IdCard, Maximize2, Minimize2, Phone, ScanFace, ShieldCheck, ShieldX, Timer, Wallet } from "lucide-react";
+import { Badge, Button, EmptyState, Skeleton, cn, formatInstantTime } from "@biometric/ui";
 import { permittedDaysText, SUBSCRIPTION_STATUS_LABEL, type SubscriptionStatus } from "@biometric/shared";
 import { tr } from "@/i18n";
+import { API_BASE_URL } from "@/lib/api-client";
 import type { Visitor, VisitorMembership } from "../services/punches.service";
 
 interface LiveMonitorViewProps {
   visitors: Visitor[];
   isLoading: boolean;
+  onBack: () => void;
 }
 
 const STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral"> = {
@@ -17,119 +19,232 @@ const STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral
   EXPIRED: "danger",
 };
 
-const Fact: React.FC<{ icon: React.ElementType; children: React.ReactNode }> = ({ icon: Icon, children }) => (
-  <span className="inline-flex items-center gap-1.5 text-[15px] text-ink-2">
-    <Icon className="h-4 w-4 text-ink-3" />
-    {children}
-  </span>
-);
-
-const MembershipLine: React.FC<{ m: VisitorMembership }> = ({ m }) => (
-  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-panel px-4 py-3">
-    <div>
-      <div className="text-lg font-semibold text-ink">{m.planName}</div>
-      <div className="text-[13px] text-ink-3">
-        {m.startDate} → {m.endDate} · {permittedDaysText(m.permittedDays)}
+const MembershipRow: React.FC<{ m: VisitorMembership }> = ({ m }) => (
+  <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-5">
+    <div className="flex min-w-0 items-center gap-4">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-ink text-white">
+        <Dumbbell className="h-6 w-6" />
+      </span>
+      <div className="min-w-0">
+        <div className="text-xl font-semibold text-ink">{m.planName}</div>
+        <div className="mt-0.5 text-sm text-ink-3">
+          {m.startDate} to {m.endDate} · {permittedDaysText(m.permittedDays)}
+        </div>
       </div>
     </div>
-    <div className="flex flex-wrap items-center gap-3 text-right">
-      <span className="text-[13px] text-ink-2">
-        {m.visitLimit == null ? tr("{n} visits", { n: m.visitsUsed }) : tr("{visitsUsed} of {visitLimit}", { visitsUsed: m.visitsUsed, visitLimit: m.visitLimit })}
-      </span>
-      {m.daysLeft != null && <span className="text-[13px] font-medium text-ink">{tr("{n} days left", { n: m.daysLeft })}</span>}
+    <div className="flex items-center gap-6">
+      <div className="flex items-center gap-2">
+        <Flame className="h-6 w-6 text-orange-500" />
+        <div className="leading-tight">
+          <div className="text-lg font-semibold tabular-nums text-ink">
+            {m.visitLimit == null ? m.visitsUsed : `${m.visitsUsed} / ${m.visitLimit}`}
+          </div>
+          <div className="text-xs text-ink-3">{tr("visits")}</div>
+        </div>
+      </div>
+      {m.daysLeft != null && (
+        <div className="flex items-center gap-2">
+          <Timer className="h-6 w-6 text-sky-600" />
+          <div className="leading-tight">
+            <div className="text-lg font-semibold tabular-nums text-ink">{m.daysLeft}</div>
+            <div className="text-xs text-ink-3">{tr("days left")}</div>
+          </div>
+        </div>
+      )}
       <Badge variant={STATUS_VARIANT[m.status] ?? "neutral"}>{tr(SUBSCRIPTION_STATUS_LABEL[m.status as SubscriptionStatus] ?? m.status)}</Badge>
     </div>
   </div>
 );
 
-/** Reception screen: the latest visitor, big, with what they owe and their memberships. */
-export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({ visitors, isLoading }) => {
-  const frame = useRef<HTMLDivElement>(null);
-  const [full, setFull] = useState(false);
+/** The member's face photo; initials when they have none (the photo route answers 404). */
+const MemberPhoto: React.FC<{ visitor: Visitor; allowed: boolean }> = ({ visitor, allowed }) => {
+  const [failed, setFailed] = useState(false);
+  const ring = allowed ? "ring-ok-border" : "ring-bad-border";
+  const size = "h-44 w-44 shrink-0 rounded-2xl ring-4";
+  if (failed) {
+    return (
+      <span className={cn("block overflow-hidden bg-white", size, ring)}>
+        <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden>
+          <path fill="#a8a8a8" d="M4 100c0-18 16-25 35-30 4-1 6-3 6-8v-6h10v6c0 5 2 7 6 8 19 5 35 12 35 30z" />
+          <ellipse cx="50" cy="40" rx="18" ry="22" fill="#a8a8a8" />
+          <path fill="#8f8f8f" d="M31 40c-3-17 6-29 20-29 14 0 21 11 18 29-2-8-6-14-12-17-7 4-17 5-26 17z" />
+        </svg>
+      </span>
+    );
+  }
+  return (
+    <img
+      src={`${API_BASE_URL}/members/${visitor.memberId}/photo`}
+      alt=""
+      onError={() => setFailed(true)}
+      className={cn("object-cover", size, ring)}
+    />
+  );
+};
+
+/** The empty screen while it loads: the same shape as the real one, so nothing jumps. */
+export const LiveMonitorSkeleton: React.FC = () => (
+  <div style={{ fontSize: "clamp(16px, 1.5vw, 44px)" }} className="flex min-h-screen flex-col gap-4 bg-surface p-8" aria-busy="true">
+    <div className="flex items-center justify-between">
+      <Skeleton className="h-8 w-20 rounded-full" />
+      <Skeleton className="h-8 w-32 rounded-full" />
+    </div>
+    <div className="grid flex-1 gap-4 lg:grid-cols-[1fr_20rem]">
+      <div className="overflow-hidden rounded-2xl border border-line bg-panel">
+        <div className="flex items-center justify-between border-b border-line px-8 py-5">
+          <Skeleton className="h-9 w-96 max-w-[60%]" />
+          <Skeleton className="h-9 w-44" />
+        </div>
+        <div className="px-8 py-8">
+          <div className="flex items-center gap-6">
+            <Skeleton className="h-44 w-44 shrink-0 rounded-2xl" />
+            <div className="min-w-0 flex-1 space-y-4">
+              <Skeleton className="h-14 w-2/3" />
+              <Skeleton className="h-5 w-1/2" />
+            </div>
+          </div>
+          <div className="mt-8 border-y border-line py-5">
+            <div className="flex items-center justify-between gap-6">
+              <div className="flex items-center gap-4">
+                <Skeleton className="h-12 w-12 rounded-xl" />
+                <div className="space-y-2">
+                  <Skeleton className="h-6 w-56" />
+                  <Skeleton className="h-4 w-72" />
+                </div>
+              </div>
+              <Skeleton className="h-10 w-64" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-line bg-panel p-8">
+        <Skeleton className="h-16 w-16 rounded-full" />
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="h-16 w-40" />
+        <Skeleton className="h-4 w-24" />
+      </div>
+    </div>
+  </div>
+);
+
+/** Reception screen on its own page: the latest visitor, big, with what they owe and their memberships. */
+export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({ visitors, isLoading, onBack }) => {
+  const [full, setFull] = useState(Boolean(document.fullscreenElement));
   useEffect(() => {
-    const onChange = () => setFull(document.fullscreenElement === frame.current);
+    const onChange = () => setFull(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
+  // A browser only gives real full screen after a click or key press, so the first one asks for it.
+  useEffect(() => {
+    const ask = () => {
+      if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => undefined);
+    };
+    document.addEventListener("pointerdown", ask, { once: true });
+    document.addEventListener("keydown", ask, { once: true });
+    return () => {
+      document.removeEventListener("pointerdown", ask);
+      document.removeEventListener("keydown", ask);
+    };
+  }, []);
   const toggle = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
-    else void frame.current?.requestFullscreen?.();
+    else void document.documentElement.requestFullscreen?.().catch(() => undefined);
   };
 
-  const [latest, ...earlier] = visitors;
+  const [latest] = visitors;
   const owes = latest ? Number(latest.balance) > 0 : false;
+  const allowed = latest?.verdict.allowed ?? false;
+  const device = latest ? (latest.source === "MANUAL" ? tr("Manual") : latest.deviceName) : null;
+  const ScanIcon = latest?.verifyMode?.toUpperCase().includes("FACE") ? ScanFace : Fingerprint;
+  const details: Array<[React.ElementType, string | null | undefined]> = latest
+    ? [[IdCard, latest.memberCode], [Phone, latest.mobile], [ScanIcon, device], [DoorOpen, latest.doorName]]
+    : [];
+
+  if (isLoading) return <LiveMonitorSkeleton />;
 
   return (
-    <div ref={frame} className={cn("space-y-5", full && "min-h-screen overflow-auto bg-surface p-8")}>
+    <div
+      // Every size here is in rem, so on a TV a bigger root size scales the whole screen.
+      style={{ fontSize: "clamp(16px, 1.5vw, 44px)" }}
+      className="flex min-h-screen flex-col gap-4 bg-surface p-8"
+    >
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[13px] text-ink-2">{tr("Shows the latest member to check in, live.")}</span>
+        <Button variant="outline" size="sm" onClick={onBack}>
+          <ArrowLeft className="me-1 h-4 w-4 rtl:rotate-180" />
+          {tr("Back")}
+        </Button>
         <Button variant="outline" size="sm" onClick={toggle}>
           {full ? <Minimize2 className="me-1 h-4 w-4" /> : <Maximize2 className="me-1 h-4 w-4" />}
           {full ? tr("Exit full screen") : tr("Full screen")}
         </Button>
       </div>
 
-      {isLoading ? (
-        <Skeleton className="h-72 w-full" />
-      ) : !latest ? (
+      {!latest ? (
         <EmptyState title={tr("Nobody has checked in yet")} description={tr("The next member to scan at a machine appears here.")} />
       ) : (
-        <div className="space-y-4">
-          <div
-            className={cn(
-              "rounded-xl border-2 px-6 py-3 text-xl font-semibold",
-              latest.verdict.allowed ? "border-ok-border bg-ok-soft text-ok" : "border-bad-border bg-bad-soft text-bad"
-            )}
-            role="status"
-          >
-            {latest.verdict.allowed ? tr("Welcome. Membership is valid today.") : tr(latest.verdict.reason ?? "Not allowed")}
-          </div>
-
-          <div className="grid gap-5 lg:grid-cols-[1fr_auto]">
-            <div className="space-y-4 rounded-xl border border-line bg-panel p-6">
-              <div className="text-[44px] font-bold leading-none tabular-nums text-ink">
+        <div className="grid flex-1 gap-4 lg:grid-cols-[1fr_20rem]">
+          <section className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-panel">
+            <Dumbbell aria-hidden className="pointer-events-none absolute -bottom-10 -inset-e-10 h-72 w-72 -rotate-12 text-ink opacity-[0.04]" />
+            <div
+              role="status"
+              className={cn(
+                "flex items-center justify-between gap-6 border-b px-8 py-5",
+                allowed ? "border-ok-border bg-ok-soft text-ok" : "border-bad-border bg-bad-soft text-bad"
+              )}
+            >
+              <div className="flex items-center gap-3 text-2xl font-semibold">
+                {allowed ? <ShieldCheck className="h-9 w-9 shrink-0" /> : <ShieldX className="h-9 w-9 shrink-0" />}
+                {allowed ? tr("Welcome. Membership is valid today.") : tr(latest.verdict.reason ?? "Not allowed")}
+              </div>
+              <div className="text-3xl font-semibold tabular-nums">
                 {formatInstantTime(latest.punchedAt, { seconds: true, timeZone: latest.timeZone ?? undefined })}
               </div>
-              <div>
-                <div className="text-3xl font-semibold text-ink">{latest.memberName ?? "-"}</div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-5 gap-y-1">
-                  <Fact icon={UserRound}>{latest.memberCode ?? "-"}</Fact>
-                  <Fact icon={Phone}>{latest.mobile ?? "-"}</Fact>
-                  {latest.source === "MANUAL" ? <Badge variant="info">{tr("Manual")}</Badge> : <Fact icon={Cpu}>{latest.deviceName ?? "-"}</Fact>}
-                  {latest.doorName && <Fact icon={DoorOpen}>{latest.doorName}</Fact>}
+            </div>
+
+            <div className="relative flex-1 px-8 py-8">
+              <div className="flex items-center gap-6">
+                <MemberPhoto key={latest.memberId} visitor={latest} allowed={allowed} />
+                <div className="min-w-0">
+                  <div className="truncate text-5xl font-bold tracking-tight text-ink">{latest.memberName ?? "-"}</div>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 text-base text-ink-2">
+                    {details.map(([Icon, text], i) =>
+                      text ? (
+                        <span key={i} className="inline-flex items-center gap-2">
+                          <Icon className="h-5 w-5 text-ink-3" />
+                          {text}
+                        </span>
+                      ) : null
+                    )}
+                  </div>
                 </div>
               </div>
-              <div className="space-y-2">
+
+              <div className="mt-8 divide-y divide-line border-y border-line">
                 {latest.memberships.length === 0 ? (
-                  <div className="text-[15px] text-ink-3">{tr("No membership")}</div>
+                  <div className="py-5 text-lg text-ink-3">{tr("No membership")}</div>
                 ) : (
-                  latest.memberships.slice(0, 4).map((m, i) => <MembershipLine key={`${m.planName}-${i}`} m={m} />)
+                  latest.memberships.slice(0, 4).map((m, i) => <MembershipRow key={`${m.planName}-${i}`} m={m} />)
                 )}
               </div>
             </div>
-            <div className={cn("flex min-w-56 flex-col justify-center rounded-xl border-2 p-6 text-center", owes ? "border-bad-border bg-bad-soft" : "border-line bg-panel")}>
-              <div className="text-[13px] uppercase tracking-wide text-ink-3">{tr("Balance due")}</div>
-              <div className={cn("mt-1 text-5xl font-bold tabular-nums", owes ? "text-bad" : "text-ink")}>{latest.balance}</div>
-              {owes && <div className="mt-2 text-[13px] font-medium text-bad">{tr("Ask the member to pay at the desk")}</div>}
-            </div>
-          </div>
+          </section>
 
-          {earlier.length > 0 && (
-            <div>
-              <div className="mb-2 text-[13px] font-semibold text-ink-2">{tr("Earlier")}</div>
-              <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-4">
-                {earlier.map((v) => (
-                  <div key={v.punchId} className="rounded-lg border border-line bg-panel px-3 py-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[14px] font-medium text-ink">{v.memberName ?? "-"}</span>
-                      <span className={cn("h-2 w-2 shrink-0 rounded-full", v.verdict.allowed ? "bg-ok" : "bg-bad")} title={v.verdict.reason ?? tr("Allowed")} />
-                    </div>
-                    <div className="text-[12px] text-ink-3">{formatInstantDateTime(v.punchedAt, { timeZone: v.timeZone ?? undefined })}</div>
-                  </div>
-                ))}
-              </div>
+          <aside
+            className={cn(
+              "flex flex-col items-center justify-center rounded-2xl border p-8 text-center",
+              owes ? "border-bad-border bg-bad-soft" : "border-line bg-panel"
+            )}
+          >
+            <span className={cn("flex h-16 w-16 items-center justify-center rounded-full", owes ? "bg-bad text-white" : "bg-ink text-white")}>
+              <Wallet className="h-8 w-8" />
+            </span>
+            <div className="mt-5 text-sm font-medium uppercase tracking-widest text-ink-3">{tr("Balance due")}</div>
+            <div className={cn("mt-3 text-6xl font-bold tabular-nums", owes ? "text-bad" : "text-ink")}>{latest.balance}</div>
+            <div className={cn("mt-3 text-sm", owes ? "font-medium text-bad" : "text-ink-3")}>
+              {owes ? tr("Ask the member to pay at the desk") : tr("Nothing owed")}
             </div>
-          )}
+          </aside>
         </div>
       )}
     </div>

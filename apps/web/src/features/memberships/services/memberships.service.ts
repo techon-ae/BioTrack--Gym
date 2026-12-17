@@ -164,7 +164,8 @@ export const membershipsApi = {
   detail: (id: string) => apiClient<MembershipDetail>(`/memberships/${id}`),
   /** Current membership and balance of the members on one page. */
   memberSummary: (ids: string[]) => apiClient<MemberSummary[]>(`/memberships/member-summary?ids=${ids.join(",")}`),
-  memberOptions: (search: string) => apiClient<Option[]>(`/memberships/member-options?search=${encodeURIComponent(search)}`),
+  memberOptions: (search: string, page = 1, pageSize = 20) =>
+    apiClient<Option[]>(`/memberships/member-options?search=${encodeURIComponent(search)}&page=${page}&pageSize=${pageSize}`),
   trainerOptions: () => apiClient<Option[]>("/memberships/trainer-options"),
   create: (input: CreateMembershipInput) => post<Saved & { invoiceNumber: string }>("/memberships", input),
   update: (id: string, input: UpdateMembershipInput) => post<Saved>(`/memberships/${id}`, input, "PUT"),

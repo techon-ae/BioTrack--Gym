@@ -16,6 +16,7 @@ import {
 } from "./dto/inventory.dto";
 import { CatalogService } from "./catalog.service";
 import { ProductsService } from "./products.service";
+import { optionPaging } from "../../common/utils/option-paging";
 import { StockInvoicesService } from "./stock-invoices.service";
 
 const Id = () => Param("id", ParseUUIDPipe);
@@ -74,9 +75,9 @@ export class InventoryController {
 
   @Get("products/options")
   @RequirePermission(["products", "read"], ["stock_invoices", "read"], ["pos", "read"])
-  @ApiOperation({ summary: "Active products for a picker (name, SKU or barcode, at most 50)" })
+  @ApiOperation({ summary: "Active products for a picker (name, SKU or barcode, paged with page and pageSize, at most 50 a page)" })
   productOptions(@CurrentUser() user: UserResponseDto, @Query() q: OptionsQueryDto) {
-    return this.products.options(user, q.search);
+    return this.products.options(user, q.search, optionPaging(q.page, q.pageSize));
   }
 
   @Post("products")
