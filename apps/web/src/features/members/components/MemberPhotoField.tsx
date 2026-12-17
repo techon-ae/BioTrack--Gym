@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Button, FormField, User, toast } from "@biometric/ui";
+import { Button, Camera, User, toast } from "@biometric/ui";
 import { MEMBER_PHOTO_TYPES } from "@biometric/shared";
 import { errorMessage } from "@/lib/error-message";
 import { resizeToJpeg } from "../lib/resize-image";
+import { WebcamDialog } from "./WebcamDialog";
 import { tr } from "@/i18n";
 
 interface MemberPhotoFieldProps {
@@ -26,6 +27,7 @@ export const MemberPhotoField: React.FC<MemberPhotoFieldProps> = ({
 }) => {
   const input = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
 
   useEffect(() => {
     if (!photo) {
@@ -56,9 +58,13 @@ export const MemberPhotoField: React.FC<MemberPhotoFieldProps> = ({
         <div className="w-24 h-24 rounded-full bg-slate-50 border border-dashed border-slate-300 overflow-hidden flex items-center justify-center shrink-0">
           {shown ? <img src={shown} alt={tr("Member")} className="w-full h-full object-cover" /> : <User className="w-9 h-9 text-slate-400" />}
         </div>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap justify-center gap-1">
           <Button variant="outline" size="sm" type="button" onClick={() => input.current?.click()}>
             {hasPhoto ? tr("Change") : tr("Upload photo")}
+          </Button>
+          <Button variant="outline" size="sm" type="button" onClick={() => setCameraOpen(true)}>
+            <Camera className="me-1 h-3.5 w-3.5" />
+            {tr("Take photo")}
           </Button>
           {hasPhoto && (
             <Button
@@ -74,6 +80,7 @@ export const MemberPhotoField: React.FC<MemberPhotoFieldProps> = ({
             </Button>
           )}
         </div>
+        <WebcamDialog open={cameraOpen} onOpenChange={setCameraOpen} onCapture={(file) => void pick(file)} />
         <input
           ref={input}
           id="member-photo"
