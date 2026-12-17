@@ -469,6 +469,12 @@ export function useMembers({
     total,
     groups,
     filteredGroups,
+    /** Opens the edit form for a member known only by id (the front desk card). */
+    openEditById: (id: string) =>
+      membersApi
+        .getMemberById(id)
+        .then(openEdit)
+        .catch((err) => toast.error(errorMessage(err, tr("Could not open the member.")))),
     openRegister: () => {
       setRegisterPhoto(null);
       setIsRegisterOpen(true);

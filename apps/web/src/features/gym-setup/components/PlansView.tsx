@@ -60,14 +60,12 @@ function toInput(f: PlanForm): { input: PlanInput } | { error: string } {
 /** Subscription plans: length, price, visit limit, stop days and permitted days. */
 export const PlansView: React.FC<SetupViewProps> = ({ can, branches }) => {
   const plans = useSetupList("plans");
-  const categories = useSetupList("categories");
   const zones = useTimezones();
   const doors = useDoors();
 
   const columns = useMemo<ColumnDef<PlanItem, unknown>[]>(
     () => [
       { accessorKey: "name", header: tr("Plan"), cell: ({ row }) => <span className="font-medium text-ink">{row.original.name}</span> },
-      { id: "category", header: tr("Group"), cell: ({ row }) => row.original.categoryName ?? <span className="text-ink-3">{tr("None")}</span> },
       { id: "length", header: tr("Length"), cell: ({ row }) => durationLabel(row.original.durationValue, row.original.durationUnit) },
       { accessorKey: "price", header: tr("Price") },
       { id: "days", header: tr("Days"), meta: { label: tr("Permitted days") }, cell: ({ row }) => daysLabel(row.original.permittedDays) },
@@ -97,12 +95,6 @@ export const PlansView: React.FC<SetupViewProps> = ({ can, branches }) => {
       renderForm={(f, set) => (
         <FormSection columns={2}>
           <Input label={tr("Name")} required value={f.name} onChange={(e) => set({ ...f, name: e.target.value })} />
-          <Select label={tr("Group")} value={f.categoryId} onChange={(e) => set({ ...f, categoryId: e.target.value })}>
-            <option value="">{tr("None")}</option>
-            {categories.items.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
-          </Select>
           <Input label={tr("Length")} required inputMode="numeric" value={f.durationValue} onChange={(e) => set({ ...f, durationValue: e.target.value })} />
           <Select label={tr("Unit")} value={f.durationUnit} onChange={(e) => set({ ...f, durationUnit: e.target.value as DurationUnit })}>
             {DURATION_UNITS.map((u) => (

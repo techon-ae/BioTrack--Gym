@@ -159,10 +159,14 @@ export const PaymentsView: React.FC<PaymentsViewProps> = ({ can, branches }) => 
           </FilterSelect>
         )}
         {canDelete && (
-          <FilterSelect label={tr("Show")} value={filters.voided ? "all" : "kept"} onChange={(e) => setFilters({ voided: e.target.value === "all" })}>
-            <option value="kept">{tr("Active payments")}</option>
-            <option value="all">{tr("Active and deleted payments")}</option>
-          </FilterSelect>
+          <Button
+            variant={filters.voided ? "primary" : "outline"}
+            size="md"
+            aria-pressed={filters.voided}
+            onClick={() => setFilters({ voided: !filters.voided })}
+          >
+            {tr("Show deleted")}
+          </Button>
         )}
         {filtered && (
           <Button variant="ghost" size="sm" onClick={() => setFilters(EMPTY)}>

@@ -9,6 +9,22 @@ interface WebcamDialogProps {
   onCapture: (file: File) => void;
 }
 
+/** A plain sentence for why the camera could not start. */
+function cameraProblem(err: DOMException): string {
+  switch (err.name) {
+    case "NotAllowedError":
+    case "SecurityError":
+      return tr("Camera access was blocked. Allow it in the browser address bar and try again.");
+    case "NotReadableError":
+    case "AbortError":
+      return tr("The camera is in use by another program. Close it and try again.");
+    case "NotFoundError":
+    case "OverconstrainedError":
+    default:
+      return tr("No camera was found. Connect a webcam, or use Upload photo.");
+  }
+}
+
 /** Shows the computer's camera and takes one picture. The camera is released when the dialog closes. */
 export const WebcamDialog: React.FC<WebcamDialogProps> = ({ open, onOpenChange, onCapture }) => {
   const video = useRef<HTMLVideoElement>(null);
@@ -33,8 +49,12 @@ export const WebcamDialog: React.FC<WebcamDialogProps> = ({ open, onOpenChange, 
       setError(tr("This browser cannot use the camera. Open the app over HTTPS or localhost."));
       return;
     }
+    // Some cameras refuse the preferred size, so a plain request is tried before giving up.
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
+      .catch((err: DOMException) =>
+        err.name === "OverconstrainedError" || err.name === "NotReadableError" ? navigator.mediaDevices.getUserMedia({ video: true, audio: false }) : Promise.reject(err)
+      )
       .then((s) => {
         if (cancelled) {
           s.getTracks().forEach((t) => t.stop());
@@ -46,9 +66,7 @@ export const WebcamDialog: React.FC<WebcamDialogProps> = ({ open, onOpenChange, 
           void video.current.play().then(() => setReady(true));
         }
       })
-      .catch((err: DOMException) =>
-        setError(err.name === "NotAllowedError" ? tr("Camera access was blocked. Allow it in the browser address bar and try again.") : tr("No camera was found."))
-      );
+      .catch((err: DOMException) => setError(cameraProblem(err)));
     return () => {
       cancelled = true;
       stream?.getTracks().forEach((t) => t.stop());

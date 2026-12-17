@@ -43,8 +43,12 @@ export class PaymentsController {
   @Get("open-memberships")
   @RequirePermission(["payments", "create"])
   @ApiOperation({ summary: "Memberships with money still owed (at most 50)" })
-  openMemberships(@CurrentUser() user: UserResponseDto, @Query("search") search?: string) {
-    return this.payments.openMemberships(user, search);
+  openMemberships(
+    @CurrentUser() user: UserResponseDto,
+    @Query("search") search?: string,
+    @Query("memberId", new ParseUUIDPipe({ optional: true })) memberId?: string
+  ) {
+    return this.payments.openMemberships(user, search, memberId);
   }
 
   @Get("export")

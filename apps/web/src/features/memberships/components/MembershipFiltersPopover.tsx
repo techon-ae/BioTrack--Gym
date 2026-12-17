@@ -13,12 +13,11 @@ interface Props {
   branches: { id: string; name: string }[];
 }
 
-const ADVANCED: (keyof MembershipFilters)[] = ["status", "branchId", "planId", "categoryId", "trainerId", "startFrom", "startTo", "endFrom", "endTo", "unpaid"];
+const ADVANCED: (keyof MembershipFilters)[] = ["status", "branchId", "planId", "trainerId", "startFrom", "startTo", "endFrom", "endTo", "unpaid"];
 
 /** The advanced filter: status, branch, plan, group, trainer, date ranges and unpaid only. */
 export const MembershipFiltersPopover: React.FC<Props> = ({ filters: f, onChange, branches }) => {
   const plans = useSetupList("plans");
-  const categories = useSetupList("categories");
   const trainers = useTrainerOptions();
   const active = ADVANCED.filter((k) => f[k] !== EMPTY_FILTERS[k]).length;
   const range = (label: string, from: "startFrom" | "endFrom", to: "startTo" | "endTo") => (
@@ -58,12 +57,6 @@ export const MembershipFiltersPopover: React.FC<Props> = ({ filters: f, onChange
             <option value="">{tr("Any")}</option>
             {plans.items.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </Select>
-          <Select label={tr("Group")} value={f.categoryId} onChange={(e) => onChange({ categoryId: e.target.value })}>
-            <option value="">{tr("Any")}</option>
-            {categories.items.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </Select>
           <Select label={tr("Trainer")} value={f.trainerId} onChange={(e) => onChange({ trainerId: e.target.value })}>

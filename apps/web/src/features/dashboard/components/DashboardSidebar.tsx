@@ -16,7 +16,6 @@ import { ShoppingCart, Receipt, Banknote,
   BarChart3,
   IdCard,
   ClipboardList,
-  Layers,
   Dumbbell,
   Wallet,
   Percent,
@@ -203,7 +202,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     // What the desk sells sits beside the sales.
     if (can("subscription_plans", "read")) {
       deskItems.push({ id: "plans", label: "Plans", icon: ClipboardList, count: gymCounts["plans"] });
-      deskItems.push({ id: "plan-groups", label: "Plan groups", icon: Layers, count: gymCounts["plan-groups"] });
     }
     if (can("trainers", "read")) deskItems.push({ id: "trainers", label: "Trainers", icon: Dumbbell, count: gymCounts["trainers"] });
     if (can("payments", "read")) deskItems.push({ id: "payments", label: "Payments", icon: Banknote, count: gymCounts["payments"] });

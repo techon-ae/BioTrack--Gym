@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { DatePicker, FormDialog, FormField, FormSection, Input, Select, toast } from "@biometric/ui";
+import { Combobox, DatePicker, FormDialog, FormField, FormSection, Input, Select, toast } from "@biometric/ui";
 import { errorMessage } from "@/lib/error-message";
 import { paymentsApi, type PaymentMethodOption, type PaymentRow } from "../services/payments.service";
+import { membershipsApi } from "../../memberships/services/memberships.service";
+import { usePagedOptions } from "@/lib/usePagedOptions";
 import { tr } from "@/i18n";
 
 /** Runs a change, shows the server's answer and reloads payments and memberships. */
@@ -35,11 +37,11 @@ const EMPTY = { subscriptionId: "", paymentMethodId: "", amount: "", paidOn: "",
 export const PaymentFormDialog: React.FC<PaymentFormDialogProps> = ({ target, methods, today, currency, onClose }) => {
   const editing = target && target !== "new" ? target : null;
   const [form, setForm] = useState(EMPTY);
-  const [search, setSearch] = useState("");
+  const [member, setMember] = useState({ id: "", label: "" });
   const set = (patch: Partial<typeof EMPTY>) => setForm((f) => ({ ...f, ...patch }));
 
   useEffect(() => {
-    setSearch("");
+    setMember({ id: "", label: "" });
     setForm(
       editing
         ? { ...EMPTY, paymentMethodId: editing.methodId, amount: editing.amount, paidOn: editing.paidOn, reference: editing.reference ?? "", notes: editing.notes ?? "" }
@@ -47,11 +49,17 @@ export const PaymentFormDialog: React.FC<PaymentFormDialogProps> = ({ target, me
     );
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const memberOptions = usePagedOptions(["payments", "member-options"], membershipsApi.memberOptions, { enabled: target === "new" });
   const open = useQuery({
-    queryKey: ["payments", "open-memberships", search],
-    queryFn: () => paymentsApi.openMemberships(search),
-    enabled: target === "new",
+    queryKey: ["payments", "open-memberships", member.id],
+    queryFn: () => paymentsApi.openMemberships(member.id),
+    enabled: target === "new" && !!member.id,
   });
+
+  // A member with one unpaid membership needs no second choice.
+  useEffect(() => {
+    if (open.data?.length === 1 && !form.subscriptionId) setForm((f) => ({ ...f, subscriptionId: open.data![0].id, amount: open.data![0].owed }));
+  }, [open.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const chosen = open.data?.find((m) => m.id === form.subscriptionId);
 
   const save = useSave(
@@ -89,17 +97,34 @@ export const PaymentFormDialog: React.FC<PaymentFormDialogProps> = ({ target, me
       <FormSection title={tr("Payment")}>
         {!editing && (
           <>
-            <Input label={tr("Find member")} placeholder={tr("Name, code or invoice number")} value={search} onChange={(e) => setSearch(e.target.value)} />
+            <FormField label={tr("Member")} required>
+              <Combobox
+                options={memberOptions.items.map((m) => ({ value: m.id, label: m.name }))}
+                value={member.id}
+                selectedLabel={member.label}
+                onChange={(value, option) => {
+                  setMember({ id: value, label: option?.label ?? "" });
+                  set({ subscriptionId: "", amount: "" });
+                }}
+                onSearchChange={memberOptions.onSearchChange}
+                isLoading={memberOptions.isLoading}
+                hasMore={memberOptions.hasMore}
+                onLoadMore={memberOptions.loadMore}
+                isLoadingMore={memberOptions.isLoadingMore}
+                placeholder={tr("Search name, code or phone")}
+              />
+            </FormField>
             <Select
               label={tr("Membership to pay *")}
               value={form.subscriptionId}
               required
+              disabled={!member.id}
               onChange={(e) => {
                 const membership = open.data?.find((m) => m.id === e.target.value);
                 set({ subscriptionId: e.target.value, amount: membership?.owed ?? "" });
               }}
             >
-              <option value="">{open.data?.length === 0 ? tr("Nothing is owed") : tr("Select membership...")}</option>
+              <option value="">{!member.id ? tr("Pick a member first") : open.data?.length === 0 ? tr("Nothing is owed") : tr("Select membership...")}</option>
               {(open.data ?? []).map((m) => (
                 <option key={m.id} value={m.id}>
                   {`${m.memberName} . ${m.invoiceNumber} . ${currency} ${m.owed}`}

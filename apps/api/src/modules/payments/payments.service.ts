@@ -198,7 +198,7 @@ export class PaymentsService {
   }
 
   /** Memberships with money still owed, by member name, code or invoice number. */
-  openMemberships(user: UserResponseDto, search?: string): Promise<OpenMembership[]> {
+  openMemberships(user: UserResponseDto, search?: string, memberId?: string): Promise<OpenMembership[]> {
     const scope = scopeOf(user);
     const like = likeOf(search);
     return this.db
@@ -219,6 +219,7 @@ export class PaymentsService {
           branchWhere(scope, s.branch_id),
           sql`${s.status} <> 'CANCELLED'`,
           sql`${s.total_amount} > ${paidSql}`,
+          memberId ? eq(s.member_id, memberId) : undefined,
           like ? or(ilike(memberName, like), ilike(members.member_code, like), ilike(s.invoice_number, like)) : undefined
         )
       )

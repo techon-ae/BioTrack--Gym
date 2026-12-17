@@ -21,7 +21,6 @@ export const SEARCH_PAGES: SearchPage[] = [
   { to: "payments", title: "Payments", keywords: "money received receipt cash card totals", modules: ["payments"] },
   { to: "memberships", title: "Memberships", keywords: "subscription renew freeze stop invoice expiry", modules: ["memberships"] },
   { to: "plans", title: "Plans", keywords: "subscription plan price package", modules: ["subscription_plans"] },
-  { to: "plan-groups", title: "Plan groups", keywords: "subscription category", modules: ["subscription_plans"] },
   { to: "trainers", title: "Trainers", keywords: "coach pt personal trainer", modules: ["trainers"] },
   { to: "payment-methods", title: "Payment methods", keywords: "cash card transfer", modules: ["payment_methods"] },
   { to: "discounts", title: "Discounts", keywords: "discount code offer", modules: ["discounts"] },
