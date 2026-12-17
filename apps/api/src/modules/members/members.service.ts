@@ -31,6 +31,7 @@ import { memberWhere } from "../../common/scope/scope-filter";
 import { nameOrCode } from "../reports/report-sql";
 import { reportToXlsx } from "../reports/report-xlsx";
 import type { ReportColumn, ReportRow } from "@biometric/shared";
+import { defaultDepartmentId } from "../../common/utils/default-department";
 import {
   CreateMemberDto,
   UpdateMemberDto,
@@ -62,7 +63,21 @@ export class MembersService {
   // =========================================================================
   // 1. CREATE MEMBER (Area C: Company Lock, Quota, Branch-Dept-Desig Match)
   // =========================================================================
-  async createMember(organizationId: string, dto: CreateMemberDto) {
+  /** The branch's "Unassigned" department, for a member nobody placed in one. Made before any transaction. */
+  async defaultDepartmentId(organizationId: string, branchId: string): Promise<string> {
+    const db = this.databaseService.db;
+    const [branch] = await db
+      .select({ id: branches.id })
+      .from(branches)
+      .where(and(eq(branches.id, branchId), eq(branches.organization_id, organizationId)));
+    if (!branch) throw new NotFoundException("Selected Branch not found in this organization");
+    return defaultDepartmentId(db, organizationId, branchId);
+  }
+
+  async createMember(organizationId: string, input: CreateMemberDto) {
+    // The department is looked up first: making one inside the transaction would wait on the company row lock.
+    const departmentId = input.departmentId ?? (await this.defaultDepartmentId(organizationId, input.branchId));
+    const dto = { ...input, departmentId };
     return this.databaseService.db.transaction(async (tx) => {
       // 1. Row Lock on Company under transaction to strictly enforce max_members plan limit
       const [org] = await tx

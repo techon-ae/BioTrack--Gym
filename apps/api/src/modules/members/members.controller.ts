@@ -97,6 +97,8 @@ export class MembersController {
     @CurrentUser() user: UserResponseDto,
     @Body() dto: CreateMemberDto
   ) {
+    // No department picked: the branch's "Unassigned" one, so the scope check below sees a real id.
+    dto.departmentId ??= await this.membersService.defaultDepartmentId(this.getOrgId(user), dto.branchId);
     this.assertPlacementInScope(user, dto.branchId, dto.departmentId);
     const member = await this.membersService.createMember(this.getOrgId(user), dto);
     this.deviceSync.request(this.getOrgId(user)); // put them on the branch's terminals
@@ -303,6 +305,11 @@ export class MembersController {
     @Body() dto: UpdateMemberDto
   ) {
     const orgId = this.getOrgId(user);
+    // Moved to another branch with no department chosen: the new branch's "Unassigned" one.
+    if (dto.branchId && !dto.departmentId) {
+      const before = await this.membersService.getMemberById(orgId, id);
+      if (before.branchId !== dto.branchId) dto.departmentId = await this.membersService.defaultDepartmentId(orgId, dto.branchId);
+    }
     const scope = scopeOf(user);
     if (scope.kind !== "ALL") {
       // Only people within the person's access can be changed, and only moved within it.

@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Badge, FormDialog, FormField, FormSection, Input, Select, DatePicker, Tabs, TabsContent, TabsList, TabsTrigger } from "@biometric/ui";
+import { Badge, FormDialog, FormField, FormSection, Input, DatePicker, Tabs, TabsContent, TabsList, TabsTrigger } from "@biometric/ui";
 import { MemberMemberships } from "./MemberMemberships";
 import type { MemberRecord } from "@biometric/shared";
 import { API_BASE_URL } from "@/lib/api-client";
-import type { DesignationItem } from "../../organization/services/organization.service";
 import { MemberPhotoField } from "./MemberPhotoField";
 import {
   BirthdayField,
@@ -23,7 +22,6 @@ export interface EditMemberValues extends MemberProfileValues {
   lastName: string;
   email: string;
   phone: string;
-  designationId: string;
   joinDate: string;
 }
 
@@ -37,7 +35,6 @@ interface EditMemberModalProps {
   onPhotoChange: (photo: Blob | null) => void;
   removePhoto: boolean;
   onRemovePhoto: (remove: boolean) => void;
-  designationsList: DesignationItem[];
   onSubmit: (e: React.FormEvent) => void;
   isLoading: boolean;
 }
@@ -59,7 +56,6 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
   onPhotoChange,
   removePhoto,
   onRemovePhoto,
-  designationsList,
   onSubmit,
   isLoading,
 }) => {
@@ -144,14 +140,6 @@ export const EditMemberModal: React.FC<EditMemberModalProps> = ({
       </FormSection>
 
       <FormSection title={tr("Work")}>
-        <Select label={tr("Designation (Job Title)")} value={values.designationId} onChange={(e) => set({ designationId: e.target.value })}>
-          <option value="">{tr("No designation")}</option>
-          {designationsList.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
-            </option>
-          ))}
-        </Select>
         <FormField label={tr("Join Date")} htmlFor="edit-join-date">
           <DatePicker id="edit-join-date" value={values.joinDate} onChange={(v) => set({ joinDate: v })} />
         </FormField>

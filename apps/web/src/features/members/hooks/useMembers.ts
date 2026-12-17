@@ -40,8 +40,6 @@ const emptyMemberForm = () => ({
   referenceNo: "",
   devicePrivilege: "USER",
   branchId: "",
-  departmentId: "",
-  designationId: "",
   joinDate: today(),
   status: "ACTIVE" as "ACTIVE" | "INACTIVE",
 });
@@ -59,12 +57,11 @@ const editFormOf = (emp: MemberRecord | null): EditMemberValues => ({
   cardNo: emp?.cardNo ?? "",
   referenceNo: emp?.referenceNo ?? "",
   devicePrivilege: emp?.devicePrivilege ?? "USER",
-  designationId: emp?.designationId ?? "",
   joinDate: emp?.joinDate ?? "",
 });
 
 const EMPTY_GROUP_FORM = { name: "", description: "", memberIds: [] as string[] };
-const EMPTY_TRANSFER = { branchId: "", departmentId: "", designationId: "" };
+const EMPTY_TRANSFER = { branchId: "" };
 
 interface UseMembersOptions {
   /** Only fetch when the role may read the workforce directory. */
@@ -90,7 +87,6 @@ export function useMembers({
   groupsEnabled,
   branches,
   departments,
-  designations,
   selectedBranch,
   searchQuery,
   onSelectBranch,
@@ -258,8 +254,8 @@ export function useMembers({
       toast.error(tr("The reference number is required."));
       return;
     }
-    if (!registerForm.branchId || !registerForm.departmentId) {
-      toast.error(tr("Branch and Department are required"));
+    if (!registerForm.branchId) {
+      toast.error(tr("Branch is required"));
       return;
     }
     const paid = registerSale.planId ? registerSale.payAmount.trim() : "";
@@ -274,7 +270,6 @@ export function useMembers({
     registerMutation.mutate({
       ...registerForm,
       memberCode: rules.autoMemberCode ? undefined : registerForm.memberCode,
-      designationId: registerForm.designationId || undefined,
       joinDate: registerForm.joinDate || undefined,
     });
   };
@@ -287,7 +282,7 @@ export function useMembers({
   const [removeEditPhoto, setRemoveEditPhoto] = useState(false);
   const editMutation = useMutation({
     mutationFn: async (vars: { id: string; values: EditMemberValues }) => {
-      const { designationId, joinDate, mobile, referenceNo, ...rest } = vars.values;
+      const { joinDate, mobile, referenceNo, ...rest } = vars.values;
       // The gym's required / unique rules apply to a field only when it is changed here.
       const changedContact = {
         ...(mobile !== (editing?.mobile ?? "") ? { mobile } : {}),
@@ -296,7 +291,6 @@ export function useMembers({
       await membersApi.updateMember(vars.id, {
         ...rest,
         ...changedContact,
-        designationId: designationId || null,
         joinDate: joinDate || undefined,
       });
       // The details are saved first; a failed photo change never undoes them.
@@ -350,9 +344,8 @@ export function useMembers({
   const transferMutation = useMutation({
     mutationFn: (vars: { id: string; data: typeof EMPTY_TRANSFER }) =>
       membersApi.updateMember(vars.id, {
+        // No department is sent: the member goes to the new branch's Unassigned department.
         branchId: vars.data.branchId,
-        departmentId: vars.data.departmentId,
-        designationId: vars.data.designationId || null,
       }),
     onSuccess: () => {
       toast.success(tr("Member transferred successfully. Historical attendance preserved."));
@@ -363,16 +356,12 @@ export function useMembers({
   });
   const openTransfer = (emp: MemberRecord) => {
     setTransferring(emp);
-    setTransferForm({
-      branchId: emp.branchId,
-      departmentId: emp.departmentId,
-      designationId: emp.designationId || "",
-    });
+    setTransferForm({ branchId: emp.branchId });
     setIsTransferOpen(true);
   };
   const submitTransfer = (e: FormEvent) => {
     e.preventDefault();
-    if (!transferring || !transferForm.branchId || !transferForm.departmentId) return;
+    if (!transferring || !transferForm.branchId || transferForm.branchId === transferring.branchId) return;
     transferMutation.mutate({ id: transferring.id, data: transferForm });
   };
 
@@ -537,8 +526,6 @@ export function useMembers({
       sale: registerSale,
       onSaleChange: setRegisterSale,
       branchesList: branches,
-      departmentsList: departments,
-      designationsList: designations,
       onSubmit: submitRegister,
       isLoading: registerMutation.isPending,
     },
@@ -560,7 +547,6 @@ export function useMembers({
       onPhotoChange: setEditPhoto,
       removePhoto: removeEditPhoto,
       onRemovePhoto: setRemoveEditPhoto,
-      designationsList: designations,
       onSubmit: submitEdit,
       isLoading: editMutation.isPending,
     },
@@ -572,8 +558,6 @@ export function useMembers({
       transferData: transferForm,
       onDataChange: setTransferForm,
       branchesList: branches,
-      departmentsList: departments,
-      designationsList: designations,
       onSubmit: submitTransfer,
       isLoading: transferMutation.isPending,
     },

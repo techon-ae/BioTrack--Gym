@@ -27,7 +27,7 @@ export interface CreateMemberPayload {
   referenceNo?: string;
   devicePrivilege?: string;
   branchId: string;
-  departmentId: string;
+  departmentId?: string;
   designationId?: string;
   joinDate?: string;
   status?: "ACTIVE" | "INACTIVE" | "TERMINATED";

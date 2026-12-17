@@ -3,7 +3,7 @@ import { FormDialog, FormField, FormSection, Input, Select, DatePicker, Tabs, Ta
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { usePermissions } from "@/features/auth/hooks/usePermissions";
 import { SaleFields, type FirstSale } from "./SaleFields";
-import type { BranchItem, DepartmentItem, DesignationItem } from "../../organization/services/organization.service";
+import type { BranchItem } from "../../organization/services/organization.service";
 import { useOnlyBranch } from "@/lib/useOnlyBranch";
 import { MemberPhotoField } from "./MemberPhotoField";
 import {
@@ -30,8 +30,6 @@ interface RegisterMemberModalProps {
     email: string;
     phone: string;
     branchId: string;
-    departmentId: string;
-    designationId: string;
     joinDate: string;
     status: "ACTIVE" | "INACTIVE";
   };
@@ -42,8 +40,6 @@ interface RegisterMemberModalProps {
   sale: FirstSale;
   onSaleChange: (sale: FirstSale) => void;
   branchesList: BranchItem[];
-  departmentsList: DepartmentItem[];
-  designationsList: DesignationItem[];
   onSubmit: (e: React.FormEvent) => void;
   isLoading: boolean;
 }
@@ -58,17 +54,12 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
   sale,
   onSaleChange,
   branchesList,
-  departmentsList,
-  designationsList,
   onSubmit,
   isLoading,
 }) => {
   const rules = useMemberRules(open);
   const set = (patch: Partial<typeof memberData>) => onDataChange({ ...memberData, ...patch });
-  useOnlyBranch(open, branchesList, memberData.branchId, (branchId) => {
-    const firstDepartment = departmentsList.find((d) => d.branchId === branchId);
-    set({ branchId, departmentId: firstDepartment?.id ?? "" });
-  });
+  useOnlyBranch(open, branchesList, memberData.branchId, (branchId) => set({ branchId }));
 
   const { user } = useAuth();
   const canSell = usePermissions(user, "members").can("memberships", "create");
@@ -162,40 +153,12 @@ export const RegisterMemberModal: React.FC<RegisterMemberModalProps> = ({
           label={tr("Branch *")}
           value={memberData.branchId}
           required
-          onChange={(e) => {
-            const branchId = e.target.value;
-            const firstDepartment = departmentsList.find((d) => d.branchId === branchId);
-            set({ branchId, departmentId: firstDepartment?.id ?? "" });
-          }}
+          onChange={(e) => set({ branchId: e.target.value })}
         >
           <option value="">{tr("Select branch...")}</option>
           {branchesList.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
-            </option>
-          ))}
-        </Select>
-        <Select
-          label={tr("Department *")}
-          value={memberData.departmentId}
-          required
-          disabled={!memberData.branchId}
-          onChange={(e) => set({ departmentId: e.target.value })}
-        >
-          <option value="">{memberData.branchId ? tr("Select department...") : tr("Pick a branch first")}</option>
-          {departmentsList
-            .filter((d) => d.branchId === memberData.branchId)
-            .map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
-        </Select>
-        <Select label={tr("Designation (Job Title)")} value={memberData.designationId} onChange={(e) => set({ designationId: e.target.value })}>
-          <option value="">{tr("No designation / assign later")}</option>
-          {designationsList.map((des) => (
-            <option key={des.id} value={des.id}>
-              {des.name}
             </option>
           ))}
         </Select>

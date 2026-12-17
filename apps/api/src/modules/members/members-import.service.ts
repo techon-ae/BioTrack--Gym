@@ -32,7 +32,7 @@ const HEADERS: Record<Column, { title: string; width: number }> = {
   firstName: { title: "First name", width: 20 },
   lastName: { title: "Last name", width: 20 },
   branch: { title: "Branch", width: 24 },
-  department: { title: "Department", width: 24 },
+  department: { title: "Department (optional)", width: 24 },
   designation: { title: "Designation (optional)", width: 24 },
   email: { title: "Email (optional)", width: 28 },
   phone: { title: "Phone (optional)", width: 18 },
@@ -122,7 +122,7 @@ export class MembersImportService {
       firstName: "Sara",
       lastName: "Ali",
       branch: branchName.get(allowed[0]?.branchId ?? "") ?? "Main",
-      department: allowed[0]?.name ?? "General",
+      department: "",
       joinDate: "2026-01-15",
     });
 
@@ -133,7 +133,8 @@ export class MembersImportService {
     for (const line of [
       "Member code: your own code for the person. It must be new.",
       "User ID: the ID on the biometric machine. Leave empty to get the next free number.",
-      "Branch, Department, Designation: the exact names listed below.",
+      "Branch: the exact name listed below. Department: leave empty to put the person in the branch's Unassigned department.",
+      "Designation: optional, and needs a Department: the exact names listed below.",
       "Join date: YYYY-MM-DD, for example 2026-01-15.",
       "Members already in the app are not changed.",
       "",
@@ -216,11 +217,12 @@ export class MembersImportService {
       if (!r.branch) problems.push("Branch is empty");
       else if (!branchId) problems.push(`No branch named "${r.branch}"`);
       const departmentId = branchId ? departmentByName.get(`${branchId}|${key(r.department)}`) : undefined;
-      if (!r.department) problems.push("Department is empty");
-      else if (branchId && !departmentId) problems.push(`Branch "${r.branch}" has no department "${r.department}"`);
-      if (branchId && departmentId && !memberInScope(scope, { branchId, departmentId, groupIds: [] })) {
-        problems.push("This department is outside your access");
+      // No department named: registration puts the person in the branch's "Unassigned" one.
+      if (r.department && branchId && !departmentId) problems.push(`Branch "${r.branch}" has no department "${r.department}"`);
+      if (branchId && (departmentId || !r.department) && !memberInScope(scope, { branchId, departmentId: departmentId ?? "", groupIds: [] })) {
+        problems.push(r.department ? "This department is outside your access" : "Your access covers only some departments: name one in the Department column");
       }
+      if (r.designation && !r.department) problems.push("A designation needs a department: fill the Department column");
       const designationId = r.designation ? designationByName.get(key(r.designation)) : undefined;
       if (r.designation && !designationId) problems.push(`No designation named "${r.designation}"`);
       if (designationId && departmentId && !s.departmentLinks.has(`${designationId}|${departmentId}`)) {

@@ -64,10 +64,10 @@ export class CreateMemberDto extends MemberProfileDto {
   @IsNotEmpty({ message: "Branch ID is required" })
   branchId: string;
 
-  @ApiProperty({ example: "f1a23456-7890-4abc-def1-234567890abc", description: "Department UUID" })
+  @ApiPropertyOptional({ example: "f1a23456-7890-4abc-def1-234567890abc", description: "Department UUID. Empty: the branch's Unassigned department." })
+  @IsOptional()
   @IsUUID("all", { message: "departmentId must be a valid UUID" })
-  @IsNotEmpty({ message: "Department ID is required" })
-  departmentId: string;
+  departmentId?: string;
 
   @ApiPropertyOptional({ example: "e2b34567-8901-4bcd-ef12-345678901def", description: "Designation UUID" })
   @IsOptional()

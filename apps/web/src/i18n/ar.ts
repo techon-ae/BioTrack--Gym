@@ -42,6 +42,7 @@ export const AR: Record<string, string> = {
   "Type the new password again": "أعد كتابة كلمة المرور الجديدة",
   "The two passwords are not the same.": "كلمتا المرور غير متطابقتين.",
   "Show": "إظهار",
+  "Branch is required": "الفرع مطلوب",
   "Hide": "إخفاء",
   "Generate one": "إنشاء تلقائي",
   "Gym management": "إدارة النادي الرياضي",

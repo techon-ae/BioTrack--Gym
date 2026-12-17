@@ -6,8 +6,6 @@ import { ShoppingCart, Receipt, Banknote,
   ArrowUpRight,
   MonitorPlay,
   Building2,
-  Users2,
-  Tag,
   UserCheck,
   FolderKanban,
   Cpu,
@@ -117,8 +115,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   branchesCount,
   activeTab,
   onTabChange,
-  departmentsCount,
-  designationsCount,
   membersCount,
   groupsCount,
   usersCount,
@@ -231,12 +227,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     if (can("branches", "read")) {
       organizationItems.push({ id: "branches", label: tr("Branches"), icon: Building2, count: `${branchesCount}` });
     }
-    if (can("departments", "read")) {
-      organizationItems.push({ id: "departments", label: tr("Departments"), icon: Users2, count: `${departmentsCount}` });
-    }
-    if (can("designations", "read")) {
-      organizationItems.push({ id: "designations", label: tr("Designations"), icon: Tag, count: `${designationsCount}` });
-    }
+    // Departments are not in the menu: a member without one goes to the branch's Unassigned department. The page stays, reachable from search.
+    // Designations are job titles, which a gym does not use: the page stays, reachable from the search box.
     // One Setup section: the company's structure, then the lists the desk picks from.
     const companyItems = [...organizationItems, ...gymSetupItems];
     if (companyItems.length > 0) {
@@ -329,8 +321,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     isMaster,
     canAccessSettings,
     branchesCount,
-    departmentsCount,
-    designationsCount,
     membersCount,
     groupsCount,
     usersCount,

@@ -6,10 +6,11 @@ import { DatabaseService } from "../../database/database.service";
 import { MembersService } from "../members/members.service";
 import { AccessRulesService } from "../access-rules/access-rules.service";
 import { DeviceUsersService } from "../device-users/device-users.service";
+import { UNASSIGNED_DEPARTMENT, defaultDepartmentId } from "../../common/utils/default-department";
 import { DeviceSyncSignal } from "./device-sync-signal";
 
 /** Department that members found on a device are put in until HR moves them. */
-export const UNASSIGNED_DEPARTMENT = "Unassigned";
+export { UNASSIGNED_DEPARTMENT };
 
 /** After a member change, wait this long for more changes before touching the terminals. */
 const REQUEST_DELAY_MS = 2000;
@@ -345,16 +346,8 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     return new Set(rows.map((r) => r.pin));
   }
 
-  private async unassignedDepartment(organizationId: string, branchId: string): Promise<string> {
-    await this.db
-      .insert(departments)
-      .values({ organization_id: organizationId, branch_id: branchId, name: UNASSIGNED_DEPARTMENT })
-      .onConflictDoNothing();
-    const [row] = await this.db
-      .select({ id: departments.id })
-      .from(departments)
-      .where(and(eq(departments.organization_id, organizationId), eq(departments.branch_id, branchId), eq(departments.name, UNASSIGNED_DEPARTMENT)));
-    return row.id;
+  private unassignedDepartment(organizationId: string, branchId: string): Promise<string> {
+    return defaultDepartmentId(this.db, organizationId, branchId);
   }
 
   /** Terminal -> software: each person on the terminal that nobody owns becomes a member. */
