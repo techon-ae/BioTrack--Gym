@@ -39,6 +39,7 @@ interface Form {
   paymentMethodId: string;
   payAmount: string;
   reference: string;
+  nextDueDate: string;
 }
 
 const MONEY = /^\d+(\.\d{1,2})?$/;
@@ -46,7 +47,7 @@ const MONEY = /^\d+(\.\d{1,2})?$/;
 function initialForm(mode: MembershipDialogMode, today: string, discounts: DiscountItem[]): Form {
   const blank: Form = {
     memberId: "", memberLabel: "", planId: "", trainerUserId: "", price: "", discountId: "", extraDiscount: "",
-    startDate: today, endDate: "", permittedDays: null, notes: "", paymentMethodId: "", payAmount: "", reference: "",
+    startDate: today, endDate: "", permittedDays: null, notes: "", paymentMethodId: "", payAmount: "", reference: "", nextDueDate: "",
   };
   if (mode.kind === "draft") {
     const d = mode.initial;
@@ -54,7 +55,7 @@ function initialForm(mode: MembershipDialogMode, today: string, discounts: Disco
     return {
       ...blank, planId: d.planId, trainerUserId: d.trainerUserId ?? "", price: d.price ?? "", discountId: d.discountId ?? "", extraDiscount: d.extraDiscount ?? "",
       startDate: d.startDate, endDate: d.endDate ?? "", permittedDays: d.permittedDays, notes: d.notes ?? "",
-      paymentMethodId: d.payment?.paymentMethodId ?? "", payAmount: d.payment?.amount ?? "", reference: d.payment?.reference ?? "",
+      paymentMethodId: d.payment?.paymentMethodId ?? "", payAmount: d.payment?.amount ?? "", reference: d.payment?.reference ?? "", nextDueDate: d.nextDueDate ?? "",
     };
   }
   if (mode.kind === "new") return { ...blank, memberId: mode.member?.id ?? "", memberLabel: mode.member?.label ?? "" };
@@ -137,19 +138,22 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
       if (toCents(amount) > totalCents) return setError(tr("The payment is more than the final price."));
       if (toCents(amount) > 0) payment = { paymentMethodId: form.paymentMethodId, amount, reference: form.reference.trim() || undefined };
     }
+    // The promised day only means something while money is still owed.
+    const left = Math.max(totalCents, 0) - (payment ? toCents(payment.amount) : 0);
+    const nextDueDate = left > 0 && form.nextDueDate ? form.nextDueDate : undefined;
     const terms: MembershipTerms = {
       trainerUserId: form.trainerUserId || null, price: form.price || undefined, discountId: form.discountId || null,
       extraDiscount: form.extraDiscount || undefined, permittedDays: form.permittedDays, notes: form.notes.trim() || null,
     };
     if (mode.kind === "draft") {
-      mode.onSave({ ...terms, planId: form.planId, startDate: form.startDate, endDate: form.endDate || undefined, payment });
+      mode.onSave({ ...terms, planId: form.planId, startDate: form.startDate, endDate: form.endDate || undefined, payment, nextDueDate });
       onClose();
       return;
     }
     const done = { onSuccess: onClose };
-    if (mode.kind === "new") create.mutate({ ...terms, memberId: form.memberId, planId: form.planId, startDate: form.startDate, endDate: form.endDate || undefined, payment }, done);
+    if (mode.kind === "new") create.mutate({ ...terms, memberId: form.memberId, planId: form.planId, startDate: form.startDate, endDate: form.endDate || undefined, payment, nextDueDate }, done);
     else if (mode.kind === "edit") update.mutate({ id: mode.row.id, input: { ...terms, startDate: form.startDate, endDate } }, done);
-    else renew.mutate({ id: mode.row.id, input: { ...terms, planId: form.planId, startDate: form.startDate, payment } }, done);
+    else renew.mutate({ id: mode.row.id, input: { ...terms, planId: form.planId, startDate: form.startDate, payment, nextDueDate } }, done);
   };
 
   const title = mode.kind === "new" || mode.kind === "draft" ? tr("Add membership") : mode.kind === "edit" ? tr("Edit {noun}", { noun: mode.row.invoiceNumber }) : tr("Renew {noun}", { noun: mode.row.invoiceNumber });
@@ -267,6 +271,11 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
             />
             {balanceCents > 0 && form.paymentMethodId && (
               <p className="sm:col-span-2 text-sm text-ink-2">{tr("Balance left: {amount}", { amount: fromCents(balanceCents) })}</p>
+            )}
+            {balanceCents > 0 && (
+              <FormField label={tr("Next due date")} hint={tr("The day the member promised to pay the rest.")}>
+                <DatePicker value={form.nextDueDate} onChange={(v) => set({ nextDueDate: v })} min={today} />
+              </FormField>
             )}
             <Input label={tr("Reference")} placeholder={tr("Card slip or transfer number")} value={form.reference} onChange={(e) => set({ reference: e.target.value })} />
         </FormSection>

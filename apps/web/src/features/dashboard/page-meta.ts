@@ -32,6 +32,7 @@ import { Banknote,
   Clock3,
   ShoppingCart,
   Receipt,
+  ScanSearch,
 } from "lucide-react";
 
 export interface PageMeta {
@@ -44,6 +45,7 @@ export interface PageMeta {
 /** Where each page lives and which icon it wears. The sidebar uses the same sections. */
 export const PAGE_META: Record<string, PageMeta> = {
   dashboard: { section: "Overview", icon: LayoutDashboard },
+  "front-desk": { section: "Overview", icon: ScanSearch },
   punches: { section: "Overview", icon: Zap },
   "live-monitor": { section: "Overview", icon: MonitorPlay },
   branches: { section: "Company", icon: Building2 },

@@ -1,0 +1,1 @@
+ALTER TABLE "member_subscriptions" ADD COLUMN "next_due_date" date;

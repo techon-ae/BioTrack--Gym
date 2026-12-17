@@ -34,6 +34,7 @@ import { ShoppingCart, Receipt, Banknote,
   Building,
   LogOut,
   CircleUser,
+  ScanSearch,
 } from "lucide-react";
 import { Role, type AuthUser } from "@biometric/shared";
 import { createCan } from "../../auth/lib/permissions";
@@ -179,6 +180,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       icon: LayoutDashboard,
       items: [
         { id: "dashboard", label: tr("Dashboard"), icon: LayoutDashboard },
+        ...(can("memberships", "read") ? [{ id: "front-desk", label: tr("Front desk"), icon: ScanSearch }] : []),
         // Without the punches right, a person linked to a member still sees their own.
         ...(canReadPunches || user?.memberId
           ? [

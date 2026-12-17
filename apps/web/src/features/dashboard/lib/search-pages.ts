@@ -14,6 +14,7 @@ export interface SearchPage {
 /** Every page the top-bar search can open. */
 export const SEARCH_PAGES: SearchPage[] = [
   { to: "dashboard", title: "Dashboard", keywords: "home overview today", modules: [] },
+  { to: "front-desk", title: "Front desk", keywords: "quick check member lookup check in renew owing expired due hold release", modules: ["memberships"] },
   { to: "punches", title: "Check-in Log", keywords: "punches check in clock log visits entrance manual", modules: ["punches"] },
   { to: "live-monitor", title: "Live Monitor", keywords: "reception screen who came in latest visitor", modules: ["punches"] },
   { to: "payments", title: "Payments", keywords: "money received receipt cash card totals", modules: ["payments"] },

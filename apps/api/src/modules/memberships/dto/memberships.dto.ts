@@ -42,6 +42,18 @@ export class MembershipListQueryDto {
   @IsOptional()
   @Transform(({ value }) => value === true || value === "true")
   unpaid?: boolean;
+  @ApiPropertyOptional({ description: "true: only memberships with money owed whose next due date has passed" })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === "true")
+  overdue?: boolean;
+  @ApiPropertyOptional({ description: "true: only each member's latest membership that is not cancelled (so a renewed one is not listed as expired)" })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === "true")
+  latest?: boolean;
+  @ApiPropertyOptional({ description: "true: only memberships that are not stopped or cancelled and whose member has no plan after it (due list)" })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === "true")
+  dueList?: boolean;
 }
 
 export class PaymentInputDto {
@@ -49,6 +61,8 @@ export class PaymentInputDto {
   @ApiProperty({ example: "300.00" }) @Matches(MONEY, MONEY_MSG) amount!: string;
   @ApiPropertyOptional({ description: "Card slip, transfer or cheque number" })
   @IsOptional() @IsString() @MaxLength(100) reference?: string;
+  @ApiPropertyOptional({ description: "Day the rest is promised, used only while money is still owed" })
+  @IsOptional() @IsDay(DATE_MSG) nextDueDate?: string;
 }
 
 class MembershipTermsDto {

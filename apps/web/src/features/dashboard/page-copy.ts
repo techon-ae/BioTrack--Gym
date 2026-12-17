@@ -41,6 +41,8 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
       };
     case "departments":
       return { title: "Departments", description: "Teams inside each branch and who leads them." };
+    case "front-desk":
+      return { title: "Front desk", description: "Look a member up, see their plan and balance, check them in, renew or take a payment." };
     case "memberships":
       return { title: "Memberships", description: "Sold memberships, what is owed and what ends soon." };
     case "payments":

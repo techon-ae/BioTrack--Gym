@@ -13,11 +13,15 @@ interface Props {
   problem: string | null;
   onRefresh?: () => void;
   refreshing?: boolean;
+  /** Shown at the start of the row (the quick actions). */
+  leading?: React.ReactNode;
 }
 
 /** A dropdown of Today / Month / Year / Custom at the end of the row, with two dates when Custom is picked. */
-export const DashboardPeriodBar: React.FC<Props> = ({ period, onPeriod, from, to, onFrom, onTo, problem, onRefresh, refreshing }) => (
-  <div className="flex flex-wrap items-end justify-end gap-3">
+export const DashboardPeriodBar: React.FC<Props> = ({ period, onPeriod, from, to, onFrom, onTo, problem, onRefresh, refreshing, leading }) => (
+  <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex flex-wrap items-center gap-2">{leading}</div>
+    <div className="flex flex-wrap items-end justify-end gap-3">
     {period === "custom" && (
       <>
         <FormField label={tr("From")}>
@@ -42,5 +46,6 @@ export const DashboardPeriodBar: React.FC<Props> = ({ period, onPeriod, from, to
         {tr("Refresh")}
       </Button>
     )}
+    </div>
   </div>
 );

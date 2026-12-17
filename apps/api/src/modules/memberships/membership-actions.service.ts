@@ -154,6 +154,12 @@ export class MembershipActionsService {
       reference: payment.reference || null,
       received_by_user_id: user.id,
     });
+    // What is still owed keeps the promised day (the new one, else the old one); nothing owed clears it.
+    const left = owedCents - amount;
+    await tx
+      .update(s)
+      .set(left > 0 ? (payment.nextDueDate ? { next_due_date: payment.nextDueDate } : {}) : { next_due_date: null })
+      .where(eq(s.id, sub.id));
   }
 
   /** Sell a plan (a new membership or a renewal). */
@@ -161,7 +167,7 @@ export class MembershipActionsService {
     tx: DbOrTx,
     user: UserResponseDto,
     today: string,
-    input: Terms & { memberId: string; planId: string; branchId?: string; startDate: string; endDate?: string; payment?: PaymentInputDto; renewedFromId?: string }
+    input: Terms & { memberId: string; planId: string; branchId?: string; startDate: string; endDate?: string; payment?: PaymentInputDto; renewedFromId?: string; nextDueDate?: string }
   ) {
     const org = orgOf(user);
     const member = await this.member(tx, user, input.memberId);
@@ -208,6 +214,7 @@ export class MembershipActionsService {
       new_end_date: endDate,
       user_id: user.id,
     });
+    if (input.nextDueDate && money.totalCents > 0) await tx.update(s).set({ next_due_date: input.nextDueDate }).where(eq(s.id, row.id));
     if (input.payment) await this.addPayment(tx, user, { id: row.id, memberId: member.id, branchId }, input.payment, money.totalCents);
     await writeAudit(tx, auditLine(user, input.renewedFromId ? "MEMBERSHIP_RENEWED" : "MEMBERSHIP_CREATED", "member_subscriptions", row.id, { invoice: invoiceNumber, plan: plan.name }));
     return { id: row.id, invoiceNumber };

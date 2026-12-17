@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { FormDialog, FormSection, Input, Select, Switch } from "@biometric/ui";
+import { DatePicker, FormDialog, FormField, FormSection, Input, Select, Switch } from "@biometric/ui";
 import { fromCents, toCents } from "@biometric/shared";
 import { useSetupList } from "@/features/gym-setup/hooks/useSetupList";
 import { useMembershipAction } from "../hooks/useMemberships";
@@ -72,20 +72,21 @@ interface PaymentDialogProps {
 /** Take a payment towards what is still owed. */
 export const PaymentDialog: React.FC<PaymentDialogProps> = ({ row, onClose }) => {
   const methods = useSetupList("paymentMethods", !!row);
-  const [form, setForm] = useState({ paymentMethodId: "", amount: "", reference: "" });
+  const [form, setForm] = useState({ paymentMethodId: "", amount: "", reference: "", nextDueDate: "" });
   const [error, setError] = useState<string | null>(null);
   const owed = row ? toCents(row.totalAmount) - toCents(row.paidAmount) : 0;
   useEffect(() => {
-    setForm({ paymentMethodId: "", amount: owed > 0 ? fromCents(owed) : "", reference: "" });
+    setForm({ paymentMethodId: "", amount: owed > 0 ? fromCents(owed) : "", reference: "", nextDueDate: row?.nextDueDate ?? "" });
     setError(null);
     // Reset only when another membership is opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [row]);
   const pay = useMembershipAction(
-    (id: string) => membershipsApi.pay(id, { paymentMethodId: form.paymentMethodId, amount: form.amount.trim(), reference: form.reference.trim() || undefined }),
+    (id: string) => membershipsApi.pay(id, { paymentMethodId: form.paymentMethodId, amount: form.amount.trim(), reference: form.reference.trim() || undefined, nextDueDate: stillOwed ? form.nextDueDate || undefined : undefined }),
     tr("Could not save the payment.")
   );
   if (!row) return null;
+  const stillOwed = /^\d+(\.\d{1,2})?$/.test(form.amount.trim()) && toCents(form.amount) < owed;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -115,6 +116,11 @@ export const PaymentDialog: React.FC<PaymentDialogProps> = ({ row, onClose }) =>
         </Select>
         <Input label={tr("Amount")} required inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
         <Input label={tr("Reference")} placeholder={tr("Card slip or transfer number")} value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} />
+        {stillOwed && (
+          <FormField label={tr("Next due date")} hint={tr("The day the member promised to pay the rest.")}>
+            <DatePicker value={form.nextDueDate} onChange={(v) => setForm({ ...form, nextDueDate: v })} />
+          </FormField>
+        )}
       </FormSection>
     </FormDialog>
   );

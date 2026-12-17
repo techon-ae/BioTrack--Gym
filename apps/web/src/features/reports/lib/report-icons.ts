@@ -4,12 +4,12 @@ import type { ReportGroup, ReportKind } from "@biometric/shared";
 
 export type ReportIcon = React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
 
-/** One icon and one tint per group, so the groups are told apart at a glance. */
+/** One icon per group, all in the same plain grey. */
 export const GROUP_STYLE: Record<ReportGroup, { icon: ReportIcon; tint: string }> = {
-  accounts: { icon: Wallet, tint: "bg-emerald-50 text-emerald-600" },
-  memberships: { icon: IdCard, tint: "bg-sky-50 text-sky-600" },
-  punches: { icon: Fingerprint, tint: "bg-violet-50 text-violet-600" },
-  inventory: { icon: Package, tint: "bg-amber-50 text-amber-600" },
+  accounts: { icon: Wallet, tint: "bg-slate-100 text-slate-600" },
+  memberships: { icon: IdCard, tint: "bg-slate-100 text-slate-600" },
+  punches: { icon: Fingerprint, tint: "bg-slate-100 text-slate-600" },
+  inventory: { icon: Package, tint: "bg-slate-100 text-slate-600" },
 };
 
 /** An icon for every report, picked for what it shows. */

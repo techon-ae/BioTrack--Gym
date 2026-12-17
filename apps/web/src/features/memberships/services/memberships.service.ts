@@ -32,6 +32,7 @@ export interface MembershipRow {
   stopDaysUsed: number;
   maxStopDays: number;
   renewedFromId: string | null;
+  nextDueDate: string | null;
   notes: string | null;
   createdAt: string;
 }
@@ -96,6 +97,10 @@ export interface MembershipFilters {
   endFrom: string;
   endTo: string;
   unpaid: boolean;
+  /** Only money owed whose promised day has passed. */
+  overdue?: boolean;
+  /** Only each member's latest membership. */
+  latest?: boolean;
   /** Only this member's memberships. */
   memberId?: string;
 }
@@ -109,6 +114,8 @@ export interface PaymentInput {
   paymentMethodId: string;
   amount: string;
   reference?: string;
+  /** The day the rest is promised, while money is still owed. */
+  nextDueDate?: string;
 }
 
 export interface MembershipTerms {
@@ -126,6 +133,7 @@ export interface CreateMembershipInput extends MembershipTerms {
   startDate: string;
   endDate?: string;
   payment?: PaymentInput;
+  nextDueDate?: string;
 }
 
 export interface UpdateMembershipInput extends MembershipTerms {
@@ -137,6 +145,7 @@ export interface RenewMembershipInput extends MembershipTerms {
   planId?: string;
   startDate?: string;
   payment?: PaymentInput;
+  nextDueDate?: string;
 }
 
 interface Saved {

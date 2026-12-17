@@ -8,7 +8,6 @@ import {
   ArrowRight,
   ArrowDownLeft,
   ArrowUpRight,
-  UserPlus,
   ReceiptText,
   Wallet,
   ShoppingCart,
@@ -68,7 +67,6 @@ const Card: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ className = "", 
 );
 
 export const OverviewView: React.FC<OverviewViewProps> = ({
-  branchLabel,
   branchId,
   userName,
   punches,
@@ -84,12 +82,18 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     onNavigate(tab);
   };
   const quick = [
-    can("members", "create") && { icon: UserPlus, label: "Register member", run: () => go("members", "register-member") },
     can("memberships", "create") && { icon: ReceiptText, label: "Add membership", run: () => go("memberships", "sell-membership") },
     can("payments", "create") && { icon: Wallet, label: "Add payment", run: () => go("payments", "add-payment") },
     can("pos", "create") && { icon: ShoppingCart, label: "Open POS", run: () => go("pos") },
     can("punches", "read") && { icon: Tv, label: "Live monitor", run: () => go("live-monitor") },
   ].filter(Boolean) as { icon: React.ElementType; label: string; run: () => void }[];
+
+  const quickButtons = quick.map(({ icon: Icon, label, run }, i) => (
+    <Button key={label} variant={i === 0 ? "primary" : "outline"} size="sm" className="gap-1.5" onClick={run}>
+      <Icon className="w-4 h-4" />
+      {tr(label)}
+    </Button>
+  ));
 
   return (
     <div className="space-y-6">
@@ -99,25 +103,11 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           {tr(greeting())}
           {userName ? `, ${userName}` : ""}
         </h2>
-        <p className="text-sm text-slate-500 mt-0.5">
-          {tr("Here is how the gym is doing for") + " "}<span className="font-medium text-slate-700">{branchLabel}</span>.
-        </p>
       </div>
-
-      {quick.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {quick.map(({ icon: Icon, label, run }, i) => (
-            <Button key={label} variant={i === 0 ? "primary" : "outline"} size="sm" className="gap-1.5" onClick={run}>
-              <Icon className="w-4 h-4" />
-              {tr(label)}
-            </Button>
-          ))}
-        </div>
-      )}
 
       <SetupChecklist can={can} onNavigate={onNavigate} />
 
-      <GymDashboardView branchId={branchId} can={can} onNavigate={onNavigate} />
+      <GymDashboardView branchId={branchId} can={can} onNavigate={onNavigate} leading={quickButtons} />
 
       <div>
         {/* Live activity */}

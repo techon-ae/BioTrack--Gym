@@ -1,5 +1,5 @@
 import React from "react";
-import { AlertTriangle, Banknote, CalendarClock, CircleDollarSign, PackageCheck, Receipt, ShoppingCart, Truck, UserCheck, Users, Wallet } from "lucide-react";
+import { Banknote, CircleDollarSign, Receipt, ShoppingCart, Truck, Users, Wallet } from "lucide-react";
 import { Card, Skeleton } from "@biometric/ui";
 import { DASHBOARD_PERIOD_LABEL } from "@biometric/shared";
 import type { CanFn } from "../../auth/lib/permissions";
@@ -16,6 +16,8 @@ interface Props {
   branchId: string | null;
   can: CanFn;
   onNavigate: (tab: string) => void;
+  /** Quick actions shown on the same row as the period. */
+  leading?: React.ReactNode;
 }
 
 /** An amount with its currency and thousands separators. */
@@ -26,7 +28,7 @@ const GRID_SALES = "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4";
 const GRID_PEOPLE = "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3";
 
 /** The gym's dashboard: sales for the chosen dates, what is owed, memberships ending, check-ins and stock. */
-export const GymDashboardView: React.FC<Props> = ({ branchId, can, onNavigate }) => {
+export const GymDashboardView: React.FC<Props> = ({ branchId, can, onNavigate, leading }) => {
   const d = useGymDashboard(branchId);
   const data = d.data;
   const open = (allowed: boolean, tab: string) => (allowed ? () => onNavigate(tab) : undefined);
@@ -48,6 +50,7 @@ export const GymDashboardView: React.FC<Props> = ({ branchId, can, onNavigate })
         problem={d.problem}
         onRefresh={() => void d.refetch()}
         refreshing={d.isFetching}
+        leading={leading}
       />
 
       {d.isError && !data && <p className="text-sm text-bad">{tr("The dashboard could not be loaded. It will try again shortly.")}</p>}
@@ -92,25 +95,8 @@ export const GymDashboardView: React.FC<Props> = ({ branchId, can, onNavigate })
             {data.balances && show(data.balances.payables) && (
               <KpiTile label={tr("Supplier payables")} value={show(data.balances.payables)} hint={tr("Owed to suppliers now")} icon={Banknote} tone="bg-orange-50" iconTone="text-orange-600" onClick={open(can("stock_invoices", "read"), "stock-invoices")} />
             )}
-            {data.members?.expiringSoon != null && (
-              <KpiTile label={tr("Expiring in {n} days", { n: d.expiryDays })} value={data.members.expiringSoon} hint={tr("Memberships ending soon")} icon={CalendarClock} tone="bg-amber-50" iconTone="text-amber-600" onClick={open(canMemberships, "memberships")} />
-            )}
             {data.members?.active != null && (
               <KpiTile label={tr("Active members")} value={data.members.active} hint={tr("With a running membership")} icon={Users} tone="bg-primary-soft" iconTone="text-primary" onClick={open(canMemberships, "memberships")} />
-            )}
-            {data.members?.checkInsToday != null && (
-              <KpiTile label={tr("Check-ins today")} value={data.members.checkInsToday} hint={tr("Different members")} icon={UserCheck} tone="bg-primary-soft" iconTone="text-primary" onClick={open(can("punches", "read"), "punches")} />
-            )}
-            {data.stock && (
-              <KpiTile
-                label={tr("Low stock")}
-                value={data.stock.lowCount}
-                hint={data.stock.lowCount === 0 ? tr("Nothing to reorder") : tr("Products to reorder")}
-                icon={data.stock.lowCount > 0 ? AlertTriangle : PackageCheck}
-                tone={data.stock.lowCount > 0 ? "bg-rose-50" : "bg-emerald-50"}
-                iconTone={data.stock.lowCount > 0 ? "text-rose-600" : "text-emerald-600"}
-                onClick={open(can("products", "read"), "products")}
-              />
             )}
           </div>
 

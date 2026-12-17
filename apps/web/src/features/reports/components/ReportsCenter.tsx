@@ -93,9 +93,9 @@ export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, 
           onClick={() => onToggleFavorite(d.kind)}
           aria-pressed={starred}
           aria-label={starred ? tr("Remove {label} from favorites", { label: tr(d.label) }) : tr("Add {label} to favorites", { label: tr(d.label) })}
-          className="ms-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-300 transition-colors hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          className="ms-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-300 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
-          <Star className={cn("h-4 w-4", starred && "fill-amber-400 text-amber-500")} />
+          <Star className={cn("h-4 w-4", starred && "fill-slate-700 text-slate-700")} />
         </button>
         <button
           type="button"
@@ -142,7 +142,7 @@ export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-lg font-semibold text-ink">
             {title}
-            <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-semibold tabular-nums text-primary">{rows.length}</span>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-ink-2">{rows.length}</span>
           </h2>
           <div className="relative w-full sm:w-72">
             <Search className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-2" aria-hidden="true" />
@@ -167,7 +167,7 @@ export const ReportsCenter: React.FC<Props> = ({ section, onSection, favorites, 
                   key={kind}
                   type="button"
                   onClick={() => onOpen(kind)}
-                  className="inline-flex h-9 items-center gap-2 rounded-full bg-white px-3.5 text-sm font-medium text-ink shadow-card transition-colors hover:bg-primary-soft hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  className="inline-flex h-9 items-center gap-2 rounded-full bg-white px-3.5 text-sm font-medium text-ink shadow-card transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
                   {tr(reportDefinition(kind)?.label ?? "")}

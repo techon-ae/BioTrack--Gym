@@ -68,6 +68,7 @@ export interface MembershipRow {
   stopDaysUsed: number;
   maxStopDays: number;
   renewedFromId: string | null;
+  nextDueDate: string | null;
   notes: string | null;
   createdAt: Date;
 }
@@ -163,6 +164,7 @@ const membershipColumns = (today: string) => ({
   stopDaysUsed: s.stop_days_used,
   maxStopDays: s.max_stop_days,
   renewedFromId: s.renewed_from_id,
+  nextDueDate: s.next_due_date,
   notes: s.notes,
   createdAt: s.created_at,
 });
@@ -214,7 +216,11 @@ export class MembershipsService {
       q.startTo ? sql`${s.start_date} <= ${q.startTo}::date` : undefined,
       q.endFrom ? sql`${s.end_date} >= ${q.endFrom}::date` : undefined,
       q.endTo ? sql`${s.end_date} <= ${q.endTo}::date` : undefined,
-      q.unpaid ? sql`${s.total_amount} > ${paidSql}::numeric` : undefined,
+      q.unpaid || q.overdue ? sql`${s.total_amount} > ${paidSql}::numeric` : undefined,
+      q.latest
+        ? sql`NOT EXISTS (SELECT 1 FROM member_subscriptions n WHERE n.member_id = ${s.member_id} AND n.id <> ${s.id} AND n.status <> 'CANCELLED' AND (n.end_date > ${s.end_date} OR (n.end_date = ${s.end_date} AND n.created_at > ${s.created_at})))`
+        : undefined,
+      q.overdue ? sql`${s.next_due_date} < ${today}::date AND ${s.status} <> 'CANCELLED'` : undefined,
       like
         ? or(
             ilike(members.first_name, like),

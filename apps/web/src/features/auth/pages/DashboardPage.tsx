@@ -51,6 +51,7 @@ import { useUsers } from "../../users/hooks/useUsers";
 import { CreateUserModal } from "../../users/components/CreateUserModal";
 import { MembershipsView } from "../../memberships/components/MembershipsView";
 import { PaymentsView } from "../../payments/components/PaymentsView";
+import { QuickCheckView } from "../../front-desk/components/QuickCheckView";
 import { PlansView } from "../../gym-setup/components/PlansView";
 import { PlanCategoriesView } from "../../gym-setup/components/PlanCategoriesView";
 import { PaymentMethodsView } from "../../gym-setup/components/PaymentMethodsView";
@@ -71,7 +72,7 @@ import { tr } from "@/i18n";
 
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
-  "dashboard", "punches", "live-monitor", "branches", "departments", "designations", "members", "groups",
+  "dashboard", "front-desk", "punches", "live-monitor", "branches", "departments", "designations", "members", "groups",
   "devices", "reports", "memberships", "payments", "plans", "plan-groups", "payment-methods", "discounts", "products", "product-groups", "suppliers", "stock-invoices", "pos", "invoices", "doors", "areas", "timezones", "settings", "system-settings", "whatsapp", "users", "permissions", "audit", "display", "company", "profile",
 ]);
 
@@ -470,6 +471,7 @@ export const DashboardPage: React.FC = () => {
                     />
                   )}
 
+                  {activeTab === "front-desk" && can("memberships", "read") && <QuickCheckView can={can} onEditMember={openMember} />}
                   {activeTab === "memberships" && can("memberships", "read") && <MembershipsView can={can} branches={org.branches} />}
                   {activeTab === "payments" && can("payments", "read") && <PaymentsView can={can} branches={org.branches} />}
                   {activeTab === "plans" && can("subscription_plans", "read") && <PlansView can={can} branches={org.branches} />}

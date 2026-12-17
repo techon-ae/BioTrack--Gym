@@ -240,6 +240,8 @@ export const member_subscriptions = pgTable(
     renewed_from_id: uuid("renewed_from_id").references((): AnyPgColumn => member_subscriptions.id, {
       onDelete: "set null",
     }),
+    // The day the member promised to pay what is still owed; cleared when nothing is owed.
+    next_due_date: date("next_due_date"),
     notes: text("notes"),
     created_by_user_id: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
     created_at: createdAt(),

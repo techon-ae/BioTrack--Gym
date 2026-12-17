@@ -99,7 +99,14 @@ export const MembershipsView: React.FC<MembershipsViewProps> = ({ can, branches 
         header: tr("Paid"),
         cell: ({ row }) => {
           const owed = owedCents(row.original);
-          return owed > 0 ? <span className="text-bad">{row.original.paidAmount}</span> : row.original.paidAmount;
+          if (owed <= 0) return row.original.paidAmount;
+          const due = row.original.nextDueDate;
+          return (
+            <span className="text-bad">
+              {row.original.paidAmount}
+              {due && <span className="block text-xs">{tr("Due {date}", { date: due })}</span>}
+            </span>
+          );
         },
       },
       {
