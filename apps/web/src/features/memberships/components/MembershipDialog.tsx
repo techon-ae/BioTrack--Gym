@@ -28,7 +28,7 @@ interface Form {
   memberId: string;
   memberLabel: string;
   planId: string;
-  trainerUserId: string;
+  trainerId: string;
   price: string;
   discountId: string;
   extraDiscount: string;
@@ -46,21 +46,21 @@ const MONEY = /^\d+(\.\d{1,2})?$/;
 
 function initialForm(mode: MembershipDialogMode, today: string, discounts: DiscountItem[]): Form {
   const blank: Form = {
-    memberId: "", memberLabel: "", planId: "", trainerUserId: "", price: "", discountId: "", extraDiscount: "",
+    memberId: "", memberLabel: "", planId: "", trainerId: "", price: "", discountId: "", extraDiscount: "",
     startDate: today, endDate: "", permittedDays: null, notes: "", paymentMethodId: "", payAmount: "", reference: "", nextDueDate: "",
   };
   if (mode.kind === "draft") {
     const d = mode.initial;
     if (!d) return blank;
     return {
-      ...blank, planId: d.planId, trainerUserId: d.trainerUserId ?? "", price: d.price ?? "", discountId: d.discountId ?? "", extraDiscount: d.extraDiscount ?? "",
+      ...blank, planId: d.planId, trainerId: d.trainerId ?? "", price: d.price ?? "", discountId: d.discountId ?? "", extraDiscount: d.extraDiscount ?? "",
       startDate: d.startDate, endDate: d.endDate ?? "", permittedDays: d.permittedDays, notes: d.notes ?? "",
       paymentMethodId: d.payment?.paymentMethodId ?? "", payAmount: d.payment?.amount ?? "", reference: d.payment?.reference ?? "", nextDueDate: d.nextDueDate ?? "",
     };
   }
   if (mode.kind === "new") return { ...blank, memberId: mode.member?.id ?? "", memberLabel: mode.member?.label ?? "" };
   const r = mode.row;
-  const shared = { ...blank, memberId: r.memberId, memberLabel: `${r.memberName} (${r.memberCode})`, planId: r.planId, trainerUserId: r.trainerUserId ?? "", permittedDays: r.permittedDays };
+  const shared = { ...blank, memberId: r.memberId, memberLabel: `${r.memberName} (${r.memberCode})`, planId: r.planId, trainerId: r.trainerId ?? "", permittedDays: r.permittedDays };
   if (mode.kind === "renew") return { ...shared, startDate: renewalStart(r.endDate, today) };
   // The saved discount total includes the picked discount; the form shows only the hand-typed part.
   const picked = discounts.find((d) => d.id === r.discountId) ?? null;
@@ -142,7 +142,7 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
     const left = Math.max(totalCents, 0) - (payment ? toCents(payment.amount) : 0);
     const nextDueDate = left > 0 && form.nextDueDate ? form.nextDueDate : undefined;
     const terms: MembershipTerms = {
-      trainerUserId: form.trainerUserId || null, price: form.price || undefined, discountId: form.discountId || null,
+      trainerId: form.trainerId || null, price: form.price || undefined, discountId: form.discountId || null,
       extraDiscount: form.extraDiscount || undefined, permittedDays: form.permittedDays, notes: form.notes.trim() || null,
     };
     if (mode.kind === "draft") {
@@ -198,7 +198,7 @@ export const MembershipDialog: React.FC<MembershipDialogProps> = ({ mode, today,
             <option key={p.id} value={p.id}>{`${p.name} - ${durationLabel(p.durationValue, p.durationUnit)} - ${p.price}`}</option>
           ))}
         </Select>
-        <Select label={tr("Trainer")} value={form.trainerUserId} onChange={(e) => set({ trainerUserId: e.target.value })}>
+        <Select label={tr("Trainer")} value={form.trainerId} onChange={(e) => set({ trainerId: e.target.value })}>
           <option value="">{tr("None")}</option>
           {(trainers.data ?? []).map((t) => (
             <option key={t.id} value={t.id}>{t.name}</option>

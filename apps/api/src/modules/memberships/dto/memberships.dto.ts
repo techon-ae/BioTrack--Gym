@@ -66,7 +66,7 @@ export class PaymentInputDto {
 }
 
 class MembershipTermsDto {
-  @ApiPropertyOptional() @IsOptional() @IsUUID() trainerUserId?: string | null;
+  @ApiPropertyOptional() @IsOptional() @IsUUID() trainerId?: string | null;
   @ApiPropertyOptional({ description: "Plan price before the discount; empty = the plan's price" })
   @IsOptional() @Matches(MONEY, MONEY_MSG) price?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() discountId?: string | null;

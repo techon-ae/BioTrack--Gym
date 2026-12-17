@@ -142,6 +142,19 @@ export const PERMISSION_MODULES = [
     },
   },
   {
+    key: "trainers",
+    label: "Trainers",
+    description: "The coaches named on memberships. They need no login.",
+    area: "Gym",
+    enforced: true,
+    hints: {
+      read: "See trainers",
+      create: "Add trainers",
+      update: "Edit or switch off trainers",
+      delete: "Delete unused trainers",
+    },
+  },
+  {
     key: "payment_methods",
     label: "Payment methods",
     description: "How people pay: cash, card, transfer.",
@@ -493,7 +506,7 @@ export const MODULE_KEYS: readonly ModuleKey[] = PERMISSION_MODULES.map((m) => m
  * devices or accounts is never stuck with empty choices. Data access still limits the lists.
  */
 export const STRUCTURE_LIST_READERS = {
-  branches: ["branches", "members", "devices", "users", "memberships", "subscription_plans", "payments", "stock_invoices", "products", "doors", "areas", "pos", "invoices"],
+  branches: ["branches", "members", "devices", "users", "memberships", "subscription_plans", "trainers", "payments", "stock_invoices", "products", "doors", "areas", "pos", "invoices"],
   departments: ["departments", "members", "users"],
   designations: ["designations", "members"],
 } as const satisfies Record<"branches" | "departments" | "designations", readonly ModuleKey[]>;
@@ -576,6 +589,7 @@ const GYM_DESK: Overrides = {
   memberships: fullAccess(),
   subscription_plans: readOnly(),
   payment_methods: readOnly(),
+  trainers: readOnly(),
   discounts: readOnly(),
   payments: fullAccess(),
   products: readOnly(),
@@ -694,6 +708,7 @@ export function modulesFromLegacyFlags(flags: LegacyPermissionFlags, role: Role)
     memberships: defaults.memberships,
     subscription_plans: defaults.subscription_plans,
     payment_methods: defaults.payment_methods,
+    trainers: defaults.trainers,
     discounts: defaults.discounts,
     payments: defaults.payments,
     pos: defaults.pos,

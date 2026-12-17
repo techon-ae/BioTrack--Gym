@@ -13,6 +13,7 @@ import {
   organizations,
   or,
   payment_methods,
+  trainers,
   payments,
   sql,
   subscription_categories,
@@ -51,7 +52,7 @@ export interface MembershipRow {
   categoryName: string | null;
   branchId: string;
   branchName: string;
-  trainerUserId: string | null;
+  trainerId: string | null;
   trainerName: string | null;
   startDate: string;
   endDate: string;
@@ -126,11 +127,8 @@ const paidSql = sql<string>`COALESCE((
   SELECT SUM(p.amount) FROM ${payments} p WHERE p.subscription_id = ${s.id} AND p.voided_at IS NULL
 ), 0)::numeric(12,2)::text`;
 
-/** Trainer shown by the name of their linked member, else their email or username. */
-const trainerNameSql = sql<string | null>`(
-  SELECT COALESCE(NULLIF(TRIM(tm.first_name || ' ' || COALESCE(tm.last_name, '')), ''), u.email, u.username)
-  FROM ${users} u LEFT JOIN ${members} tm ON tm.id = u.member_id WHERE u.id = ${s.trainer_user_id}
-)`;
+/** The trainer's name. */
+const trainerNameSql = sql<string | null>`(SELECT t.name FROM ${trainers} t WHERE t.id = ${s.trainer_id})`;
 
 const memberNameSql = sql<string>`TRIM(${members.first_name} || ' ' || COALESCE(${members.last_name}, ''))`;
 
@@ -147,7 +145,7 @@ const membershipColumns = (today: string) => ({
   categoryName: subscription_categories.name,
   branchId: s.branch_id,
   branchName: branches.name,
-  trainerUserId: s.trainer_user_id,
+  trainerId: s.trainer_id,
   trainerName: trainerNameSql,
   startDate: s.start_date,
   endDate: s.end_date,
@@ -204,7 +202,7 @@ export class MembershipsService {
       q.branchId ? eq(s.branch_id, q.branchId) : undefined,
       q.planId ? eq(s.plan_id, q.planId) : undefined,
       q.categoryId ? eq(subscription_plans.category_id, q.categoryId) : undefined,
-      q.trainerId ? eq(s.trainer_user_id, q.trainerId) : undefined,
+      q.trainerId ? eq(s.trainer_id, q.trainerId) : undefined,
       q.memberId ? eq(s.member_id, q.memberId) : undefined,
       q.status ? sql`${status} = ${q.status}` : undefined,
       // Expiry groups leave out cancelled memberships; "expired" also leaves out stopped ones.
@@ -414,17 +412,13 @@ export class MembershipsService {
       .offset(paging.offset);
   }
 
-  /** Accounts that can be named as a trainer (active logins of the company). */
+  /** Active trainers that can be named on a membership. */
   trainerOptions(user: UserResponseDto): Promise<Option[]> {
     return this.db
-      .select({
-        id: users.id,
-        name: sql<string>`COALESCE(NULLIF(TRIM(${members.first_name} || ' ' || COALESCE(${members.last_name}, '')), ''), ${users.email}, ${users.username})`,
-      })
-      .from(users)
-      .leftJoin(members, eq(members.id, users.member_id))
-      .where(and(eq(users.organization_id, orgOf(user)), eq(users.is_active, true)))
-      .orderBy(asc(users.email));
+      .select({ id: trainers.id, name: trainers.name })
+      .from(trainers)
+      .where(and(eq(trainers.organization_id, orgOf(user)), eq(trainers.is_active, true)))
+      .orderBy(asc(trainers.name));
   }
 
   static readonly EXPORT_COLUMNS: ReportColumn[] = [

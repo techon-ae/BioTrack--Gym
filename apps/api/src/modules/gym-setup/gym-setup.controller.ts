@@ -5,9 +5,10 @@ import { PermissionsGuard } from "../../common/guards/permissions.guard";
 import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { RequirePermission } from "../../common/decorators/access.decorator";
 import type { UserResponseDto } from "../auth/dto/user-response.dto";
-import { ActiveDto, DiscountDto, PaymentMethodDto, PlanCategoryDto, PlanDto } from "./dto/setup.dto";
+import { ActiveDto, DiscountDto, PaymentMethodDto, PlanCategoryDto, PlanDto, TrainerDto } from "./dto/setup.dto";
 import { PlansService } from "./plans.service";
 import { PaymentsSetupService } from "./payments-setup.service";
+import { TrainersService } from "./trainers.service";
 
 /**
  * The lists a gym sets up once: plans and plan groups, payment methods and discounts.
@@ -21,7 +22,8 @@ import { PaymentsSetupService } from "./payments-setup.service";
 export class GymSetupController {
   constructor(
     private readonly plans: PlansService,
-    private readonly money: PaymentsSetupService
+    private readonly money: PaymentsSetupService,
+    private readonly trainers: TrainersService
   ) {}
 
   // Plan groups
@@ -81,6 +83,32 @@ export class GymSetupController {
   @ApiOperation({ summary: "Delete a plan nobody has bought (else switch it off)" })
   removePlan(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) id: string) {
     return this.plans.removePlan(user, id);
+  }
+
+  // Trainers
+  @Get("trainers")
+  @RequirePermission(["trainers", "read"], ["memberships", "read"])
+  @ApiOperation({ summary: "The coaches named on memberships" })
+  listTrainers(@CurrentUser() user: UserResponseDto) {
+    return this.trainers.list(user);
+  }
+
+  @Post("trainers")
+  @RequirePermission(["trainers", "create"])
+  createTrainer(@CurrentUser() user: UserResponseDto, @Body() dto: TrainerDto) {
+    return this.trainers.save(user, null, dto);
+  }
+
+  @Put("trainers/:id")
+  @RequirePermission(["trainers", "update"])
+  updateTrainer(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) id: string, @Body() dto: TrainerDto) {
+    return this.trainers.save(user, id, dto);
+  }
+
+  @Delete("trainers/:id")
+  @RequirePermission(["trainers", "delete"])
+  removeTrainer(@CurrentUser() user: UserResponseDto, @Param("id", ParseUUIDPipe) id: string) {
+    return this.trainers.remove(user, id);
   }
 
   // Payment methods

@@ -7,6 +7,7 @@ import {
   member_subscriptions as s,
   members,
   payment_methods,
+  trainers,
   payments,
   sql,
   subscription_plans,
@@ -37,7 +38,7 @@ import type { CancelMembershipDto, CreateMembershipDto, PaymentInputDto, ReasonD
 import { MembershipsService } from "./memberships.service";
 import { loadGymRules } from "../gym-settings/gym-rules";
 
-type Terms = Pick<CreateMembershipDto, "trainerUserId" | "price" | "discountId" | "extraDiscount" | "permittedDays" | "notes">;
+type Terms = Pick<CreateMembershipDto, "trainerId" | "price" | "discountId" | "extraDiscount" | "permittedDays" | "notes">;
 
 interface Plan {
   id: string;
@@ -94,12 +95,12 @@ export class MembershipActionsService {
     return p;
   }
 
-  private async assertTrainer(tx: DbOrTx, org: string, trainerUserId: string | null | undefined) {
-    if (!trainerUserId) return;
+  private async assertTrainer(tx: DbOrTx, org: string, trainerId: string | null | undefined) {
+    if (!trainerId) return;
     const [t] = await tx
-      .select({ id: users.id })
-      .from(users)
-      .where(and(eq(users.id, trainerUserId), eq(users.organization_id, org), eq(users.is_active, true)));
+      .select({ id: trainers.id })
+      .from(trainers)
+      .where(and(eq(trainers.id, trainerId), eq(trainers.organization_id, org), eq(trainers.is_active, true)));
     if (!t) throw new NotFoundException("Trainer not found.");
   }
 
@@ -176,7 +177,7 @@ export class MembershipActionsService {
     const branchId = input.branchId ?? member.branchId;
     if (plan.branchId && plan.branchId !== branchId) throw new BadRequestException("This plan is sold at another branch.");
     assertBranchesWritable(scopeOf(user), branchId);
-    await this.assertTrainer(tx, org, input.trainerUserId);
+    await this.assertTrainer(tx, org, input.trainerId);
     const endDate = input.endDate ?? planEndDate(input.startDate, plan.durationValue, plan.durationUnit);
     if (endDate < input.startDate) throw new BadRequestException("The end date is before the start date.");
     const money = await this.pricing(tx, org, today, plan, input);
@@ -190,7 +191,7 @@ export class MembershipActionsService {
         branch_id: branchId,
         plan_name: plan.name,
         invoice_number: invoiceNumber,
-        trainer_user_id: input.trainerUserId ?? null,
+        trainer_id: input.trainerId ?? null,
         permitted_days: normalizePermittedDays(input.permittedDays === undefined ? plan.permittedDays : input.permittedDays),
         start_date: input.startDate,
         end_date: endDate,
@@ -242,7 +243,7 @@ export class MembershipActionsService {
         stopDaysUsed: s.stop_days_used,
         maxStopDays: s.max_stop_days,
         discountId: s.discount_id,
-        trainerUserId: s.trainer_user_id,
+        trainerId: s.trainer_id,
         permittedDays: s.permitted_days,
         invoiceNumber: s.invoice_number,
         createdAt: s.created_at,
@@ -295,7 +296,7 @@ export class MembershipActionsService {
       if (sub.status === "CANCELLED") throw new BadRequestException("A cancelled membership cannot be changed.");
       await this.assertStaffMayChange(tx, user, sub);
       if (dto.endDate < dto.startDate) throw new BadRequestException("The end date is before the start date.");
-      await this.assertTrainer(tx, org, dto.trainerUserId);
+      await this.assertTrainer(tx, org, dto.trainerId);
       const plan = await this.plan(tx, org, sub.planId);
       const money = await this.pricing(tx, org, today, plan, dto, sub.discountId);
       if ((await this.paidCents(tx, id)) > money.totalCents) throw new BadRequestException("More has been paid than the new final price.");
@@ -306,7 +307,7 @@ export class MembershipActionsService {
           start_date: dto.startDate,
           end_date: dto.endDate,
           status: stored,
-          trainer_user_id: dto.trainerUserId ?? null,
+          trainer_id: dto.trainerId ?? null,
           permitted_days: dto.permittedDays === undefined ? sub.permittedDays : normalizePermittedDays(dto.permittedDays),
           price: money.price,
           discount_id: money.discountId,
@@ -364,7 +365,7 @@ export class MembershipActionsService {
         planId: dto.planId ?? old.planId,
         branchId: old.branchId,
         startDate: dto.startDate ?? renewalStart(old.endDate, today),
-        trainerUserId: dto.trainerUserId === undefined ? old.trainerUserId : dto.trainerUserId,
+        trainerId: dto.trainerId === undefined ? old.trainerId : dto.trainerId,
         renewedFromId: old.id,
       });
     });

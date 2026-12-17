@@ -36,6 +36,7 @@ const COUNTS: { page: string; module: ModuleKey; key: readonly unknown[]; load: 
   { page: "timezones", module: "timezones", key: ["access-control", "nav-count", "timezones"], load: async () => (await timezonesApi.list()).length },
   { page: "plans", module: "subscription_plans", key: ["gym-setup", "nav-count", "plans"], load: async () => (await gymSetupApi.plans.list()).length },
   { page: "plan-groups", module: "subscription_plans", key: ["gym-setup", "nav-count", "groups"], load: async () => (await gymSetupApi.categories.list()).length },
+  { page: "trainers", module: "trainers", key: ["gym-setup", "nav-count", "trainers"], load: async () => (await gymSetupApi.trainers.list()).length },
   { page: "payment-methods", module: "payment_methods", key: ["gym-setup", "nav-count", "methods"], load: async () => (await gymSetupApi.paymentMethods.list()).length },
   { page: "discounts", module: "discounts", key: ["gym-setup", "nav-count", "discounts"], load: async () => (await gymSetupApi.discounts.list()).length },
 ];

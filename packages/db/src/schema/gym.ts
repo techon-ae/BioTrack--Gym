@@ -219,8 +219,8 @@ export const member_subscriptions = pgTable(
     plan_name: varchar("plan_name", { length: 120 }).notNull(),
     // Printed on the invoice, e.g. MS-000012 (per company).
     invoice_number: varchar("invoice_number", { length: 40 }).notNull(),
-    // The account of the trainer looking after the member, if any.
-    trainer_user_id: uuid("trainer_user_id").references(() => users.id, { onDelete: "set null" }),
+    // The trainer looking after the member, if any (a plain list, not a login).
+    trainer_id: uuid("trainer_id").references(() => trainers.id, { onDelete: "set null" }),
     // Weekdays (0 = Sunday) the member may come; null = every day. Copied from the plan.
     permitted_days: jsonb("permitted_days").$type<number[]>(),
     start_date: date("start_date").notNull(),
@@ -288,6 +288,24 @@ export const member_subscription_events = pgTable(
 
 // ── Payments ──────────────────────────────────────────────────────────
 
+/** Coaches the gym names on memberships. Not logins: a trainer needs no account. */
+export const trainers = pgTable(
+  "trainers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organization_id: org(),
+    branch_id: uuid("branch_id").references(() => branches.id, { onDelete: "set null" }),
+    name: varchar("name", { length: 120 }).notNull(),
+    mobile: varchar("mobile", { length: 40 }),
+    email: varchar("email", { length: 255 }),
+    notes: text("notes"),
+    is_active: boolean("is_active").default(true).notNull(),
+    created_at: createdAt(),
+    updated_at: updatedAt(),
+  },
+  (t) => [uniqueIndex("trainers_org_name_idx").on(t.organization_id, t.name)]
+);
+
 export const payment_methods = pgTable(
   "payment_methods",
   {
@@ -311,3 +329,4 @@ export type Discount = typeof discounts.$inferSelect;
 export type MemberSubscription = typeof member_subscriptions.$inferSelect;
 export type MemberSubscriptionEvent = typeof member_subscription_events.$inferSelect;
 export type PaymentMethod = typeof payment_methods.$inferSelect;
+export type Trainer = typeof trainers.$inferSelect;

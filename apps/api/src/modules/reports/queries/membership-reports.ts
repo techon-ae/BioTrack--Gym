@@ -12,11 +12,8 @@ const today = (ctx: ReportContext): Sql => sql`((now() AT TIME ZONE ${orgZone(ct
 /** The person's mobile number, else their phone. */
 const mobile: Sql = sql`COALESCE(${M.mobile}, ${M.phone})`;
 
-/** The trainer's name: the member linked to their login, else their email or username. */
-const trainerName = (alias = "u"): Sql => sql`(
-  SELECT COALESCE(NULLIF(TRIM(tm.first_name || ' ' || COALESCE(tm.last_name, '')), ''), ${sql.raw(alias)}.email, ${sql.raw(alias)}.username)
-  FROM users ${sql.raw(alias)} LEFT JOIN members tm ON tm.id = ${sql.raw(alias)}.member_id WHERE ${sql.raw(alias)}.id = ${S.trainer_user_id}
-)`;
+/** The trainer's name. */
+const trainerName = (): Sql => sql`(SELECT t.name FROM trainers t WHERE t.id = ${S.trainer_id})`;
 
 /** Conditions every membership-level report shares: not cancelled, inside the viewer's reach, and the filter bar. */
 function subConditions(ctx: ReportContext): Sql {
@@ -184,11 +181,11 @@ export function trainerSessions(ctx: ReportContext): ReportQuery {
   const org = ctx.organizationId;
   return {
     inner: sql`WITH mine AS (
-        SELECT ${S.trainer_user_id} AS trainer_id, ${S.member_id} AS member_id, ${S.start_date} AS start_date, ${S.end_date} AS end_date
+        SELECT ${S.trainer_id} AS trainer_id, ${S.member_id} AS member_id, ${S.start_date} AS start_date, ${S.end_date} AS end_date
         FROM ${S} JOIN ${M} ON ${M.id} = ${S.member_id}
         WHERE ${and(
           eq(S.organization_id, org),
-          sql`${S.status} <> 'CANCELLED' AND ${S.trainer_user_id} IS NOT NULL`,
+          sql`${S.status} <> 'CANCELLED' AND ${S.trainer_id} IS NOT NULL`,
           sql`${S.start_date} <= ${ctx.to}::date AND ${S.end_date} >= ${ctx.from}::date`,
           memberWhere(ctx.scope),
           branchWhere(ctx.scope, S.branch_id),
@@ -210,9 +207,7 @@ export function trainerSessions(ctx: ReportContext): ReportQuery {
       ), sessions AS (
         SELECT trainer_id, count(*)::int AS n FROM days GROUP BY trainer_id
       )
-      SELECT COALESCE((SELECT NULLIF(TRIM(tm.first_name || ' ' || COALESCE(tm.last_name, '')), '') FROM users u
-          JOIN members tm ON tm.id = u.member_id WHERE u.id = pt.trainer_id),
-          (SELECT COALESCE(u.email, u.username) FROM users u WHERE u.id = pt.trainer_id)) AS "trainer",
+      SELECT (SELECT t.name FROM trainers t WHERE t.id = pt.trainer_id) AS "trainer",
         pt.clients AS "clients", pt.memberships AS "memberships", COALESCE(s.n, 0) AS "sessions",
         ROUND(COALESCE(s.n, 0)::numeric / NULLIF(pt.clients, 0), 1)::float8 AS "per_client",
         pt.trainer_id::text AS "_id"

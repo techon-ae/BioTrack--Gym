@@ -152,7 +152,6 @@ export async function seedGymDemo(
         branch_id: branchId,
         plan_name: quarterly.name,
         invoice_number: "MS-000001",
-        trainer_user_id: by,
         start_date: johnStart,
         end_date: johnEnd,
         status: "ACTIVE",

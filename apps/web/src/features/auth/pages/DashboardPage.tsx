@@ -56,6 +56,7 @@ import { QuickCheckView } from "../../front-desk/components/QuickCheckView";
 import { PlansView } from "../../gym-setup/components/PlansView";
 import { PlanCategoriesView } from "../../gym-setup/components/PlanCategoriesView";
 import { PaymentMethodsView } from "../../gym-setup/components/PaymentMethodsView";
+import { TrainersView } from "../../gym-setup/components/TrainersView";
 import { DiscountsView } from "../../gym-setup/components/DiscountsView";
 import { DoorsView } from "../../access-control/components/DoorsView";
 import { AreasView } from "../../access-control/components/AreasView";
@@ -74,7 +75,7 @@ import { tr } from "@/i18n";
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
   "dashboard", "front-desk", "day-passes", "punches", "live-monitor", "branches", "departments", "designations", "members", "groups",
-  "devices", "reports", "memberships", "payments", "plans", "plan-groups", "payment-methods", "discounts", "products", "product-groups", "suppliers", "stock-invoices", "pos", "invoices", "doors", "areas", "timezones", "settings", "system-settings", "whatsapp", "users", "permissions", "audit", "display", "company", "profile",
+  "devices", "reports", "memberships", "payments", "plans", "plan-groups", "trainers", "payment-methods", "discounts", "products", "product-groups", "suppliers", "stock-invoices", "pos", "invoices", "doors", "areas", "timezones", "settings", "system-settings", "whatsapp", "users", "permissions", "audit", "display", "company", "profile",
 ]);
 
 /** The Live Monitor is a TV screen: it opens in a new browser tab, and the menu stays where it was. */
@@ -478,6 +479,7 @@ export const DashboardPage: React.FC = () => {
                   {activeTab === "payments" && can("payments", "read") && <PaymentsView can={can} branches={org.branches} />}
                   {activeTab === "plans" && can("subscription_plans", "read") && <PlansView can={can} branches={org.branches} />}
                   {activeTab === "plan-groups" && can("subscription_plans", "read") && <PlanCategoriesView can={can} branches={org.branches} />}
+                  {activeTab === "trainers" && can("trainers", "read") && <TrainersView can={can} branches={org.branches} />}
                   {activeTab === "payment-methods" && can("payment_methods", "read") && <PaymentMethodsView can={can} branches={org.branches} />}
                   {activeTab === "discounts" && can("discounts", "read") && <DiscountsView can={can} branches={org.branches} />}
 

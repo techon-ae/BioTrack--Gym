@@ -21,6 +21,7 @@ const TAB_MODULE: Record<string, ModuleKey> = {
   payments: "payments",
   plans: "subscription_plans",
   "plan-groups": "subscription_plans",
+  trainers: "trainers",
   "payment-methods": "payment_methods",
   discounts: "discounts",
   doors: "doors",

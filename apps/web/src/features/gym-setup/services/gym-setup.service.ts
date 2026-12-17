@@ -9,6 +9,20 @@ export interface PlanCategoryItem {
   plansCount: number;
 }
 
+export interface TrainerItem {
+  id: string;
+  name: string;
+  mobile: string | null;
+  email: string | null;
+  branchId: string | null;
+  branchName: string | null;
+  notes: string | null;
+  isActive: boolean;
+  membershipsCount: number;
+}
+
+export type TrainerInput = Pick<TrainerItem, "name" | "mobile" | "email" | "branchId" | "notes" | "isActive">;
+
 export interface PlanItem {
   id: string;
   name: string;
@@ -80,6 +94,7 @@ export const gymSetupApi = {
   plans: crud<PlanItem, PlanInput>("/plans"),
   categories: crud<PlanCategoryItem, PlanCategoryInput>("/plan-categories"),
   paymentMethods: crud<PaymentMethodItem, PaymentMethodInput>("/payment-methods"),
+  trainers: crud<TrainerItem, TrainerInput>("/trainers"),
   discounts: crud<DiscountItem, DiscountInput>("/discounts"),
 };
 

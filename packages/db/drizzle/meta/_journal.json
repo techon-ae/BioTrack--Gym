@@ -85,6 +85,20 @@
       "when": 1797506610747,
       "tag": "0011_member_fitness",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797508573954,
+      "tag": "0012_trainers",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797508583824,
+      "tag": "0013_trainers_drop_user_link",
+      "breakpoints": true
     }
   ]
 }

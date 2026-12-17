@@ -1563,6 +1563,8 @@ export const AR: Record<string, string> = {
   "Normal": "طبيعي",
   "Overweight": "وزن زائد",
   "Obese": "سمنة",
+  "Trainers": "المدربون",
+  "The coaches you name on memberships. They need no login.": "المدربون الذين تسمّيهم في الاشتراكات. لا يحتاجون إلى تسجيل دخول.",
   "Could not open the invoice.": "تعذّر فتح الفاتورة.",
   "Details and history": "التفاصيل والسجل",
   "Activate": "تفعيل",

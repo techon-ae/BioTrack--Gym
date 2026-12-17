@@ -53,6 +53,8 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
       return { title: "Plans", description: "Subscription plans with their length, price and permitted days." };
     case "plan-groups":
       return { title: "Plan groups", description: "Groups that sort the subscription plans." };
+    case "trainers":
+      return { title: "Trainers", description: "The coaches you name on memberships. They need no login." };
     case "payment-methods":
       return { title: "Payment methods", description: "Ways members can pay." };
     case "discounts":

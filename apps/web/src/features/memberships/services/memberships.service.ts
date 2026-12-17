@@ -15,7 +15,7 @@ export interface MembershipRow {
   categoryName: string | null;
   branchId: string;
   branchName: string;
-  trainerUserId: string | null;
+  trainerId: string | null;
   trainerName: string | null;
   startDate: string;
   endDate: string;
@@ -119,7 +119,7 @@ export interface PaymentInput {
 }
 
 export interface MembershipTerms {
-  trainerUserId: string | null;
+  trainerId: string | null;
   price?: string;
   discountId: string | null;
   extraDiscount?: string;
