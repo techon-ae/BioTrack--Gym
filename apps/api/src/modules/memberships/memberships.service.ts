@@ -243,7 +243,7 @@ export class MembershipsService {
       .leftJoin(subscription_categories, eq(subscription_categories.id, subscription_plans.category_id))
       .innerJoin(branches, eq(branches.id, s.branch_id))
       .where(this.where(user, today, q))
-      .orderBy(desc(s.start_date), desc(s.created_at))
+      .orderBy(desc(s.created_at), desc(s.invoice_number))
       .limit(limit)
       .offset(offset);
   }

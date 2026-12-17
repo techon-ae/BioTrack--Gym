@@ -157,10 +157,9 @@ export class MembershipActionsService {
     });
     // What is still owed keeps the promised day (the new one, else the old one); nothing owed clears it.
     const left = owedCents - amount;
-    await tx
-      .update(s)
-      .set(left > 0 ? (payment.nextDueDate ? { next_due_date: payment.nextDueDate } : {}) : { next_due_date: null })
-      .where(eq(s.id, sub.id));
+    const dueChange = left > 0 ? (payment.nextDueDate ? { next_due_date: payment.nextDueDate } : null) : { next_due_date: null };
+    // A part payment with no new promised day changes nothing on the membership.
+    if (dueChange) await tx.update(s).set(dueChange).where(eq(s.id, sub.id));
   }
 
   /** Sell a plan (a new membership or a renewal). */

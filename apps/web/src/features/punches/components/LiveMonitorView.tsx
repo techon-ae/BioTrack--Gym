@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, DoorOpen, Dumbbell, Fingerprint, Flame, IdCard, Maximize2, Minimize2, Phone, ScanFace, ShieldCheck, ShieldX, Timer, Wallet } from "lucide-react";
 import { Badge, Button, EmptyState, Skeleton, cn, formatInstantTime } from "@biometric/ui";
 import { permittedDaysText, SUBSCRIPTION_STATUS_LABEL, type SubscriptionStatus } from "@biometric/shared";
@@ -11,6 +11,9 @@ interface LiveMonitorViewProps {
   isLoading: boolean;
   onBack: () => void;
 }
+
+/** How long each punch stays on the screen before it goes back to waiting. */
+const SHOW_SECONDS = 10;
 
 const STATUS_VARIANT: Record<string, "success" | "warning" | "danger" | "neutral"> = {
   ACTIVE: "success",
@@ -152,7 +155,23 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({ visitors, isLo
     else void document.documentElement.requestFullscreen?.().catch(() => undefined);
   };
 
-  const [latest] = visitors;
+  const [newest] = visitors;
+  // Each new punch is shown for SHOW_SECONDS from the moment it arrives, then the screen waits for the next one.
+  // On a page load, a punch is shown only if it is that recent, so an old one does not come back.
+  const [shownKey, setShownKey] = useState<string | null>(null);
+  const seenKey = useRef<string | null | undefined>(undefined);
+  const newestKey = newest ? `${newest.punchedAt}|${newest.memberId}` : null;
+  useEffect(() => {
+    if (isLoading || !newestKey) return;
+    const first = seenKey.current === undefined;
+    if (seenKey.current === newestKey) return;
+    seenKey.current = newestKey;
+    if (first && newest && Date.now() - new Date(newest.punchedAt).getTime() > SHOW_SECONDS * 1000) return;
+    setShownKey(newestKey);
+    const timer = window.setTimeout(() => setShownKey(null), SHOW_SECONDS * 1000);
+    return () => window.clearTimeout(timer);
+  }, [newestKey, isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
+  const latest = shownKey && shownKey === newestKey ? newest : undefined;
   const owes = latest ? Number(latest.balance) > 0 : false;
   const allowed = latest?.verdict.allowed ?? false;
   const device = latest ? (latest.source === "MANUAL" ? tr("Manual") : latest.deviceName) : null;
@@ -181,7 +200,10 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({ visitors, isLo
       </div>
 
       {!latest ? (
-        <EmptyState title={tr("Nobody has checked in yet")} description={tr("The next member to scan at a machine appears here.")} />
+        <EmptyState
+          title={newest ? tr("Waiting for the next member") : tr("Nobody has checked in yet")}
+          description={tr("The next member to scan at a machine appears here.")}
+        />
       ) : (
         <div className="grid flex-1 gap-4 lg:grid-cols-[1fr_20rem]">
           <section className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-panel">
