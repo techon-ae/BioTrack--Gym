@@ -21,6 +21,9 @@ interface QuickCheckCardProps {
   onEdit: (memberId: string) => void;
 }
 
+/** Every desk button: same width, one line, centred. */
+const BTN = "w-full justify-center gap-1.5 whitespace-nowrap px-3";
+
 const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
   <div className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
     <dt className="text-ink-3">{label}</dt>
@@ -103,49 +106,49 @@ export const QuickCheckCard: React.FC<QuickCheckCardProps> = ({ memberId, can, o
 
       <div className="grid grid-cols-2 gap-2">
         {can("punches", "create") && (
-          <Button variant="primary" className="gap-1.5" disabled={checkIn.isPending} onClick={() => checkIn.mutate()}>
+          <Button variant="primary" className={BTN} disabled={checkIn.isPending} onClick={() => checkIn.mutate()}>
             <LogIn className="h-4 w-4" />
             {tr("Check in")}
           </Button>
         )}
         {canSell && current && (
-          <Button variant="secondary" className="gap-1.5" onClick={() => setDialog({ kind: "renew", row: current })}>
+          <Button variant="outline" className={BTN} onClick={() => setDialog({ kind: "renew", row: current })}>
             <RefreshCw className="h-4 w-4" />
             {tr("Renew")}
           </Button>
         )}
         {canSell && (
-          <Button variant="secondary" className="gap-1.5" onClick={() => setDialog({ kind: "new", member: { id: m.id, label: `${name} (${m.memberCode})` } })}>
+          <Button variant="outline" className={BTN} onClick={() => setDialog({ kind: "new", member: { id: m.id, label: `${name} (${m.memberCode})` } })}>
             <Plus className="h-4 w-4" />
             {tr("Add membership")}
           </Button>
         )}
         {canChange && owedRows[0] && (
-          <Button variant="secondary" className="gap-1.5" onClick={() => setPaying(owedRows[0])}>
+          <Button variant="outline" className={BTN} onClick={() => setPaying(owedRows[0])}>
             <Banknote className="h-4 w-4" />
             {tr("Take payment")}
           </Button>
         )}
-        {canChange && current?.status === "ACTIVE" && (
-          <Button variant="secondary" className="gap-1.5" onClick={() => setStopping(current)}>
+        {canChange && current?.status === "ACTIVE" && current.maxStopDays > current.stopDaysUsed && (
+          <Button variant="outline" className={BTN} onClick={() => setStopping(current)}>
             <Pause className="h-4 w-4" />
             {tr("Hold")}
           </Button>
         )}
         {canChange && current?.status === "STOPPED" && (
-          <Button variant="secondary" className="gap-1.5" disabled={activate.isPending} onClick={() => activate.mutate(current.id)}>
+          <Button variant="outline" className={BTN} disabled={activate.isPending} onClick={() => activate.mutate(current.id)}>
             <Play className="h-4 w-4" />
             {tr("Release")}
           </Button>
         )}
         {current && (
-          <Button variant="secondary" className="gap-1.5" onClick={() => membershipsApi.openInvoice(current.id, "small").catch((err) => toast.error(errorMessage(err, tr("Could not open the invoice."))))}>
+          <Button variant="outline" className={BTN} onClick={() => membershipsApi.openInvoice(current.id, "small").catch((err) => toast.error(errorMessage(err, tr("Could not open the invoice."))))}>
             <FileText className="h-4 w-4" />
             {tr("Receipt")}
           </Button>
         )}
         {can("members", "update") && (
-          <Button variant="secondary" className="gap-1.5" onClick={() => onEdit(m.id)}>
+          <Button variant="outline" className={BTN} onClick={() => onEdit(m.id)}>
             <UserPen className="h-4 w-4" />
             {tr("Edit member")}
           </Button>

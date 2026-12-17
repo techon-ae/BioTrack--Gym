@@ -1,5 +1,5 @@
 import type React from "react";
-import { CalendarDays, FileText, Fingerprint, IdCard, Package, Receipt, TrendingUp, UserCheck, UserMinus, UserPlus, Users, Wallet } from "@biometric/ui";
+import { CalendarDays, FileText, Fingerprint, IdCard, Package, Receipt, Ticket, TrendingUp, UserCheck, UserMinus, UserPlus, Users, Wallet } from "@biometric/ui";
 import type { ReportGroup, ReportKind } from "@biometric/shared";
 
 export type ReportIcon = React.ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>;
@@ -28,4 +28,5 @@ export const REPORT_ICON: Record<ReportKind, ReportIcon> = {
   transaction: Receipt,
   product_sales: TrendingUp,
   sales: Receipt,
+  day_passes: Ticket,
 };

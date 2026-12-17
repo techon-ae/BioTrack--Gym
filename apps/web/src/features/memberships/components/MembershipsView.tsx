@@ -63,7 +63,7 @@ export const MembershipsView: React.FC<MembershipsViewProps> = ({ can, branches 
       const open = m.status !== "CANCELLED";
       const items: RowMenuItem[] = [{ label: tr("Details and history"), icon: Eye, onSelect: () => setViewing(m.id) }];
       if (canUpdate && open) items.push({ label: tr("Edit"), icon: Pencil, onSelect: () => setDialog({ kind: "edit", row: m }) });
-      if (canUpdate && m.status === "ACTIVE") items.push({ label: tr("Stop (freeze)"), icon: Pause, onSelect: () => setReason({ kind: "stop", row: m }) });
+      if (canUpdate && m.status === "ACTIVE" && m.maxStopDays > m.stopDaysUsed) items.push({ label: tr("Stop (freeze)"), icon: Pause, onSelect: () => setReason({ kind: "stop", row: m }) });
       if (canUpdate && m.status === "STOPPED") items.push({ label: tr("Activate"), icon: Play, onSelect: () => activate.mutate(m.id) });
       if (canCreate && open) items.push({ label: tr("Renew"), icon: RefreshCw, onSelect: () => setDialog({ kind: "renew", row: m }) });
       if (canUpdate && open && owedCents(m) > 0) items.push({ label: tr("Take payment"), icon: Banknote, onSelect: () => setPaying(m) });

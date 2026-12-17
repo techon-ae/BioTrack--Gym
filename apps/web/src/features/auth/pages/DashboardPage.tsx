@@ -51,6 +51,7 @@ import { useUsers } from "../../users/hooks/useUsers";
 import { CreateUserModal } from "../../users/components/CreateUserModal";
 import { MembershipsView } from "../../memberships/components/MembershipsView";
 import { PaymentsView } from "../../payments/components/PaymentsView";
+import { DayPassesView } from "../../day-passes/components/DayPassesView";
 import { QuickCheckView } from "../../front-desk/components/QuickCheckView";
 import { PlansView } from "../../gym-setup/components/PlansView";
 import { PlanCategoriesView } from "../../gym-setup/components/PlanCategoriesView";
@@ -72,7 +73,7 @@ import { tr } from "@/i18n";
 
 /** Every page id that has its own URL (/<id>). Anything else goes back to the dashboard. */
 const PAGE_IDS = new Set([
-  "dashboard", "front-desk", "punches", "live-monitor", "branches", "departments", "designations", "members", "groups",
+  "dashboard", "front-desk", "day-passes", "punches", "live-monitor", "branches", "departments", "designations", "members", "groups",
   "devices", "reports", "memberships", "payments", "plans", "plan-groups", "payment-methods", "discounts", "products", "product-groups", "suppliers", "stock-invoices", "pos", "invoices", "doors", "areas", "timezones", "settings", "system-settings", "whatsapp", "users", "permissions", "audit", "display", "company", "profile",
 ]);
 
@@ -471,7 +472,8 @@ export const DashboardPage: React.FC = () => {
                     />
                   )}
 
-                  {activeTab === "front-desk" && can("memberships", "read") && <QuickCheckView can={can} onEditMember={openMember} />}
+                  {activeTab === "front-desk" && can("memberships", "read") && <QuickCheckView can={can} branches={org.branches} onEditMember={openMember} />}
+                  {activeTab === "day-passes" && can("pos", "read") && <DayPassesView can={can} branches={org.branches} />}
                   {activeTab === "memberships" && can("memberships", "read") && <MembershipsView can={can} branches={org.branches} />}
                   {activeTab === "payments" && can("payments", "read") && <PaymentsView can={can} branches={org.branches} />}
                   {activeTab === "plans" && can("subscription_plans", "read") && <PlansView can={can} branches={org.branches} />}

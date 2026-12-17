@@ -82,3 +82,35 @@ export function sales(ctx: ReportContext): ReportQuery {
     order: sql.raw(`r."date" DESC, r."_at" DESC, r."_id" DESC`),
   };
 }
+
+/** Sales whose line is the Single entry service (single-time entries), newest first. A cancelled one shows as Cancelled. */
+export function dayPasses(ctx: ReportContext): ReportQuery {
+  const q = ctx.filters.search?.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+  const like = q ? `%${q}%` : null;
+  return {
+    inner: sql`SELECT
+        ${I.invoice_date}::text AS "date", ${I.number} AS "number",
+        CASE WHEN ${I.member_id} IS NOT NULL THEN concat_ws(' ', m.first_name, m.last_name)
+             ELSE COALESCE(NULLIF(regexp_replace(COALESCE(${I.notes}, ''), '^(Day pass|Single entry):? ?', ''), ''), 'Walk-in') END AS "customer",
+        b.name AS "branch",
+        COALESCE((SELECT string_agg(DISTINCT pm.name, ', ') FROM payments p JOIN payment_methods pm ON pm.id = p.payment_method_id WHERE p.invoice_id = ${I.id} AND p.voided_at IS NULL), '') AS "method",
+        ${I.total}::float8 AS "fee",
+        (CASE WHEN ${I.status} = 'VOID' THEN 'Cancelled' ELSE 'Paid' END) AS "status",
+        COALESCE(u.email, u.username, '') AS "by",
+        ${I.created_at} AS "_at", ${I.id} AS "_id"
+      FROM ${I}
+      JOIN branches b ON b.id = ${I.branch_id}
+      LEFT JOIN members m ON m.id = ${I.member_id}
+      LEFT JOIN users u ON u.id = ${I.created_by_user_id}
+      WHERE ${and(
+        eq(I.organization_id, ctx.organizationId),
+        sql`${I.kind} = 'SALE'`,
+        sql`EXISTS (SELECT 1 FROM invoice_lines l JOIN products pr ON pr.id = l.product_id WHERE l.invoice_id = ${I.id} AND pr.sku = 'DAY-PASS')`,
+        sql`${I.invoice_date} BETWEEN ${ctx.from}::date AND ${ctx.to}::date`,
+        branchWhere(ctx.scope, I.branch_id),
+        ctx.filters.branchId ? eq(I.branch_id, ctx.filters.branchId) : undefined,
+        like ? sql`(${I.number} ILIKE ${like} OR COALESCE(${I.notes}, '') ILIKE ${like} OR m.first_name ILIKE ${like} OR m.last_name ILIKE ${like})` : undefined
+      )}`,
+    order: sql.raw(`r."date" DESC, r."_at" DESC, r."_id" DESC`),
+  };
+}

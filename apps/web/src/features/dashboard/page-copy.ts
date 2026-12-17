@@ -45,6 +45,8 @@ export function pageCopy(tab: string, ctx: PageCopyContext): PageCopy {
       return { title: "Front desk", description: "Look a member up, see their plan and balance, check them in, renew or take a payment." };
     case "memberships":
       return { title: "Memberships", description: "Sold memberships, what is owed and what ends soon." };
+    case "day-passes":
+      return { title: "Single entries", description: "Single-time entries sold at the desk, with the money collected." };
     case "payments":
       return { title: "Payments", description: "Money received, with totals per payment method." };
     case "plans":

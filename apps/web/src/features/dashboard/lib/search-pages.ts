@@ -17,6 +17,7 @@ export const SEARCH_PAGES: SearchPage[] = [
   { to: "front-desk", title: "Front desk", keywords: "quick check member lookup check in renew owing expired due hold release", modules: ["memberships"] },
   { to: "punches", title: "Check-in Log", keywords: "punches check in clock log visits entrance manual", modules: ["punches"] },
   { to: "live-monitor", title: "Live Monitor", keywords: "reception screen who came in latest visitor", modules: ["punches"] },
+  { to: "day-passes", title: "Single entries", keywords: "single time entry one visit walk-in drop-in", modules: ["pos"] },
   { to: "payments", title: "Payments", keywords: "money received receipt cash card totals", modules: ["payments"] },
   { to: "memberships", title: "Memberships", keywords: "subscription renew freeze stop invoice expiry", modules: ["memberships"] },
   { to: "plans", title: "Plans", keywords: "subscription plan price package", modules: ["subscription_plans"] },

@@ -35,6 +35,7 @@ import { ShoppingCart, Receipt, Banknote,
   LogOut,
   CircleUser,
   ScanSearch,
+  Ticket,
 } from "lucide-react";
 import { Role, type AuthUser } from "@biometric/shared";
 import { createCan } from "../../auth/lib/permissions";
@@ -204,6 +205,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       deskItems.push({ id: "plan-groups", label: "Plan groups", icon: Layers, count: gymCounts["plan-groups"] });
     }
     if (can("payments", "read")) deskItems.push({ id: "payments", label: "Payments", icon: Banknote, count: gymCounts["payments"] });
+    if (can("pos", "read")) deskItems.push({ id: "day-passes", label: "Single entries", icon: Ticket });
     if (deskItems.length > 0) sections.push({ category: "Gym", icon: IdCard, items: deskItems });
     // Sales: the counter and its invoices.
     const salesItems: NavSection["items"] = [];

@@ -53,6 +53,7 @@ export const REPORT_KINDS = [
   "transaction",
   "product_sales",
   "sales",
+  "day_passes",
 ] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
@@ -369,6 +370,25 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
       col("revenue", "Revenue", "money"),
       col("tax", "Tax", "money"),
       col("total", "Total", "money"),
+    ],
+  },
+  {
+    kind: "day_passes",
+    group: "accounts",
+    label: "Single entries",
+    description: "Single-time entries sold at the desk: who, how they paid and the fee.",
+    period: "range",
+    dates: SALES_DATES,
+    filters: ["search"],
+    columns: [
+      col("date", "Date"),
+      col("number", "Invoice"),
+      col("customer", "Customer"),
+      col("branch", "Branch"),
+      col("method", "Paid by"),
+      col("fee", "Fee", "money"),
+      col("status", "Status"),
+      col("by", "Sold by"),
     ],
   },
 ];

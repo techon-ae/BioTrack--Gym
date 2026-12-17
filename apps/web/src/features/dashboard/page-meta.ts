@@ -33,6 +33,7 @@ import { Banknote,
   ShoppingCart,
   Receipt,
   ScanSearch,
+  Ticket,
 } from "lucide-react";
 
 export interface PageMeta {
@@ -53,6 +54,7 @@ export const PAGE_META: Record<string, PageMeta> = {
   designations: { section: "Company", icon: Tag },
   memberships: { section: "Gym", icon: IdCard },
   payments: { section: "Gym", icon: Banknote },
+  "day-passes": { section: "Gym", icon: Ticket },
   plans: { section: "Gym", icon: ClipboardList },
   "plan-groups": { section: "Gym", icon: Layers },
   "payment-methods": { section: "Company", icon: Wallet },

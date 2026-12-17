@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { CreditCard, Cpu, Fingerprint, Plus, ScanFace, UserX } from "lucide-react";
-import { AvatarChip, Badge, Button, DataTable, DatePicker, FilterBar, FilterSelect, Input, type ColumnDef, type ServerPagination, formatInstantDateTime } from "@biometric/ui";
+import { AvatarChip, Badge, Button, DataTable, DatePicker, FilterBar, FilterSelect, SearchField, type ColumnDef, type ServerPagination, formatInstantDateTime } from "@biometric/ui";
 import { tr } from "@/i18n";
 import type { PunchItem } from "../services/punches.service";
 import { ManualEntranceDialog } from "./ManualEntranceDialog";
@@ -111,11 +111,9 @@ export const PersonLogView: React.FC<PersonLogViewProps> = ({ punches, total, is
       <FilterBar
         right={
           <>
-            <div className="w-64 shrink-0">
-              <Input value={filters.search} onChange={(e) => set({ search: e.target.value })} placeholder={tr("Search name, code, mobile or ID")} aria-label={tr("Search")} />
-            </div>
+            <SearchField value={filters.search} onValueChange={(v) => set({ search: v })} placeholder={tr("Search name, code, mobile or ID")} aria-label={tr("Search")} className="shrink-0 [&>input]:w-64" />
             {canAdd && (
-              <Button size="sm" onClick={() => setAdding(true)}>
+              <Button size="md" onClick={() => setAdding(true)}>
                 <Plus className="me-1 h-4 w-4" />
                 {tr("Manual entrance")}
               </Button>
@@ -124,7 +122,7 @@ export const PersonLogView: React.FC<PersonLogViewProps> = ({ punches, total, is
         }
       >
         <div className="w-40">
-          <DatePicker value={filters.day} onChange={(day) => set({ day })} placeholder={tr("Any day")} />
+          <DatePicker value={filters.day} onChange={(day) => set({ day })} placeholder={tr("Any day")} className="h-9 text-[13px]" />
         </div>
         <FilterSelect label={tr("Device")} value={filters.deviceId} onChange={(e) => set({ deviceId: e.target.value })}>
           <option value="">{tr("All devices")}</option>

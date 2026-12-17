@@ -12,6 +12,7 @@ import {
   Wallet,
   ShoppingCart,
   Tv,
+  Ticket,
 } from "lucide-react";
 import { Button, EmptyState, Avatar } from "@biometric/ui";
 import type { CanFn } from "../../auth/lib/permissions";
@@ -83,6 +84,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   };
   const quick = [
     can("memberships", "create") && { icon: ReceiptText, label: "Add membership", run: () => go("memberships", "sell-membership") },
+    can("pos", "create") && { icon: Ticket, label: "Single entry", run: () => go("day-passes", "day-pass") },
     can("payments", "create") && { icon: Wallet, label: "Add payment", run: () => go("payments", "add-payment") },
     can("pos", "create") && { icon: ShoppingCart, label: "Open POS", run: () => go("pos") },
     can("punches", "read") && { icon: Tv, label: "Live monitor", run: () => go("live-monitor") },

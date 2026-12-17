@@ -43,6 +43,7 @@ const QUERIES: Record<ReportKind, Builder> = {
   transaction: punchReports.transaction,
   product_sales: inventoryReports.productSales,
   sales: inventoryReports.sales,
+  day_passes: inventoryReports.dayPasses,
 };
 
 const DEFAULT_PAGE_SIZE = 50;
