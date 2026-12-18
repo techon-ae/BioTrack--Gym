@@ -23,7 +23,7 @@ export class SalesReceiptService {
     const db = this.database.db;
     const [[settings], [company], profile, logo] = await Promise.all([
       db.select().from(gym_settings).where(eq(gym_settings.organization_id, org)),
-      db.select({ currency: organizations.currency }).from(organizations).where(eq(organizations.id, org)),
+      db.select({ currency: organizations.currency, tz: organizations.default_timezone }).from(organizations).where(eq(organizations.id, org)),
       this.profiles.get(org),
       this.profiles.logo(org),
     ]);
@@ -34,6 +34,7 @@ export class SalesReceiptService {
       taxNumber: settings?.tax_number ?? null,
       pricesIncludeTax: settings?.prices_include_tax ?? true,
       footer: settings?.receipt_footer ?? null,
+      timeZone: company?.tz || "UTC",
     };
     const file = size === "small" ? await smallReceiptPdf(input) : await fullReceiptPdf(input);
     return { file, name: `${sale.number}${size === "small" ? "-receipt" : ""}.pdf` };

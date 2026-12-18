@@ -1,5 +1,6 @@
 import PDFDocument from "pdfkit";
 import { fromCents, permittedDaysText, SUBSCRIPTION_STATUS_LABEL, toCents, type SubscriptionStatus } from "@biometric/shared";
+import { ACCENT, ALERT, INK, MUTED, captioned, dayText, finish, hRule, letterhead, localDayText } from "../../common/pdf/pdf-kit";
 import type { MembershipPayment, MembershipRow } from "./memberships.service";
 
 export interface InvoiceInput {
@@ -16,12 +17,9 @@ export interface InvoiceInput {
   planLength: string | null;
   /** Local date of the sale. */
   issuedOn: string;
+  /** Company time zone: payment moments are printed as days in it. */
+  timeZone: string;
 }
-
-const INK = "#0f172a";
-const MUTED = "#64748b";
-const LINE = "#e2e8f0";
-const PRIMARY = "#2f6bff";
 
 /** Amounts of the invoice in cents: tax is worked out from the final price. */
 function amounts(input: InvoiceInput) {
@@ -38,106 +36,108 @@ function amounts(input: InvoiceInput) {
 }
 
 const money = (cents: number, currency: string) => `${currency} ${fromCents(cents)}`;
-const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
-const when = (d: Date) => d.toISOString().slice(0, 10);
 
-function done(doc: InstanceType<typeof PDFDocument>): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    doc.on("data", (c: Buffer) => chunks.push(c));
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
-    doc.on("error", reject);
-    doc.end();
-  });
-}
-
-/** A4 invoice: company band, member and membership details, amounts and payments. */
+/** A4 invoice: letterhead, reference strip, parties, one amounts table and the payments. */
 export function fullInvoicePdf(input: InvoiceInput): Promise<Buffer> {
   const m = input.membership;
   const a = amounts(input);
   const cur = input.currency;
   const doc = new PDFDocument({ size: "A4", margin: 48, info: { Title: `Invoice ${m.invoiceNumber}` } });
   const left = 48;
-  const width = doc.page.width - 96;
+  const right = doc.page.width - 48;
+  const width = right - left;
 
-  // Header
-  let x = left;
-  if (input.company.logo) {
-    try {
-      doc.image(input.company.logo, left, 44, { fit: [56, 56] });
-      x = left + 68;
-    } catch {
-      // A damaged logo must not stop the invoice.
-    }
-  }
-  doc.fillColor(INK).font("Helvetica-Bold").fontSize(16).text(input.company.name, x, 48, { width: width - 200 });
-  doc.font("Helvetica").fontSize(8.5).fillColor(MUTED).text(input.company.details, x, doc.y + 2, { width: width - 200 });
-  if (input.taxNumber) doc.text(`TRN: ${input.taxNumber}`, x, doc.y + 2);
-  doc.font("Helvetica-Bold").fontSize(18).fillColor(PRIMARY).text(input.taxRate > 0 ? "TAX INVOICE" : "INVOICE", left, 48, { width, align: "right" });
-  doc.font("Helvetica").fontSize(9).fillColor(INK).text(`No. ${m.invoiceNumber}`, left, 72, { width, align: "right" });
-  doc.text(`Date ${day(input.issuedOn)}`, left, 85, { width, align: "right" });
+  // Letterhead on the left, the document name on the right.
+  const headEnd = letterhead(doc, input.company, input.taxNumber, left, 46, width - 170);
+  doc.font("Helvetica-Bold").fontSize(22).fillColor(ACCENT).text(input.taxRate > 0 ? "Tax invoice" : "Invoice", left, 46, { width, align: "right" });
+  if (m.status === "CANCELLED") doc.font("Helvetica-Bold").fontSize(9).fillColor(ALERT).text("CANCELLED", left, 74, { width, align: "right", characterSpacing: 1 });
 
-  let y = Math.max(doc.y, 120) + 16;
-  doc.moveTo(left, y).lineTo(left + width, y).strokeColor(LINE).stroke();
+  let y = Math.max(headEnd, 100) + 14;
+  hRule(doc, y, left, right, INK, 1.5);
   y += 14;
 
-  // Member and membership
-  const block = (title: string, lines: [string, string][], bx: number) => {
-    doc.font("Helvetica-Bold").fontSize(9).fillColor(MUTED).text(title.toUpperCase(), bx, y);
+  // Reference strip.
+  const status = SUBSCRIPTION_STATUS_LABEL[m.status as SubscriptionStatus] ?? m.status;
+  const cell = width / 4;
+  captioned(doc, "Invoice no.", m.invoiceNumber, left, y, cell - 8);
+  captioned(doc, "Issued", dayText(input.issuedOn), left + cell, y, cell - 8);
+  captioned(doc, "Branch", m.branchName, left + cell * 2, y, cell - 8);
+  captioned(doc, "Membership status", status, left + cell * 3, y, cell - 8);
+  y += 40;
+  hRule(doc, y, left, right);
+  y += 16;
+
+  // Parties.
+  const block = (title: string, lines: [string, string][], bx: number, bw: number) => {
+    doc.font("Helvetica-Bold").fontSize(7).fillColor(MUTED).text(title.toUpperCase(), bx, y, { characterSpacing: 0.8 });
     let by = y + 14;
     for (const [k, v] of lines) {
-      doc.font("Helvetica").fontSize(9).fillColor(MUTED).text(k, bx, by, { width: 80 });
-      doc.fillColor(INK).text(v, bx + 80, by, { width: width / 2 - 90 });
-      by = doc.y + 3;
+      doc.font("Helvetica").fontSize(9).fillColor(MUTED).text(k, bx, by, { width: 62 });
+      doc.fillColor(INK).text(v, bx + 66, by, { width: bw - 70 });
+      by = Math.max(doc.y, by + 12) + 3;
     }
     return by;
   };
-  const yA = block("Bill to", [["Member", m.memberName], ["Code", m.memberCode], ["Phone", m.memberPhone ?? "-"]], left);
+  const half = width / 2;
+  const yA = block("Billed to", [["Name", m.memberName], ["Member no.", m.memberCode], ["Phone", m.memberPhone ?? "-"]], left, half - 16);
   const yB = block(
     "Membership",
     [
       ["Plan", m.planName + (input.planLength ? ` (${input.planLength})` : "")],
-      ["Period", `${day(m.startDate)} to ${day(m.endDate)}`],
+      ["Period", `${dayText(m.startDate)} to ${dayText(m.endDate)}`],
       ["Days", permittedDaysText(m.permittedDays)],
       ["Trainer", m.trainerName ?? "-"],
-      ["Branch", m.branchName],
-      ["Status", SUBSCRIPTION_STATUS_LABEL[m.status as SubscriptionStatus] ?? m.status],
     ],
-    left + width / 2
+    left + half,
+    half
   );
-  y = Math.max(yA, yB) + 16;
+  y = Math.max(yA, yB) + 14;
 
-  // Amounts table
-  doc.rect(left, y, width, 20).fill("#eef2ff");
-  doc.fillColor(INK).font("Helvetica-Bold").fontSize(9).text("Description", left + 8, y + 6).text("Amount", left, y + 6, { width: width - 8, align: "right" });
-  y += 26;
-  const line = (label: string, value: string, bold = false) => {
-    doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(9.5).fillColor(INK).text(label, left + 8, y).text(value, left, y, { width: width - 8, align: "right" });
-    y += 18;
+  // Amounts: a header with a rule under it, no filled bars.
+  const amountX = right - 120;
+  doc.font("Helvetica-Bold").fontSize(7).fillColor(MUTED).text("DESCRIPTION", left, y, { characterSpacing: 0.8 }).text("AMOUNT", amountX, y, { width: 120, align: "right", characterSpacing: 0.8 });
+  y += 13;
+  hRule(doc, y, left, right, INK, 0.8);
+  y += 9;
+  const line = (label: string, value: string, o: { bold?: boolean; color?: string } = {}) => {
+    doc.font(o.bold ? "Helvetica-Bold" : "Helvetica").fontSize(9.5).fillColor(o.color ?? INK).text(label, left, y, { width: amountX - left - 10 }).text(value, amountX, y, { width: 120, align: "right" });
+    y += 19;
   };
   line(`${m.planName} membership`, money(a.price, cur));
   if (a.discount > 0) line("Discount", `- ${money(a.discount, cur)}`);
   if (a.tax > 0) line(input.pricesIncludeTax ? `VAT ${input.taxRate}% (included)` : `VAT ${input.taxRate}%`, money(a.tax, cur));
-  doc.moveTo(left, y).lineTo(left + width, y).strokeColor(LINE).stroke();
-  y += 6;
-  line("Total", money(a.grand, cur), true);
+  hRule(doc, y - 3, left, right);
+  y += 5;
+  line("Total", money(a.grand, cur), { bold: true });
   line("Paid", money(a.paid, cur));
-  line("Balance due", money(a.balance, cur), true);
+  hRule(doc, y - 3, amountX - 70, right, ACCENT, 1.2);
+  y += 5;
+  line("Balance due", money(a.balance, cur), { bold: true, color: a.balance > 0 ? ALERT : ACCENT });
 
-  // Payments
+  // Payments.
   if (input.payments.length > 0) {
-    y += 10;
-    doc.font("Helvetica-Bold").fontSize(9).fillColor(MUTED).text("PAYMENTS", left, y);
-    y += 14;
+    y += 16;
+    doc.font("Helvetica-Bold").fontSize(7).fillColor(MUTED).text("PAYMENTS RECEIVED", left, y, { characterSpacing: 0.8 });
+    y += 13;
+    hRule(doc, y, left, right, INK, 0.8);
+    y += 7;
+    const cols = { date: left, method: left + 90, ref: left + 230 };
     for (const p of input.payments) {
-      const text = `${when(p.paidAt)}  ${p.method}${p.reference ? `  ref ${p.reference}` : ""}${p.voidedAt ? "  (voided)" : ""}`;
-      doc.font("Helvetica").fontSize(9).fillColor(p.voidedAt ? MUTED : INK).text(text, left + 8, y).text(money(toCents(p.amount), cur), left, y, { width: width - 8, align: "right" });
-      y += 15;
+      doc.font("Helvetica").fontSize(9).fillColor(p.voidedAt ? MUTED : INK);
+      doc.text(localDayText(p.paidAt, input.timeZone), cols.date, y, { width: 84 });
+      doc.text(p.method + (p.voidedAt ? " (voided)" : ""), cols.method, y, { width: 134 });
+      doc.text(p.reference ?? "", cols.ref, y, { width: amountX - cols.ref - 10 });
+      doc.text(money(toCents(p.amount), cur), amountX, y, { width: 120, align: "right" });
+      y += 17;
+      hRule(doc, y - 4, left, right);
     }
   }
 
-  if (input.footer) doc.font("Helvetica").fontSize(9).fillColor(MUTED).text(input.footer, left, doc.page.height - 90, { width, align: "center" });
-  return done(doc);
+  // Footer.
+  const fy = doc.page.height - 74;
+  hRule(doc, fy, left, right);
+  doc.font("Helvetica").fontSize(8).fillColor(MUTED).text(input.footer || "Thank you.", left, fy + 8, { width, align: "center", lineBreak: false });
+  return finish(doc);
 }
 
 /** 80 mm thermal receipt: one narrow column, as tall as it needs. */
@@ -173,13 +173,13 @@ export function smallInvoicePdf(input: InvoiceInput): Promise<Buffer> {
   doc.moveDown(0.3);
   center(input.taxRate > 0 ? "TAX INVOICE" : "RECEIPT", 9, true);
   row("No.", m.invoiceNumber);
-  row("Date", day(input.issuedOn));
+  row("Date", dayText(input.issuedOn));
   rule();
   row("Member", m.memberName);
   row("Code", m.memberCode);
   row("Plan", m.planName);
-  row("From", day(m.startDate));
-  row("To", day(m.endDate));
+  row("From", dayText(m.startDate));
+  row("To", dayText(m.endDate));
   if (m.trainerName) row("Trainer", m.trainerName);
   rule();
   row("Price", money(a.price, cur));
@@ -190,12 +190,11 @@ export function smallInvoicePdf(input: InvoiceInput): Promise<Buffer> {
   row("Balance", money(a.balance, cur), true);
   if (input.payments.length > 0) {
     rule();
-    for (const p of input.payments) row(`${when(p.paidAt)} ${p.method}${p.voidedAt ? " (void)" : ""}`, money(toCents(p.amount), cur));
+    for (const p of input.payments) row(`${localDayText(p.paidAt, input.timeZone)} ${p.method}${p.voidedAt ? " (void)" : ""}`, money(toCents(p.amount), cur));
   }
   if (input.footer) {
     rule();
     center(input.footer, 7);
   }
-  return done(doc);
+  return finish(doc);
 }
-

@@ -117,6 +117,7 @@ export interface Visitor {
   balance: string;
   memberships: VisitorMembership[];
   verdict: { allowed: boolean; reason: string | null; planName: string | null };
+  birthdayToday: boolean;
 }
 
 export const punchesApi = {

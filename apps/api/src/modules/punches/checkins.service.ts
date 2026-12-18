@@ -45,6 +45,18 @@ export interface VisitorCard {
   balance: string;
   memberships: VisitorMembership[];
   verdict: VisitVerdict;
+  /** Today (company day) is the member's birthday: the screen congratulates them. */
+  birthdayToday: boolean;
+}
+
+/** Birthday on the given local day; a 29 Feb birthday is kept on 28 Feb in years without one. */
+function isBirthday(birthDate: string | null, today: string): boolean {
+  if (!birthDate) return false;
+  const [y, m, d] = today.split("-").map(Number);
+  const [, bm, bd] = birthDate.split("-").map(Number);
+  if (bm === m && bd === d) return true;
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  return bm === 2 && bd === 29 && !leap && m === 2 && d === 28;
 }
 
 @Injectable()
@@ -116,6 +128,10 @@ export class CheckinsService {
     const ids = [...new Set(page.items.flatMap((i) => (i.memberId ? [i.memberId] : [])))];
     const today = await this.today(orgId);
     const owned = await this.membershipsOf(orgId, ids, today);
+    const births = ids.length
+      ? await this.db.select({ id: members.id, birthDate: members.birth_date }).from(members).where(and(eq(members.organization_id, orgId), inArray(members.id, ids)))
+      : [];
+    const birthOf = new Map(births.map((b) => [b.id, b.birthDate]));
     const visitors = page.items.flatMap((i): VisitorCard[] => {
       if (!i.memberId) return [];
       const entry = owned.get(i.memberId);
@@ -139,6 +155,7 @@ export class CheckinsService {
           balance: fromCents(entry?.owedCents ?? 0),
           memberships: list,
           verdict: visitVerdict(verdictFor, weekdayOf(day)),
+          birthdayToday: isBirthday(birthOf.get(i.memberId) ?? null, today),
         },
       ];
     });

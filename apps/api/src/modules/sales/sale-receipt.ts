@@ -1,5 +1,6 @@
 import PDFDocument from "pdfkit";
 import { fromCents, quantityText, toCents } from "@biometric/shared";
+import { ACCENT, ALERT, INK, MUTED, captioned, dayText, finish, hRule, letterhead, localDayText } from "../../common/pdf/pdf-kit";
 import type { SaleDetail } from "./sales.service";
 
 export interface ReceiptInput {
@@ -9,25 +10,11 @@ export interface ReceiptInput {
   taxNumber: string | null;
   pricesIncludeTax: boolean;
   footer: string | null;
+  /** Company time zone: payment moments are printed as days in it. */
+  timeZone: string;
 }
 
-const INK = "#0f172a";
-const MUTED = "#64748b";
-const LINE = "#e2e8f0";
 const money = (amount: string | number, cur: string) => `${cur} ${typeof amount === "number" ? fromCents(amount) : fromCents(toCents(amount))}`;
-const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
-const stamp = (d: Date) => d.toISOString().slice(0, 10);
-
-function done(doc: InstanceType<typeof PDFDocument>): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    doc.on("data", (c: Buffer) => chunks.push(c));
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
-    doc.on("error", reject);
-    doc.end();
-  });
-}
-
 const paidOf = (s: SaleDetail) => s.payments.filter((p) => !p.voidedAt).reduce((sum, p) => sum + toCents(p.amount), 0);
 
 /** The 80 mm till receipt. */
@@ -62,7 +49,7 @@ export function smallReceiptPdf(input: ReceiptInput): Promise<Buffer> {
   doc.moveDown(0.3);
   center(Number(s.taxAmount) > 0 ? "TAX INVOICE" : "RECEIPT", 9, true);
   row("No.", s.number);
-  row("Date", day(s.invoiceDate));
+  row("Date", dayText(s.invoiceDate));
   row("Customer", s.memberName);
   if (s.status === "VOID") center("CANCELLED", 10, true);
   rule();
@@ -79,16 +66,16 @@ export function smallReceiptPdf(input: ReceiptInput): Promise<Buffer> {
   row("Balance", money(s.balance, cur), true);
   if (s.payments.length > 0) {
     rule();
-    for (const p of s.payments) row(`${stamp(p.paidAt)} ${p.method}${p.voidedAt ? " (void)" : ""}`, money(p.amount, cur));
+    for (const p of s.payments) row(`${localDayText(p.paidAt, input.timeZone)} ${p.method}${p.voidedAt ? " (void)" : ""}`, money(p.amount, cur));
   }
   if (input.footer) {
     rule();
     center(input.footer, 7);
   }
-  return done(doc);
+  return finish(doc);
 }
 
-/** The A4 invoice. */
+/** The A4 invoice: letterhead, reference strip, an item table with rules only, totals and payments. */
 export function fullReceiptPdf(input: ReceiptInput): Promise<Buffer> {
   const s = input.sale;
   const cur = input.currency;
@@ -97,67 +84,93 @@ export function fullReceiptPdf(input: ReceiptInput): Promise<Buffer> {
   const right = doc.page.width - 48;
   const w = right - left;
 
-  if (input.company.logo) {
-    try {
-      doc.image(input.company.logo, left, 44, { fit: [60, 40] });
-    } catch {
-      // An unreadable logo is left out; the invoice still prints.
-    }
-  }
-  doc.font("Helvetica-Bold").fontSize(16).fillColor(INK).text(input.company.name, left + (input.company.logo ? 70 : 0), 48);
-  if (input.company.details) doc.font("Helvetica").fontSize(8).fillColor(MUTED).text(input.company.details, left + (input.company.logo ? 70 : 0), doc.y);
-  if (input.taxNumber) doc.font("Helvetica").fontSize(8).fillColor(MUTED).text(`TRN: ${input.taxNumber}`);
-  doc.font("Helvetica-Bold").fontSize(20).fillColor(INK).text(Number(s.taxAmount) > 0 ? "TAX INVOICE" : "INVOICE", left, 48, { width: w, align: "right" });
-  doc.font("Helvetica").fontSize(9).fillColor(MUTED).text(s.number, left, doc.y, { width: w, align: "right" }).text(day(s.invoiceDate), left, doc.y, { width: w, align: "right" });
-  if (s.status === "VOID") doc.font("Helvetica-Bold").fontSize(11).fillColor("#b91c1c").text("CANCELLED", left, doc.y, { width: w, align: "right" });
+  const headEnd = letterhead(doc, input.company, input.taxNumber, left, 46, w - 170);
+  doc.font("Helvetica-Bold").fontSize(22).fillColor(ACCENT).text(Number(s.taxAmount) > 0 ? "Tax invoice" : "Invoice", left, 46, { width: w, align: "right" });
+  if (s.status === "VOID") doc.font("Helvetica-Bold").fontSize(9).fillColor(ALERT).text("CANCELLED", left, 74, { width: w, align: "right", characterSpacing: 1 });
 
-  doc.y = 130;
-  doc.font("Helvetica-Bold").fontSize(9).fillColor(MUTED).text("BILLED TO", left, doc.y);
-  doc.font("Helvetica").fontSize(11).fillColor(INK).text(s.memberName + (s.memberCode ? ` (${s.memberCode})` : ""), left, doc.y);
-  doc.text(`Branch: ${s.branchName}`, left, doc.y);
-  doc.moveDown(1);
+  let y = Math.max(headEnd, 100) + 14;
+  hRule(doc, y, left, right, INK, 1.5);
+  y += 14;
+  const cell = w / 4;
+  captioned(doc, "Invoice no.", s.number, left, y, cell - 8);
+  captioned(doc, "Date", dayText(s.invoiceDate), left + cell, y, cell - 8);
+  captioned(doc, "Branch", s.branchName, left + cell * 2, y, cell - 8);
+  captioned(doc, "Billed to", s.memberName + (s.memberCode ? ` (${s.memberCode})` : ""), left + cell * 3, y, cell);
+  y += 40;
+  hRule(doc, y, left, right);
+  y += 18;
 
-  const cols = { name: left, qty: left + w * 0.5, price: left + w * 0.62, tax: left + w * 0.76, total: left + w * 0.86 };
-  const header = doc.y;
-  doc.font("Helvetica-Bold").fontSize(8).fillColor(MUTED);
-  doc.text("ITEM", cols.name, header).text("QTY", cols.qty, header).text("PRICE", cols.price, header).text("VAT", cols.tax, header).text("TOTAL", cols.total, header, { width: right - cols.total, align: "right" });
-  doc.moveTo(left, header + 14).lineTo(right, header + 14).strokeColor(LINE).stroke();
-  doc.y = header + 20;
+  // Items: header rule, then one quiet line per item.
+  const cols = { name: left, qty: left + w * 0.46, price: left + w * 0.56, tax: left + w * 0.74, total: left + w * 0.82 };
+  doc.font("Helvetica-Bold").fontSize(7).fillColor(MUTED);
+  doc.text("ITEM", cols.name, y, { characterSpacing: 0.8 });
+  doc.text("QTY", cols.qty, y, { width: cols.price - cols.qty - 8, align: "right", characterSpacing: 0.8 });
+  doc.text("PRICE", cols.price, y, { width: cols.tax - cols.price - 8, align: "right", characterSpacing: 0.8 });
+  doc.text("VAT", cols.tax, y, { width: cols.total - cols.tax - 8, align: "right", characterSpacing: 0.8 });
+  doc.text("TOTAL", cols.total, y, { width: right - cols.total, align: "right", characterSpacing: 0.8 });
+  y += 13;
+  hRule(doc, y, left, right, INK, 0.8);
+  y += 8;
   for (const l of s.lines) {
-    const y = doc.y;
     doc.font("Helvetica").fontSize(9).fillColor(INK);
-    doc.text(l.name, cols.name, y, { width: cols.qty - cols.name - 8 });
+    doc.text(l.name, cols.name, y, { width: cols.qty - cols.name - 10 });
     const after = doc.y;
-    doc.text(quantityText(l.quantity), cols.qty, y).text(money(l.unitPrice, cur), cols.price, y, { width: cols.tax - cols.price - 4 }).text(`${Number(l.taxRate)}%`, cols.tax, y);
+    doc.text(quantityText(l.quantity), cols.qty, y, { width: cols.price - cols.qty - 8, align: "right" });
+    doc.text(money(l.unitPrice, cur), cols.price, y, { width: cols.tax - cols.price - 8, align: "right" });
+    doc.text(`${Number(l.taxRate)}%`, cols.tax, y, { width: cols.total - cols.tax - 8, align: "right" });
     doc.text(money(l.lineTotal, cur), cols.total, y, { width: right - cols.total, align: "right" });
-    if (Number(l.discount) > 0) doc.fontSize(7).fillColor(MUTED).text(`Discount - ${money(l.discount, cur)}`, cols.name, after);
-    doc.y = Math.max(after, doc.y) + 6;
+    let next = after;
+    if (Number(l.discount) > 0) {
+      doc.font("Helvetica").fontSize(7.5).fillColor(MUTED).text(`Discount - ${money(l.discount, cur)}`, cols.name, after);
+      next = doc.y;
+    }
+    y = Math.max(next, y + 12) + 7;
+    hRule(doc, y - 3, left, right);
   }
-  doc.moveTo(left, doc.y).lineTo(right, doc.y).strokeColor(LINE).stroke();
-  doc.moveDown(0.8);
 
-  const total = (label: string, value: string, bold = false) => {
-    const y = doc.y;
-    doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(bold ? 11 : 9).fillColor(INK);
-    doc.text(label, left + w * 0.55, y, { width: w * 0.25 }).text(value, left + w * 0.75, y, { width: w * 0.25, align: "right" });
-    doc.y = y + (bold ? 18 : 14);
+  // Totals sit on the right, the balance set off by its own rules.
+  y += 10;
+  const lx = left + w * 0.56;
+  const row = (label: string, value: string, o: { bold?: boolean; color?: string } = {}) => {
+    doc.font(o.bold ? "Helvetica-Bold" : "Helvetica").fontSize(o.bold ? 10.5 : 9).fillColor(o.color ?? INK);
+    doc.text(label, lx, y, { width: w * 0.22 }).text(value, lx + w * 0.22, y, { width: right - lx - w * 0.22, align: "right" });
+    y += o.bold ? 20 : 16;
   };
-  total("Subtotal", money(s.subtotal, cur));
-  if (Number(s.discountAmount) > 0) total(s.discountName ? `Discount (${s.discountName})` : "Discount", `- ${money(s.discountAmount, cur)}`);
-  if (Number(s.taxAmount) > 0) total(input.pricesIncludeTax ? "VAT included" : "VAT", money(s.taxAmount, cur));
-  total("Total", money(s.total, cur), true);
-  total("Paid", money(paidOf(s), cur));
-  total("Balance", money(s.balance, cur), true);
+  row("Subtotal", money(s.subtotal, cur));
+  if (Number(s.discountAmount) > 0) row(s.discountName ? `Discount (${s.discountName})` : "Discount", `- ${money(s.discountAmount, cur)}`);
+  if (Number(s.taxAmount) > 0) row(input.pricesIncludeTax ? "VAT included" : "VAT", money(s.taxAmount, cur));
+  hRule(doc, y - 2, lx, right);
+  y += 5;
+  row("Total", money(s.total, cur), { bold: true });
+  row("Paid", money(paidOf(s), cur));
+  hRule(doc, y - 2, lx, right, ACCENT, 1.2);
+  y += 5;
+  const owed = toCents(s.balance) > 0;
+  row("Balance due", money(s.balance, cur), { bold: true, color: owed ? ALERT : ACCENT });
 
   if (s.payments.length > 0) {
-    doc.moveDown(0.5);
-    doc.font("Helvetica-Bold").fontSize(8).fillColor(MUTED).text("PAYMENTS", left, doc.y);
+    y += 14;
+    doc.font("Helvetica-Bold").fontSize(7).fillColor(MUTED).text("PAYMENTS RECEIVED", left, y, { characterSpacing: 0.8 });
+    y += 13;
+    hRule(doc, y, left, right, INK, 0.8);
+    y += 7;
     for (const p of s.payments) {
-      doc.font("Helvetica").fontSize(9).fillColor(p.voidedAt ? MUTED : INK).text(`${stamp(p.paidAt)}  ${p.method}${p.reference ? ` (${p.reference})` : ""}${p.voidedAt ? "  void" : ""}`, left, doc.y, { continued: false });
-      doc.text(money(p.amount, cur), left, doc.y - 12, { width: w, align: "right" });
+      doc.font("Helvetica").fontSize(9).fillColor(p.voidedAt ? MUTED : INK);
+      doc.text(localDayText(p.paidAt, input.timeZone), left, y, { width: 84 });
+      doc.text(p.method + (p.voidedAt ? " (voided)" : ""), left + 90, y, { width: 140 });
+      doc.text(p.reference ?? "", left + 236, y, { width: w - 236 - 130 });
+      doc.text(money(p.amount, cur), right - 120, y, { width: 120, align: "right" });
+      y += 17;
+      hRule(doc, y - 4, left, right);
     }
   }
-  if (s.notes) doc.moveDown(0.8).font("Helvetica").fontSize(8).fillColor(MUTED).text(`Notes: ${s.notes}`, left, doc.y, { width: w });
-  if (input.footer) doc.moveDown(1).font("Helvetica").fontSize(8).fillColor(MUTED).text(input.footer, left, doc.y, { width: w, align: "center" });
-  return done(doc);
+  if (s.notes) {
+    y += 8;
+    doc.font("Helvetica").fontSize(8).fillColor(MUTED).text(`Notes: ${s.notes}`, left, y, { width: w });
+  }
+
+  const fy = doc.page.height - 74;
+  hRule(doc, fy, left, right);
+  doc.font("Helvetica").fontSize(8).fillColor(MUTED).text(input.footer || "Thank you.", left, fy + 8, { width: w, align: "center", lineBreak: false });
+  return finish(doc);
 }

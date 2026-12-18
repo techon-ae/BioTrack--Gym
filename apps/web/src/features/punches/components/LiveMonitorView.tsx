@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowLeft, DoorOpen, Dumbbell, Fingerprint, Flame, IdCard, Maximize2, Minimize2, Phone, ScanFace, ShieldCheck, ShieldX, Timer, Wallet } from "lucide-react";
+import { ArrowLeft, Cake, DoorOpen, Dumbbell, Fingerprint, Flame, IdCard, Maximize2, Minimize2, Phone, ScanFace, ShieldCheck, ShieldX, Timer, Wallet } from "lucide-react";
 import { Badge, Button, EmptyState, Skeleton, cn, formatInstantTime } from "@biometric/ui";
 import { permittedDaysText, SUBSCRIPTION_STATUS_LABEL, type SubscriptionStatus } from "@biometric/shared";
 import { tr } from "@/i18n";
@@ -229,6 +229,12 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({ visitors, isLo
                 <MemberPhoto key={latest.memberId} visitor={latest} allowed={allowed} />
                 <div className="min-w-0">
                   <div className="truncate text-5xl font-bold tracking-tight text-ink">{latest.memberName ?? "-"}</div>
+                  {latest.birthdayToday && (
+                    <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-amber-100 px-4 py-1.5 text-lg font-semibold text-amber-800">
+                      <Cake className="h-5 w-5" />
+                      {tr("Happy birthday! Have a great workout today.")}
+                    </div>
+                  )}
                   <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 text-base text-ink-2">
                     {details.map(([Icon, text], i) =>
                       text ? (

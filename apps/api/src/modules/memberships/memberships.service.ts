@@ -12,6 +12,7 @@ import {
   members,
   organizations,
   or,
+  member_photos,
   payment_methods,
   trainers,
   payments,
@@ -386,9 +387,11 @@ export class MembershipsService {
   }
 
   /** Members the person may sell to, by name, code or phone (for the picker). */
-  memberOptions(user: UserResponseDto, search?: string, paging: OptionPaging = optionPaging(undefined, undefined, MEMBER_OPTIONS_LIMIT)): Promise<(Option & { code: string; phone: string | null; branchId: string })[]> {
+  memberOptions(user: UserResponseDto, search?: string, paging: OptionPaging = optionPaging(undefined, undefined, MEMBER_OPTIONS_LIMIT)): Promise<(Option & { code: string; phone: string | null; branchId: string; photoUpdatedAt: Date | null; exact: boolean })[]> {
     const scope = scopeOf(user);
     const q = search?.trim();
+    // True when the text is exactly this member's card, User ID or member code (a scan), not a partial match.
+    const exactSql = q ? sql<boolean>`COALESCE(${members.card_no} = ${q} OR ${members.device_pin} = ${q} OR lower(${members.member_code}) = lower(${q}), false)` : sql<boolean>`false`;
     const like = q ? `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%` : null;
     return this.db
       .select({
@@ -397,17 +400,28 @@ export class MembershipsService {
         code: members.member_code,
         phone: sql<string | null>`COALESCE(${members.mobile}, ${members.phone})`,
         branchId: members.branch_id,
+        photoUpdatedAt: member_photos.updated_at,
+        exact: exactSql,
       })
       .from(members)
+      .leftJoin(member_photos, eq(member_photos.member_id, members.id))
       .where(
         and(
           eq(members.organization_id, orgOf(user)),
           sql`${members.status} <> 'TERMINATED'`,
           memberWhere(scope),
-          like ? or(ilike(memberNameSql, like), ilike(members.member_code, like), ilike(members.mobile, like), ilike(members.phone, like)) : undefined
+          // Also the card number and the User ID, so a scanned card finds its owner.
+          like
+            ? or(ilike(memberNameSql, like), ilike(members.member_code, like), ilike(members.mobile, like), ilike(members.phone, like), ilike(members.card_no, like), ilike(members.device_pin, like))
+            : undefined
         )
       )
-      .orderBy(asc(members.first_name), asc(members.id))
+      // An exact card, User ID or member code comes first.
+      .orderBy(
+        ...(q ? [sql`${exactSql} DESC`] : []),
+        asc(members.first_name),
+        asc(members.id)
+      )
       .limit(paging.limit)
       .offset(paging.offset);
   }

@@ -1,12 +1,7 @@
 import PDFDocument from "pdfkit";
 import { cellText, isNumericColumn, type ReportColumn, type ReportRow } from "@biometric/shared";
 
-const INK = "#0f172a";
-const MUTED = "#64748b";
-const PRIMARY = "#2f6bff";
-const BAND = "#eef2ff";
-const ZEBRA = "#f8fafc";
-const LINE = "#e2e8f0";
+import { ACCENT, INK, MUTED, RULE as LINE, hRule } from "../../common/pdf/pdf-kit";
 
 const MARGIN = 36;
 const HEADER_H = 22;
@@ -20,6 +15,8 @@ export interface ReportPdfInput {
   period: string;
   /** Filters in plain words, e.g. "Department: ELV". */
   filters: string[];
+  /** Headline figures (e.g. money per method), printed as a strip under the heading. */
+  summary?: { label: string; value: string }[];
   columns: ReportColumn[];
   rows: ReportRow[];
   truncated: boolean;
@@ -57,16 +54,14 @@ function isDayColumn(c: ReportColumn): boolean {
 
 const LETTER_COLOR: Record<string, string> = { P: "#059669", A: "#e11d48", HD: "#d97706", I: "#d97706", N: "#64748b", L: "#7c3aed", H: "#0284c7", W: "#94a3b8" };
 
-/** The logo in a white box at the start of the title band. False when there is none or it cannot be read. */
+/** The logo at the start of the heading. False when there is none or it cannot be read. */
 function drawLogo(doc: InstanceType<typeof PDFDocument>, logo: Buffer | null): boolean {
   if (!logo) return false;
   try {
-    doc.roundedRect(MARGIN, 18, 44, 44, 6).fill("#ffffff");
-    doc.image(logo, MARGIN + 3, 21, { fit: [38, 38], align: "center", valign: "center" });
+    doc.image(logo, MARGIN, MARGIN, { fit: [44, 44] });
     return true;
   } catch {
-    // A damaged picture must not stop the report: the band is painted over and printed without it.
-    doc.rect(MARGIN, 18, 44, 44).fill(PRIMARY);
+    // A damaged picture must not stop the report: it is printed without it.
     return false;
   }
 }
@@ -95,39 +90,49 @@ export function reportToPdf(input: ReportPdfInput): Promise<Buffer> {
   const right = columns.map(isNumericColumn);
   const cellPad = wide ? 3 : 6;
 
-  // Title band (first page only)
-  doc.rect(0, 0, pageW, 78).fill(PRIMARY);
+  // Heading (first page only): company on the left, the report's name and period on the right.
   const company = input.company;
-  const left = drawLogo(doc, company?.logo ?? null) ? MARGIN + 54 : MARGIN;
+  const left = drawLogo(doc, company?.logo ?? null) ? MARGIN + 56 : MARGIN;
   if (company) {
-    const heading = [company.name, company.details].filter(Boolean).join("  |  ");
-    doc.font("Helvetica-Bold").fontSize(8).fillColor("#dbe7ff").text(heading, left, 10, { width: inner * 0.75, height: 10, ellipsis: true });
+    doc.font("Helvetica-Bold").fontSize(11).fillColor(INK).text(company.name, left, MARGIN + 2, { width: inner * 0.55, lineBreak: false, ellipsis: true });
+    if (company.details) doc.font("Helvetica").fontSize(7.5).fillColor(MUTED).text(company.details, left, MARGIN + 17, { width: inner * 0.55, lineBreak: false, ellipsis: true });
   }
-  doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(20).text(input.title, left, 24, { width: inner * 0.65, lineBreak: false });
-  doc.font("Helvetica").fontSize(9).fillColor("#dbe7ff").text(input.description, left, 50, { width: inner * 0.7, height: 24, ellipsis: true });
-  doc.font("Helvetica-Bold").fontSize(10).fillColor("#ffffff").text(input.period, MARGIN, 24, { width: inner, align: "right", lineBreak: false });
-  doc.font("Helvetica").fontSize(8).fillColor("#dbe7ff").text(`${rows.length} ${rows.length === 1 ? "row" : "rows"}`, MARGIN, 40, { width: inner, align: "right", lineBreak: false });
+  doc.font("Helvetica-Bold").fontSize(20).fillColor(ACCENT).text(input.title, MARGIN, MARGIN, { width: inner, align: "right", lineBreak: false });
+  doc.font("Helvetica").fontSize(8.5).fillColor(MUTED).text(`${input.period}   |   ${rows.length} ${rows.length === 1 ? "row" : "rows"}`, MARGIN, MARGIN + 26, { width: inner, align: "right", lineBreak: false });
+  let y = MARGIN + 52;
+  hRule(doc, y, MARGIN, MARGIN + inner, INK, 1.5);
+  y += 10;
 
-  let y = 92;
-  if (input.filters.length) {
-    doc.font("Helvetica").fontSize(8).fillColor(MUTED).text(input.filters.join("   |   "), MARGIN, y, { width: inner, lineBreak: false, ellipsis: true });
-    y += 16;
+  if (input.summary?.length) {
+    const cell = Math.min(150, inner / input.summary.length);
+    input.summary.forEach((t, i) => {
+      const x = MARGIN + i * cell;
+      doc.font("Helvetica").fontSize(7).fillColor(MUTED).text(t.label.toUpperCase(), x, y, { width: cell - 8, lineBreak: false, ellipsis: true, characterSpacing: 0.8 });
+      doc.font("Helvetica-Bold").fontSize(11).fillColor(INK).text(t.value, x, y + 11, { width: cell - 8, lineBreak: false, ellipsis: true });
+    });
+    y += 36;
+    hRule(doc, y - 6, MARGIN, MARGIN + inner);
   }
+  if (input.filters.length) {
+    doc.font("Helvetica").fontSize(8).fillColor(MUTED).text(input.filters.join("   |   "), MARGIN, y + 2, { width: inner, lineBreak: false, ellipsis: true });
+    y += 18;
+  }
+  y += 6;
 
   // On a very wide report headings wrap by words, and the band grows to hold the tallest one.
   doc.font("Helvetica-Bold").fontSize(fontSize - 0.5);
   const headerH = columns.reduce((h, c, i) => (!wide || isDayColumn(c) ? h : Math.max(h, doc.heightOfString(c.label.toUpperCase(), { width: widths[i] - cellPad * 2 }) + 15)), HEADER_H);
 
   const drawHeader = () => {
-    doc.roundedRect(MARGIN, y, inner, headerH, 5).fill(BAND);
     let x = MARGIN;
-    doc.font("Helvetica-Bold").fontSize(fontSize - 0.5).fillColor(PRIMARY);
+    doc.font("Helvetica-Bold").fontSize(fontSize - 0.5).fillColor(MUTED);
     columns.forEach((c, i) => {
       const hp = isDayColumn(c) ? 1 : cellPad;
       doc.text(c.label.toUpperCase(), x + hp, y + 7.5, { width: widths[i] - hp * 2, align: right[i] ? "right" : isDayColumn(c) ? "center" : "left", lineBreak: wide && !isDayColumn(c), ellipsis: true });
       x += widths[i];
     });
-    y += headerH + 2;
+    hRule(doc, y + headerH - 2, MARGIN, MARGIN + inner, INK, 0.8);
+    y += headerH + 3;
   };
 
   drawHeader();
@@ -137,13 +142,12 @@ export function reportToPdf(input: ReportPdfInput): Promise<Buffer> {
     doc.font("Helvetica").fontSize(10).fillColor(MUTED).text("No rows for these dates and filters.", MARGIN, y + 20, { width: inner, align: "center" });
   }
 
-  rows.forEach((row, idx) => {
+  rows.forEach((row) => {
     if (y + rowH > bottom) {
       doc.addPage();
       y = MARGIN;
       drawHeader();
     }
-    if (idx % 2 === 1) doc.rect(MARGIN, y, inner, rowH).fill(ZEBRA);
     let x = MARGIN;
     columns.forEach((c, i) => {
       const text = cellText(c, row[c.key]) || "-";

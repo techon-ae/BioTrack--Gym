@@ -110,6 +110,15 @@ export interface Option {
   name: string;
 }
 
+/** A member found by the desk search. */
+export interface MemberHit extends Option {
+  code: string;
+  phone: string | null;
+  photoUpdatedAt: string | null;
+  /** The text was exactly this member's card, User ID or member code. */
+  exact: boolean;
+}
+
 export interface PaymentInput {
   paymentMethodId: string;
   amount: string;
@@ -174,7 +183,7 @@ export const membershipsApi = {
   /** Current membership and balance of the members on one page. */
   memberSummary: (ids: string[]) => apiClient<MemberSummary[]>(`/memberships/member-summary?ids=${ids.join(",")}`),
   memberOptions: (search: string, page = 1, pageSize = 20) =>
-    apiClient<Option[]>(`/memberships/member-options?search=${encodeURIComponent(search)}&page=${page}&pageSize=${pageSize}`),
+    apiClient<MemberHit[]>(`/memberships/member-options?search=${encodeURIComponent(search)}&page=${page}&pageSize=${pageSize}`),
   trainerOptions: () => apiClient<Option[]>("/memberships/trainer-options"),
   create: (input: CreateMembershipInput) => post<Saved & { invoiceNumber: string }>("/memberships", input),
   update: (id: string, input: UpdateMembershipInput) => post<Saved>(`/memberships/${id}`, input, "PUT"),

@@ -45,6 +45,7 @@ export class MembershipFilesService {
       footer: settings?.receipt_footer ?? null,
       planLength: plan ? durationText(plan.value, plan.unit) : null,
       issuedOn: localDateOf(detail.createdAt, company?.tz || "UTC"),
+      timeZone: company?.tz || "UTC",
     };
     const file = size === "small" ? await smallInvoicePdf(input) : await fullInvoicePdf(input);
     return { file, name: `${detail.invoiceNumber}${size === "small" ? "-receipt" : ""}.pdf` };

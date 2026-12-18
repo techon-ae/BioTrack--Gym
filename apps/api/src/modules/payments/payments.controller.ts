@@ -68,8 +68,12 @@ export class PaymentsController {
           title: "Payments",
           description: "Money received",
           period: q.from || q.to ? `${q.from ?? "start"} to ${q.to ?? "today"}` : "All dates",
-          // The totals per method stand where a report prints its filters.
-          filters: data.totals.map((t) => `${t.method}: ${data.currency} ${t.total}`),
+          filters: [],
+          // The money per method, with the grand total first.
+          summary: [
+            { label: "Received", value: `${data.currency} ${data.totals.reduce((sum, t) => sum + Number(t.total), 0).toFixed(2)}` },
+            ...data.totals.map((t) => ({ label: t.method, value: `${data.currency} ${t.total}` })),
+          ],
           columns,
           rows: data.rows,
           truncated: data.truncated,
