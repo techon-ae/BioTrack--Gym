@@ -26,7 +26,7 @@ export const gym_settings = pgTable(
     allow_stop: boolean("allow_stop").default(true).notNull(),
     // On: a terminal only lets in members with an active, paid-up plan (the others are switched off on it,
     // never deleted, so their fingerprints stay). Off by default so nothing changes on real hardware until an admin turns it on.
-    door_access_follows_plan: boolean("door_access_follows_plan").default(false).notNull(),
+    door_access_follows_plan: boolean("door_access_follows_plan").default(true).notNull(),
     // Staff (not the Company Admin) may change or cancel a membership only this many days after it was
     // sold. null = no limit.
     staff_edit_days: integer("staff_edit_days"),

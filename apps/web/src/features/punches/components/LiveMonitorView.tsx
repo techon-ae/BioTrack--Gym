@@ -5,6 +5,7 @@ import { permittedDaysText, SUBSCRIPTION_STATUS_LABEL, type SubscriptionStatus }
 import { tr } from "@/i18n";
 import { API_BASE_URL } from "@/lib/api-client";
 import type { Visitor, VisitorMembership } from "../services/punches.service";
+import { Confetti } from "./Confetti";
 
 interface LiveMonitorViewProps {
   visitors: Visitor[];
@@ -60,13 +61,12 @@ const MembershipRow: React.FC<{ m: VisitorMembership }> = ({ m }) => (
 );
 
 /** The member's face photo; initials when they have none (the photo route answers 404). */
-const MemberPhoto: React.FC<{ visitor: Visitor; allowed: boolean }> = ({ visitor, allowed }) => {
+const MemberPhoto: React.FC<{ visitor: Visitor }> = ({ visitor }) => {
   const [failed, setFailed] = useState(false);
-  const ring = allowed ? "ring-ok-border" : "ring-bad-border";
-  const size = "h-44 w-44 shrink-0 rounded-2xl ring-4";
+  const size = "h-80 w-80 shrink-0 rounded-3xl shadow-xl";
   if (failed) {
     return (
-      <span className={cn("block overflow-hidden bg-white", size, ring)}>
+      <span className={cn("block overflow-hidden bg-white", size)}>
         <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden>
           <path fill="#a8a8a8" d="M4 100c0-18 16-25 35-30 4-1 6-3 6-8v-6h10v6c0 5 2 7 6 8 19 5 35 12 35 30z" />
           <ellipse cx="50" cy="40" rx="18" ry="22" fill="#a8a8a8" />
@@ -80,7 +80,7 @@ const MemberPhoto: React.FC<{ visitor: Visitor; allowed: boolean }> = ({ visitor
       src={`${API_BASE_URL}/members/${visitor.memberId}/photo`}
       alt=""
       onError={() => setFailed(true)}
-      className={cn("object-cover", size, ring)}
+      className={cn("object-cover", size)}
     />
   );
 };
@@ -206,17 +206,12 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({ visitors, isLo
         />
       ) : (
         <div className="grid flex-1 gap-4 lg:grid-cols-[1fr_20rem]">
-          <section className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-panel">
+          <section className="relative flex flex-col overflow-hidden rounded-3xl border border-line bg-panel">
+            {latest.birthdayToday && <Confetti key={latest.punchId} />}
             <Dumbbell aria-hidden className="pointer-events-none absolute -bottom-10 -inset-e-10 h-72 w-72 -rotate-12 text-ink opacity-[0.04]" />
-            <div
-              role="status"
-              className={cn(
-                "flex items-center justify-between gap-6 border-b px-8 py-5",
-                allowed ? "border-ok-border bg-ok-soft text-ok" : "border-bad-border bg-bad-soft text-bad"
-              )}
-            >
+            <div role="status" className={cn("flex items-center justify-between gap-6 px-10 py-5 text-white", allowed ? "bg-ok" : "bg-bad")}>
               <div className="flex items-center gap-3 text-2xl font-semibold">
-                {allowed ? <ShieldCheck className="h-9 w-9 shrink-0" /> : <ShieldX className="h-9 w-9 shrink-0" />}
+                {allowed ? <ShieldCheck className="h-8 w-8 shrink-0" /> : <ShieldX className="h-8 w-8 shrink-0" />}
                 {allowed ? tr("Welcome. Membership is valid today.") : tr(latest.verdict.reason ?? "Not allowed")}
               </div>
               <div className="text-3xl font-semibold tabular-nums">
@@ -224,37 +219,38 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({ visitors, isLo
               </div>
             </div>
 
-            <div className="relative flex-1 px-8 py-8">
-              <div className="flex items-center gap-6">
-                <MemberPhoto key={latest.memberId} visitor={latest} allowed={allowed} />
-                <div className="min-w-0">
-                  <div className="truncate text-5xl font-bold tracking-tight text-ink">{latest.memberName ?? "-"}</div>
-                  {latest.birthdayToday && (
-                    <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-amber-100 px-4 py-1.5 text-lg font-semibold text-amber-800">
-                      <Cake className="h-5 w-5" />
-                      {tr("Happy birthday! Have a great workout today.")}
-                    </div>
-                  )}
-                  <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 text-base text-ink-2">
-                    {details.map(([Icon, text], i) =>
-                      text ? (
-                        <span key={i} className="inline-flex items-center gap-2">
-                          <Icon className="h-5 w-5 text-ink-3" />
-                          {text}
-                        </span>
-                      ) : null
-                    )}
+            <div className="relative flex flex-1 items-center gap-14 px-12 py-8">
+              <MemberPhoto key={latest.memberId} visitor={latest} />
+              <div className="min-w-0">
+                {latest.birthdayToday && (
+                  <div className="mb-4 flex items-center gap-5">
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-amber-400 text-white shadow-lg shadow-amber-200">
+                      <Cake className="h-8 w-8" />
+                    </span>
+                    <span className="text-5xl font-extrabold tracking-tight text-amber-500">{tr("Happy birthday")}</span>
                   </div>
+                )}
+                <div className="text-8xl font-bold leading-[1.05] tracking-tight text-ink">{latest.memberName ?? "-"}</div>
+                {latest.birthdayToday && <div className="mt-4 h-2 w-56 rounded-full bg-amber-400" />}
+                <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-2 text-2xl text-ink-2">
+                  {details.map(([Icon, text], i) =>
+                    text ? (
+                      <span key={i} className="inline-flex items-center gap-2.5">
+                        <Icon className="h-6 w-6 text-ink-3" />
+                        {text}
+                      </span>
+                    ) : null
+                  )}
                 </div>
               </div>
+            </div>
 
-              <div className="mt-8 divide-y divide-line border-y border-line">
-                {latest.memberships.length === 0 ? (
-                  <div className="py-5 text-lg text-ink-3">{tr("No membership")}</div>
-                ) : (
-                  latest.memberships.slice(0, 4).map((m, i) => <MembershipRow key={`${m.planName}-${i}`} m={m} />)
-                )}
-              </div>
+            <div className="relative divide-y divide-line border-t border-line bg-white/60 px-10">
+              {latest.memberships.length === 0 ? (
+                <div className="py-6 text-lg text-ink-3">{tr("No membership")}</div>
+              ) : (
+                latest.memberships.slice(0, 3).map((m, i) => <MembershipRow key={`${m.planName}-${i}`} m={m} />)
+              )}
             </div>
           </section>
 

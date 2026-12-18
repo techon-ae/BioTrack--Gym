@@ -26,6 +26,9 @@ const ZKTECO: DevicePinRule = { pattern: /^[A-Za-z0-9]{1,9}$/, label: "letters a
 export const DEVICE_PIN_RULES: Record<string, DevicePinRule> = {
   ZKTECO_ADMS: ZKTECO,
   ZKTECO_PULL: ZKTECO,
+  // Timmy terminals number people, so a User ID with letters can never be put on one.
+  TIMMY_WS: { pattern: /^[0-9]{1,9}$/, label: "numbers only, up to 9 digits" },
+  TIMMY_HTTP: { pattern: /^[0-9]{1,9}$/, label: "numbers only, up to 9 digits" },
 };
 
 /** What is wrong with a PIN in general, in plain words, or null when it is fine. */

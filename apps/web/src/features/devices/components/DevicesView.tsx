@@ -8,7 +8,7 @@ import { BatchResultDialog } from "../../access-control/components/BatchResultDi
 import { useAccessSettings, accessKeys } from "../../access-control/hooks/useAccessControl";
 import { deviceControlApi, type BatchResult } from "../../access-control/services/access-control.service";
 import { errorMessage } from "@/lib/error-message";
-import { Button, Switch, toast } from "@biometric/ui";
+import { Button, Input, Switch, toast } from "@biometric/ui";
 import { DataTable, FilterBar, Popover, PopoverContent, PopoverTrigger, FilterSelect, RowMenu, SearchField, StatCard, StatusBadge, Wifi, type ColumnDef, type RowMenuItem, formatInstantDateTime } from "@biometric/ui";
 import { deviceStatus } from "@biometric/shared";
 import type { DeviceItem } from "../services/devices.service";
@@ -66,11 +66,23 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ onAdd, devices, canUpd
 
   const toggleRule = async (followsPlan: boolean) => {
     try {
-      const res = await deviceControlApi.saveSettings(followsPlan);
+      const res = await deviceControlApi.saveSettings({ followsPlan });
       toast.success(res.message);
       queryClient.invalidateQueries({ queryKey: accessKeys.settings });
     } catch (err) {
       toast.error(errorMessage(err, tr("Could not change the rule.")));
+    }
+  };
+
+  const saveGrace = async (value: string) => {
+    const days = Math.min(30, Math.max(0, Math.floor(Number(value))));
+    if (!Number.isFinite(days) || days === accessSettings.data?.graceDays) return;
+    try {
+      const res = await deviceControlApi.saveSettings({ graceDays: days });
+      toast.success(res.message);
+      queryClient.invalidateQueries({ queryKey: accessKeys.settings });
+    } catch (err) {
+      toast.error(errorMessage(err, tr("Could not save the grace period.")));
     }
   };
 
@@ -218,6 +230,22 @@ export const DevicesView: React.FC<DevicesViewProps> = ({ onAdd, devices, canUpd
               <label className="flex items-center gap-2 text-sm text-ink" title={tr("On: a terminal lets in only members with an active, paid-up plan. Others are switched off on it, never deleted.")}>
                 <Switch checked={accessSettings.data?.followsPlan ?? false} disabled={!accessSettings.data} onCheckedChange={toggleRule} />
                 {tr("Door access follows the plan")}
+              </label>
+            )}
+            {canUpdate && (
+              <label className="flex items-center gap-2 text-sm text-ink" title={tr("Days after a membership ends that the member can still enter. 0 = blocked the day after it ends.")}>
+                {tr("Grace days")}
+                <Input
+                  key={accessSettings.data?.graceDays ?? "x"}
+                  type="number"
+                  min={0}
+                  max={30}
+                  defaultValue={accessSettings.data?.graceDays ?? 0}
+                  disabled={!accessSettings.data}
+                  onBlur={(e) => void saveGrace(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                  className="w-16 text-center"
+                />
               </label>
             )}
             {canUpdate && (

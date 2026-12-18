@@ -35,19 +35,28 @@ export class AccessControlService {
     return this.rules.settings(orgOf(user));
   }
 
-  async saveSettings(user: UserResponseDto, followsPlan: boolean) {
+  async saveSettings(user: UserResponseDto, dto: { followsPlan?: boolean; graceDays?: number }) {
     assertCompanyWide(scopeOf(user), "change the door access rule");
     const org = orgOf(user);
+    const current = await this.rules.settings(org);
+    const followsPlan = dto.followsPlan ?? current.followsPlan;
+    const graceDays = dto.graceDays ?? current.graceDays;
     await this.db
       .insert(gym_settings)
-      .values({ organization_id: org, door_access_follows_plan: followsPlan })
-      .onConflictDoUpdate({ target: gym_settings.organization_id, set: { door_access_follows_plan: followsPlan, updated_at: new Date() } });
-    await writeAudit(this.db, auditLine(user, "DOOR_ACCESS_RULE_CHANGED", "gym_settings", org, { followsPlan }));
+      .values({ organization_id: org, door_access_follows_plan: followsPlan, grace_days: graceDays })
+      .onConflictDoUpdate({
+        target: gym_settings.organization_id,
+        set: { door_access_follows_plan: followsPlan, grace_days: graceDays, updated_at: new Date() },
+      });
+    await writeAudit(this.db, auditLine(user, "DOOR_ACCESS_RULE_CHANGED", "gym_settings", org, { followsPlan, graceDays }));
     // Terminals are brought in line within a minute, or at once with "Sync members".
     this.signal.request(org);
     return {
       followsPlan,
-      message: followsPlan
+      graceDays,
+      message: dto.followsPlan === undefined
+        ? `Grace period saved: ${graceDays} day${graceDays === 1 ? "" : "s"} after a membership ends.`
+        : followsPlan
         ? "Door access now follows the plan. People without an active, paid-up plan are switched off on the terminals."
         : "Door access no longer follows the plan. People switched off earlier are switched on again.",
     };

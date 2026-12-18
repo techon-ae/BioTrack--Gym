@@ -108,6 +108,14 @@ interface Link {
   sentBatches: string[][];
   flushTimer?: NodeJS.Timeout;
   heartbeat?: NodeJS.Timeout;
+  /** PINs this connection has already told to stay switched off (`enableuser` flag 0). */
+  disabled?: Set<string>;
+  /** The rule is off and this connection has already told everyone on the terminal to be switched on. */
+  enabledAll?: boolean;
+  /** A door-access pass is running for this link. */
+  gating?: boolean;
+  /** `opendoor` commands sent and not answered yet, oldest first (answers come in order). */
+  doorWaiters?: ((answer: Json) => void)[];
 }
 
 type Json = Record<string, unknown>;
@@ -180,7 +188,11 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     const seconds = Number(process.env.DEVICE_USER_SYNC_SECONDS ?? 60);
     if (!Number.isFinite(seconds) || seconds <= 0) return;
     this.removalTimer = setInterval(() => {
-      for (const link of this.links.values()) if (link.listRead) void this.queueRemovals(link);
+      for (const link of this.links.values()) {
+        if (!link.listRead) continue;
+        void this.queueRemovals(link);
+        void this.gateAccess(link);
+      }
     }, seconds * 1000);
     this.removalTimer.unref();
   }
@@ -275,6 +287,7 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     if (msg.cmd === "sendlog") await this.onSendLog(link, msg);
     else if (msg.cmd === "senduser") this.onSendUser(link, msg);
     else if (msg.ret === "getuserlist") this.onUserList(link, msg);
+    else if (msg.ret === "getuserinfo") await this.onUserInfo(link, msg);
     else if (msg.ret === "getalllog" || msg.ret === "getnewlog") await this.onHistory(link, msg);
     else if (typeof msg.ret === "string") this.onReply(link, msg);
     return null;
@@ -883,13 +896,96 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
     link.listRead = msg.result !== false;
     if (link.listRead) void this.pushMissing(link);
     // A terminal in web-request mode never uploads its people by itself, and the list has no names: ask for each stranger.
-    if (link.listRead && link.socket instanceof HttpOutbox) void this.requestNames(link);
+    // The user list has no names, and a terminal only uploads a person when they are enrolled: ask for each stranger.
+    if (link.listRead) void this.requestNames(link);
     if (link.listRead) void this.requestPhotos(link);
     if (link.listRead) this.requestHistory(link);
     if (link.listRead) void this.queueRemovals(link);
+    if (link.listRead) void this.gateAccess(link);
+  }
+
+  /**
+   * "Door access follows the plan" on a Timmy terminal: a member with no right to enter is switched off with
+   * `{"cmd":"enableuser","enrollid":N,"enflag":0}` (from the vendor SDK demo) and switched on again (flag 1) when the right returns.
+   * Nobody is deleted, so fingerprints and faces stay. Terminal admins are never switched off. The SDK does not
+   * document the answer, so it is not waited for; with the company rule off, everyone held back is switched on again.
+   */
+  private async gateAccess(link: Link) {
+    if (link.gating || link.dev.protocol !== "TIMMY_WS") return;
+    link.gating = true;
+    try {
+      const t = { id: link.dev.id, organizationId: link.dev.organizationId, branchId: link.dev.branchId, timezone: link.dev.timezone };
+      const plan = await runWithTenant(t.organizationId, () => this.sync.timmyAccessPlan(t));
+      const disabled = (link.disabled ??= new Set());
+      const numeric = (pin: string) => /^[0-9]+$/.test(pin);
+      // Rule off: make sure nobody stays switched off on the terminal, whatever the records say.
+      if (!plan.followsPlan && !link.enabledAll) {
+        link.enabledAll = true;
+        const everyone = [...link.known].filter((pin) => numeric(pin) && Number(pin) !== 0 && Number(pin) !== UNKNOWN_ID);
+        for (const pin of everyone) link.socket.send(JSON.stringify({ cmd: "enableuser", enrollid: Number(pin), enflag: 1 }));
+        disabled.clear();
+        if (everyone.length > 0) this.log.log(`Door access rule is off: switched on all ${everyone.length} people on terminal ${link.serial}`);
+      }
+      if (plan.followsPlan) link.enabledAll = false;
+      const sendBlock = plan.block.filter((m) => numeric(m.pin) && link.known.has(m.pin) && !disabled.has(m.pin));
+      const sendUnblock = plan.unblock.filter((m) => numeric(m.pin) && link.known.has(m.pin));
+      for (const m of sendBlock) {
+        link.socket.send(JSON.stringify({ cmd: "enableuser", enrollid: Number(m.pin), enflag: 0 }));
+        disabled.add(m.pin);
+      }
+      for (const m of sendUnblock) {
+        link.socket.send(JSON.stringify({ cmd: "enableuser", enrollid: Number(m.pin), enflag: 1 }));
+        disabled.delete(m.pin);
+      }
+      // People who are not on the terminal (any more) need no command, but the record is brought up to date.
+      const blockedIds = plan.block.filter((m) => !numeric(m.pin) || link.known.has(m.pin)).map((m) => m.id);
+      const unblockedIds = plan.unblock.filter((m) => !numeric(m.pin) || link.known.has(m.pin)).map((m) => m.id);
+      if (blockedIds.length > 0 || unblockedIds.length > 0) {
+        await runWithTenant(t.organizationId, () => this.sync.timmyAccessRecord(t, blockedIds, unblockedIds));
+      }
+      if (sendBlock.length > 0) this.log.log(`Door access: ${sendBlock.length} member(s) switched off on terminal ${link.serial} (no right to enter now)`);
+      if (sendUnblock.length > 0) this.log.log(`Door access: ${sendUnblock.length} member(s) switched on again on terminal ${link.serial}`);
+    } catch (err) {
+      this.log.warn(`Door access on terminal ${link.serial} failed: ${errorText(err)}`);
+    } finally {
+      link.gating = false;
+    }
+  }
+
+  /**
+   * Opens a door (`{"cmd":"opendoor","doornum":N}`, from the vendor's SDK demo). Needs a live link.
+   * The SDK does not document the terminal's answer, so a silent terminal is reported as "sent", not failed.
+   */
+  async openDoor(serial: string, doorNo: number): Promise<string> {
+    const link = this.links.get(serial);
+    if (!link) throw new Error("The terminal is not connected to the server right now.");
+    const answer = await new Promise<Json | null>((resolve) => {
+      const waiters = (link.doorWaiters ??= []);
+      const waiter = (a: Json) => {
+        clearTimeout(timer);
+        resolve(a);
+      };
+      const timer = setTimeout(() => {
+        const i = waiters.indexOf(waiter);
+        if (i >= 0) waiters.splice(i, 1);
+        resolve(null);
+      }, 8_000);
+      waiters.push(waiter);
+      link.socket.send(JSON.stringify({ cmd: "opendoor", doornum: doorNo }));
+    });
+    if (answer?.result === false) throw new Error(`The terminal refused to open door ${doorNo} (reason ${String(answer.reason ?? "?")}).`);
+    return answer ? `Door ${doorNo} opened.` : `Open-door command sent for door ${doorNo}. The terminal gave no answer.`;
   }
 
   private onReply(link: Link, msg: Json) {
+    if (msg.ret === "enableuser") {
+      this.log.log(`Terminal ${link.serial} answered enableuser: ${JSON.stringify(msg).slice(0, 200)}`);
+      return;
+    }
+    if (msg.ret === "opendoor") {
+      link.doorWaiters?.shift()?.(msg);
+      return;
+    }
     if (msg.ret === "setuserinfo") {
       const pin = link.photoSent?.shift();
       if (pin) {
@@ -916,6 +1012,17 @@ export class TimmyWsService implements OnModuleInit, OnModuleDestroy {
   }
 
   // ---------------------------------------------------------------- adding people (never overwrite, never delete)
+
+  /** "Sync members" for one connected terminal: adds missing people, removes leavers, applies door access. */
+  async syncDeviceNow(deviceId: string): Promise<string> {
+    const link = [...this.links.values()].find((l) => l.dev.id === deviceId);
+    if (!link) return "The terminal is not connected to the server right now.";
+    if (!link.listRead) return "The terminal's people list is still being read. Try again in a few seconds.";
+    await this.queueRemovals(link);
+    await this.pushMissing(link);
+    await this.gateAccess(link);
+    return "Sent. New members are added to the terminal and door access is brought up to date.";
+  }
 
   private pushOrganization(organizationId: string) {
     for (const link of this.links.values()) {

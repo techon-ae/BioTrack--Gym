@@ -2035,7 +2035,7 @@ export const AR: Record<string, string> = {
   "Nobody has checked in yet": "لم يدخل أحد بعد",
   "The next member to scan at a machine appears here.": "يظهر هنا العضو التالي الذي يمرر على الجهاز.",
   "Welcome. Membership is valid today.": "أهلًا بك. الاشتراك ساري اليوم.",
-  "Happy birthday! Have a great workout today.": "عيد ميلاد سعيد! نتمنى لك تمرينًا رائعًا اليوم.",
+  "Happy birthday": "عيد ميلاد سعيد",
   "Not allowed": "غير مسموح",
   "Allowed": "مسموح",
   "No membership": "لا يوجد اشتراك",

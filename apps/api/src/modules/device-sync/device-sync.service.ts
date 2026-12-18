@@ -252,6 +252,44 @@ export class DeviceSyncService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /**
+   * Door access follows the plan on a Timmy terminal. It can switch a person off without deleting them
+   * (`enableuser`), so fingerprints and faces stay. Returns the members to switch off (everyone with no
+   * right to enter now) and those switched off earlier who may enter again. Terminal admins are never switched off.
+   */
+  async timmyAccessPlan(t: { id: string; organizationId: string; branchId: string; timezone: string }) {
+    const access = await this.accessRules.forTerminal(t);
+    const held = await this.db.execute<{ member_id: string }>(
+      sql`SELECT member_id FROM device_users WHERE device_id = ${t.id}::uuid AND access_blocked`
+    );
+    const heldIds = new Set(held.rows.map((r) => r.member_id));
+    const rows = await this.db
+      .select({ id: members.id, pin: members.device_pin, privilege: members.device_privilege, status: members.status })
+      .from(members)
+      .where(and(eq(members.organization_id, t.organizationId), eq(members.branch_id, t.branchId)));
+    const block = access.decide
+      ? rows.filter((r) => r.status === "ACTIVE" && r.privilege !== "ADMIN" && !access.decide!(r.id).allowed)
+      : [];
+    const blockIds = new Set(block.map((r) => r.id));
+    const unblock = rows.filter((r) => heldIds.has(r.id) && !blockIds.has(r.id));
+    return { followsPlan: Boolean(access.decide), block: block.map((r) => ({ id: r.id, pin: r.pin })), unblock: unblock.map((r) => ({ id: r.id, pin: r.pin })) };
+  }
+
+  /** Remembers who the terminal was told to switch off (and on again), so a later pass switches the right people on. */
+  async timmyAccessRecord(t: { id: string; organizationId: string }, blockedIds: string[], unblockedIds: string[]) {
+    const uuids = (ids: string[]) => sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
+    if (blockedIds.length > 0) {
+      await this.db.execute(sql`
+        INSERT INTO device_users (organization_id, device_id, member_id, pin, name, wanted, state, access_blocked, done_at)
+        SELECT e.organization_id, ${t.id}::uuid, e.id, e.device_pin, left(concat_ws(' ', e.first_name, e.last_name), 100), 'PRESENT', 'DONE', true, now()
+        FROM members e WHERE e.id IN (${uuids(blockedIds)}) AND e.organization_id = ${t.organizationId}::uuid
+        ON CONFLICT (device_id, member_id) DO UPDATE SET access_blocked = true, updated_at = now()`);
+    }
+    if (unblockedIds.length > 0) {
+      await this.db.execute(sql`UPDATE device_users SET access_blocked = false, updated_at = now() WHERE device_id = ${t.id}::uuid AND member_id IN (${uuids(unblockedIds)})`);
+    }
+  }
+
   /** Syncs one PULL terminal now and says what changed; null when it is not one the server reads. */
   async syncNow(organizationId: string, deviceId: string): Promise<DeviceSyncSummary | null> {
     const device = (await this.pullDevices(organizationId)).find((d) => d.id === deviceId);

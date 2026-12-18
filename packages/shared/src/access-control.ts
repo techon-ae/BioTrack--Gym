@@ -133,6 +133,10 @@ const PUSH_UNCONFIRMED =
  */
 export function deviceCommandSupport(kind: DeviceCommandKind, protocol: string): { ok: boolean; reason?: string } {
   if (kind === "EDIT_LICENSE") return { ok: true };
+  // Timmy terminals (they connect in over WebSocket): only the door command from the vendor's SDK is sent.
+  if (protocol === "TIMMY_WS") {
+    return kind === "OPEN_DOOR" ? { ok: true } : { ok: false, reason: "Timmy terminals take only Open door from here." };
+  }
   const link = deviceLinkOf(protocol);
   if (link === "OTHER") return { ok: false, reason: "Commands are sent to ZKTeco terminals only." };
   if (link === "PUSH") {

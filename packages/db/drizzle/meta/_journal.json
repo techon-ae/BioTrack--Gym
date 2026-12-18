@@ -99,6 +99,13 @@
       "when": 1797508583824,
       "tag": "0013_trainers_drop_user_link",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797595000000,
+      "tag": "0014_door_access_default_on",
+      "breakpoints": true
     }
   ]
 }

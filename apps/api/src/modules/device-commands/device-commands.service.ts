@@ -12,6 +12,7 @@ import { DatabaseService } from "../../database/database.service";
 import { assertBranchesWritable, assertCompanyWide, branchWhere, inIds, scopeOf } from "../../common/scope/scope-filter";
 import type { DbOrTx } from "../../common/utils/db-or-tx";
 import { DeviceSyncService } from "../device-sync/device-sync.service";
+import { TimmyWsService } from "../device-sync/timmy-ws.service";
 import { DeviceUsersService } from "../device-users/device-users.service";
 import { ADMS_USER_QUERY, type CommandReport, type DeviceCommand } from "../device-push/zk-protocol";
 import { PunchEventsService } from "../punches/punch-events.service";
@@ -55,6 +56,7 @@ interface TargetDevice {
   name: string;
   branchId: string;
   protocol: string;
+  serial: string;
   ip: string | null;
   port: number;
   importUsers: boolean;
@@ -75,7 +77,8 @@ export class DeviceCommandsService {
     private readonly database: DatabaseService,
     private readonly deviceSync: DeviceSyncService,
     private readonly deviceUsers: DeviceUsersService,
-    private readonly punchEvents: PunchEventsService
+    private readonly punchEvents: PunchEventsService,
+    private readonly timmy: TimmyWsService
   ) {}
 
   private get db() {
@@ -90,6 +93,7 @@ export class DeviceCommandsService {
         name: devices.name,
         branchId: devices.branch_id,
         protocol: devices.protocol,
+        serial: devices.serial_number,
         ip: devices.ip_address,
         port: devices.port,
         importUsers: devices.import_users,
@@ -144,6 +148,7 @@ export class DeviceCommandsService {
 
     if (dto.kind === "EDIT_LICENSE") return this.editLicense(user, device, dto);
 
+    if (device.protocol === "TIMMY_WS") return this.runOnTimmy(user, device, dto);
     const link = deviceLinkOf(device.protocol);
     if (link === "PUSH") return this.queueForPush(user, device, dto);
     return this.runOverTcp(user, device, dto);
@@ -235,6 +240,24 @@ export class DeviceCommandsService {
             sql`${device_commands.state} IN ('SENT', 'PENDING')`
           )
         );
+    }
+  }
+
+  // ── Timmy terminals (WebSocket link): open door only ────────────────
+
+  private async runOnTimmy(user: UserResponseDto, device: TargetDevice, dto: RunDeviceCommandDto): Promise<RunResult> {
+    const doorNo = dto.doorNo ?? 1;
+    const id = await this.record(user, device, dto.kind, { doorNo }, "SENT");
+    try {
+      const message = await this.timmy.openDoor(device.serial, doorNo);
+      await this.finish(id, "DONE", message);
+      await this.audit(user, device, dto.kind, "DONE");
+      return { id, state: "DONE", message };
+    } catch (err) {
+      const message = text(err);
+      await this.finish(id, "FAILED", message);
+      await this.audit(user, device, dto.kind, "FAILED");
+      throw new BadGatewayException(message);
     }
   }
 
@@ -365,6 +388,9 @@ export class DeviceCommandsService {
         } else if (link === "PUSH") {
           await this.deviceUsers.planDevice(this.db, org, d.id);
           results.push({ deviceId: d.id, name: d.name, ok: true, message: "Queued. The terminal takes the changes on its next poll." });
+        } else if (d.protocol === "TIMMY_WS") {
+          const message = await this.timmy.syncDeviceNow(d.id);
+          results.push({ deviceId: d.id, name: d.name, ok: !message.startsWith("The terminal"), message });
         } else {
           results.push({ deviceId: d.id, name: d.name, ok: true, message: "Skipped: this terminal type is only read." });
         }

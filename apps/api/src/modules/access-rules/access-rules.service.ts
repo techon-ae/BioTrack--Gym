@@ -55,7 +55,7 @@ export class AccessRulesService {
       .select({ followsPlan: gym_settings.door_access_follows_plan, graceDays: gym_settings.grace_days })
       .from(gym_settings)
       .where(eq(gym_settings.organization_id, organizationId));
-    return row ?? { followsPlan: false, graceDays: 0 };
+    return row ?? { followsPlan: true, graceDays: 0 };
   }
 
   /** The doors of one terminal. A terminal with no door registered counts as one open door of its branch. */

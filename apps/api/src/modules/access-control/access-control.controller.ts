@@ -141,7 +141,7 @@ export class AccessControlController {
   @RequirePermission(["doors", "update"])
   @ApiOperation({ summary: "Turn the 'door access follows the plan' rule on or off (needs Everyone access)" })
   saveSettings(@CurrentUser() user: UserResponseDto, @Body() dto: AccessSettingsDto) {
-    return this.access.saveSettings(user, dto.followsPlan);
+    return this.access.saveSettings(user, dto);
   }
 
   @Get("access-control/members/:id")

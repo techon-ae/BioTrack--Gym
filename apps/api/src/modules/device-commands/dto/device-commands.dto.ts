@@ -12,6 +12,9 @@ export class RunDeviceCommandDto {
   @ApiPropertyOptional({ description: "OPEN_DOOR: seconds the door stays open (1 to 255, default 5)" })
   @IsOptional() @IsInt() @Min(1) @Max(255) seconds?: number;
 
+  @ApiPropertyOptional({ description: "OPEN_DOOR on a Timmy terminal: door number 1 to 8 (default 1)" })
+  @IsOptional() @IsInt() @Min(1) @Max(8) doorNo?: number;
+
   @ApiPropertyOptional({ description: "ENROLL: the member to enrol" })
   @IsOptional() @IsUUID() memberId?: string;
 

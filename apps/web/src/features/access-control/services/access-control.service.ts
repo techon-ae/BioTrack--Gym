@@ -128,6 +128,7 @@ export const deviceControlApi = {
   run: (deviceId: string, input: CommandInput) => send<{ id: string; state: string; message: string }>(`/devices/${deviceId}/commands`, "POST", input),
   syncMembers: () => send<BatchResult>("/devices/sync-members", "POST", {}),
   settings: () => apiClient<{ followsPlan: boolean; graceDays: number }>("/access-control/settings"),
-  saveSettings: (followsPlan: boolean) => send<{ followsPlan: boolean; message: string }>("/access-control/settings", "PUT", { followsPlan }),
+  saveSettings: (patch: { followsPlan?: boolean; graceDays?: number }) =>
+    send<{ followsPlan: boolean; graceDays: number; message: string }>("/access-control/settings", "PUT", patch),
   memberAccess: (memberId: string) => apiClient<MemberAccessItem[]>(`/access-control/members/${memberId}`),
 };

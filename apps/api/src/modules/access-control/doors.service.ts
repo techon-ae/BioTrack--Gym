@@ -156,14 +156,14 @@ export class DoorsService {
   /** Opens the door through its terminal. A terminal reached over TCP opens its own relay: the command carries no door number. */
   async open(user: UserResponseDto, id: string, dto: OpenDoorDto) {
     const [door] = await this.db
-      .select({ name: doors.name, branchId: doors.branch_id, deviceId: doors.device_id, isActive: doors.is_active })
+      .select({ name: doors.name, doorNo: doors.door_no, branchId: doors.branch_id, deviceId: doors.device_id, isActive: doors.is_active })
       .from(doors)
       .where(and(eq(doors.id, id), eq(doors.organization_id, orgOf(user))));
     if (!door) throw new NotFoundException("Door not found.");
     assertBranchesWritable(scopeOf(user), door.branchId);
     if (!door.isActive) throw new ConflictException("This door is switched off.");
     if (!door.deviceId) throw new ConflictException("This door has no terminal. Pick its device first.");
-    const result = await this.commands.run(user, door.deviceId, { kind: "OPEN_DOOR", seconds: dto.seconds } as RunDeviceCommandDto);
+    const result = await this.commands.run(user, door.deviceId, { kind: "OPEN_DOOR", seconds: dto.seconds, doorNo: door.doorNo } as RunDeviceCommandDto);
     return { ...result, message: `${door.name}: ${result.message}` };
   }
 }

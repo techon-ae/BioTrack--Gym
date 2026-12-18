@@ -54,7 +54,10 @@ export class ExportTimezonesDto {
 }
 
 export class AccessSettingsDto {
-  @ApiProperty({ description: "On: a terminal lets in only members with an active, paid-up plan" }) @IsBoolean() followsPlan!: boolean;
+  @ApiPropertyOptional({ description: "On: a terminal lets in only members with an active, paid-up plan" }) @IsOptional() @IsBoolean() followsPlan?: boolean;
+
+  @ApiPropertyOptional({ description: "Days after a membership ends that the member can still enter (0 to 30)" })
+  @IsOptional() @IsInt() @Min(0) @Max(30) graceDays?: number;
 }
 
 export class DoorListQueryDto {
